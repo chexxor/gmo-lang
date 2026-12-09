@@ -61,7 +61,7 @@ error it can, so a batch is several objects):
 
 | field | meaning |
 | --- | --- |
-| `stage` | `parse`, `check`, `run`, `compile` or `host` - which part of the pipeline failed; the `compile` stage's own message is forthcoming later in this stack |
+| `stage` | `parse`, `check`, `run`, `compile` or `host` - which part of the pipeline failed |
 | `message` | the stage's own words; wording stays per stage |
 | `hint` | what to do about it, or `null` when there is no action to suggest |
 | `sites` | the places to look, first one first; `role` is `primary` (the failure) then `frame` (each call that led to it) |
@@ -140,9 +140,6 @@ the failure is in the imported file, and the frame names the call that reached i
    {"role":"primary","label":"spec/error_corpus/fixtures/C6/lib.eyg","span":[21,31],"mapping":"text","detail":null,"line":2,"column":3},
    {"role":"frame","label":"spec/error_corpus/fixtures/C6/caller.eyg","span":[49,55],"mapping":"text","detail":"1","line":3,"column":3}]}]
 ```
-
-Forthcoming: the compile-stage message below lands later in this stack; until then `eyg compile`
-reports through the earlier stages, so treat this transcript as the target shape, not current output.
 
 Compile (`eyg compile --format json spec/error_corpus/fixtures/E1.eyg`) - the construct the compiler
 has no shape for, blamed at the whole `match`, and nothing written to standard output:
