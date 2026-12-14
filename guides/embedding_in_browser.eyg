@@ -1,0 +1,29 @@
+// judge says what the player hears after a guess: the secret is
+// higher than the guess, lower, or the guess is correct.
+let judge = (guess, secret) -> {
+  match !int_compare(guess, secret) {
+    Lt(_) -> { "higher" }
+    Gt(_) -> { "lower" }
+    Eq(_) -> { "correct" }
+  }
+}
+
+// tally replays a whole history of guesses and answers authoritatively:
+// did the player win, and how many guesses did it take. The page keeps
+// the history; the rules decide the result.
+let tally = (guesses, secret) -> {
+  !list_fold(guesses, {won: False({}), count: 0, done: False({})}, (guess, acc) -> {
+    match !equal(acc.done, True({})) {
+      True({}) -> { acc }
+      False(_) -> {
+        match !equal(judge(guess, secret), "correct") {
+          True({}) -> { {won: True({}), count: !int_add(acc.count, 1), done: True({})} }
+          False(_) -> { {won: False({}), count: !int_add(acc.count, 1), done: False({})} }
+        }
+      }
+    }
+  })
+}
+
+let rules = {judge, tally}
+rules

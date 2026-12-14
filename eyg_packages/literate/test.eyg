@@ -339,7 +339,12 @@ let read_file_text = (path) -> {
     let bad = !list_fold(found, False({}), (p, acc) -> {
       match !equal(acc, True({})) {
         True(_) -> { True({}) }
-        False(_) -> { !string_ends_with(p, ".lit") }
+        False(_) -> {
+          match !string_ends_with(p, ".lit") {
+            True(_) -> { False({}) }
+            False(_) -> { True({}) }
+          }
+        }
       }
     })
     let _ = assert.false(bad)
