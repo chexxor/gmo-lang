@@ -15,6 +15,29 @@
 //     ```snip name
 //     ... anything, replaced at build time ...
 //     ```
+//
+// This module also carries the newer, true-to-tradition tool: literate
+// programs in the WEB/noweb spirit. A `.lit` file interleaves prose and
+// named EYG chunks in ONE source file:
+//
+//     Some prose.
+//
+//     <<greet>>=
+//     let greet = (n) -> { !string_append("hi ", n) }
+//     @
+//
+//     More prose.
+//
+// A chunk runs from a line `<<name>>=` to a line that is exactly `@`.
+// Inside a chunk, a line that is exactly `<<name>>` is a use reference:
+// tangle splices the referenced chunk's lines in, weave leaves the
+// reference visible. A chunk body may not contain a line starting with
+// a triple backtick, so weaving can fence it safely.
+//
+// Tangle extracts the runnable EYG, weave renders the readable markdown.
+// `foo.lit` derives its siblings `foo.eyg` and `foo.md`, and the suite
+// checks both derivations, so the literate file cannot drift from the
+// code it produces.
 
 let s = @standard.string
 let reverse = @standard.list.reverse
@@ -363,6 +386,25 @@ let walk_ignore = [".git", ".ai-work", ".ai-notes", "node_modules", "build", "sp
 
 let md_sibling_name = (name) -> { !string_replace(name, ".md", ".eyg") }
 
+let lit_sibling_name = (name) -> { !string_replace(name, ".md", ".lit") }
+
+// Paths for the tree-wide walks: `root` is the directory the walk starts
+// in (it resolves the way ReadDirectory resolves paths); `rel` is a path
+// relative to that root.
+let under_root = (root, rel) -> {
+  match !equal(rel, "") {
+    True(_) -> { root }
+    False(_) -> { !string_append(!string_append(root, "/"), rel) }
+  }
+}
+
+let child_of = (head, name) -> {
+  match !equal(head, "") {
+    True(_) -> { name }
+    False(_) -> { !string_append(!string_append(head, "/"), name) }
+  }
+}
+
 let has_file_named = (children, target) -> {
   !list_fold(children, False({}), ({type, name}, acc) -> {
     match !equal(acc, True({})) {
@@ -385,23 +427,11 @@ let has_file_named = (children, target) -> {
 // walk_ignore are never entered, and the walk stops after `limit`
 // entries so an enormous tree cannot make it run away.
 let walk_pairs = ({root, limit}) -> {
-  let under_root = (rel) -> {
-    match !equal(rel, "") {
-      True(_) -> { root }
-      False(_) -> { !string_append(!string_append(root, "/"), rel) }
-    }
-  }
-  let child_of = (head, name) -> {
-    match !equal(head, "") {
-      True(_) -> { name }
-      False(_) -> { !string_append(!string_append(head, "/"), name) }
-    }
-  }
   !fix((self, dirs, visited, found) -> {
     match !list_pop(dirs) {
       Error(_) -> { reverse(found) }
       Ok({head, tail}) -> {
-        match perform ReadDirectory(under_root(head)) {
+        match perform ReadDirectory(under_root(root, head)) {
           Error(_) -> { self(tail, visited, found) }
           Ok(children) -> {
             let visited_now = !list_fold(children, visited, (child, acc) -> { !int_add(acc, 1) })
@@ -420,10 +450,541 @@ let walk_pairs = ({root, limit}) -> {
                   match !string_ends_with(name, ".md") {
                     True(_) -> {
                       match has_file_named(children, md_sibling_name(name)) {
-                        True(_) -> { [under_root(child_of(head, name)), ..state.found] }
+                        True(_) -> {
+                          // A `.lit` sibling owns the pair: the weave/tangle
+                          // tooling checks it, the snippet tooling does not.
+                          match has_file_named(children, lit_sibling_name(name)) {
+                            True(_) -> { state.found }
+                            False(_) -> { [under_root(root, child_of(head, name)), ..state.found] }
+                          }
+                        }
                         False(_) -> { state.found }
                       }
                     }
+                    False(_) -> { state.found }
+                  }
+                }
+                Directory(_) -> { state.found }
+              }
+              {found: found, dirs: dirs}
+            })
+            match !int_compare(visited_now, limit) {
+              Lt(_) -> { self(step.dirs, visited_now, step.found) }
+              | (_) -> { reverse(step.found) }
+            }
+          }
+        }
+      }
+    }
+  }, [""], 0, [])
+}
+
+// ---------------------------------------------------------------------------
+// Literate programs: parse, tangle, weave, and the file-level build/check
+// over a `.lit` file and its derived siblings.
+
+// True when `sub` occurs in `text`: a split without an occurrence
+// leaves an empty tail. Note `!equal` is true when the values are
+// equal, so the empty tail is the False branch here.
+let contains_sub = (text, sub) -> {
+  let {tail} = !string_split(text, sub)
+  match !equal(tail, []) {
+    True(_) -> { False({}) }
+    False(_) -> { True({}) }
+  }
+}
+
+// True when the line is a chunk definition line: `<<name>>=`.
+let is_define_line = (line) -> {
+  match !string_starts_with(line, "<<") {
+    False(_) -> { False({}) }
+    True(_) -> { !string_ends_with(line, ">>=") }
+  }
+}
+
+// True when the line is a chunk use line: `<<name>>`.
+let is_use_line = (line) -> {
+  match !string_starts_with(line, "<<") {
+    False(_) -> { False({}) }
+    True(_) -> { !string_ends_with(line, ">>") }
+  }
+}
+
+// The name a `<<name>>=` line defines, or why the line is malformed.
+// The caller has already checked the shape; what is left is the name.
+let define_name = (line) -> {
+  match !string_split_once(line, "<<") {
+    Ok({post: rest}) -> {
+      match !string_split_once(rest, ">>=") {
+        Ok({pre: name, post: after}) -> {
+          match !equal(after, "") {
+            False(_) -> { Error("trailing text after the chunk name") }
+            True(_) -> {
+              match !equal(name, "") {
+                True(_) -> { Error("the chunk name is empty") }
+                False(_) -> {
+                  match contains_sub(name, ">>") {
+                    True(_) -> { Error("a chunk name may not contain >>") }
+                    False(_) -> { Ok(name) }
+                  }
+                }
+              }
+            }
+          }
+        }
+        Error(_) -> { Error("malformed chunk definition") }
+      }
+    }
+    Error(_) -> { Error("malformed chunk definition") }
+  }
+}
+
+// The name a `<<name>>` use line refers to, or why it is malformed.
+let use_name = (line) -> {
+  match !string_split_once(line, "<<") {
+    Ok({post: rest}) -> {
+      match !string_split_once(rest, ">>") {
+        Ok({pre: name, post: after}) -> {
+          match !equal(after, "") {
+            False(_) -> { Error("trailing text after the chunk reference") }
+            True(_) -> {
+              match !equal(name, "") {
+                True(_) -> { Error("the chunk reference is empty") }
+                False(_) -> { Ok(name) }
+              }
+            }
+          }
+        }
+        Error(_) -> { Error("malformed chunk reference") }
+      }
+    }
+    Error(_) -> { Error("malformed chunk reference") }
+  }
+}
+
+let at_line = (number, reason) -> {
+  !string_append("line ", !string_append(!int_to_string(number), !string_append(": ", reason)))
+}
+
+let has_chunk_name = (sections, name) -> {
+  !list_fold(sections, False({}), (sec, found) -> {
+    match !equal(found, True({})) {
+      True(_) -> { True({}) }
+      False(_) -> {
+        match !equal(sec.kind, "chunk") {
+          True(_) -> { !equal(sec.name, name) }
+          False(_) -> { False({}) }
+        }
+      }
+    }
+  })
+}
+
+// The sections of a literate file, in order, as written: prose lines and
+// chunk bodies exactly as they appear. A section is a record
+// {kind: "prose" | "chunk", name, lines}; a prose section carries the
+// empty name. Use references stay visible here; tangle expands them.
+let parse_literate = (text) -> {
+  match !equal(text, "") {
+    True(_) -> { Ok({sections: []}) }
+    False(_) -> {
+      let lines = split_lines(text)
+      let step = (line, state) -> {
+        match !equal(state.error, "") {
+          False(_) -> { state }
+          True(_) -> {
+            let n = !int_add(state.line, 1)
+            match !equal(state.mode, "chunk") {
+              True(_) -> {
+                match !equal(line, "@") {
+                  True(_) -> {
+                    {sections_rev: [{kind: "chunk", name: state.name, lines: reverse(state.body_rev)}, ..state.sections_rev], mode: "prose", name: "", name_line: 0, body_rev: [], prose_rev: [], line: n, error: ""}
+                  }
+                  False(_) -> {
+                    match !string_starts_with(line, "```") {
+                      True(_) -> { {sections_rev: state.sections_rev, mode: "chunk", name: state.name, name_line: state.name_line, body_rev: state.body_rev, prose_rev: state.prose_rev, line: n, error: at_line(n, "a chunk body may not contain a line starting with a fence")} }
+                      False(_) -> {
+                        match is_define_line(line) {
+                          True(_) -> { {sections_rev: state.sections_rev, mode: "chunk", name: state.name, name_line: state.name_line, body_rev: state.body_rev, prose_rev: state.prose_rev, line: n, error: at_line(n, "chunks do not nest")} }
+                          False(_) -> {
+                            match is_use_line(line) {
+                              True(_) -> {
+                                match use_name(line) {
+                                  Error(reason) -> { {sections_rev: state.sections_rev, mode: "chunk", name: state.name, name_line: state.name_line, body_rev: state.body_rev, prose_rev: state.prose_rev, line: n, error: at_line(n, reason)} }
+                                  Ok(_) -> { {sections_rev: state.sections_rev, mode: "chunk", name: state.name, name_line: state.name_line, body_rev: [line, ..state.body_rev], prose_rev: state.prose_rev, line: n, error: ""} }
+                                }
+                              }
+                              False(_) -> { {sections_rev: state.sections_rev, mode: "chunk", name: state.name, name_line: state.name_line, body_rev: [line, ..state.body_rev], prose_rev: state.prose_rev, line: n, error: ""} }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+              False(_) -> {
+                match !equal(line, "@") {
+                  True(_) -> { {sections_rev: state.sections_rev, mode: "prose", name: "", name_line: 0, body_rev: [], prose_rev: state.prose_rev, line: n, error: at_line(n, "a close marker outside a chunk")} }
+                  False(_) -> {
+                    match is_define_line(line) {
+                      True(_) -> {
+                        match define_name(line) {
+                          Error(reason) -> { {sections_rev: state.sections_rev, mode: "prose", name: "", name_line: 0, body_rev: [], prose_rev: state.prose_rev, line: n, error: at_line(n, reason)} }
+                          Ok(name) -> {
+                            match has_chunk_name(state.sections_rev, name) {
+                              True(_) -> { {sections_rev: state.sections_rev, mode: "prose", name: "", name_line: 0, body_rev: [], prose_rev: state.prose_rev, line: n, error: at_line(n, !string_append("the chunk ", !string_append(name, " is defined twice")))} }
+                              False(_) -> {
+                                let sections = match !equal(state.prose_rev, []) {
+                                  True(_) -> { state.sections_rev }
+                                  False(_) -> { [{kind: "prose", name: "", lines: reverse(state.prose_rev)}, ..state.sections_rev] }
+                                }
+                                {sections_rev: sections, mode: "chunk", name: name, name_line: n, body_rev: [], prose_rev: [], line: n, error: ""}
+                              }
+                            }
+                          }
+                        }
+                      }
+                      False(_) -> { {sections_rev: state.sections_rev, mode: "prose", name: "", name_line: 0, body_rev: [], prose_rev: [line, ..state.prose_rev], line: n, error: ""} }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      let {sections_rev, mode, name, name_line, prose_rev, error} = !list_fold(lines, {sections_rev: [], mode: "prose", name: "", name_line: 0, body_rev: [], prose_rev: [], line: 0, error: ""}, step)
+      match !equal(error, "") {
+        False(_) -> { Error(error) }
+        True(_) -> {
+          match !equal(mode, "chunk") {
+            True(_) -> { Error(!string_append("the chunk ", !string_append(name, !string_append(" opened at line ", !string_append(!int_to_string(name_line), " is never closed"))))) }
+            False(_) -> {
+              let sections = match !equal(prose_rev, []) {
+                True(_) -> { sections_rev }
+                False(_) -> { [{kind: "prose", name: "", lines: reverse(prose_rev)}, ..sections_rev] }
+              }
+              Ok({sections: reverse(sections)})
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+let chunks_in_order = (sections) -> {
+  reverse(!list_fold(sections, [], (sec, acc) -> {
+    match !equal(sec.kind, "chunk") {
+      True(_) -> { [sec, ..acc] }
+      False(_) -> { acc }
+    }
+  }))
+}
+
+let find_chunk = (chunks, name) -> {
+  let found = !list_fold(chunks, Error({}), (chunk, acc) -> {
+    match acc {
+      Ok(_) -> { acc }
+      Error(_) -> {
+        match !equal(chunk.name, name) {
+          True(_) -> { Ok(chunk) }
+          False(_) -> { acc }
+        }
+      }
+    }
+  })
+  match found {
+    Ok(chunk) -> { Ok(chunk) }
+    Error(_) -> { Error(!string_append("no chunk named ", name)) }
+  }
+}
+
+let contains_name = (names, name) -> {
+  !list_fold(names, False({}), (n, found) -> {
+    match !equal(found, True({})) {
+      True(_) -> { True({}) }
+      False(_) -> { !equal(n, name) }
+    }
+  })
+}
+
+// One chunk's lines with every use reference spliced in. `stack` carries
+// the chunks being expanded, so a cyclic use is an error rather than a
+// loop. A malformed use line cannot reach here: parse rejects it.
+let expand_chunk = (chunks, name, stack) -> {
+  !fix((self, n, st) -> {
+    match contains_name(st, n) {
+      True(_) -> { Error(!string_append("the chunk ", !string_append(n, " is used in a cycle"))) }
+      False(_) -> {
+        match find_chunk(chunks, n) {
+          Error(reason) -> { Error(reason) }
+          Ok(chunk) -> {
+            match !list_fold(chunk.lines, Ok([]), (line, acc) -> {
+              match acc {
+                Error(_) -> { acc }
+                Ok(lines_rev) -> {
+                  match is_use_line(line) {
+                    False(_) -> { Ok([line, ..lines_rev]) }
+                    True(_) -> {
+                      match use_name(line) {
+                        Error(reason) -> { Error(reason) }
+                        Ok(ref) -> {
+                          match self(ref, [n, ..st]) {
+                            Error(reason) -> { Error(reason) }
+                            Ok(ref_lines) -> { Ok(push(lines_rev, ref_lines)) }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }) {
+              Error(reason) -> { Error(reason) }
+              Ok(lines_rev) -> { Ok(reverse(lines_rev)) }
+            }
+          }
+        }
+      }
+    }
+  }, name, stack)
+}
+
+// Tangle: the runnable EYG. Every chunk in order, use references spliced,
+// one blank line between chunks, one trailing newline. A file with no
+// chunks tangles to the empty text.
+let tangle_document = (text) -> {
+  match parse_literate(text) {
+    Error(reason) -> { Error(reason) }
+    Ok({sections}) -> {
+      let chunks = chunks_in_order(sections)
+      match !list_fold(chunks, Ok([]), (chunk, acc) -> {
+        match acc {
+          Error(_) -> { acc }
+          Ok(out_rev) -> {
+            let with_sep = match !equal(out_rev, []) {
+              True(_) -> { out_rev }
+              False(_) -> { push(out_rev, [""]) }
+            }
+            match expand_chunk(chunks, chunk.name, []) {
+              Error(reason) -> { Error(reason) }
+              Ok(lines) -> { Ok(push(with_sep, lines)) }
+            }
+          }
+        }
+      }) {
+        Error(reason) -> { Error(reason) }
+        Ok(out_rev) -> {
+          match !equal(out_rev, []) {
+            True(_) -> { Ok("") }
+            False(_) -> { Ok(!string_append(join_lines(reverse(out_rev)), "\n")) }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Weave: the readable markdown. Prose passes through as written; each
+// chunk becomes a fenced block, use references left visible so the
+// document shows the literate structure.
+let weave_document = (text) -> {
+  match parse_literate(text) {
+    Error(reason) -> { Error(reason) }
+    Ok({sections}) -> {
+      let rendered = !list_fold(sections, [], (sec, acc) -> {
+        match !equal(sec.kind, "chunk") {
+          True(_) -> {
+            let opened = push(acc, ["```eyg"])
+            let fenced = push(opened, sec.lines)
+            push(fenced, ["```"])
+          }
+          False(_) -> { push(acc, sec.lines) }
+        }
+      })
+      match !equal(rendered, []) {
+        True(_) -> { Ok("") }
+        False(_) -> { Ok(join_lines(reverse(rendered))) }
+      }
+    }
+  }
+}
+
+// The stem of a `.lit` path: the path with the final `.lit` removed.
+let lit_stem = (path) -> {
+  match !string_ends_with(path, ".lit") {
+    False({}) -> { Error("the path does not end in .lit") }
+    True({}) -> {
+      let {head, tail} = !string_split(path, ".lit")
+      let tail_rev = !list_fold(tail, [], (piece, acc) -> { [piece, ..acc] })
+      match !list_pop(tail_rev) {
+        Error(_) -> { Error("empty path") }
+        Ok({tail: rest_rev}) -> {
+          let stem = s.join([head, ..reverse(rest_rev)], ".lit")
+          match !equal(stem, "") {
+            True(_) -> { Error("empty stem") }
+            False(_) -> { Ok(stem) }
+          }
+        }
+      }
+    }
+  }
+}
+
+// The derived paths of a literate file: same directory, same stem.
+let lit_outputs = (path) -> {
+  match lit_stem(path) {
+    Error(reason) -> { Error(reason) }
+    Ok(stem) -> { Ok({eyg: !string_append(stem, ".eyg"), md: !string_append(stem, ".md")}) }
+  }
+}
+
+let write_new = (target, contents) -> {
+  match perform WriteFile({path: target, contents: !string_to_binary(contents)}) {
+    Ok(_) -> { Ok({changed: True({})}) }
+    Error(reason) -> { Error(reason) }
+  }
+}
+
+// Write only when the target differs, so building twice changes nothing
+// the second time. Reports whether a write happened, as the old
+// build_file does.
+let write_if_changed = (target, contents) -> {
+  match read_text(target) {
+    Ok(existing) -> {
+      match !equal(existing, contents) {
+        True(_) -> { Ok({changed: False({})}) }
+        False(_) -> { write_new(target, contents) }
+      }
+    }
+    Error(_) -> { write_new(target, contents) }
+  }
+}
+
+let tangle_file = ({path}) -> {
+  match read_text(path) {
+    Error(reason) -> { Error(reason) }
+    Ok(text) -> {
+      match lit_outputs(path) {
+        Error(reason) -> { Error(reason) }
+        Ok({eyg: eyg_path}) -> {
+          match tangle_document(text) {
+            Error(reason) -> { Error(!string_append("cannot tangle: ", reason)) }
+            Ok(tangled) -> { write_if_changed(eyg_path, tangled) }
+          }
+        }
+      }
+    }
+  }
+}
+
+let weave_file = ({path}) -> {
+  match read_text(path) {
+    Error(reason) -> { Error(reason) }
+    Ok(text) -> {
+      match lit_outputs(path) {
+        Error(reason) -> { Error(reason) }
+        Ok({md: md_path}) -> {
+          match weave_document(text) {
+            Error(reason) -> { Error(!string_append("cannot weave: ", reason)) }
+            Ok(woven) -> { write_if_changed(md_path, woven) }
+          }
+        }
+      }
+    }
+  }
+}
+
+let build_literate_file = ({path}) -> {
+  match tangle_file({path}) {
+    Error(reason) -> { Error(reason) }
+    Ok({changed: eyg_changed}) -> {
+      match weave_file({path}) {
+        Error(reason) -> { Error(reason) }
+        Ok({changed: md_changed}) -> {
+          let changed = match !equal(eyg_changed, True({})) {
+            True(_) -> { True({}) }
+            False(_) -> { md_changed }
+          }
+          Ok({changed: changed})
+        }
+      }
+    }
+  }
+}
+
+let check_literate_file = ({path}) -> {
+  match read_text(path) {
+    Error(reason) -> { Error(reason) }
+    Ok(text) -> {
+      match lit_outputs(path) {
+        Error(reason) -> { Error(reason) }
+        Ok({eyg: eyg_path, md: md_path}) -> {
+          match tangle_document(text) {
+            Error(reason) -> { Error(reason) }
+            Ok(tangled) -> {
+              match read_text(eyg_path) {
+                Error(reason) -> { Error(!string_append("cannot read the tangled ", !string_append(eyg_path, !string_append(": ", reason)))) }
+                Ok(existing) -> {
+                  match !equal(existing, tangled) {
+                    False(_) -> { Error("the tangled eyg is stale, run build") }
+                    True(_) -> {
+                      match weave_document(text) {
+                        Error(reason) -> { Error(reason) }
+                        Ok(woven) -> {
+                          match read_text(md_path) {
+                            Error(reason) -> { Error(!string_append("cannot read the woven ", !string_append(md_path, !string_append(": ", reason)))) }
+                            Ok(existing_md) -> {
+                              match !equal(existing_md, woven) {
+                                False(_) -> { Error("the woven md is stale, run build") }
+                                True(_) -> { Ok({}) }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Bounded tree-wide walk: every `.lit` path under `root`. The suite
+// checks each one, so a literate file is verified the moment it appears
+// in the tree, with no hand-maintained list. Same conventions as
+// walk_pairs: walk_ignore is never entered, the walk stops after
+// `limit` entries.
+let walk_literates = ({root, limit}) -> {
+  !fix((self, dirs, visited, found) -> {
+    match !list_pop(dirs) {
+      Error(_) -> { reverse(found) }
+      Ok({head, tail}) -> {
+        match perform ReadDirectory(under_root(root, head)) {
+          Error(_) -> { self(tail, visited, found) }
+          Ok(children) -> {
+            let visited_now = !list_fold(children, visited, (child, acc) -> { !int_add(acc, 1) })
+            let step = !list_fold(children, {found: found, dirs: tail}, ({type, name}, state) -> {
+              let dirs = match type {
+                Directory(_) -> {
+                  match contains(walk_ignore, name) {
+                    True(_) -> { state.dirs }
+                    False(_) -> { [child_of(head, name), ..state.dirs] }
+                  }
+                }
+                File(_) -> { state.dirs }
+              }
+              let found = match type {
+                File(_) -> {
+                  match !string_ends_with(name, ".lit") {
+                    True(_) -> { [under_root(root, child_of(head, name)), ..state.found] }
                     False(_) -> { state.found }
                   }
                 }
@@ -449,5 +1010,15 @@ let walk_pairs = ({root, limit}) -> {
   sibling_eyg_path,
   build_file,
   check_file,
-  walk_pairs
+  walk_pairs,
+  parse_literate,
+  tangle_document,
+  weave_document,
+  lit_stem,
+  lit_outputs,
+  tangle_file,
+  weave_file,
+  build_literate_file,
+  check_literate_file,
+  walk_literates
 }

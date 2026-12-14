@@ -1,13 +1,54 @@
 let {assert} = @aok
 let literate = import "./index.eyg"
+let length = @standard.list.length
 
 let md_case = "before\n\n```snip greet\nstale body\n```\n\nafter\n"
 let eyg_case = "// prose\n//! [greet]\nlet greet = (n) -> { perform StandardOut(n) }\ngreet(\"x\")\n//! [/greet]\n"
 let expected_case = "before\n\n```snip greet\nlet greet = (n) -> { perform StandardOut(n) }\ngreet(\"x\")\n```\n\nafter\n"
 
+// A literate file with frontmatter, prose, and two chunks.
+let lit_case = "---\nname: Toy\n---\n\n# Toy\n\nProse one.\n\n<<greet>>=\nlet greet = (n) -> { !string_append(\"hi \", n) }\n@\n\nProse two.\n\n<<shout>>=\nlet shout = (n) -> { greet(n) }\n@\n"
+let lit_tangled = "let greet = (n) -> { !string_append(\"hi \", n) }\n\nlet shout = (n) -> { greet(n) }\n"
+let lit_woven = "---\nname: Toy\n---\n\n# Toy\n\nProse one.\n\n```eyg\nlet greet = (n) -> { !string_append(\"hi \", n) }\n```\n\nProse two.\n\n```eyg\nlet shout = (n) -> { greet(n) }\n```\n"
+// A file whose second chunk uses the first by reference.
+let use_lit = "<<base>>=\nlet base = 1\n@\n\n<<derived>>=\nlet derived = 2\n<<base>>\nlet tail = 3\n@"
+
 let ok_text = (result) -> {
   match result {
     Ok(text) -> { text }
+    Error(reason) -> { !never(perform Abort(reason)) }
+  }
+}
+
+let ok_sections = (result) -> {
+  match result {
+    Ok({sections}) -> { sections }
+    Error(reason) -> { !never(perform Abort(reason)) }
+  }
+}
+
+let ok_changed = (result) -> {
+  match result {
+    Ok({changed}) -> { changed }
+    Error(reason) -> { !never(perform Abort(reason)) }
+  }
+}
+
+let unwrap_list = (items) -> {
+  match !list_pop(items) {
+    Ok(parts) -> { parts }
+    Error(_) -> { !never(perform Abort("empty list")) }
+  }
+}
+
+let read_file_text = (path) -> {
+  match perform ReadFile({path, offset: 0, limit: 16777216}) {
+    Ok(bytes) -> {
+      match !string_from_binary(bytes) {
+        Ok(text) -> { text }
+        Error(_) -> { !never(perform Abort("not utf-8")) }
+      }
+    }
     Error(reason) -> { !never(perform Abort(reason)) }
   }
 }
@@ -140,5 +181,168 @@ let ok_text = (result) -> {
       }
     })
     {}
+  }},
+
+  {name: "parse_literate finds prose and chunks in order", test: (_) -> {
+    let sections = ok_sections(literate.parse_literate(lit_case))
+    let _ = assert.equal(length(sections), 5)
+    let {head: prose0, tail} = unwrap_list(sections)
+    let _ = assert.equal_string(prose0.kind, "prose")
+    let _ = assert.equal_string(prose0.name, "")
+    let _ = assert.equal(prose0.lines, ["---", "name: Toy", "---", "", "# Toy", "", "Prose one.", ""])
+    let {head: greet, tail: after_prose0} = unwrap_list(tail)
+    let _ = assert.equal_string(greet.kind, "chunk")
+    let _ = assert.equal_string(greet.name, "greet")
+    let _ = assert.equal(greet.lines, ["let greet = (n) -> { !string_append(\"hi \", n) }"])
+    let {head: prose1, tail: after_greet} = unwrap_list(after_prose0)
+    let _ = assert.equal_string(prose1.kind, "prose")
+    let _ = assert.equal(prose1.lines, ["", "Prose two.", ""])
+    let {head: shout, tail: after_prose1} = unwrap_list(after_greet)
+    let _ = assert.equal_string(shout.kind, "chunk")
+    let _ = assert.equal_string(shout.name, "shout")
+    let _ = assert.equal(shout.lines, ["let shout = (n) -> { greet(n) }"])
+    let {head: prose2, tail: last} = unwrap_list(after_prose1)
+    let _ = assert.equal_string(prose2.kind, "prose")
+    let _ = assert.equal(prose2.lines, [""])
+    let _ = assert.equal(last, [])
+    {} 
+  }},
+
+  {name: "parse_literate of an empty file has no sections", test: (_) -> {
+    let sections = ok_sections(literate.parse_literate(""))
+    let _ = assert.equal(sections, [])
+    {} 
+  }},
+
+  {name: "parse_literate rejects an unclosed chunk", test: (_) -> {
+    let _ = assert.error(literate.parse_literate("prose\n<<a>>=\ncode\n"))
+    {} 
+  }},
+
+  {name: "parse_literate rejects nested chunks", test: (_) -> {
+    let _ = assert.error(literate.parse_literate("<<a>>=\n<<b>>=\nx\n@\n@\n"))
+    {} 
+  }},
+
+  {name: "parse_literate rejects a duplicate chunk name", test: (_) -> {
+    let _ = assert.error(literate.parse_literate("<<a>>=\nx\n@\n<<a>>=\ny\n@\n"))
+    {} 
+  }},
+
+  {name: "parse_literate rejects an empty chunk name", test: (_) -> {
+    let _ = assert.error(literate.parse_literate("<<>>=\nx\n@\n"))
+    {} 
+  }},
+
+  {name: "parse_literate rejects a name containing >>", test: (_) -> {
+    let _ = assert.error(literate.parse_literate("<<a>>b>>=\nx\n@\n"))
+    {} 
+  }},
+
+  {name: "parse_literate rejects a fence inside a chunk body", test: (_) -> {
+    let _ = assert.error(literate.parse_literate("<<a>>=\n```\n@\n"))
+    {} 
+  }},
+
+  {name: "parse_literate rejects a close marker outside a chunk", test: (_) -> {
+    let _ = assert.error(literate.parse_literate("prose\n@\n"))
+    {} 
+  }},
+
+  {name: "parse_literate rejects trailing text after a chunk name", test: (_) -> {
+    let _ = assert.error(literate.parse_literate("<<a>>==\nx\n@\n"))
+    {} 
+  }},
+
+  {name: "parse_literate rejects trailing text after a chunk reference", test: (_) -> {
+    let _ = assert.error(literate.parse_literate("<<a>>=\n<<b>>c>>\n@\n"))
+    {} 
+  }},
+
+  {name: "tangle_document concatenates chunks with a blank line between", test: (_) -> {
+    let _ = assert.equal_string(ok_text(literate.tangle_document(lit_case)), lit_tangled)
+    {} 
+  }},
+
+  {name: "tangle_document splices use references", test: (_) -> {
+    let _ = assert.equal_string(ok_text(literate.tangle_document(use_lit)), "let base = 1\n\nlet derived = 2\nlet base = 1\nlet tail = 3\n")
+    {} 
+  }},
+
+  {name: "tangle_document rejects a cyclic use", test: (_) -> {
+    let cyclic = "<<a>>=\n<<b>>\n@\n<<b>>=\n<<a>>\n@\n"
+    let _ = assert.error(literate.tangle_document(cyclic))
+    {} 
+  }},
+
+  {name: "tangle_document rejects an unknown use", test: (_) -> {
+    let _ = assert.error(literate.tangle_document("<<a>>=\n<<nope>>\n@\n"))
+    {} 
+  }},
+
+  {name: "tangle_document of a prose-only file is empty", test: (_) -> {
+    let _ = assert.equal_string(ok_text(literate.tangle_document("just prose\n")), "")
+    {} 
+  }},
+
+  {name: "weave_document fences chunks and keeps prose", test: (_) -> {
+    let _ = assert.equal_string(ok_text(literate.weave_document(lit_case)), lit_woven)
+    {} 
+  }},
+
+  {name: "weave_document leaves use references visible", test: (_) -> {
+    let _ = assert.equal_string(ok_text(literate.weave_document(use_lit)), "```eyg\nlet base = 1\n```\n\n```eyg\nlet derived = 2\n<<base>>\nlet tail = 3\n```")
+    {} 
+  }},
+
+  {name: "lit_stem strips the final .lit", test: (_) -> {
+    let _ = assert.equal_string(ok_text(literate.lit_stem("guides/x.lit")), "guides/x")
+    let _ = assert.equal_string(ok_text(literate.lit_stem("a.lit.b.lit")), "a.lit.b")
+    let _ = assert.equal_string(ok_text(literate.lit_stem("x.lit")), "x")
+    let _ = assert.error(literate.lit_stem("x.md"))
+    let _ = assert.error(literate.lit_stem(".lit"))
+    {} 
+  }},
+
+  {name: "lit_outputs derives both sibling paths", test: (_) -> {
+    let outputs = match literate.lit_outputs("guides/x.lit") {
+      Ok({eyg, md}) -> { {eyg: eyg, md: md} }
+      Error(reason) -> { !never(perform Abort(reason)) }
+    }
+    let _ = assert.equal_string(outputs.eyg, "guides/x.eyg")
+    let _ = assert.equal_string(outputs.md, "guides/x.md")
+    {} 
+  }},
+
+  {name: "build and check round-trip a literate file", test: (_) -> {
+    let _ = perform WriteFile({path: "fixtures/tmp_lit.lit", contents: !string_to_binary(lit_case)})
+    let first = ok_changed(literate.build_literate_file({path: "fixtures/tmp_lit.lit"}))
+    let _ = assert.true(first)
+    let _ = assert.equal_string(read_file_text("fixtures/tmp_lit.eyg"), lit_tangled)
+    let _ = assert.equal_string(read_file_text("fixtures/tmp_lit.md"), lit_woven)
+    let second = ok_changed(literate.build_literate_file({path: "fixtures/tmp_lit.lit"}))
+    let _ = assert.false(second)
+    let _ = assert.ok(literate.check_literate_file({path: "fixtures/tmp_lit.lit"}))
+    // A stale derived file fails the check; building repairs it.
+    let _ = perform WriteFile({path: "fixtures/tmp_lit.eyg", contents: !string_to_binary("stale\n")})
+    let _ = assert.error(literate.check_literate_file({path: "fixtures/tmp_lit.lit"}))
+    let _ = ok_changed(literate.build_literate_file({path: "fixtures/tmp_lit.lit"}))
+    let _ = assert.ok(literate.check_literate_file({path: "fixtures/tmp_lit.lit"}))
+    let _ = perform DeleteFile("fixtures/tmp_lit.lit")
+    let _ = perform DeleteFile("fixtures/tmp_lit.eyg")
+    let _ = perform DeleteFile("fixtures/tmp_lit.md")
+    {} 
+  }},
+
+  {name: "walk_literates finds only .lit files tree-wide", test: (_) -> {
+    let found = literate.walk_literates({root: "../..", limit: 50000})
+    let bad = !list_fold(found, False({}), (p, acc) -> {
+      match !equal(acc, True({})) {
+        True(_) -> { True({}) }
+        False(_) -> { !string_ends_with(p, ".lit") }
+      }
+    })
+    let _ = assert.false(bad)
+    {} 
   }}
 ]

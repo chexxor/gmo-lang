@@ -1,12 +1,15 @@
 let literate = import "./index.eyg"
 
-// Run build or check over each path given as an argument:
+// Run check, build, tangle or weave over each path given as an argument:
 //   eyg script eyg_packages/literate/cli.eyg check guides/literate_snippets.md
 //   eyg script eyg_packages/literate/cli.eyg build path/to/file.md
+//   eyg script eyg_packages/literate/cli.eyg tangle guides/foo.lit
 //   eyg script eyg_packages/literate/cli.eyg check guides
-// A file argument is checked directly; a directory argument walks the
-// tree and checks every .md/.eyg pair under it. Relative paths
-// resolve from the directory the command runs in.
+// A `.md` file is a snippet pair: build and check apply. A `.lit` file is
+// a literate program: build, check, tangle and weave apply. A directory
+// argument walks the tree: check and build cover both kinds, tangle and
+// weave cover `.lit` files only. Relative paths resolve from the
+// directory the command runs in.
 let resolve = (path) -> {
   match !string_starts_with(path, "/") {
     True({}) -> { path }
@@ -19,11 +22,7 @@ let resolve = (path) -> {
   }
 }
 
-let run_pair = (is_build, path) -> {
-  let result = match is_build {
-    True({}) -> { literate.build_file({path}) }
-    False(_) -> { literate.check_file({path}) }
-  }
+let report = (path, result) -> {
   match result {
     Ok(_) -> {
       let _ = perform StandardOut(!string_append("ok ", path))
@@ -36,21 +35,82 @@ let run_pair = (is_build, path) -> {
   }
 }
 
-// A directory argument reuses the same tree-wide walk the suite uses;
-// a file argument is handled directly.
-let run_path = (is_build, path) -> {
-  match perform ReadDirectory(path) {
-    Ok(_) -> {
-      let pairs = literate.walk_pairs({root: path, limit: 50000})
-      !list_fold(pairs, 0, (p, status) -> {
-        match !int_compare(status, 0) {
-          Eq(_) -> { run_pair(is_build, p) }
-          | (_) -> { status }
+// Each arm reports directly, so the match yields a status code rather
+// than a union of differently-shaped results.
+let run_lit = (mode, path) -> {
+  match !equal(mode, "build") {
+    True(_) -> { report(path, literate.build_literate_file({path})) }
+    False(_) -> {
+      match !equal(mode, "check") {
+        True(_) -> { report(path, literate.check_literate_file({path})) }
+        False(_) -> {
+          match !equal(mode, "tangle") {
+            True(_) -> { report(path, literate.tangle_file({path})) }
+            False(_) -> {
+              match !equal(mode, "weave") {
+                True(_) -> { report(path, literate.weave_file({path})) }
+                False(_) -> {
+                  let _ = perform StandardError(!string_append(!string_append(path, ": "), !string_append("unknown mode ", mode)))
+                  1
+                }
+              }
+            }
+          }
         }
-      })
+      }
     }
-    Error(_) -> { run_pair(is_build, path) }
   }
+}
+
+let run_pair = (mode, path) -> {
+  match !equal(mode, "build") {
+    True(_) -> { report(path, literate.build_file({path})) }
+    False(_) -> {
+      match !equal(mode, "check") {
+        True(_) -> { report(path, literate.check_file({path})) }
+        False(_) -> {
+          let _ = perform StandardError(!string_append(!string_append(path, ": "), !string_append("the mode ", !string_append(mode, " does not apply to .md pairs\n"))))
+          1
+        }
+      }
+    }
+  }
+}
+
+// A file argument dispatches on its extension; anything else is an error.
+let run_file = (mode, path) -> {
+  match !string_ends_with(path, ".lit") {
+    True(_) -> { run_lit(mode, path) }
+    False(_) -> {
+      match !string_ends_with(path, ".md") {
+        True(_) -> { run_pair(mode, path) }
+        False(_) -> {
+          let _ = perform StandardError(!string_append(!string_append(path, ": "), "not a .md or .lit file\n"))
+          1
+        }
+      }
+    }
+  }
+}
+
+// A directory argument reuses the same tree-wide walks the suite uses.
+let run_dir = (mode, path) -> {
+  let lits = literate.walk_literates({root: path, limit: 50000})
+  let wants_pairs = match !equal(mode, "check") {
+    True(_) -> { True({}) }
+    False(_) -> { !equal(mode, "build") }
+  }
+  let pairs = match wants_pairs {
+    True(_) -> { literate.walk_pairs({root: path, limit: 50000}) }
+    False(_) -> { [] }
+  }
+  let all = !list_fold(pairs, lits, (p, acc) -> { [p, ..acc] })
+  !list_fold(all, 0, (p, status) -> {
+    match !int_compare(status, 0) {
+      Eq(_) -> { run_file(mode, p) }
+      | (_) -> { status }
+    }
+  })
 }
 
 {
@@ -61,14 +121,19 @@ let run_path = (is_build, path) -> {
     }
     match !equal(files, []) {
       True({}) -> {
-        let _ = perform StandardError("usage: eyg script cli.eyg [build|check] file.md [...]\n")
+        let _ = perform StandardError("usage: eyg script cli.eyg [check|build|tangle|weave] file [...]\n")
         2
       }
       False(_) -> {
-        let is_build = !equal(mode, "build")
         !list_fold(files, 0, (path, status) -> {
           match !int_compare(status, 0) {
-            Eq(_) -> { run_path(is_build, resolve(path)) }
+            Eq(_) -> {
+              let abs = resolve(path)
+              match perform ReadDirectory(abs) {
+                Ok(_) -> { run_dir(mode, abs) }
+                Error(_) -> { run_file(mode, abs) }
+              }
+            }
             | (_) -> { status }
           }
         })
