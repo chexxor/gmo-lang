@@ -1,0 +1,26 @@
+// Tests for the v7 spike. Run with:
+//   eyg run spike/module-as-lambda/v7/test.eyg
+// Success prints "ok"; any failure aborts with a non-zero exit.
+//
+// The filled module must behave, not just check: the production link
+// produces the announcement the guide records.
+let {announce} = import "./filled_production.eyg"
+
+let expected = "[t=9000] Welcome, ada"
+let actual = announce("ada")
+
+let check_str = (expected, actual, label) -> {
+  match !string_starts_with(actual, expected) {
+    True(_) -> {
+      match !string_starts_with(expected, actual) {
+        True(_) -> { {} }
+        False(_) -> { perform Abort(!string_append("check failed: ", label)) }
+      }
+    }
+    False(_) -> { perform Abort(!string_append("check failed: ", label)) }
+  }
+}
+
+let _ = check_str(expected, actual, "production link output")
+
+perform StandardOut("ok\n")
