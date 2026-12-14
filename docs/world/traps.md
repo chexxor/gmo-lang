@@ -36,3 +36,15 @@ records the move (`notes/porting-modula-world-model.md`) stays local to `error-r
 - 2026-12-08 — `json.parse(text, dag_json.decoder(..))` does not *fail* on a document whose node is missing
   a required child member: it recurses until the runtime throws, because `dynamic/decode.subfield` builds the
   missing field's default by running the child decoder on the parent data and the IR decoder is recursive. verify: `eyg eval -c '{"0":"f","l":"x"}' 2>&1 | grep -q 'Maximum call stack size exceeded'`
+
+- 2026-12-14 — the pi `eyg` codemode tool caches its runner probe for the whole session: probing an
+  installed CLI without `--policy` caches "no runner" even after `packages/gleam_cli/bin/compile` rebuilds
+  `dist/eyg` with the flag; only a fresh pi session re-probes. verify: `grep -q -- '--policy' packages/gleam_cli/src/eyg/cli/args.gleam`
+
+- 2026-12-14 — `packages/website` tests need its npm tree before they run: without `node_modules`,
+  `gleam test` dies on `ERR_MODULE_NOT_FOUND: shiki` mid-suite, which reads like a code failure but is a
+  setup gap. verify: `cd packages/website && npm ci && gleam test --target javascript --runtime bun 2>&1 | tail -1`
+
+- 2026-12-14 — a branch can carry the world-lint failure even when the fix exists elsewhere: `spike/`
+  needed its one-line PURPOSE (added on `feat/literate-snippets` at `e9b9b50c`), and every branch off an
+  older base failed lint until it carried the file itself. verify: `node pi-simple-world-model/bin/world_lint.mjs 2>&1 | tail -1`
