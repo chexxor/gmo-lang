@@ -41,6 +41,7 @@ records the move (`notes/porting-modula-world-model.md`) stays local to `error-r
   a required child member: it recurses until the runtime throws, because `dynamic/decode.subfield` builds the
   missing field's default by running the child decoder on the parent data and the IR decoder is recursive. verify: `eyg eval -c '{"0":"f","l":"x"}' 2>&1 | grep -q 'Maximum call stack size exceeded'`
 
+<<<<<<< HEAD
 - 2026-12-14 — the tracked worktree changes underneath a session: ~70-file staged reverts of externs to pre-Change-A plus cloud edits. Not commit-less: the state is exactly 8eb3db22's tree (stale refs/remotes/chexxor/chexxor tip, pushed 2026-12-11; stash@{0}/{1} carry the same tree 5cf815b0...). Concurrent sessions move the shared main checkout (reflog 2026-12-14 15:07/15:45/15:58; at 16:03 a concurrent process rewrote five guides/ files there mid-session). Prevent: work in the dedicated worktree /home/chexxor/Git/eyg-change-c; rescue with `git stash push -m "rescue: ..."`, never pop. verify: `git rev-parse '8eb3db22^{tree}' | grep -q 5cf815b055d28ad2c106a5b29d3c606ac4dff31e && git stash list | grep -q 'rescue: mystery worktree state'`
 
 - 2026-12-14 — `git checkout chexxor` failed "ambiguous object name": stray nested ref refs/heads/refs/heads/chexxor (doubled prefix; a caller passed a full ref name to `git branch`) pointed at 8eb3db22. Deleted 2026-12-14, then RECURRED 16:44:45 the same day at d091b0a9 — actor found in session transcripts: a pi session ran `git branch -f refs/heads/chexxor d091b0a9` (full ref name to `git branch -f` creates the doubled-prefix ref; the 2026-12-11 original is the same pattern); re-deleted after re-confirming reachability, sweep in .ai-work/externs-c4-stray-ref/. The residual short-name `chexxor` ambiguity is refs/heads/chexxor vs refs/remotes/chexxor/HEAD (the remote is named chexxor) — inherent and harmless; use refs/heads/chexxor or a SHA. verify: `! git show-ref --verify refs/heads/refs/heads/chexxor`
@@ -56,3 +57,16 @@ records the move (`notes/porting-modula-world-model.md`) stays local to `error-r
 - 2026-12-15 — `world_verify --all` in a fresh worktree marks trap-11 suspect: its verify runs the untracked
   `packages/gleam_cli/dist/eyg`, absent there. Fix first: `ln -sfn <main-checkout>/packages/gleam_cli/dist packages/gleam_cli/dist`
   (gitignored, ~0.1 s); undo a suspect write with `git checkout -- docs/world/traps.md`. verify: `test -e packages/gleam_cli/dist/eyg`
+=======
+- 2026-12-14 — the pi `eyg` codemode tool caches its runner probe for the whole session: probing an
+  installed CLI without `--policy` caches "no runner" even after `packages/gleam_cli/bin/compile` rebuilds
+  `dist/eyg` with the flag; only a fresh pi session re-probes. verify: `grep -q -- '--policy' packages/gleam_cli/src/eyg/cli/args.gleam`
+
+- 2026-12-14 — `packages/website` tests need its npm tree before they run: without `node_modules`,
+  `gleam test` dies on `ERR_MODULE_NOT_FOUND: shiki` mid-suite, which reads like a code failure but is a
+  setup gap. verify: `cd packages/website && npm ci && gleam test --target javascript --runtime bun 2>&1 | tail -1`
+
+- 2026-12-14 — a branch can carry the world-lint failure even when the fix exists elsewhere: `spike/`
+  needed its one-line PURPOSE (added on `feat/literate-snippets` at `e9b9b50c`), and every branch off an
+  older base failed lint until it carried the file itself. verify: `node pi-simple-world-model/bin/world_lint.mjs 2>&1 | tail -1`
+>>>>>>> 07943d39 (world: three traps from the externs sessions)

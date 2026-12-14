@@ -103,7 +103,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 
 ## Where to look for a claim
 
-- entities: 29 · invariants: 10 · decisions: 28 · runbooks: 4 · traps: 13
+- entities: 29 · invariants: 10 · decisions: 28 · runbooks: 4 · traps: 16
 - suspect right now: ADR-001-ir-as-the-stable-interface, ADR-007-one-report-two-encodings, agent.tooling, analysis.reentrancy-check, cli.effect-surface, cli.prebuilt-binary, codemode.effect-surface, formal.audit-register, formal.lean-proof, formal.mirror-coverage, formal.proof-guide, guide.compilation-pipeline, guide.fence-gate, guide.ffi-overview, guide.ir-interpreter, guides.index, overlay.policy-gate, codemode-effect-surface, doc-why-convention, ir-source-bridge, multiline-strings, surface-ir-bridge
 - re-check everything: `npm run world` · gate: `npm run world:lint` · regenerate this index: `npm run world:map`
 <!-- END GENERATED -->
