@@ -344,5 +344,28 @@ let read_file_text = (path) -> {
     })
     let _ = assert.false(bad)
     {} 
+  }},
+
+  {name: "walk_literates finds the repository's literate files tree-wide", test: (_) -> {
+    let found = literate.walk_literates({root: "../..", limit: 50000})
+    let found_guide = !list_fold(found, False({}), (p, acc) -> {
+      match !equal(acc, True({})) {
+        True(_) -> { True({}) }
+        False(_) -> { !string_ends_with(p, "guides/embedding_in_browser.lit") }
+      }
+    })
+    let _ = assert.true(found_guide)
+    {} 
+  }},
+
+  {name: "every .lit file in the repository is in sync", test: (_) -> {
+    let found = literate.walk_literates({root: "../..", limit: 50000})
+    let _ = !list_fold(found, 0, (p, acc) -> {
+      match literate.check_literate_file({path: p}) {
+        Ok(_) -> { acc }
+        Error(reason) -> { !never(perform Abort(!string_append("desynced literate file ", !string_append(p, !string_append(": ", reason))))) }
+      }
+    })
+    {} 
   }}
 ]
