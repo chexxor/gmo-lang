@@ -16,7 +16,8 @@ let tests = list.flatten([
   import "./eyg_packages/catfact/entry.eyg".tests,
   import "./eyg_packages/spotless/entry.eyg".tests,
   import "./eyg_packages/pantry/entry.eyg".tests,
-  import "./examples/pantry_wordcount/entry.eyg".tests
+  import "./examples/pantry_wordcount/entry.eyg".tests,
+  import "./eyg_packages/literate/entry.eyg".tests
 ])
 let test = (_) -> {
   aok.all(tests)

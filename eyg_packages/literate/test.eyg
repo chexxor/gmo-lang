@@ -1,0 +1,144 @@
+let {assert} = @aok
+let literate = import "./index.eyg"
+
+let md_case = "before\n\n```snip greet\nstale body\n```\n\nafter\n"
+let eyg_case = "// prose\n//! [greet]\nlet greet = (n) -> { perform StandardOut(n) }\ngreet(\"x\")\n//! [/greet]\n"
+let expected_case = "before\n\n```snip greet\nlet greet = (n) -> { perform StandardOut(n) }\ngreet(\"x\")\n```\n\nafter\n"
+
+let ok_text = (result) -> {
+  match result {
+    Ok(text) -> { text }
+    Error(reason) -> { !never(perform Abort(reason)) }
+  }
+}
+
+[
+  {name: "parse_snippets finds a named snippet", test: (_) -> {
+    let snippets = ok_text(literate.parse_snippets(eyg_case))
+    let {head, tail} = match !list_pop(snippets) {
+      Ok(parts) -> { parts }
+      Error(_) -> { !never(perform Abort("no snippet found")) }
+    }
+    let _ = assert.equal_string(head.name, "greet")
+    let _ = assert.equal_string(head.text, "let greet = (n) -> { perform StandardOut(n) }\ngreet(\"x\")")
+    let _ = assert.equal(tail, [])
+    {}
+  }},
+
+  {name: "parse_snippets rejects an unclosed snippet", test: (_) -> {
+    let _ = assert.error(literate.parse_snippets("//! [a]\ncode\n"))
+    {}
+  }},
+
+  {name: "parse_snippets rejects a duplicate name", test: (_) -> {
+    let dup = "//! [a]\nlet x = 1\n//! [/a]\n//! [a]\nlet y = 2\n//! [/a]\n"
+    let _ = assert.error(literate.parse_snippets(dup))
+    {}
+  }},
+
+  {name: "parse_snippets rejects nested snippets", test: (_) -> {
+    let nested = "//! [a]\n//! [b]\n//! [/b]\n//! [/a]\n"
+    let _ = assert.error(literate.parse_snippets(nested))
+    {}
+  }},
+
+  {name: "parse_snippets rejects a mismatched close", test: (_) -> {
+    let _ = assert.error(literate.parse_snippets("//! [a]\ncode\n//! [/b]\n"))
+    {}
+  }},
+
+  {name: "parse_snippets rejects a snippet containing a fence", test: (_) -> {
+    let _ = assert.error(literate.parse_snippets("//! [a]\n```\n//! [/a]\n"))
+    {}
+  }},
+
+  {name: "expand_document inserts the snippet body", test: (_) -> {
+    let text = ok_text(literate.expand_pair(md_case, eyg_case))
+    let _ = assert.equal_string(text, expected_case)
+    {}
+  }},
+
+  {name: "expand_document rejects a missing reference", test: (_) -> {
+    let _ = assert.error(literate.expand_pair("```snip nope\n```\n", eyg_case))
+    {}
+  }},
+
+  {name: "expansion is idempotent", test: (_) -> {
+    let text = ok_text(literate.expand_pair(expected_case, eyg_case))
+    let _ = assert.equal_string(text, expected_case)
+    {}
+  }},
+
+  {name: "expand_document leaves plain fences alone", test: (_) -> {
+    let plain = "```eyg\nlet x = 1\n```\n"
+    let text = ok_text(literate.expand_pair(plain, eyg_case))
+    let _ = assert.equal_string(text, plain)
+    {}
+  }},
+
+  {name: "sibling_eyg_path derives the sibling path", test: (_) -> {
+    let _ = assert.equal_string(ok_text(literate.sibling_eyg_path("guides/x.md")), "guides/x.eyg")
+    let _ = assert.equal_string(ok_text(literate.sibling_eyg_path("/abs/dir/x.md")), "/abs/dir/x.eyg")
+    let _ = assert.equal_string(ok_text(literate.sibling_eyg_path("x.md")), "x.eyg")
+    let _ = assert.error(literate.sibling_eyg_path("notes.txt"))
+    {}
+  }},
+
+  {name: "build_file expands a stale pair once, then changes nothing", test: (_) -> {
+    let _ = perform WriteFile({path: "fixtures/tmp_pair.md", contents: !string_to_binary(md_case)})
+    let _ = perform WriteFile({path: "fixtures/tmp_pair.eyg", contents: !string_to_binary(eyg_case)})
+    let first = literate.build_file({path: "fixtures/tmp_pair.md"})
+    let changed = match first {
+      Ok({changed}) -> { changed }
+      Error(reason) -> { !never(perform Abort(reason)) }
+    }
+    let _ = assert.true(changed)
+    let second = literate.build_file({path: "fixtures/tmp_pair.md"})
+    let unchanged = match second {
+      Ok({changed}) -> { changed }
+      Error(reason) -> { !never(perform Abort(reason)) }
+    }
+    let _ = assert.false(unchanged)
+    let body = match literate.check_file({path: "fixtures/tmp_pair.md"}) {
+      Ok(_) -> { "checked" }
+      Error(reason) -> { !never(perform Abort(reason)) }
+    }
+    let _ = assert.equal_string(body, "checked")
+    let _ = perform DeleteFile("fixtures/tmp_pair.md")
+    let _ = perform DeleteFile("fixtures/tmp_pair.eyg")
+    {}
+  }},
+
+  {name: "check_file passes on a built pair", test: (_) -> {
+    let _ = assert.ok(literate.check_file({path: "fixtures/simple.md"}))
+    {}
+  }},
+
+  {name: "check_file fails on a missing reference", test: (_) -> {
+    let _ = assert.error(literate.check_file({path: "fixtures/broken.md"}))
+    {}
+  }},
+
+  {name: "walk_pairs finds the repository's literate pairs tree-wide", test: (_) -> {
+    let pairs = literate.walk_pairs({root: "../..", limit: 50000})
+    let found = !list_fold(pairs, False({}), (p, acc) -> {
+      match !equal(acc, True({})) {
+        True(_) -> { True({}) }
+        False(_) -> { !string_ends_with(p, "guides/literate_snippets.md") }
+      }
+    })
+    let _ = assert.true(found)
+    {}
+  }},
+
+  {name: "every .md/.eyg pair in the repository checks out", test: (_) -> {
+    let pairs = literate.walk_pairs({root: "../..", limit: 50000})
+    let _ = !list_fold(pairs, 0, (p, acc) -> {
+      match literate.check_file({path: p}) {
+        Ok(_) -> { acc }
+        Error(reason) -> { !never(perform Abort(!string_append("stale pair ", !string_append(p, !string_append(": ", reason))))) }
+      }
+    })
+    {}
+  }}
+]

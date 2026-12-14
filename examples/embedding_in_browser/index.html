@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Higher or Lower — EYG rules core</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 34rem; margin: 3rem auto; padding: 0 1rem; }
+    #say { font-size: 1.3rem; min-height: 1.6rem; }
+    .correct { color: #1a7f37; font-weight: bold; }
+    button, input { font: inherit; padding: 0.3rem 0.6rem; }
+    #history { color: #57606a; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Higher or Lower</h1>
+  <p>
+    The rules are <a href="../../guides/embedding_in_browser.eyg">EYG</a>,
+    compiled to JavaScript. Everything around them — the page, the buttons,
+    the random secret — is native JavaScript. Guess a number between 1 and 100.
+  </p>
+  <button id="new">New game</button>
+  <div id="play" hidden>
+    <p>
+      <input id="guess" type="number" min="1" max="100" placeholder="1–100">
+      <button id="go">Guess</button>
+    </p>
+    <p id="say"></p>
+    <p id="history"></p>
+  </div>
+
+  <script>
+    // The compiled rules file ends with its API record, so evaluating
+    // its text is all the integration there is. Serve this folder with
+    // any static server (fetch needs http, not file://).
+    let rules = null
+    let judge = null
+    let tally = null
+    fetch("rules.js")
+      .then((r) => r.text())
+      .then((src) => {
+        rules = eval(src)
+        // EYG curries every function: it takes one argument and returns
+        // a function. EYG lists are cons-pairs, not JS arrays. Adapt once
+        // at the edge so the game below reads like native code.
+        const toEygs = (xs) => xs.reduceRight((tail, x) => [x, tail], [])
+        judge = (guess, secret) => rules.judge(guess)(secret)
+        tally = (guesses, secret) => rules.tally(toEygs(guesses))(secret)
+      })
+
+    let secret = 0
+    let history = []
+    let over = false
+
+    const say = (el, text, cls) => {
+      el.textContent = text
+      el.className = cls || ""
+    }
+
+    document.getElementById("new").onclick = () => {
+      // Randomness lives on the native side; EYG only adjudicates.
+      secret = 1 + Math.floor(Math.random() * 100)
+      history = []
+      over = false
+      document.getElementById("play").hidden = false
+      document.getElementById("guess").value = ""
+      say(document.getElementById("say"), "Take a guess.")
+      say(document.getElementById("history"), "")
+    }
+
+    document.getElementById("go").onclick = () => {
+      if (over || judge === null) return
+      const guess = Number(document.getElementById("guess").value)
+      if (!Number.isInteger(guess) || guess < 1 || guess > 100) {
+        say(document.getElementById("say"), "Type a whole number from 1 to 100.")
+        return
+      }
+      history.push(guess)
+      const verdict = judge(guess, secret)
+      if (verdict === "correct") {
+        over = true
+        // The authoritative result comes from EYG replaying the history.
+        const summary = tally(history, secret)
+        const won = summary.won.$T === "True"
+        say(document.getElementById("say"),
+            (won ? "Correct! " : "Done. ") + "It took " + summary.count +
+            (summary.count === 1 ? " guess." : " guesses."),
+            "correct")
+      } else {
+        say(document.getElementById("say"), verdict === "higher"
+            ? "Higher." : "Lower.", "")
+      }
+      say(document.getElementById("history"), "guesses: " + history.join(", "))
+    }
+  </script>
+</body>
+</html>

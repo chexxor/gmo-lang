@@ -1,0 +1,453 @@
+// Literate snippets: a .eyg file next to a same-base-name .md file.
+// The .md references named snippets from the .eyg file; this module
+// expands them at build time and checks them without a build.
+//
+// A snippet is a region of the .eyg file marked with comment lines,
+// so the .eyg stays a valid EYG program on its own:
+//
+//     //! [name]
+//     ... code ...
+//     //! [/name]
+//
+// A reference in the .md is a fenced block whose info string names
+// the snippet; build replaces the block body with the snippet text:
+//
+//     ```snip name
+//     ... anything, replaced at build time ...
+//     ```
+
+let s = @standard.string
+let reverse = @standard.list.reverse
+
+let split_lines = (text) -> {
+  let {head, tail} = !string_split(text, "\n")
+  [head, ..tail]
+}
+
+let join_lines = (lines) -> {
+  match !list_pop(lines) {
+    Ok({head, tail}) -> {
+      !list_fold(tail, head, (line, acc) -> {
+        !string_append(acc, !string_append("\n", line))
+      })
+    }
+    Error(_) -> { "" }
+  }
+}
+
+// Prepend items to a reversed accumulator, keeping `out` reversed.
+let push = (out, items) -> {
+  !list_fold(items, out, (item, acc) -> { [item, ..acc] })
+}
+
+// The name carried by a marker line with the given prefix, or why it
+// is malformed. Start markers are "//! [name]", close "//! [/name]".
+let marker_name = (line, prefix) -> {
+  match !string_split_once(line, prefix) {
+    Error(_) -> { Error("not a snippet marker") }
+    Ok({post: rest}) -> {
+      match !string_split_once(rest, "]") {
+        Error(_) -> { Error("snippet marker has no closing bracket") }
+        Ok({pre: name, post: after}) -> {
+          match !equal(after, "") {
+            True({}) -> {
+              match !equal(name, "") {
+                True({}) -> { Error("empty snippet name") }
+                False(_) -> { Ok(name) }
+              }
+            }
+            False(_) -> { Error("trailing text after the snippet name") }
+          }
+        }
+      }
+    }
+  }
+}
+
+let has_name = (snippets, name) -> {
+  !list_fold(snippets, False({}), (snip, found) -> {
+    match !equal(found, True({})) {
+      True({}) -> { True({}) }
+      False(_) -> { !equal(snip.name, name) }
+    }
+  })
+}
+
+// Every snippet in the file: name and the lines between its markers.
+// Markers are comments, so the file is still a valid EYG program.
+let parse_snippets = (text) -> {
+  let lines = split_lines(text)
+  let {found, open, open_lines, error} = !list_fold(lines, {found: [], open: "", open_lines: [], error: ""}, (line, state) -> {
+    match !equal(state.error, "") {
+      False(_) -> { {found: state.found, open: state.open, open_lines: state.open_lines, error: state.error} }
+      True({}) -> {
+        match !string_starts_with(line, "//! [/") {
+          True({}) -> {
+            match marker_name(line, "//! [/") {
+              Error(reason) -> { {found: state.found, open: state.open, open_lines: state.open_lines, error: reason} }
+              Ok(name) -> {
+                match !equal(state.open, "") {
+                  True({}) -> { {found: state.found, open: state.open, open_lines: state.open_lines, error: "a marker closes a snippet that is not open"} }
+                  False(_) -> {
+                    match !equal(name, state.open) {
+                      True({}) -> {
+                        let text = join_lines(reverse(state.open_lines))
+                        let fenced = !list_fold(state.open_lines, False({}), (l, acc) -> {
+                          match !equal(acc, True({})) {
+                            True({}) -> { True({}) }
+                            False(_) -> { !string_starts_with(l, "```") }
+                          }
+                        })
+                        match fenced {
+                          True({}) -> { {found: state.found, open: state.open, open_lines: state.open_lines, error: "a snippet must not contain a markdown fence line"} }
+                          False(_) -> {
+                            {found: [{name: state.open, text}, ..state.found], open: "", open_lines: [], error: ""}
+                          }
+                        }
+                      }
+                      False(_) -> { {found: state.found, open: state.open, open_lines: state.open_lines, error: "the snippet close name does not match the open snippet"} }
+                    }
+                  }
+                }
+              }
+            }
+          }
+          False(_) -> {
+            match !string_starts_with(line, "//! [") {
+              True({}) -> {
+                match marker_name(line, "//! [") {
+                  Error(reason) -> { {found: state.found, open: state.open, open_lines: state.open_lines, error: reason} }
+                  Ok(name) -> {
+                    match !equal(state.open, "") {
+                      False(_) -> { {found: state.found, open: state.open, open_lines: state.open_lines, error: "a snippet is already open, snippets do not nest"} }
+                      True({}) -> {
+                        match has_name(state.found, name) {
+                          True({}) -> { {found: state.found, open: state.open, open_lines: state.open_lines, error: "duplicate snippet name"} }
+                          False(_) -> { {found: state.found, open: name, open_lines: [], error: ""} }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+              False(_) -> {
+                match !equal(state.open, "") {
+                  True({}) -> { {found: state.found, open: state.open, open_lines: state.open_lines, error: state.error} }
+                  False(_) -> { {found: state.found, open: state.open, open_lines: [line, ..state.open_lines], error: state.error} }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  })
+  match !equal(error, "") {
+    False(_) -> { Error(error) }
+    True({}) -> {
+      match !equal(open, "") {
+        False(_) -> { Error("a snippet is never closed") }
+        True({}) -> { Ok(reverse(found)) }
+      }
+    }
+  }
+}
+
+let find_snippet = (snippets, name) -> {
+  let found = !list_fold(snippets, Error({}), (snip, acc) -> {
+    match acc {
+      Ok(_) -> { acc }
+      Error(_) -> {
+        match !equal(snip.name, name) {
+          True(_) -> { Ok(snip.text) }
+          False(_) -> { acc }
+        }
+      }
+    }
+  })
+  match found {
+    Ok(text) -> { Ok(text) }
+    Error(_) -> { Error(!string_append("no snippet named ", name)) }
+  }
+}
+
+// Replace every ```snip name``` block body with the snippet text.
+// The fence line itself is kept as written, so the output expands to
+// itself: building twice changes nothing the second time.
+let expand_document = (md_text, snippets) -> {
+  let lines = split_lines(md_text)
+  let {out, mode, error} = !list_fold(lines, {out: [], mode: "", error: ""}, (line, state) -> {
+    match !equal(state.error, "") {
+      False(_) -> { {out: state.out, mode: state.mode, error: state.error} }
+      True({}) -> {
+        match !equal(state.mode, "skip") {
+          True({}) -> {
+            match !string_starts_with(line, "```") {
+              True({}) -> { {out: push(state.out, [line]), mode: "", error: ""} }
+              False(_) -> { {out: state.out, mode: "skip", error: ""} }
+            }
+          }
+          False(_) -> {
+            match !string_starts_with(line, "```") {
+              False(_) -> { {out: push(state.out, [line]), mode: state.mode, error: ""} }
+              True({}) -> {
+                match !equal(state.mode, "plain") {
+                  True({}) -> { {out: push(state.out, [line]), mode: "", error: ""} }
+                  False(_) -> {
+                    match !string_split_once(line, "```") {
+                      Ok({post: info}) -> {
+                        match !string_split_once(info, " ") {
+                          Ok({pre: tag, post: name}) -> {
+                            match !equal(tag, "snip") {
+                              False(_) -> { {out: push(state.out, [line]), mode: "plain", error: ""} }
+                              True({}) -> {
+                                match !equal(name, "") {
+                                  True({}) -> { {out: push(state.out, [line]), mode: "plain", error: ""} }
+                                  False(_) -> {
+                                    match find_snippet(snippets, name) {
+                                      Error(reason) -> { {out: state.out, mode: state.mode, error: reason} }
+                                      Ok(text) -> {
+                                        {out: push(state.out, [line, ..split_lines(text)]), mode: "skip", error: ""}
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                          Error(_) -> { {out: push(state.out, [line]), mode: "plain", error: ""} }
+                        }
+                      }
+                      Error(_) -> { {out: push(state.out, [line]), mode: "plain", error: ""} }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  })
+  match !equal(error, "") {
+    False(_) -> { Error(error) }
+    True({}) -> {
+      match !equal(mode, "skip") {
+        True({}) -> { Error("a snip fence is never closed") }
+        False(_) -> { Ok(join_lines(reverse(out))) }
+      }
+    }
+  }
+}
+
+let expand_pair = (md_text, eyg_text) -> {
+  match parse_snippets(eyg_text) {
+    Error(reason) -> { Error(reason) }
+    Ok(snippets) -> { expand_document(md_text, snippets) }
+  }
+}
+
+// The sibling path of a .md path: same directory, same base name,
+// ".eyg" extension.
+let sibling_eyg_path = (md_path) -> {
+  match !string_ends_with(md_path, ".md") {
+    False({}) -> { Error("the path does not end in .md") }
+    True({}) -> {
+      let {head, tail} = !string_split(md_path, "/")
+      let rev = reverse([head, ..tail])
+      match !list_pop(rev) {
+        Error(_) -> { Error("empty path") }
+        Ok({head: base, tail: dir_rev}) -> {
+          let dir = s.join(reverse(dir_rev), "/")
+          let {head: stem_head, tail: stem_tail} = !string_split(base, ".")
+          let stem = match !list_pop(reverse(stem_tail)) {
+            Ok({tail: ext_rev}) -> { s.join([stem_head, ..reverse(ext_rev)], ".") }
+            Error(_) -> { stem_head }
+          }
+          let eyg = !string_append(stem, ".eyg")
+          match !equal(dir, "") {
+            True({}) -> { Ok(eyg) }
+            False(_) -> { Ok(!string_append(!string_append(dir, "/"), eyg)) }
+          }
+        }
+      }
+    }
+  }
+}
+
+let read_text = (path) -> {
+  match perform ReadFile({path, offset: 0, limit: 16777216}) {
+    Ok(bytes) -> {
+      match !string_from_binary(bytes) {
+        Ok(text) -> { Ok(text) }
+        Error(_) -> { Error("the file is not valid utf-8") }
+      }
+    }
+    Error(reason) -> { Error(reason) }
+  }
+}
+
+// Paths resolve relative to this module's directory, the same
+// convention the fs and edit packages use.
+
+let build_file = ({path}) -> {
+  match read_text(path) {
+    Error(reason) -> { Error(reason) }
+    Ok(md) -> {
+      match sibling_eyg_path(path) {
+        Error(reason) -> { Error(reason) }
+        Ok(eyg_path) -> {
+          match read_text(eyg_path) {
+            Error(reason) -> { Error(!string_append("cannot read the sibling ", !string_append(eyg_path, !string_append(": ", reason)))) }
+            Ok(eyg) -> {
+              match expand_pair(md, eyg) {
+                Error(reason) -> { Error(reason) }
+                Ok(expanded) -> {
+                  match !equal(expanded, md) {
+                    True({}) -> { Ok({changed: False({})}) }
+                    False(_) -> {
+                      match perform WriteFile({path, contents: !string_to_binary(expanded)}) {
+                        Ok(_) -> { Ok({changed: True({})}) }
+                        Error(reason) -> { Error(reason) }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+let check_file = ({path}) -> {
+  match read_text(path) {
+    Error(reason) -> { Error(reason) }
+    Ok(md) -> {
+      match sibling_eyg_path(path) {
+        Error(reason) -> { Error(reason) }
+        Ok(eyg_path) -> {
+          match read_text(eyg_path) {
+            Error(reason) -> { Error(!string_append("cannot read the sibling ", !string_append(eyg_path, !string_append(": ", reason)))) }
+            Ok(eyg) -> {
+              match parse_snippets(eyg) {
+                Error(reason) -> { Error(reason) }
+                Ok(snippets) -> {
+                  match expand_document(md, snippets) {
+                    Error(reason) -> { Error(reason) }
+                    Ok(expanded) -> {
+                      match !equal(expanded, md) {
+                        True({}) -> { Ok({}) }
+                        False(_) -> { Error("the references are stale, run build") }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+let contains = @standard.list.contains
+
+// Directories the tree-wide walk never enters: version control,
+// generated code, installed dependencies, and the agent's own scratch
+// areas. Matched by directory name at any depth.
+let walk_ignore = [".git", ".ai-work", ".ai-notes", "node_modules", "build", "spike", "fixtures"]
+
+let md_sibling_name = (name) -> { !string_replace(name, ".md", ".eyg") }
+
+let has_file_named = (children, target) -> {
+  !list_fold(children, False({}), ({type, name}, acc) -> {
+    match !equal(acc, True({})) {
+      True(_) -> { True({}) }
+      False(_) -> {
+        match type {
+          File(_) -> { !equal(name, target) }
+          Directory(_) -> { False({}) }
+        }
+      }
+    }
+  })
+}
+
+// Bounded tree-wide walk: every .md path under `root` that has a
+// same-base-name .eyg sibling. The suite checks each of these, so a
+// literate pair is verified the moment it appears in the tree, with
+// no hand-maintained list. `root` resolves the way ReadFile resolves
+// paths (relative to this module's directory). Directories named in
+// walk_ignore are never entered, and the walk stops after `limit`
+// entries so an enormous tree cannot make it run away.
+let walk_pairs = ({root, limit}) -> {
+  let under_root = (rel) -> {
+    match !equal(rel, "") {
+      True(_) -> { root }
+      False(_) -> { !string_append(!string_append(root, "/"), rel) }
+    }
+  }
+  let child_of = (head, name) -> {
+    match !equal(head, "") {
+      True(_) -> { name }
+      False(_) -> { !string_append(!string_append(head, "/"), name) }
+    }
+  }
+  !fix((self, dirs, visited, found) -> {
+    match !list_pop(dirs) {
+      Error(_) -> { reverse(found) }
+      Ok({head, tail}) -> {
+        match perform ReadDirectory(under_root(head)) {
+          Error(_) -> { self(tail, visited, found) }
+          Ok(children) -> {
+            let visited_now = !list_fold(children, visited, (child, acc) -> { !int_add(acc, 1) })
+            let step = !list_fold(children, {found: found, dirs: tail}, ({type, name}, state) -> {
+              let dirs = match type {
+                Directory(_) -> {
+                  match contains(walk_ignore, name) {
+                    True(_) -> { state.dirs }
+                    False(_) -> { [child_of(head, name), ..state.dirs] }
+                  }
+                }
+                File(_) -> { state.dirs }
+              }
+              let found = match type {
+                File(_) -> {
+                  match !string_ends_with(name, ".md") {
+                    True(_) -> {
+                      match has_file_named(children, md_sibling_name(name)) {
+                        True(_) -> { [under_root(child_of(head, name)), ..state.found] }
+                        False(_) -> { state.found }
+                      }
+                    }
+                    False(_) -> { state.found }
+                  }
+                }
+                Directory(_) -> { state.found }
+              }
+              {found: found, dirs: dirs}
+            })
+            match !int_compare(visited_now, limit) {
+              Lt(_) -> { self(step.dirs, visited_now, step.found) }
+              | (_) -> { reverse(step.found) }
+            }
+          }
+        }
+      }
+    }
+  }, [""], 0, [])
+}
+
+{
+  parse_snippets,
+  expand_document,
+  expand_pair,
+  sibling_eyg_path,
+  build_file,
+  check_file,
+  walk_pairs
+}

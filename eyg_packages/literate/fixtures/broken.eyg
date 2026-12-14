@@ -1,0 +1,4 @@
+//! [greet]
+let greet = (_) -> { perform StandardOut("hi") }
+greet("x")
+//! [/greet]

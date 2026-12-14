@@ -1,0 +1,19 @@
+// The examples this guide shows, kept runnable in one place.
+// Each snippet is a region between marker comments; the markers are
+// comments, so they do not interfere with the code. Every snippet is
+// a complete EYG program: copy it into a file and run it.
+
+//! [greet]
+let greet = (name) -> {
+  let _ = perform StandardOut(!string_append("Hello, ", name))
+  {}
+}
+greet("world")
+//! [/greet]
+
+//! [is_eyg]
+let is_eyg = (path) -> {
+  !string_ends_with(path, ".eyg")
+}
+is_eyg("example.eyg")
+//! [/is_eyg]

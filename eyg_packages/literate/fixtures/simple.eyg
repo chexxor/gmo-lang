@@ -1,0 +1,5 @@
+// A guide's example, kept runnable in one place.
+//! [double]
+let double = (x) -> { !int_multiply(x, 2) }
+double(21)
+//! [/double]
