@@ -20,6 +20,12 @@
 //// `--refs <file>` makes the compile hermetic: content references resolve from
 //// the refs file alone, and a CID it does not carry is a refusal. `--offline`
 //// forbids every network fetch: a CID that is not on disk is named, not fetched.
+////
+//// The emitted JavaScript is cached (M5.5): a cache hit - the resolved
+//// program's CID, the compiler and backend versions, the target, the contract
+//// CID and the foreign set all equal - emits the stored bytes without running
+//// codegen again. The cache lives under the platform cache directory, verifies
+//// against its own CID on every read, and is always safe to delete.
 
 import eyg/cli/diagnostics
 import eyg/cli/internal/config
@@ -30,16 +36,24 @@ import eyg/cli/report
 import eyg/compiler
 import eyg/compiler/capability
 import eyg/compiler/js
+import eyg/compiler/version
+import eyg/ir/cid
 import eyg/ir/tree as ir
 import filepath
+import gleam/crypto
 import gleam/dict
+import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
+import gleam/string
+import loam/compile_cache
 import loam/records
 import loam/source as source_io
 import loam/store
 import loam/system
+import midas/continuation.{return}
+import multiformats/cid/v1
 import touch_grass/source
 
 pub fn execute(
@@ -94,25 +108,81 @@ pub fn execute(
     // says where the function comes from.
     use grant <- system.then(contract.declare(config))
     use #(_grant, foreign) <- system.try(grant)
-    let emitted =
-      list.map(foreign, fn(function) {
-        js.Foreign(
-          name: function.name,
-          export: function.export,
-          module: function.module,
-          arity: function.arity,
-        )
-      })
-    use Nil <- system.then(
-      system.stdout(compiler.to_js_with(
-        program,
-        dict.new(),
-        js.basic(),
-        emitted,
-      )),
+    // The contract's own address, for the compile cache key (M5.5). declare
+    // derives the grant from the contract, so the same CID yields the same
+    // grant; resolving again here keeps the shared API untouched.
+    use resolution <- system.then(
+      contract.resolve(cwd, config.opt_in.contract, store.open(config.dirs)),
     )
-    system.Done(Ok(0))
+    use resolution <- system.try(resolution)
+    let contract_cid = case resolution {
+      contract.Resolution(_, cid) -> Some(cid)
+      contract.Default -> None
+    }
+    let cache = compile_cache.open(config.dirs)
+    let key = compile_cache.Key(
+      program: program_cid(program),
+      compiler: version.version,
+      target: version.target,
+      contract: contract_cid,
+      foreign: foreign_digest(foreign),
+      backend: version.backend_version,
+    )
+    use hit <- system.then(compile_cache.fetch(cache, key))
+    case hit {
+      Ok(cached) -> {
+        use Nil <- system.then(system.stdout(cached))
+        system.Done(Ok(0))
+      }
+      Error(Nil) -> {
+        let emitted =
+          list.map(foreign, fn(function) {
+            js.Foreign(
+              name: function.name,
+              export: function.export,
+              module: function.module,
+              arity: function.arity,
+            )
+          })
+        let js_text =
+          compiler.to_js_with(program, dict.new(), js.basic(), emitted)
+        // Best effort: a cache that cannot be written does not fail the
+        // compile that fills it.
+        use _ <- system.then(compile_cache.store(cache, key, js_text))
+        use Nil <- system.then(system.stdout(js_text))
+        system.Done(Ok(0))
+      }
+    }
   })
+}
+
+/// The compile cache key's program component: the CID of the canonical
+/// (annotation-cleared) tree codegen receives. Positions do not affect the
+/// emitted JavaScript, so they are not part of the key; every inlined
+/// dependency and relative import is covered by content.
+fn program_cid(program) -> v1.Cid {
+  cid.from_tree(
+    ir.clear_annotation(program),
+    fn(bytes) { return(crypto.hash(crypto.Sha256, bytes)) },
+  )(fn(calculated) { calculated })
+}
+
+/// The canonical digest of the foreign set: sorted by name, one entry per
+/// line. The binding table stays out of the hash (research response 9): the
+/// entries carry name, export, module and arity, never binding contents.
+fn foreign_digest(foreign: List(contract.Foreign)) -> String {
+  foreign
+  |> list.sort(fn(a, b) { string.compare(a.name, b.name) })
+  |> list.map(fn(function) {
+    function.name
+    <> "/"
+    <> function.export
+    <> "/"
+    <> function.module
+    <> "/"
+    <> int.to_string(function.arity)
+  })
+  |> string.join("\n")
 }
 
 /// The refs file, read and verified, or nothing.
