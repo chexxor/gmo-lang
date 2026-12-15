@@ -32,6 +32,7 @@ pub type Args {
   Parse(input: source.Input, classes: Option(source.Input))
   Elaborate(input: source.Input, table: source.Input)
   Share(input: source.Input)
+  Cid(input: source.Input)
   Fetch(cid: String)
   Pack(entry: source.Input, out: String)
   Add(file: String, name: Option(String))
@@ -182,8 +183,8 @@ pub fn parse(arguments: List(String)) -> #(Args, Format) {
 /// The commands, so a flag straight after one is a flag on the tool.
 const commands = [
   "shell", "tui", "run", "eval", "script", "check", "compile", "parse",
-  "elaborate", "share", "fetch", "pack", "add", "publish", "signatory",
-  "overlay", "help",
+  "elaborate", "share", "cid", "fetch", "pack", "add", "publish",
+  "signatory", "overlay", "help",
   "version",
 ]
 
@@ -341,6 +342,9 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
       Share(source.Code(code))
     ["share", "-"] | ["share", "--stdin"] -> Share(source.Stdin)
     ["share", file] -> Share(source.File(file))
+    ["cid", "-c", code] | ["cid", "--code", code] -> Cid(source.Code(code))
+    ["cid", "-"] | ["cid", "--stdin"] -> Cid(source.Stdin)
+    ["cid", file] -> Cid(source.File(file))
     ["fetch", cid] -> Fetch(cid:)
     ["pack", ..rest] -> pack_args(rest)
     ["add", ..rest] -> add_args(rest)
@@ -442,6 +446,9 @@ commands:
   share <file>           share EYG source from file
   share -, --stdin       share EYG source read from stdin
   share -c, --code <code>share inline EYG source
+  cid <file>             print the root CID of a module; nothing is uploaded
+  cid -, --stdin         print the root CID of EYG source read from stdin
+  cid -c, --code <code>  print the root CID of inline EYG source
   fetch <cid>            fetch a module by content id
   pack --entry <ref> --out <file>
                          pack a module and its local imports into a .eygpkg bundle

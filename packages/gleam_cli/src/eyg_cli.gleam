@@ -2,6 +2,7 @@ import argv
 import eyg/cli/add
 import eyg/cli/args
 import eyg/cli/check
+import eyg/cli/cid
 import eyg/cli/compile
 import eyg/cli/elaborate
 import eyg/cli/eval
@@ -138,6 +139,7 @@ fn with_config(
     args.Elaborate(input:, table:) ->
       elaborate.execute(input, table, config) |> system.run()
     args.Share(input:) -> share.execute(input, config) |> system.run()
+    args.Cid(input:) -> cid.execute(input) |> system.run()
     args.Pack(entry:, out:) -> pack.execute(entry, out) |> system.run()
     args.Add(file:, name:) -> add.execute(file, name, config) |> system.run()
     args.Fetch(cid:) -> fetch.execute(cid, config) |> system.run()
