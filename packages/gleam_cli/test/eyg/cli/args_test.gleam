@@ -485,7 +485,7 @@ pub fn declaration_flags_need_their_argument_test() {
   let assert Error(reason) = args.take_declared(["run", "main.eyg", "--ffi"])
   assert string.contains(reason, "--ffi needs a module")
   let assert Error(reason) = args.take_declared(["--contract"])
-  assert string.contains(reason, "--contract needs the contract file")
+  assert string.contains(reason, "--contract needs a contract file or CID")
   let assert Error(reason) = args.take_declared(["--certificate"])
   assert string.contains(reason, "--certificate needs the certificate file")
 }

@@ -106,7 +106,9 @@ The declaration does not have to live in the module. For each `--ffi` the CLI lo
 file given with `--certificate`, a sibling `<stem>.eygffi.json`, then the module's own `__eygFfi`
 export. A certificate that names its own module in a `"module"` field needs no `--ffi` at all, so a
 module you did not write can be granted without editing it. `--contract <file>` points the run at a
-different builtin contract than `spec/builtins.json`.
+different builtin contract than `spec/builtins.json`; it also takes a CID, because a contract is
+named by the CID its bytes hash to - and a CID the content store does not carry is a refusal,
+never a silent fall-through to a different premise.
 
 The values that cross the boundary use the same JSON grammar `spec/evaluation/` uses
 (`{"integer": 3}`, `{"string": "x"}`, `{"list": [...]}`, `{"tagged": {"label": ..., "value": ...}}`).

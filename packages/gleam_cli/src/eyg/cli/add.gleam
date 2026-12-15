@@ -11,10 +11,21 @@
 //// before the hub. An unkeyed add never overwrites an existing record - a
 //// record's trust is the tier that produced it, and updating one is M2's
 //// signed-record ceremony, not this command's.
+////
+//// After the record lands, add prints what the package requires of a host -
+//// derived by walking the blocks (research response 10, Change 1: the
+//// requirement list is derivable, so no field is added to the IR). The
+//// report grants nothing: it names the `!`-names split by the reachable
+//// contract, the effect row, and the contract's address, so a reader can
+//// see what a grant would have to cover before any grant is made.
 
 import eyg/cli/internal/bundle
 import eyg/cli/internal/config
+import eyg/cli/internal/contract
+import eyg/cli/internal/requirements
 import filepath
+import gleam/int
+import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
@@ -32,6 +43,13 @@ pub fn execute(
   use bytes <- system.try(bytes)
   use container <- system.try(bundle.parse(bytes))
   use root <- system.try(single_root(container))
+  // The contract resolves before anything lands: a `--contract` CID the
+  // store does not carry is a refusal, and a refusal after the record is
+  // written would leave the name recorded against a premise that never
+  // resolved.
+  use resolution <- system.then(resolve_contract(config))
+  use resolution <- system.try(resolution)
+  let #(requirements, gaps) = requirements.of_blocks(container.blocks)
   use landed <- system.then(land_blocks(
     store.open(config.dirs),
     container.blocks,
@@ -47,7 +65,130 @@ pub fn execute(
         <> name
         <> "` already exists; an unkeyed add never overwrites a record",
       ))
-    None -> record_it(registry, name, root)
+    None ->
+      report_after_record(
+        resolution,
+        registry,
+        name,
+        root,
+        list.length(container.blocks),
+        requirements,
+        gaps,
+      )
+  }
+}
+
+fn resolve_contract(
+  config: config.Config,
+) -> system.Effect(Result(contract.Resolution, String)) {
+  use cwd <- system.then(system.cwd())
+  use cwd <- system.try(cwd)
+  contract.resolve(cwd, config.opt_in.contract, store.open(config.dirs))
+}
+
+fn report_after_record(
+  resolution: contract.Resolution,
+  registry: records.Registry,
+  name: String,
+  root: v1.Cid,
+  block_count: Int,
+  requirements: requirements.Requirements,
+  gaps: List(v1.Cid),
+) -> system.Effect(Result(Int, String)) {
+  use written <- system.then(record_it(registry, name, root))
+  use Nil <- system.try(written)
+  // One write: what landed, and what the package requires of a host. The
+  // report is derived, not granted - printing it asks nothing of the host.
+  use _out <- system.then(system.stdout(
+    "Added "
+    <> name
+    <> " "
+    <> v1.to_string(root)
+    <> "\n"
+    <> report_body(resolution, block_count, requirements, gaps),
+  ))
+  system.Done(Ok(0))
+}
+
+/// What the package requires of a host: the `!`-names split by the reachable
+/// contract, the effect row, the contract's address, and any block the walk
+/// could not read.
+fn report_body(
+  resolution: contract.Resolution,
+  block_count: Int,
+  requirements: requirements.Requirements,
+  gaps: List(v1.Cid),
+) -> String {
+  let contract_names = case resolution {
+    contract.Resolution(contract, _) ->
+      list.map(contract.entries, fn(entry) { entry.name })
+    contract.Default -> contract.default_names()
+  }
+  let #(in_contract, host_needed) = list.partition(
+    requirements.builtins,
+    fn(name) { list.contains(contract_names, name) },
+  )
+  let contract_line = case resolution {
+    contract.Resolution(contract, cid) ->
+      case v1.to_string(cid) == contract.path {
+        // The CID form: the store carried it, so its path IS its address.
+        True -> "  contract: " <> v1.to_string(cid) <> " (the store)"
+        False ->
+          "  contract: " <> v1.to_string(cid) <> " (" <> contract.path <> ")"
+      }
+    contract.Default ->
+      "  contract: none reachable - the checker's default table"
+  }
+  let gap_line = case gaps {
+    [] -> ""
+    _ ->
+      "  note: "
+      <> int.to_string(list.length(gaps))
+      <> plural(list.length(gaps), " block")
+      <> " are not IR modules ("
+      <> string.join(
+        list.map(gaps, fn(cid) { v1.to_string(cid) }),
+        ", ",
+      )
+      <> "); their requirements are unknown"
+  }
+  string.join(
+    list.filter(
+      [
+        "requires (derived from "
+        <> int.to_string(block_count)
+        <> plural(block_count, " block")
+        <> "):",
+        "  builtins: " <> named_list(in_contract),
+        "  host grants needed: " <> named_list(host_needed),
+        "  effects: " <> labels_or_none(requirements.effects),
+        contract_line,
+        gap_line,
+      ],
+      fn(line) { line != "" },
+    ),
+    "\n",
+  )
+}
+
+fn named_list(names: List(String)) -> String {
+  case names {
+    [] -> "none"
+    _ -> string.join(list.map(names, fn(name) { "!" <> name }), ", ")
+  }
+}
+
+fn plural(count: Int, singular: String) -> String {
+  case count {
+    1 -> singular
+    _ -> singular <> "s"
+  }
+}
+
+fn labels_or_none(labels: List(String)) -> String {
+  case labels {
+    [] -> "none"
+    _ -> string.join(labels, ", ")
   }
 }
 
@@ -159,15 +300,12 @@ fn record_it(
   registry: records.Registry,
   name: String,
   root: v1.Cid,
-) -> system.Effect(Result(Int, String)) {
+) -> system.Effect(Result(Nil, String)) {
   use now <- system.then(system.now())
   use written <- system.then(records.put(
     registry,
     records.Record(name:, module: root, trust: records.Unkeyed, added_at: now),
   ))
   use Nil <- system.try(written)
-  use Nil <- system.then(system.stdout(
-    "Added " <> name <> " " <> v1.to_string(root),
-  ))
-  system.Done(Ok(0))
+  system.Done(Ok(Nil))
 }

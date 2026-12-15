@@ -8,9 +8,12 @@
 // `infer.with_effects(...)` already sits is fed the declared set rather than the
 // literal table in `contextual.gleam`.
 //
-// Where the file comes from, in order:
+// Where the contract comes from, in order:
 //
-// 1. the path given by `--contract <file>`;
+// 1. the argument given by `--contract`: a file path, or a CID resolved from
+//    the content store (a CID the store does not carry is an error, never a
+//    fall-through - research response 10's Change 2: without an address,
+//    "this package typechecked" is a claim about an unnamed premise);
 // 2. the `EYG_BUILTINS` environment variable;
 // 3. `spec/builtins.json` under the working directory;
 // 4. the table the analysis package carries, which the contract tests in
@@ -20,11 +23,14 @@
 // The fallback exists because a CLI binary is not the repository. A program
 // checked with no contract reachable is still checked against the same names -
 // it is just not checked against *this* repository's declaration of them.
+// Every reachable file carries its address: the CID its bytes hash to, under
+// the same addressing as the store's blocks.
 
 import eyg/analysis/inference/levels_j/contextual as infer
 import eyg/analysis/type_/isomorphic as t
 import eyg/cli/internal/config
 import eyg/interpreter/ffi
+import gleam/bit_array
 import gleam/dict
 import gleam/dynamic/decode
 import gleam/int
@@ -32,7 +38,9 @@ import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
+import loam/store
 import loam/system
+import multiformats/cid/v1
 import simplifile
 
 pub type Entry {
@@ -148,7 +156,13 @@ fn entry_decoder() {
 /// internal entry, so granting it would be a hole in the boundary: the checker would
 /// let you write `!fixed` and the runtime would have nothing to call.
 pub fn decode_contract(text: String) -> Result(Contract, String) {
-  case json.parse(text, contract_decoder()) {
+  decode_contract_bytes(bit_array.from_string(text))
+}
+
+/// The contract from raw bytes: the store serves verified bytes, not text, and
+/// a contract's address is over those exact bytes.
+pub fn decode_contract_bytes(bytes: BitArray) -> Result(Contract, String) {
+  case json.parse_bits(bytes, contract_decoder()) {
     Ok(entries) -> Ok(Contract(path: "", entries: entries))
     Error(_error) -> Error("the contract is not shaped like spec/builtins.json")
   }
@@ -176,12 +190,89 @@ pub fn read(path: String) -> system.Effect(Option(Contract)) {
   }
 }
 
-/// The grant the checker infers against: the contract if one is reachable,
-/// otherwise the table the analysis package carries.
-pub fn grant(
+/// What the contract ladder resolved: a contract document and its address -
+/// the CID its bytes hash to - or the checker's default table when no file
+/// was reachable.
+pub type Resolution {
+  Resolution(contract: Contract, cid: v1.Cid)
+  Default
+}
+
+/// The contract for this run.
+///
+/// `--contract` takes a file path or a CID. A CID is resolved from the
+/// content store, and a CID the store does not carry is an error, never a
+/// silent fall-through to another source: a check against an unnamed premise
+/// is the hole the contract's address closes. A path that cannot be read or
+/// is not shaped like the contract moves to the next source, as before:
+/// `EYG_BUILTINS`, then the repository's `spec/builtins.json`. With no
+/// source reachable, the checker's default table carries the names.
+pub fn resolve(
   cwd: String,
   override: Option(String),
-) -> system.Effect(List(#(String, infer.Grant))) {
+  content_store: store.Store,
+) -> system.Effect(Result(Resolution, String)) {
+  case override {
+    Some(text) ->
+      case bare_cid(text) {
+        Some(cid) -> from_store(content_store, cid)
+        None -> file_ladder(Some(text), cwd)
+      }
+    None -> file_ladder(None, cwd)
+  }
+}
+
+/// The override as a CID, when it is one: a bare CID string, no leftover.
+fn bare_cid(text: String) -> Option(v1.Cid) {
+  case v1.from_string(text) {
+    Ok(#(cid, <<>>)) -> Some(cid)
+    _ -> None
+  }
+}
+
+/// The contract the store carries under a CID, verified by the store's own
+/// read-back rule. A missing CID is named as such: the caller should land
+/// the bytes first, not be told about a different contract.
+fn from_store(
+  content_store: store.Store,
+  cid: v1.Cid,
+) -> system.Effect(Result(Resolution, String)) {
+  let address = v1.to_string(cid)
+  use contents <- system.then(store.get(content_store, cid))
+  case contents {
+    store.Found(bytes) ->
+      case decode_contract_bytes(bytes) {
+        Ok(contract) ->
+          system.Done(
+            Ok(Resolution(Contract(..contract, path: address), cid)),
+          )
+        Error(_) ->
+          system.Done(Error(
+            "the contract at "
+            <> address
+            <> " is not shaped like spec/builtins.json",
+          ))
+      }
+    store.Missing ->
+      system.Done(Error(
+        "the contract "
+        <> address
+        <> " is not in the store; land it first - eyg fetch, or a bundle that carries it",
+      ))
+    store.Corrupt(reason) ->
+      system.Done(Error(
+        "the contract at " <> address <> " is corrupt in the store: " <> reason,
+      ))
+  }
+}
+
+/// The file ladder: the override first, then `EYG_BUILTINS`, then the
+/// repository's contract. The first file that reads and decodes wins; its
+/// address is the CID its bytes hash to.
+fn file_ladder(
+  override: Option(String),
+  cwd: String,
+) -> system.Effect(Result(Resolution, String)) {
   use from_env <- system.then(system.env("EYG_BUILTINS"))
   let paths =
     list.append(
@@ -197,22 +288,50 @@ pub fn grant(
         [cwd <> "/" <> contract_file, contract_file],
       ),
     )
-  first_grant(paths)
+  first_file(paths)
 }
 
-fn first_grant(
+fn first_file(
   paths: List(String),
-) -> system.Effect(List(#(String, infer.Grant))) {
+) -> system.Effect(Result(Resolution, String)) {
   case paths {
-    [] -> system.Done(infer.default_grant() |> dict.to_list)
+    [] -> system.Done(Ok(Default))
     [path, ..rest] -> {
       use contract <- system.then(read(path))
       case contract {
-        Some(contract) -> system.Done(grant_of(contract))
-        None -> first_grant(rest)
+        Some(contract) -> {
+          use cid <- system.then(cid_of_file(path))
+          case cid {
+            Ok(cid) ->
+              system.Done(
+                Ok(Resolution(Contract(..contract, path: path), cid)),
+              )
+            Error(reason) -> system.Done(Error(reason))
+          }
+        }
+        None -> first_file(rest)
       }
     }
   }
+}
+
+/// The CID a contract file's bytes hash to: the contract's address, under
+/// the same addressing as the store's blocks. Raw bytes, not the decoded
+/// text - the file IS the document, and a re-serialization is a different
+/// document. Read through the host's own filesystem, like `read`: the
+/// contract is the host's declaration, not the program's to touch.
+pub fn cid_of_file(path: String) -> system.Effect(Result(v1.Cid, String)) {
+  case simplifile.read_bits(from: path) {
+    Error(_) -> system.Done(Error("the contract could not be read: " <> path))
+    Ok(bytes) -> store.cid_of_bytes(bytes)
+  }
+}
+
+/// The names the checker's default table carries. The requirements report
+/// splits a package's `!`-names against the reachable contract, and when no
+/// file is reachable the default table is the contract.
+pub fn default_names() -> List(String) {
+  infer.default_grant() |> dict.keys
 }
 
 pub fn grant_of(contract: Contract) -> List(#(String, infer.Grant)) {
@@ -289,7 +408,16 @@ pub fn declare(
 ) {
   use cwd <- system.then(system.cwd())
   use cwd <- system.try(cwd)
-  use base <- system.then(grant(cwd, config.opt_in.contract))
+  use resolution <- system.then(resolve(
+    cwd,
+    config.opt_in.contract,
+    store.open(config.dirs),
+  ))
+  use resolution <- system.try(resolution)
+  let base = case resolution {
+    Resolution(contract, _) -> grant_of(contract)
+    Default -> infer.default_grant() |> dict.to_list
+  }
   use hosts <- system.then(attach(config.opt_in.ffi, config.opt_in.certificates))
   case hosts {
     Error(reason) -> system.Done(Error(reason))

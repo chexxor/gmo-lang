@@ -5,6 +5,8 @@ import eyg/cli/internal/config
 import eyg/cli/internal/tar
 import eyg/cli/pack
 import eyg/ir/cid
+import eyg/ir/dag_json
+import eyg/ir/tree as ir
 import gleam/bit_array
 import gleam/crypto
 import gleam/list
@@ -190,6 +192,52 @@ pub fn add_is_inert_for_a_module_with_effectful_top_levels_test() {
     Error(_) -> Nil
     Ok(_) -> panic as "add ran the module it landed"
   }
+}
+
+pub fn add_prints_the_derived_requirements_test() {
+  // A bundle whose single block is a real IR module: `let x = !equal;
+  // perform ReadFile`. The report derives both halves from the walk, splits
+  // `equal` against the reachable contract - none is, in the sandbox, so the
+  // checker's default table carries it - and names the contract as none
+  // reachable. One write: what landed, and what the package requires.
+  let node = ir.let_("x", ir.builtin("equal"), ir.perform("ReadFile"))
+  let root = cid_of(dag_json.to_block(node))
+  let assert Ok(bytes) =
+    bundle.build([root], [#(root, dag_json.to_block(node), [])])
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_file_bits("/bundles/hello.eygpkg", bytes)
+    |> sandbox.with_now(1234)
+  let assert #(sandbox.Returned(Ok(0)), landed) =
+    add.execute("/bundles/hello.eygpkg", None, test_config())
+    |> sandbox.run(sandbox)
+  let assert [text] = landed.stdout
+  assert string.contains(text, "Added hello")
+  assert string.contains(text, "builtins: !equal")
+  assert string.contains(text, "host grants needed: none")
+  assert string.contains(text, "effects: ReadFile")
+  assert string.contains(text, "contract: none reachable")
+}
+
+pub fn add_refuses_a_contract_cid_the_store_does_not_carry_test() {
+  // The contract resolves BEFORE anything lands: a `--contract` CID the
+  // store does not carry is a refusal that names the address, and the
+  // refusal leaves no record and no block behind.
+  let bytes = sample_bundle()
+  let absent = v1.to_string(cid_of(bit_array.from_string("nobody landed it")))
+  let config = config.Config(
+    ..test_config(),
+    opt_in: config.OptIn(..config.off, contract: Some(absent)),
+  )
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_file_bits("/bundles/hello.eygpkg", bytes)
+    |> sandbox.with_now(1234)
+  let assert #(sandbox.Returned(Error(reason)), landed) =
+    add.execute("/bundles/hello.eygpkg", None, config)
+    |> sandbox.run(sandbox)
+  assert string.contains(reason, "not in the store")
+  assert [] == landed.stdout
 }
 
 // The sample bundle's two CIDs, named for the assertions above.

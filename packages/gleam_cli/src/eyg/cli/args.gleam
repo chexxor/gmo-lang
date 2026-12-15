@@ -55,7 +55,9 @@ pub type Args {
 
 /// What the host declared before the program ran.
 ///
-/// `--contract <file>` says which file declares the builtin set. `--ffi <module.mjs>`
+/// `--contract <file|cid>` says which contract declares the builtin set: a
+/// file path, or a CID the content store carries (a CID it does not carry is
+/// a refusal, never a silent fall-through). `--ffi <module.mjs>`
 /// says which module the host is willing to run; it may be given more than once.
 /// `--certificate <file>` says where a host's declaration is written, which lets a
 /// module keep its own source untouched: the declaration is data the host supplies,
@@ -97,7 +99,9 @@ fn pull_declared(
     ["--contract", file, ..rest] ->
       pull_declared(rest, before, Declared(..declared, contract: Some(file)))
     ["--contract"] ->
-      Error("--contract needs the contract file: --contract <builtins.json>")
+      Error(
+        "--contract needs a contract file or CID: --contract <builtins.json|cid>"
+      )
     ["--certificate", file, ..rest] ->
       pull_declared(
         rest,
