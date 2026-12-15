@@ -27,8 +27,8 @@ let get_location = (_) -> {
   let request = http.get("ipinfo.io")
   let request = http.path(request, "/json")
   match http.send(request) {
-    Ok({body: body}) -> {
-      match string.from_binary(body) {
+    Ok(response) -> {
+      match string.from_binary(response.body) {
         Ok(json_string) -> {
           let decoder = decode.object((decoded) -> {
             let city = decode.field("city", decode.string, decoded)
@@ -39,21 +39,21 @@ let get_location = (_) -> {
             {city: city, region: region, country: country, ip: ip, loc: loc}
           })
           match parse(json_string, decoder) {
-            Ok(location) -> { location }
-            Error(err) -> { {error: err} }
+            Ok(location) -> { Ok(location) }
+            Error(err) -> { Error(err) }
           }
         }
-        Error(_) -> { {error: "failed to read response body"} }
+        Error(_) -> { Error("failed to read response body") }
       }
     }
-    Error(err) -> { {error: "failed to fetch location"} }
+    Error(err) -> { Error("failed to fetch location") }
   }
 }
 
 let get_city = (_) -> {
   match get_location({}) {
-    {error: err} -> { "Unknown" }
-    location -> { location.city }
+    Ok(location) -> { location.city }
+    Error(_) -> { "Unknown" }
   }
 }
 
@@ -65,14 +65,14 @@ let get_city = (_) -> {
 ### get_location
 Fetches complete location information from ipinfo.io.
 
-**Returns:** A record with the following fields on success:
+**Returns:** `Ok(record)` on success, a record with the following fields:
 - `city`: The city name
 - `region`: The region/state/province
 - `country`: The country code (e.g., "US", "GB")
 - `ip`: The public IP address
 - `loc`: Latitude and longitude as "lat,lon" string
 
-On error, returns `{error: "error message"}`
+`Error(message)` on error.
 
 ### get_city
 Convenience function that returns just the city name.
@@ -102,7 +102,7 @@ The skill handles errors at multiple levels:
 2. Response body parsing failures
 3. JSON decoding failures
 
-All errors return a record with an `error` field containing a descriptive message.
+Every failure returns `Error(message)` with a descriptive message.
 
 ## Usage Examples
 

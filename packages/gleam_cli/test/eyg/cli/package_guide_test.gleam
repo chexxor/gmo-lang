@@ -1,11 +1,12 @@
 // The runnable examples of the package guides, run.
 //
-// guides/writing_tests_with_aok.md and guides/json.md carry ```eyg fences
-// that name `@aok` and `@json`. Every fence is accounted for here: each
-// one runs in a sandbox with an offline hub serving the published forms of
-// json, aok and the standard package (published_fixture), so the package
-// references resolve without a network. The documented behaviour is
-// asserted: the exit code, and the value the fence evaluates to.
+// guides/writing_tests_with_aok.md, guides/json.md and guides/locate_me.md
+// carry ```eyg fences that name `@aok`, `@json` and `@standard`. Every
+// fence is accounted for here: each one runs in a sandbox with an offline
+// hub serving the published forms of json, aok and the standard package
+// (published_fixture), so the package references resolve without a
+// network. The documented behaviour is asserted: the exit code, and the
+// value the fence evaluates to.
 //
 // The harness is `eyg eval`, not `eyg run`: these fences are value-shaped
 // programs - test definitions and pure encoders - and eval prints the
@@ -63,14 +64,15 @@ pub fn package_guide_examples_test() {
   let failures = case published_fixture.packages() {
     Error(reason) -> ["the published fixture failed: " <> reason]
     Ok(fixture) ->
-      list.append(
+      list.flatten([
         check_guide(
           "../../guides/writing_tests_with_aok.md",
           aok_entries(),
           fixture,
         ),
         check_guide("../../guides/json.md", json_entries(), fixture),
-      )
+        check_guide("../../guides/locate_me.md", locate_me_entries(), fixture),
+      ])
   }
   // Each failure names the guide, so the first one is actionable.
   assert failures == []
@@ -101,6 +103,40 @@ fn aok_entries() -> List(Entry) {
     // complete program - its value is the exit check's result, and the pin
     // is that value: if the exit chain ever breaks, this fails.
     Entry("let {assert, expect} = @aok", Runs("7")),
+  ]
+}
+
+fn locate_me_entries() -> List(Entry) {
+  [
+    // The module fence: defines get_location and get_city and returns them
+    // as a record. The top-level destructurings force @standard and @json
+    // to resolve and evaluate; the pin is the record's rendering. The
+    // guide's http call is never made by the fence itself - the functions
+    // are values here - so no ipinfo fixture is needed.
+    Entry(
+      "let {http: http, result: result, string: string} = @standard",
+      Runs("{get_city: fn(_) { ... }, get_location: fn(_) { ... }}"),
+    ),
+    // The usage snippets: dangling lets that reference the bindings the
+    // module fence owns - shapes to copy into a program, not programs.
+    Entry(
+      "let location = get_location({})",
+      Needs(
+        "usage fragment: a dangling let referencing bindings the module fence owns",
+      ),
+    ),
+    Entry(
+      "let city = get_city({})",
+      Needs(
+        "usage fragment: a dangling let referencing bindings the module fence owns",
+      ),
+    ),
+    Entry(
+      "let city = get_city({})",
+      Needs(
+        "usage fragment: a dangling let referencing bindings the module fence owns",
+      ),
+    ),
   ]
 }
 
