@@ -218,6 +218,7 @@
   },
   {
     "name": "string with line breaks",
+    "text": null,
     "source": {
       "0": "s",
       "v": "select 1\nfrom t"
