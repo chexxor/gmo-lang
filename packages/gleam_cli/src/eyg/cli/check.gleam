@@ -6,6 +6,7 @@ import eyg/cli/diagnostics
 import eyg/cli/internal/config
 import eyg/cli/internal/contract
 import eyg/cli/internal/opt_in
+import eyg/cli/internal/project_lock
 import eyg/cli/report
 import eyg/hub/cache
 import eyg/ir/tree as ir
@@ -13,8 +14,9 @@ import eyg/parser
 import filepath
 import gleam/dict
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, Some}
 import loam/execute
+import loam/lock
 import loam/platform/computer
 import loam/records
 import loam/source as source_io
@@ -41,7 +43,26 @@ pub fn execute(
     source.parse_diagnostic_with(code, input, cwd, opt_in.blocks(config.opt_in)),
     format,
   )
-  opt_in.with_classes(node, cwd, config, fn(program) {
+  // The project lockfile beside the source, when there is one (M1.75): a
+  // name pinned in it resolves through the pinned CID, records and the hub
+  // only after.
+  use lock_result <- system.then(project_lock.load(source, cwd))
+  case lock_result {
+    Error(reason) -> system.Done(Error(reason))
+    Ok(locked) -> checked(code, source, cwd, config, format, offline, locked)
+  }
+}
+
+fn checked(
+  code: String,
+  source: ir.Node(source.Location),
+  cwd: String,
+  config: config.Config,
+  format: report.Format,
+  offline: Bool,
+  locked: Option(lock.Lockfile),
+) -> system.Effect(Result(Int, String)) {
+  opt_in.with_classes(source, cwd, config, fn(program) {
     // The two halves of the surface, both declared data: which labels the program
     // may perform, and which primitives it may name. See ADR-003.
     use grant <- system.then(contract.declare(config))
@@ -61,7 +82,7 @@ pub fn execute(
         // answer; the hub is refused. `--offline` is a checker flag: a check
         // that succeeds offline is served entirely from what is on disk.
         offline: offline,
-        lock: None,
+        lock: locked,
       )
 
     use #(_poly, type_, errors, _) <- system.then(check_from(

@@ -14,6 +14,7 @@
 import eyg/cli/eval as pure_eval
 import eyg/cli/internal/arguments as cli_arguments
 import eyg/cli/internal/config
+import eyg/cli/internal/project_lock
 import eyg/cli/overlay as gate
 import eyg/cli/report
 import eyg/hub/cache
@@ -99,7 +100,23 @@ pub fn evaluate(
 ) -> system.Effect(Result(Option(state.Value(source.Location)), String)) {
   use loaded <- system.then(load(policy_input, cwd, config))
   case loaded {
-    Ok(#(policy, execution)) -> run_gated(program, policy, execution, cwd)
+    Ok(#(policy, execution)) -> {
+      // The project lockfile beside the program (M1.75): the gated run
+      // resolves a pinned name through the pinned CID, records and the hub
+      // only after. The policy module was evaluated before the program's
+      // source was known, so its own state stays as it is.
+      use lock_result <- system.then(project_lock.load(program, cwd))
+      case lock_result {
+        Error(reason) -> system.Done(Error(reason))
+        Ok(locked) ->
+          run_gated(
+            program,
+            policy,
+            execute.State(..execution, lock: locked),
+            cwd,
+          )
+      }
+    }
     Error(reason) -> system.Done(Error(reason))
   }
 }

@@ -145,7 +145,14 @@ pub fn merge(
   use ours_text <- system.try(ours_text)
   use theirs_text <- system.then(system.read_file(theirs))
   use theirs_text <- system.try(theirs_text)
-  case lock.parse(base_text), lock.parse(ours_text), lock.parse(theirs_text) {
+  // Git hands an empty base when the lockfile was added on both sides of the
+  // merge: there is no common ancestor, and v1 does not consult the base
+  // anyway - an empty base is not a broken state, it is no state.
+  let base_result = case base_text {
+    "" -> Ok(lock.empty())
+    _ -> lock.parse(base_text)
+  }
+  case base_result, lock.parse(ours_text), lock.parse(theirs_text) {
     Error(reason), _, _ -> system.Done(Error(reason))
     _, Error(reason), _ -> system.Done(Error(reason))
     _, _, Error(reason) -> system.Done(Error(reason))
