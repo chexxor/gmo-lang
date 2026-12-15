@@ -1,0 +1,164 @@
+# Namespace records
+
+This file freezes the format decisions for the EYG namespace record: the shape
+of the signed evidence that a name resolves to a module, the rules a resolver
+enforces before believing it, and the pointer an anchor publishes. It is spec
+first, implementation half-there: `loam/ns` carries the schema and the pure
+rules (14 tests), `loam/ns_errors` the resolver taxonomy mapping (12 tests),
+`loam/ns_cache` the cache witness (12 tests). The DAG-CBOR envelope and the
+ed25519 signatures (chunk a2) await the gbor dependency pick; the anchor
+transports await the git and DNS picks. Freezing the schema now means a2 and
+the anchors implement against a contract, not a draft.
+
+A namespace record is the resolution unit of a name. The anchor publishes the
+record's CID, not a name-to-CID mapping, so the anchor stays tiny and stable
+while the namespace evolves, and anchoring is fully independent of storage.
+
+## The record schema
+
+A record carries the spec `eyg/ns/1`. A record carrying any other spec is
+refused before any other rule runs.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `spec` | string | `"eyg/ns/1"`. |
+| `name` | string | The name this record is evidence for. |
+| `seq` | integer | Monotonic publication counter. |
+| `prev` | CID or none | The CID of the predecessor record's canonical bytes. `none` only for the first record of a name. |
+| `issued` | integer | Issuance time. |
+| `expires` | integer or none | The lookup gate (below). Local and team anchors omit it. |
+| `releases` | token to CID | The version tokens the record names and the module CID each token resolves to. |
+| `latest` | token | The token the record currently points at; must be one of `releases`. |
+| `keys` | object | `{active: keyid, threshold: integer, next: keyid or none}` - the signing state (below). |
+
+A version token is a string on the wire. The surface forms that produce tokens
+are M3.5's decision (opaque tokens); the record format does not change when
+that lands - `@name:1` today and any token form later encode to the same
+string-keyed map.
+
+Releases are **append-only per token**: a token's CID may never change. Old
+tokens may be pruned but never rewritten - a pruned token is the roadmap's
+allowance, not a fork; a rewritten one is.
+
+## The name rules
+
+The same rules the local record registry uses, because the same directory
+walk is at risk: a name is not empty, carries no path separator (`/` or `\`)
+and no `..`. A record for a name that could walk out of a directory is refused
+before anything is written or believed.
+
+## The record's own shape
+
+Checked before any transition or lookup, in this order: the spec; the name
+rules; `releases` non-empty; `latest` among `releases`. A record failing any
+of these is not evidence for anything.
+
+## The aliasing defence
+
+A record is only evidence for the name it carries: `record.name` must equal
+the queried name. A record served for the wrong name is refused regardless of
+its signature - the signature proves the publisher signed these bytes, not
+that these bytes answer the question asked.
+
+## Expiry gates names, never bytes
+
+- `expires` absent: the record never expires.
+- At or past `expires`: an online lookup of a *new* CID hard-fails.
+- Anything already pinned (lockfile, block store, `#cid`) executes forever,
+  with no clock trust: the expiry check runs on the lookup path only, never on
+  the pinned path. Expiry is a property of names, and bytes outlive names.
+
+The clock enters at `validate(record, queried, now)`, never at
+`verify_transition`: a transition is true whenever it was signed, and only the
+lookup path trusts the time.
+
+## The chain rules
+
+The first record of a name chains onto nothing: `prev` must be `none`.
+
+Serving the same CID again is a re-announcement - a mirror, not a transition -
+and passes. Any other record against its predecessor is checked by five rules,
+each with a test in `loam/test/loam/ns_test.gleam`:
+
+1. **The name never changes.** A record under a different name is a mismatch,
+   not a successor.
+2. **`seq` moves forward.** A regression is rollback (`SeqRegression`); the
+   same `seq` under a different CID is a fork (`Fork`). Same seq and same CID
+   is the re-announcement above.
+3. **The token mapping is append-only.** A token the predecessor carried that
+   now names a different CID is a fork (`TokenFork`). A vanished token is
+   pruning, which is allowed.
+4. **`prev` binds the chain.** The record's `prev` must be the CID of its
+   predecessor's canonical bytes, or the chain is broken (`BrokenChain`).
+5. **The key changes only to the announced successor.** When `keys.active`
+   changes, the predecessor's `keys.next` must have pre-committed to it, or
+   the change is unannounced (`KeyChangeWithoutCommitment`). `keys.next` is
+   the pre-commitment: an unannounced key change is detectable because the
+   previous record committed to the successor first.
+
+## The signing state
+
+`keys.active` is the key that signed the record; `keys.threshold` is the
+number of signatures a record must carry; `keys.next` is the pre-commitment
+of the successor. A key rotation is signed by the old **and** the new keys at
+`seq+1` (the signature rules are chunk a2). No delegation tree in v1.
+
+## The encoding (chunk a2, pending the gbor pick)
+
+- **Canonical record bytes**: DAG-CBOR, keys sorted by their encoded bytes -
+  determinism is the constructor's job, the codec does not sort.
+- **The record CID** is the hash of the canonical bytes. It is what the anchor
+  publishes and what `prev` carries.
+- **The envelope** is a CBOR map of the record fields plus the signatures;
+  every CID is a tag-42 link (a byte string whose bytes are the multibase
+  identity prefix `0x00` followed by the v1 CID bytes).
+- **Signatures**: ed25519 over the canonical record bytes, `threshold` of
+  them. The codec is gbor, an existing workspace dependency; adding it to
+  `loam`'s `gleam.toml` is the pending pick (`.ai-work/package-manager/
+  M2-escalations.md` section 1). Hand-rolling the codec is rejected: the
+  workspace's one-codec rule exists because hand-rolled codecs drift.
+
+## The anchor pointer
+
+An anchor publishes `{rec=<record CID>, key=<keyid>}` - the record's CID and
+the signing key, nothing else:
+
+- **DNS track**: a TXT record at `_eyg.<name>` carries the pointer. DNSSEC
+  stays optional, off by default, with a per-zone require flag.
+- **Git track**: a blob or ref in the anchor repository carries the pointer;
+  config pins make it immutable and offline-verifiable (`git bundle` for an
+  air-gap).
+
+The pointer format is shared by every anchor version measured in
+`.ai-work/package-manager/M2-escalations.md` sections 2 and 3; the transports
+(git protocol vs raw record fetch, native resolver vs DNS-over-HTTPS) are the
+operator's picks. The pointer survives whichever transport is chosen, and a
+CID mismatch is never fixed by trying another anchor.
+
+## The resolver taxonomy
+
+Every problem the pure rules raise maps to a class (`loam/ns_errors.gleam`,
+each choice a test). The roadmap names some directly; the rest follow the rule
+the taxonomy exists for - authority failures never fall through:
+
+| class | problems | fall-through? |
+| --- | --- | --- |
+| Unauthorized | name mismatch; unannounced key change; hostile name | no - hard fail |
+| Stale | expired; seq regression; token fork; fork; broken chain | no - hard fail |
+| Corrupt | wrong spec; `latest` unknown; no releases | yes - next mirror, then hard fail |
+| Transient | (resolver-level: a transport failure) | yes |
+| Absent | (resolver-level: no record exists) | yes |
+
+Transient and Absent are the resolver's own classes - a transport failure or a
+missing name never becomes a record problem. Corrupt falls through because a
+mirror may simply be broken: the authority signed nothing wrong, the bytes
+simply are not a record.
+
+## What this spec does not freeze
+
+- **The anchor transports.** The pointer format is frozen; git-protocol vs raw
+  record fetch, and native resolver vs DNS-over-HTTPS, are the pending picks.
+- **The interface block** (`{exports, effects, accepts, requires}`): the
+  subtyping-judgment measurement the roadmap requires (review §4) has not run
+  yet; its both-versions report owes the pick.
+- **The attestation container, the migration ceremony, `eyg upgrade`.**

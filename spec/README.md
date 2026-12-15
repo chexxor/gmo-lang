@@ -111,6 +111,9 @@ References are encoded as Content IDentifiers (CIDs).
 - [lock_format.md](./lock_format.md) - the `eyg/lock/1` lockfile: root CIDs
   for direct `@name` references with their provenance, and the merge
   driver's contract.
+- [ns_format.md](./ns_format.md) - the `eyg/ns/1` namespace record: the signed
+  evidence that a name resolves to a module, the chain rules that make
+  rollback and fork visible, and the anchor pointer an anchor publishes.
 
 ## Builtins
 
