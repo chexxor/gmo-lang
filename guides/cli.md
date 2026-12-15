@@ -9,7 +9,9 @@ order: 270
 
 `eyg help` lists every command and flag; this page is about the two rules that hold across all of
 them - which stream carries what, and how to ask for the report as data. What each message says once
-you have it is [reading error messages](/guides/reading-error-messages).
+you have it is [reading error messages](/guides/reading-error-messages). The package commands -
+`pack`, `add`, `lock`, `cid` and `fetch`, and the lookup ladder their names resolve through - are in
+[packages](/guides/packages).
 
 ```sh
 eyg [--format text|json] [<command> [<args>]]

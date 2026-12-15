@@ -117,9 +117,10 @@ resolve to the same bytes:
 eyg lock app/main.eyg
 ```
 
-The lockfile (`eyg.lock`, spec `eyg/lock/1`) sits beside the source and carries, for each direct
+The lockfile (`eyg.lock`, spec `eyg/lock/1`) sits beside the source and carries, for each bare
 `@name` reference, the root CID it resolved to and the provenance that vouched for it: `"local"`
-(the record registry) or `"hub"` (the hub's latest release). The transitive closure is not
+(the record registry) or `"hub"` (the hub's latest release). The versioned and pinned forms are
+not lockfile business: they resolve through their own CID. The transitive closure is not
 recorded: a pinned root's own references are content-addressed and verify themselves on read. A
 name that does not resolve is named, and nothing is written - a lockfile is written whole or not
 at all.
