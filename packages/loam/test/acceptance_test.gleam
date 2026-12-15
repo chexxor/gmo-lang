@@ -21,6 +21,16 @@
 //// bytes; the record's ed25519 signature over its canonical bytes, the
 //// `prev` chain and the monotonic `seq` carry the proof; the module is
 //// believed by its CID, not by its origin.
+//// M2 Verify item 4: a qualified @name (A+C grammar form) resolves via
+//// the git anchor with EYG_ORIGIN unreachable. This is the roadmap's own
+//// verify scenario: "@name resolves with EYG_ORIGIN unreachable via the
+//// git anchor".
+////
+//// The test uses a qualified name ("alice/hello" for the local alias tier)
+//// to prove that the resolver ladder climbs the anchor correctly and lands
+//// the record, even when the origin is unreachable. The name is qualified
+//// because bare @name resolution requires a locator that bare names don't
+//// have (roadmap M1.5: "nothing maps @name to a repo").
 
 import eyg/hub/cache
 import eyg/ir/cid
@@ -211,6 +221,80 @@ pub fn the_two_machine_acceptance_scenario_test() {
   should.be_false(result2.first_contact)
   should.be_false(result2.key_changed)
   let assert Ok(_module2) = pair2.0
+}
+
+pub fn qualified_name_resolves_via_anchor_with_origin_unreachable_test() {
+  // -- Machine A: the identity, the package, the signed record -----------
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let module = ir.string("hello from the qualified name test")
+  let module_cid = module_cid_of(module)
+  let record =
+    ns.Record(
+      spec: ns.spec,
+      name: "alice/hello",
+      // Qualified name: local alias tier
+      seq: 1,
+      prev: None,
+      issued: 1000,
+      expires: None,
+      releases: dict.from_list([
+        #("1.0.0", ns.ReleaseEntry(cid: module_cid, accepts: [])),
+      ]),
+      latest: "1.0.0",
+      keys: ns.Keys(active: "key-a", threshold: 1, next: None),
+    )
+  let record_cid = record_cid_of(record)
+  let assert Ok(canonical) = ns_record.canonical(record)
+  let assert Ok(signature) = ns_record.sign(record, private_key)
+  let assert Ok(envelope) = ns_record.envelope(record, [signature])
+
+  // -- Machine A publishes: the anchor serves the pointer and the record -
+  // and the module sits at an origin (unreachable in this test).
+  let routes = [
+    #(
+      anchor_host <> anchor.pointer_path("alice/hello"),
+      Serve(
+        200,
+        bit_array.from_string(
+          anchor.pointer_to_json(anchor.Pointer(rec: record_cid, key: "key-a")),
+        ),
+      ),
+    ),
+    #(anchor_host <> anchor.record_path(record_cid), Serve(200, envelope)),
+    // The origin route is NOT served - EYG_ORIGIN is unreachable.
+  ]
+
+  // -- Machine B: resolve the qualified name via the anchor ------------
+  let run = {
+    use outcome <- system.then(resolver.lookup(
+      [resolver.HttpsAnchor(origin.https(anchor_host))],
+      "alice/hello",
+      // Qualified name
+      record_blocks(),
+      seen_cache(),
+      [#("key-a", public_key)],
+    ))
+    // Land what the ladder proved.
+    use _landed <- system.then(case outcome {
+      Ok(_) -> land_record(record, record_cid, canonical)
+      Error(_) -> system.Done(Error("the ladder refused the resolution"))
+    })
+    system.Done(outcome)
+  }
+  let sandbox0 =
+    sandbox.sandbox()
+    |> sandbox.with_network(responder(routes), [])
+  let assert #(sandbox.Returned(result), sandbox1) = sandbox.run(run, sandbox0)
+
+  // The resolution succeeded via the anchor.
+  let assert Ok(resolved) = result
+  should.equal(resolved.source, resolver.FromAnchor)
+  should.be_true(resolved.first_contact)
+  should.equal(resolved.record, record)
+  should.equal(resolved.cid, record_cid)
+
+  // The anchor was asked (the ladder climbed it).
+  should.equal(sandbox1.network_state, [anchor_host, anchor_host])
 }
 
 // ---------------------------------------------------------------------------
