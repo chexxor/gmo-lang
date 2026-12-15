@@ -137,3 +137,13 @@ Upload a module that can be referenced by hash.
 # packages/gleam_cli
 EYG_ORIGIN=http://localhost:8001 gleam run -- publish standard ../../eyg_packages/standard/index.eyg.json 
 ```
+
+## Literate guides
+
+`guides/*.lit` files are literate programs: prose and EYG code interleaved in one file, the single source of truth for their guide. Edit only the `.lit`, then rebuild its derivations:
+
+```sh
+eyg script eyg_packages/literate/cli.eyg build guides/embedding_in_browser.lit
+```
+
+That tangles the runnable `.eyg` and weaves the readable `.md` siblings. The root suite (`eyg script entry.eyg`) fails if any committed derivation drifts from its `.lit`. Links inside a woven guide must be absolute github.com blob URLs. Design rationale and history: `notes/literate-weave-tangle.md`.
