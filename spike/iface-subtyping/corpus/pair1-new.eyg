@@ -1,0 +1,14 @@
+// Pair 1, new side — the locate_me contract change (real, e786cbe0).
+//
+// The real fence imports @standard/@json and needs the store; this is the
+// shape-faithful standalone encoding of the same contract: get_location
+// returns Ok(record) / Error(message), the tag-shaped form e786cbe0 landed.
+// The record payload mirrors the guide's location record (five fields).
+let get_location = (_) -> {
+  match !int_parse("42") {
+    Ok(n) -> { Ok({city: "x", region: "y", country: "z", ip: "1.2.3.4", loc: "5,6"}) }
+    Error(_) -> { Error("failed to fetch location") }
+  }
+}
+
+{get_location: get_location}

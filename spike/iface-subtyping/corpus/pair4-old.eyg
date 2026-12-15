@@ -1,0 +1,6 @@
+// Pair 4, old side — RETURN UNION NARROWED between versions (STATE.md's
+// "narrow a return"). Old f hands out int_parse's result: the closed
+// union Ok(Integer) | Error(unit).
+let parse_or_fail = (_) -> { !int_parse("42") }
+
+{parse_or_fail: parse_or_fail}

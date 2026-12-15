@@ -1,0 +1,7 @@
+// Pair 3, old side — a record field ADDED IN ARGUMENT POSITION between
+// versions (STATE.md's contravariant case). Old label reads only .a.
+// Inferred: {a: Integer | ?tail} -> String (open row - the checker's
+// Select leaves an open tail; capture measures it).
+let label = (point) -> { !int_to_string(point.a) }
+
+{label: label}

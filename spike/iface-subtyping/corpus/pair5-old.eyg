@@ -1,0 +1,5 @@
+// Pair 5, old side — a field RENAMED in a struct (the roadmap's fourth
+// real change). greet reads .a (Integer) and .b (String).
+let greet = (user) -> { !string_append(!int_to_string(user.a), user.b) }
+
+{greet: greet}

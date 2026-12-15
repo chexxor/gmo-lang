@@ -1,0 +1,420 @@
+{
+  "selfFail": 0,
+  "results": [
+    {
+      "id": 1,
+      "name": "locate_me: record-error contract -> Ok/Error tags (REAL, e786cbe0)",
+      "expected": "n/a",
+      "note": "the old fence does not parse: the old contract was never typecheckable",
+      "strict": "n/a",
+      "optimistic": "n/a",
+      "rules": [
+        "old side fail (InsideOpen) - the judgment has no old type to compare against"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "a new function added to the interface",
+      "expected": "yes",
+      "note": "old code never names the new export; width only",
+      "strict": "yes",
+      "optimistic": "yes",
+      "conservative": "yes",
+      "rules": [
+        "width: new export 'triple' (old code never names it)",
+        "double: yes [fun]",
+        "  fun: arg=yes eff=yes ret=yes"
+      ],
+      "oldTypes": {
+        "double": {
+          "tag": "Fun",
+          "arg": {
+            "tag": "Integer"
+          },
+          "eff": {
+            "tag": "Empty"
+          },
+          "ret": {
+            "tag": "Integer"
+          }
+        }
+      },
+      "newTypes": {
+        "triple": {
+          "tag": "Fun",
+          "arg": {
+            "tag": "Integer"
+          },
+          "eff": {
+            "tag": "Empty"
+          },
+          "ret": {
+            "tag": "Integer"
+          }
+        },
+        "double": {
+          "tag": "Fun",
+          "arg": {
+            "tag": "Integer"
+          },
+          "eff": {
+            "tag": "Empty"
+          },
+          "ret": {
+            "tag": "Integer"
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "name": "record field added in ARGUMENT position (contravariant)",
+      "expected": "no",
+      "note": "old callers pass {a}, the new label demands {a, b}",
+      "strict": "no",
+      "optimistic": "no",
+      "conservative": "no",
+      "rules": [
+        "label: no [fun]",
+        "  record-row: payload of 'a' -> yes",
+        "  record-row: demanded label 'b' absent from the providing (subtype) row -> no",
+        "  var-rigid: p:true:18 <-> p:true:4",
+        "  record-row: open tails -> yes",
+        "  fun: arg=no eff=yes ret=yes"
+      ],
+      "oldTypes": {
+        "label": {
+          "tag": "Fun",
+          "arg": {
+            "tag": "Record",
+            "rows": {
+              "tag": "RowExtend",
+              "label": "a",
+              "value": {
+                "tag": "Integer"
+              },
+              "tail": {
+                "tag": "Var",
+                "key": [
+                  true,
+                  4
+                ]
+              }
+            }
+          },
+          "eff": {
+            "tag": "Empty"
+          },
+          "ret": {
+            "tag": "String"
+          }
+        }
+      },
+      "newTypes": {
+        "label": {
+          "tag": "Fun",
+          "arg": {
+            "tag": "Record",
+            "rows": {
+              "tag": "RowExtend",
+              "label": "a",
+              "value": {
+                "tag": "Integer"
+              },
+              "tail": {
+                "tag": "RowExtend",
+                "label": "b",
+                "value": {
+                  "tag": "Integer"
+                },
+                "tail": {
+                  "tag": "Var",
+                  "key": [
+                    true,
+                    18
+                  ]
+                }
+              }
+            }
+          },
+          "eff": {
+            "tag": "Empty"
+          },
+          "ret": {
+            "tag": "String"
+          }
+        }
+      }
+    },
+    {
+      "id": 4,
+      "name": "return union narrowed (Error variant gone)",
+      "expected": "no",
+      "note": "a dependent matching Error exhaustively breaks; the row rule alone says yes - the unsoundness case",
+      "strict": "stuck",
+      "optimistic": "yes",
+      "conservative": "no",
+      "rules": [
+        "parse_or_fail: stuck [fun]",
+        "  var-rigid: p:true:0 <-> p:true:0",
+        "  union-row: payload of 'Ok' -> yes",
+        "  union-row: open-vs-closed tail (new open, old closed) -> stuck",
+        "  fun: arg=yes eff=yes ret=stuck"
+      ],
+      "oldTypes": {
+        "parse_or_fail": {
+          "tag": "Fun",
+          "arg": {
+            "tag": "Var",
+            "key": [
+              true,
+              0
+            ]
+          },
+          "eff": {
+            "tag": "Empty"
+          },
+          "ret": {
+            "tag": "Union",
+            "rows": {
+              "tag": "RowExtend",
+              "label": "Ok",
+              "value": {
+                "tag": "Integer"
+              },
+              "tail": {
+                "tag": "RowExtend",
+                "label": "Error",
+                "value": {
+                  "tag": "Record",
+                  "rows": {
+                    "tag": "Empty"
+                  }
+                },
+                "tail": {
+                  "tag": "Empty"
+                }
+              }
+            }
+          }
+        }
+      },
+      "newTypes": {
+        "parse_or_fail": {
+          "tag": "Fun",
+          "arg": {
+            "tag": "Var",
+            "key": [
+              true,
+              0
+            ]
+          },
+          "eff": {
+            "tag": "Empty"
+          },
+          "ret": {
+            "tag": "Union",
+            "rows": {
+              "tag": "RowExtend",
+              "label": "Ok",
+              "value": {
+                "tag": "Integer"
+              },
+              "tail": {
+                "tag": "Var",
+                "key": [
+                  true,
+                  11
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": 5,
+      "name": "field renamed in a struct",
+      "expected": "no",
+      "note": "the old field is missing from the new argument",
+      "strict": "no",
+      "optimistic": "no",
+      "conservative": "no",
+      "rules": [
+        "greet: no [fun]",
+        "  record-row: payload of 'a' -> yes",
+        "  record-row: demanded label 'c' absent from the providing (subtype) row -> no",
+        "  var-rigid: p:true:20 <-> p:true:20",
+        "  record-row: open tails -> yes",
+        "  fun: arg=no eff=yes ret=yes"
+      ],
+      "oldTypes": {
+        "greet": {
+          "tag": "Fun",
+          "arg": {
+            "tag": "Record",
+            "rows": {
+              "tag": "RowExtend",
+              "label": "a",
+              "value": {
+                "tag": "Integer"
+              },
+              "tail": {
+                "tag": "RowExtend",
+                "label": "b",
+                "value": {
+                  "tag": "String"
+                },
+                "tail": {
+                  "tag": "Var",
+                  "key": [
+                    true,
+                    20
+                  ]
+                }
+              }
+            }
+          },
+          "eff": {
+            "tag": "Empty"
+          },
+          "ret": {
+            "tag": "String"
+          }
+        }
+      },
+      "newTypes": {
+        "greet": {
+          "tag": "Fun",
+          "arg": {
+            "tag": "Record",
+            "rows": {
+              "tag": "RowExtend",
+              "label": "a",
+              "value": {
+                "tag": "Integer"
+              },
+              "tail": {
+                "tag": "RowExtend",
+                "label": "c",
+                "value": {
+                  "tag": "String"
+                },
+                "tail": {
+                  "tag": "Var",
+                  "key": [
+                    true,
+                    20
+                  ]
+                }
+              }
+            }
+          },
+          "eff": {
+            "tag": "Empty"
+          },
+          "ret": {
+            "tag": "String"
+          }
+        }
+      }
+    },
+    {
+      "id": 6,
+      "name": "union variant renamed Error -> Timeout (probe)",
+      "expected": "no",
+      "note": "exhaustive matchers on Error break; the judgment cannot see dependents' usage",
+      "strict": "no",
+      "optimistic": "no",
+      "conservative": "no",
+      "rules": [
+        "fetch: no [fun]",
+        "  var-rigid: p:true:0 <-> p:true:0",
+        "  union-row: payload of 'Ok' -> yes",
+        "  union-row: label 'Timeout' absent from old row -> no",
+        "  union-row: open-vs-closed tail (new open, old closed) -> stuck",
+        "  fun: arg=yes eff=yes ret=no"
+      ],
+      "oldTypes": {
+        "fetch": {
+          "tag": "Fun",
+          "arg": {
+            "tag": "Var",
+            "key": [
+              true,
+              0
+            ]
+          },
+          "eff": {
+            "tag": "Empty"
+          },
+          "ret": {
+            "tag": "Union",
+            "rows": {
+              "tag": "RowExtend",
+              "label": "Ok",
+              "value": {
+                "tag": "Integer"
+              },
+              "tail": {
+                "tag": "RowExtend",
+                "label": "Error",
+                "value": {
+                  "tag": "Record",
+                  "rows": {
+                    "tag": "Empty"
+                  }
+                },
+                "tail": {
+                  "tag": "Empty"
+                }
+              }
+            }
+          }
+        }
+      },
+      "newTypes": {
+        "fetch": {
+          "tag": "Fun",
+          "arg": {
+            "tag": "Var",
+            "key": [
+              true,
+              0
+            ]
+          },
+          "eff": {
+            "tag": "Empty"
+          },
+          "ret": {
+            "tag": "Union",
+            "rows": {
+              "tag": "RowExtend",
+              "label": "Ok",
+              "value": {
+                "tag": "Integer"
+              },
+              "tail": {
+                "tag": "RowExtend",
+                "label": "Timeout",
+                "value": {
+                  "tag": "Record",
+                  "rows": {
+                    "tag": "Empty"
+                  }
+                },
+                "tail": {
+                  "tag": "Var",
+                  "key": [
+                    true,
+                    39
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

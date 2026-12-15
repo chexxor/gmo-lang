@@ -1,0 +1,7 @@
+// Pair 2, new side — a new function added to the interface.
+// Interface: {double, triple}. Old code never names triple; the width
+// rule is the only rule that can fire.
+let double = (n) -> { !int_multiply(n, 2) }
+let triple = (n) -> { !int_multiply(n, 3) }
+
+{double: double, triple: triple}

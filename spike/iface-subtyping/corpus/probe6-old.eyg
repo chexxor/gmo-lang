@@ -1,0 +1,5 @@
+// Probe 6, old side — a union VARIANT ADDED (the roadmap's third real
+// change), old side: int_parse's closed result Ok(Integer) | Error(unit).
+let fetch = (_) -> { !int_parse("42") }
+
+{fetch: fetch}
