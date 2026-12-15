@@ -108,6 +108,7 @@ fn run_module(
       cache.empty(),
       store: Some(store.open(config.dirs)),
       records: Some(records.open(config.dirs)),
+      offline: False,
     )
   use #(result, _, produced) <- system.then(execute.block_tracked(
     module,

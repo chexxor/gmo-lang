@@ -54,6 +54,7 @@ pub fn execute_state() {
     cache.empty(),
     store: None,
     records: None,
+    offline: False,
   )
 }
 

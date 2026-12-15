@@ -37,6 +37,7 @@ pub fn execute(
         cache.empty(),
         store: Some(store.open(config.dirs)),
         records: Some(records.open(config.dirs)),
+        offline: False,
       )
     // The synthetic `.script(arguments)` wrapper carries the user source's
     // location so any error here is rendered against the actual source.

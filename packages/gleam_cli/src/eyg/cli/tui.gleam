@@ -40,6 +40,7 @@ pub fn execute(
       cache.ready(),
       store: Some(store.open(config.dirs)),
       records: Some(records.open(config.dirs)),
+      offline: False,
     )
   use #(scope, state) <- promise.try_await(
     system.run(shell.read_input(input, state)),

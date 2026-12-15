@@ -189,7 +189,8 @@ fn check_example(
       let sandbox = sandbox.with_files(sandbox.sandbox(), files)
       let effect = case command.command, command.answers {
         "eval", _ -> eval.execute(input, helpers.config, command.format)
-        "check", _ -> check.execute(input, helpers.config, command.format)
+        "check", _ ->
+          check.execute(input, helpers.config, command.format, False)
         "run", [] -> run.execute(input, helpers.config, command.format)
         "run", answers ->
           run.linked_execute(input, helpers.config, command.format, answers)

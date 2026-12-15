@@ -130,8 +130,8 @@ fn with_config(
       policy_runner.eval(input, policy, config, format) |> system.run()
     args.Eval(input:, policy: None, classes: _) ->
       eval.execute(input, config, format) |> system.run()
-    args.Check(input:, classes: _) ->
-      check.execute(input, config, format) |> system.run()
+    args.Check(input:, classes: _, offline:) ->
+      check.execute(input, config, format, offline) |> system.run()
     args.Compile(input:, classes: _, refs:, offline:) ->
       compile.execute(input, config, format, refs, offline) |> system.run()
     args.Parse(input:, classes: _) ->

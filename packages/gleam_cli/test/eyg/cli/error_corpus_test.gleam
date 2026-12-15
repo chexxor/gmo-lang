@@ -249,7 +249,8 @@ fn snapshot_entry(id: String) -> Nil {
     Eval ->
       eval.execute(input, helpers.config, report.Text) |> sandbox.run(sandbox)
     Check ->
-      check.execute(input, helpers.config, report.Text) |> sandbox.run(sandbox)
+      check.execute(input, helpers.config, report.Text, False)
+      |> sandbox.run(sandbox)
     Run ->
       run.execute(input, helpers.config, report.Text) |> sandbox.run(sandbox)
     Compile ->

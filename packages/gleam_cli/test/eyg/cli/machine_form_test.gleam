@@ -86,7 +86,12 @@ fn site() -> Decoder(At) {
 /// reader has to go to.
 pub fn a_check_failure_is_json_test() {
   let #(return, stdout, text, form) =
-    machine_form(check.execute(source.Code("x"), helpers.config, report.Json))
+    machine_form(check.execute(
+      source.Code("x"),
+      helpers.config,
+      report.Json,
+      False,
+    ))
   assert Ok(1) == return
   // Nothing a tool has to sift through on standard output.
   assert [] == stdout
@@ -105,7 +110,12 @@ pub fn a_check_failure_is_json_test() {
 pub fn a_type_mismatch_frames_its_requirement_test() {
   let code = "let f = (x) -> { !int_add(x, 1) }  f(\"s\")"
   let #(_, _, text, form) =
-    machine_form(check.execute(source.Code(code), helpers.config, report.Json))
+    machine_form(check.execute(
+      source.Code(code),
+      helpers.config,
+      report.Json,
+      False,
+    ))
   let assert [Reported(_, _, sites)] = form
   let assert [primary, frame] = sites
   assert ["primary", "frame"] == [primary.role, frame.role]
@@ -124,7 +134,12 @@ pub fn a_check_batch_is_an_array_test() {
     "let x = missing_one
 missing_two(x)"
   let #(_, _, _, form) =
-    machine_form(check.execute(source.Code(code), helpers.config, report.Json))
+    machine_form(check.execute(
+      source.Code(code),
+      helpers.config,
+      report.Json,
+      False,
+    ))
   let assert [first, second] = form
   let assert [first_site] = first.sites
   let assert [second_site] = second.sites
@@ -341,7 +356,12 @@ pub fn a_check_on_a_json_document_reports_a_position_test() {
   let sandbox =
     sandbox.sandbox() |> sandbox.with_files([#("/program.eyg.json", document)])
   let assert #(sandbox.Returned(return), sandbox) =
-    check.execute(source.File("/program.eyg.json"), helpers.config, report.Json)
+    check.execute(
+      source.File("/program.eyg.json"),
+      helpers.config,
+      report.Json,
+      False,
+    )
     |> sandbox.run(sandbox)
   assert Ok(1) == return
   let assert [text] = sandbox.stderr
@@ -412,10 +432,10 @@ pub fn a_site_without_text_claims_no_line_test() {
 pub fn both_encodings_use_the_same_channel_test() {
   let input = source.Code("x")
   let assert #(sandbox.Returned(text_return), text_run) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox.sandbox())
   let assert #(sandbox.Returned(json_return), json_run) =
-    check.execute(input, helpers.config, report.Json)
+    check.execute(input, helpers.config, report.Json, False)
     |> sandbox.run(sandbox.sandbox())
   assert Ok(1) == text_return
   assert Ok(1) == json_return
@@ -436,7 +456,7 @@ pub fn both_encodings_use_the_same_channel_test() {
 /// command that succeeds keeps writing what it produced to standard output.
 pub fn a_success_is_not_a_diagnostic_test() {
   let assert #(sandbox.Returned(return), sandbox) =
-    check.execute(source.Code("3"), helpers.config, report.Json)
+    check.execute(source.Code("3"), helpers.config, report.Json, False)
     |> sandbox.run(sandbox.sandbox())
   assert Ok(0) == return
   assert ["Integer"] == sandbox.stdout

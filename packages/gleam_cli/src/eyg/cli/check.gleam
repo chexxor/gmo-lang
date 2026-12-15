@@ -28,6 +28,7 @@ pub fn execute(
   input: source.Input,
   config: config.Config,
   format: report.Format,
+  offline: Bool,
 ) -> system.Effect(Result(Int, String)) {
   use cwd <- system.then(system.cwd())
   use cwd <- system.try(cwd)
@@ -56,6 +57,11 @@ pub fn execute(
         cache.empty(),
         store: Some(store.open(config.dirs)),
         records: Some(records.open(config.dirs)),
+        // Offline: the store, the record registry and the file system still
+        // answer; the hub is refused. `--offline` is a checker flag: a check
+        // that succeeds offline is served entirely from what is on disk.
+        offline: offline,
+      )
       )
 
     use #(_poly, type_, errors, _) <- system.then(check_from(

@@ -27,7 +27,7 @@ pub type Args {
     policy: Option(source.Input),
     classes: Option(source.Input),
   )
-  Check(input: source.Input, classes: Option(source.Input))
+  Check(input: source.Input, classes: Option(source.Input), offline: Bool)
   Compile(
     input: source.Input,
     classes: Option(source.Input),
@@ -260,7 +260,7 @@ pub fn classes(parsed: Args) -> Option(source.Input) {
     Run(input: _, policy: _, answers: _, classes: classes) -> classes
     Script(input: _, arguments: _, policy: _, classes: classes) -> classes
     Eval(input: _, policy: _, classes: classes) -> classes
-    Check(input: _, classes: classes) -> classes
+    Check(input: _, classes: classes, offline: _) -> classes
     Compile(input: _, classes: classes, refs: _, offline: _) -> classes
     Parse(input: _, classes: classes) -> classes
     _ -> option.None
@@ -286,13 +286,7 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["run", ..rest] -> run_args(rest, classes)
     ["eval", ..rest] -> eval_args(rest, classes)
     ["script", ..rest] -> script_args(rest, classes)
-    ["check", "-c", code] | ["check", "--code", code] ->
-      Check(source.Code(code), classes: classes)
-    ["check", "-"] | ["check", "--stdin"] ->
-      Check(source.Stdin, classes: classes)
-    ["check", "#" <> _ as code] | ["check", "@" <> _ as code] ->
-      Check(source.Code(code), classes: classes)
-    ["check", file] -> Check(source.File(file), classes: classes)
+    ["check", ..rest] -> check_args(rest, classes)
     ["compile", ..rest] -> compile_args(rest, classes)
     ["parse", "-c", code] | ["parse", "--code", code] ->
       Parse(source.Code(code), classes: classes)
@@ -410,6 +404,8 @@ commands:
   check -, --stdin       type check EYG source read from stdin
   check -c, --code <code>type check inline EYG source
   check #<mod>, @<pkg>   type check a module or package
+  check --offline        refuse every network fetch; references resolve from
+                         the block store, records and the file system only
   run <file>             run EYG source from file
   run -, --stdin         run EYG source read from stdin
   run -c, --code <code>  run inline EYG source
@@ -648,6 +644,46 @@ fn out_or_usage(out: String, packed: Args) -> Args {
   case out {
     "" -> InvalidArguments(pack_usage)
     _ -> packed
+  }
+}
+
+// `eyg check --offline`: a check served entirely from what is on disk - the
+// block store, the record registry and the file system. The hub is refused,
+// so a reference that is not local is named, not fetched.
+const check_usage = "usage: eyg check <file> | -c <code> | - [--offline]"
+
+fn check_args(rest: List(String), classes: Option(source.Input)) -> Args {
+  case take_check_flags(rest, False, []) {
+    Error(message) -> InvalidArguments(message)
+    Ok(#(offline, remaining)) ->
+      case check_source(remaining) {
+        Error(message) -> InvalidArguments(message)
+        Ok(input) -> Check(input:, classes:, offline:)
+      }
+  }
+}
+
+fn take_check_flags(
+  words: List(String),
+  offline: Bool,
+  keep: List(String),
+) -> Result(#(Bool, List(String)), String) {
+  case words {
+    [] -> Ok(#(offline, list.reverse(keep)))
+    ["--offline", ..rest] -> take_check_flags(rest, True, keep)
+    // A word that is not the flag stays for the source-form match, which
+    // refuses it with the usage line.
+    [word, ..rest] -> take_check_flags(rest, offline, [word, ..keep])
+  }
+}
+
+fn check_source(words: List(String)) -> Result(source.Input, String) {
+  case words {
+    ["-c", code] | ["--code", code] -> Ok(source.Code(code))
+    ["-"] | ["--stdin"] -> Ok(source.Stdin)
+    ["#" <> _ as code] | ["@" <> _ as code] -> Ok(source.Code(code))
+    [file] -> Ok(source.File(file))
+    [] | [_, ..] -> Error(check_usage)
   }
 }
 

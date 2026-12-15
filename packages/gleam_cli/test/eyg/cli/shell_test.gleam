@@ -211,5 +211,6 @@ fn state() -> execute.State {
     cache: cache.empty(),
     store: None,
     records: None,
+    offline: False,
   )
 }

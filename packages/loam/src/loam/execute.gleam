@@ -12,6 +12,7 @@ import eyg/ir/dag_json
 import eyg/ir/tree as ir
 import eyg/parser/diagnostic
 import gleam/json
+import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
@@ -64,6 +65,11 @@ pub type State {
     cache: Cache(source.Location),
     store: Option(store.Store),
     records: Option(records.Registry),
+    /// Offline refuses every hub path: the block store, the record registry
+    /// and the file system still answer, but a module that is not on disk is
+    /// named, not fetched. The checker sets it from `--offline`; every other
+    /// command leaves it `False`.
+    offline: Bool,
   )
 }
 
@@ -392,27 +398,40 @@ fn lookup_reference_from_hub(
   cid: v1.Cid,
   state: State,
 ) -> system.Effect(#(Result(Module, Reason), State)) {
-  // A pulled release does not fetch its module, so ask for the one being read.
-  let cache = cache.fetch(state.cache, cid)
-  use state <- system.map(update(State(..state, cache:)))
-  let result = case cache.module(state.cache, cid) {
-    cache.Available(module) -> Ok(module)
-    cache.Unavailable(reason) -> Error(reason)
-    cache.Unknown -> {
-      // The module itself may have been fetched successfully; this branch
-      // also fires when one of its dependencies couldn't be resolved. We
-      // can't yet say *which* dep is missing, but we can keep the user
-      // from chasing the wrong CID.
-      abort(
-        simple_debug.abort_fetch_prefix
-        <> v1.to_string(cid)
-        <> " (the module itself or one of its dependencies could not be fetched from "
-        <> "$EYG_ORIGIN)",
-      )
-      |> Error()
+  case state.offline {
+    True ->
+      system.Done(#(
+        Error(abort(
+          "the module "
+          <> v1.to_string(cid)
+          <> " is not on disk, and an offline run performs no fetch; land it with `eyg add`",
+        )),
+        state,
+      ))
+    False -> {
+      // A pulled release does not fetch its module, so ask for the one being read.
+      let cache = cache.fetch(state.cache, cid)
+      use state <- system.map(update(State(..state, cache:)))
+      let result = case cache.module(state.cache, cid) {
+        cache.Available(module) -> Ok(module)
+        cache.Unavailable(reason) -> Error(reason)
+        cache.Unknown -> {
+          // The module itself may have been fetched successfully; this branch
+          // also fires when one of its dependencies couldn't be resolved. We
+          // can't yet say *which* dep is missing, but we can keep the user
+          // from chasing the wrong CID.
+          abort(
+            simple_debug.abort_fetch_prefix
+            <> v1.to_string(cid)
+            <> " (the module itself or one of its dependencies could not be fetched from "
+            <> "$EYG_ORIGIN)",
+          )
+          |> Error()
+        }
+      }
+      #(result, state)
     }
   }
-  #(result, state)
 }
 
 pub fn lookup_package(
@@ -440,12 +459,28 @@ fn lookup_package_from_hub(
   package: String,
   state: State,
 ) -> system.Effect(#(Result(Module, Reason), State)) {
-  let cache = cache.pull(state.cache)
-  use state <- system.then(update(State(..state, cache:)))
-  case cache.package(state.cache, package) {
-    Ok(cache.Entry(module:, ..)) -> lookup_reference(module, state)
-    Error(Nil) ->
-      system.Done(#(Error(break.UndefinedReference(ir.Package(package))), state))
+  case state.offline {
+    True ->
+      system.Done(#(
+        Error(abort(
+          "the package @"
+          <> package
+          <> " is not recorded locally, and an offline run performs no pull; land it with `eyg add`",
+        )),
+        state,
+      ))
+    False -> {
+      let cache = cache.pull(state.cache)
+      use state <- system.then(update(State(..state, cache:)))
+      case cache.package(state.cache, package) {
+        Ok(cache.Entry(module:, ..)) -> lookup_reference(module, state)
+        Error(Nil) ->
+          system.Done(#(
+            Error(break.UndefinedReference(ir.Package(package))),
+            state,
+          ))
+      }
+    }
   }
 }
 
@@ -454,15 +489,30 @@ pub fn lookup_version(
   version: Int,
   state: State,
 ) -> system.Effect(#(Result(Module, Reason), State)) {
-  let cache = cache.pull(state.cache)
-  use state <- system.then(update(State(..state, cache:)))
-  case cache.unbound_release(state.cache, package, version) {
-    Ok(module) -> lookup_reference(module, state)
-    Error(Nil) ->
+  case state.offline {
+    True ->
       system.Done(#(
-        Error(break.UndefinedReference(ir.Version(package, version))),
+        Error(abort(
+          "the version @"
+          <> package
+          <> ":"
+          <> int.to_string(version)
+          <> " is hub-only, and an offline run performs no pull",
+        )),
         state,
       ))
+    False -> {
+      let cache = cache.pull(state.cache)
+      use state <- system.then(update(State(..state, cache:)))
+      case cache.unbound_release(state.cache, package, version) {
+        Ok(module) -> lookup_reference(module, state)
+        Error(Nil) ->
+          system.Done(#(
+            Error(break.UndefinedReference(ir.Version(package, version))),
+            state,
+          ))
+      }
+    }
   }
 }
 
@@ -470,18 +520,36 @@ pub fn lookup_pinned(
   release: ir.Release,
   state: State,
 ) -> system.Effect(#(Result(Module, Reason), State)) {
-  let cache = cache.pull(state.cache)
-  use state <- system.then(update(State(..state, cache:)))
-
-  case cache.release(state.cache, release) {
-    cache.Available(resolved) -> lookup_reference(resolved, state)
-    cache.Unknown ->
+  case state.offline {
+    True ->
       system.Done(#(
-        Error(abort(simple_debug.abort_package_prefix <> release.package)),
+        Error(abort(
+          "the pinned release @"
+          <> release.package
+          <> ":"
+          <> int.to_string(release.version)
+          <> " is hub-only, and an offline run performs no pull",
+        )),
         state,
       ))
-    cache.Unavailable(Nil) ->
-      system.Done(#(Error(break.UndefinedReference(ir.Pinned(release:))), state))
+    False -> {
+      let cache = cache.pull(state.cache)
+      use state <- system.then(update(State(..state, cache:)))
+
+      case cache.release(state.cache, release) {
+        cache.Available(resolved) -> lookup_reference(resolved, state)
+        cache.Unknown ->
+          system.Done(#(
+            Error(abort(simple_debug.abort_package_prefix <> release.package)),
+            state,
+          ))
+        cache.Unavailable(Nil) ->
+          system.Done(#(
+            Error(break.UndefinedReference(ir.Pinned(release:))),
+            state,
+          ))
+      }
+    }
   }
 }
 

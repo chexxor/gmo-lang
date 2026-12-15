@@ -85,11 +85,30 @@ pub fn run_policy_is_documented_test() {
 }
 
 pub fn check_stdin_test() {
-  assert args.Check(source.Stdin, None) == command(["check", "-"])
+  assert args.Check(source.Stdin, classes: None, offline: False)
+    == command(["check", "-"])
 }
 
 pub fn check_stdin_long_flag_test() {
-  assert args.Check(source.Stdin, None) == command(["check", "--stdin"])
+  assert args.Check(source.Stdin, classes: None, offline: False)
+    == command(["check", "--stdin"])
+}
+
+pub fn check_offline_flag_test() {
+  assert args.Check(source.File("main.eyg"), classes: None, offline: True)
+    == command(["check", "--offline", "main.eyg"])
+}
+
+pub fn check_offline_is_documented_test() {
+  assert string.contains(args.help_text, "check --offline")
+}
+
+pub fn compile_offline_flag_is_documented_test() {
+  assert string.contains(args.help_text, "compile --offline")
+}
+
+pub fn compile_refs_is_documented_test() {
+  assert string.contains(args.help_text, "compile --refs <file>")
 }
 
 pub fn compile_code_test() {
@@ -205,12 +224,12 @@ pub fn overlay_without_file_shows_usage_test() {
 /// Text is the default, so nothing about the existing commands changes.
 pub fn format_defaults_to_text_test() {
   assert args.parse(["check", "-c", "1"])
-    == #(args.Check(source.Code("1"), None), report.Text)
+    == #(args.Check(source.Code("1"), classes: None, offline: False), report.Text)
 }
 
 pub fn format_json_after_the_command_test() {
   assert args.parse(["check", "--format", "json", "-c", "1"])
-    == #(args.Check(source.Code("1"), None), report.Json)
+    == #(args.Check(source.Code("1"), classes: None, offline: False), report.Json)
 }
 
 pub fn format_json_before_the_command_test() {

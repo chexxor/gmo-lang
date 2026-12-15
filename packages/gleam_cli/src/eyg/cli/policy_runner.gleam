@@ -64,6 +64,7 @@ pub fn load(
       cache.empty(),
       store: Some(store.open(config.dirs)),
       records: Some(records.open(config.dirs)),
+      offline: False,
     )
   use input <- system.try(source.normalize_input(cwd, input))
   use code <- system.then(source_io.read_input(input))

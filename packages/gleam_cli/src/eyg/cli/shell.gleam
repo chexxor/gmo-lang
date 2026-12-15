@@ -28,6 +28,7 @@ pub fn execute(input, config: config.Config) {
       cache.empty(),
       store: Some(store.open(config.dirs)),
       records: Some(records.open(config.dirs)),
+      offline: False,
     )
   use initial <- system.then(read_input(input, state))
   use #(scope, state) <- system.try(initial)

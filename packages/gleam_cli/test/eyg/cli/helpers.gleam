@@ -33,7 +33,13 @@ pub const config: config.Config =
   )
 
 pub fn state() {
-  execute.State(eyg_origin, cache.empty(), store: None, records: None)
+  execute.State(
+    eyg_origin,
+    cache.empty(),
+    store: None,
+    records: None,
+    offline: False,
+  )
 }
 
 pub fn vacant_cid_response() {

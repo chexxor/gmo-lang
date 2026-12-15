@@ -1,19 +1,44 @@
 import eyg/cli/check
 import eyg/cli/helpers
+import eyg/cli/internal/config
 import eyg/cli/report
+import eyg/ir/dag_json
 import gleam/dynamic/decode
 import gleam/json
 import gleam/list
 import gleam/string
+import loam/os
 import loam/sandbox
 import multiformats/cid/v1
 import simplifile
 import touch_grass/source
 
+/// A config whose data directory is a known absolute path, so a block can be
+/// landed in the store before an offline check reads it back.
+fn offline_config() -> config.Config {
+  config.Config(
+    client: helpers.config.client,
+    dirs: os.Directories(
+      config_dir: "/home/test",
+      cache_dir: "/home/test",
+      data_dir: "/home/test",
+    ),
+    styled: False,
+  )
+}
+
+/// The dependency module the offline tests share: a string, so its type is
+/// `String` and its block can be landed in the store by CID.
+fn string_dep_fixture() {
+  let assert Ok(dep_node) = source.parse("\"hi\"", source.Inline)
+  let cid_text = v1.to_string(helpers.cid_from_tree(dep_node))
+  #(cid_text, dag_json.to_block(dep_node))
+}
+
 pub fn check_simple_expression_test() {
   let input = source.Code("3")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox.sandbox())
   assert Ok(0) == output
   assert ["Integer"] == sandbox.stdout
@@ -25,6 +50,7 @@ pub fn check_accepts_a_computer_effect_test() {
       source.Code("perform Random(10)"),
       helpers.config,
       report.Text,
+      False,
     )
     |> sandbox.run(sandbox.sandbox())
   assert result == Ok(0)
@@ -34,7 +60,7 @@ pub fn check_accepts_a_computer_effect_test() {
 pub fn check_fails_test() {
   let input = source.Code("x")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox.sandbox())
   assert Ok(1) == output
   let assert [message] = sandbox.stderr
@@ -46,7 +72,7 @@ pub fn check_fails_test() {
 pub fn check_offers_a_near_miss_candidate_test() {
   let input = source.Code("let count = 1  counnt")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox.sandbox())
   assert Ok(1) == output
   let assert [message] = sandbox.stderr
@@ -57,7 +83,7 @@ pub fn check_offers_a_near_miss_candidate_test() {
 pub fn check_lists_every_candidate_test() {
   let input = source.Code("let cat = 1  let cot = 2  let cut = 3  cvt")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox.sandbox())
   assert Ok(1) == output
   let assert [message] = sandbox.stderr
@@ -67,7 +93,7 @@ pub fn check_lists_every_candidate_test() {
 pub fn check_stays_silent_below_the_threshold_test() {
   let input = source.Code("let count = 1  zzzz")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox.sandbox())
   assert Ok(1) == output
   let assert [message] = sandbox.stderr
@@ -82,7 +108,7 @@ pub fn check_stays_silent_below_the_threshold_test() {
 pub fn check_names_an_unhandled_effect_test() {
   let input = source.Code("perform Log(\"x\")")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox.sandbox())
   assert Ok(1) == output
   let assert [message] = sandbox.stderr
@@ -99,7 +125,7 @@ pub fn check_names_an_unhandled_effect_test() {
 pub fn check_offers_a_near_miss_builtin_test() {
   let input = source.Code("!int_ad(1)")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox.sandbox())
   assert Ok(1) == output
   let assert [message] = sandbox.stderr
@@ -112,7 +138,7 @@ pub fn check_offers_a_near_miss_builtin_test() {
 pub fn check_offers_a_near_miss_effect_label_test() {
   let input = source.Code("perform StandrdOut(\"x\")")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox.sandbox())
   assert Ok(1) == output
   let assert [message] = sandbox.stderr
@@ -130,7 +156,7 @@ pub fn check_pulls_absolute_deps_test() {
     |> sandbox.with_files(files)
   let input = source.File("/main.eyg")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox)
   assert Ok(0) == output
   assert ["String"] == sandbox.stdout
@@ -153,7 +179,7 @@ y",
     |> sandbox.with_files(files)
   let input = source.File("/main.eyg")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox)
   assert Ok(1) == output
   let assert [block] = sandbox.stderr
@@ -182,7 +208,7 @@ pub fn check_pulls_relative_deps_test() {
     |> sandbox.with_files(files)
   let input = source.File("/main.eyg")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox)
   assert ["{}"] == sandbox.stdout
   assert Ok(0) == output
@@ -200,7 +226,7 @@ pub fn check_relative_input_imports_above_its_directory_test() {
     |> sandbox.with_cwd("/project/examples")
   let input = source.File("entry.eyg")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox)
   assert ["{}"] == sandbox.stdout
   assert Ok(0) == output
@@ -214,7 +240,7 @@ pub fn check_inline_code_imports_from_cwd_test() {
     |> sandbox.with_cwd("/project/examples")
   let input = source.Code("import \"../lib.eyg\"")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox)
   assert ["String"] == sandbox.stdout
   assert Ok(0) == output
@@ -227,7 +253,7 @@ pub fn check_fails_unknown_import_test() {
     |> sandbox.with_files(files)
   let input = source.File("/main.eyg")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox)
   assert Ok(1) == output
   let assert [e] = sandbox.stderr
@@ -241,7 +267,7 @@ pub fn check_out_of_range_import_test() {
     |> sandbox.with_files(files)
   let input = source.File("/main.eyg")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox)
   assert Ok(1) == output
   let assert [e] = sandbox.stderr
@@ -255,7 +281,7 @@ pub fn check_fail_recursive_test() {
     |> sandbox.with_files(files)
   let input = source.File("/main.eyg")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox)
   assert Ok(1) == output
   let assert [e] = sandbox.stderr
@@ -272,7 +298,7 @@ pub fn check_fails_bad_import_test() {
     |> sandbox.with_files(files)
   let input = source.File("/main.eyg")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox)
   assert Ok(1) == output
   let assert [e] = sandbox.stderr
@@ -284,7 +310,7 @@ pub fn check_fails_unknown_ref_test() {
   let sandbox = sandbox.sandbox()
   let input = source.Code("#" <> v1.to_string(cid))
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox)
   assert Ok(1) == output
   let assert [message] = sandbox.stderr
@@ -316,7 +342,7 @@ pub fn check_names_types_by_their_owner_test() {
   list.each(cases, fn(entry) {
     let #(code, expected) = entry
     let assert #(sandbox.Returned(output), sandbox) =
-      check.execute(source.Code(code), helpers.config, report.Text)
+      check.execute(source.Code(code), helpers.config, report.Text, False)
       |> sandbox.run(sandbox.sandbox())
     assert Ok(1) == output
     let assert [report] = sandbox.stderr
@@ -363,7 +389,7 @@ pub fn check_frames_the_origin_of_a_mismatch_test() {
   list.each(cases, fn(entry) {
     let #(code, frame) = entry
     let assert #(sandbox.Returned(output), sandbox) =
-      check.execute(source.Code(code), helpers.config, report.Text)
+      check.execute(source.Code(code), helpers.config, report.Text, False)
       |> sandbox.run(sandbox.sandbox())
     assert Ok(1) == output
     let assert [report] = sandbox.stderr
@@ -380,7 +406,7 @@ pub fn check_frames_the_origin_of_a_mismatch_test() {
 pub fn check_accepts_a_declared_extern_test() {
   let input = source.Code("extern http : (Unit) -> String\n{http}")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox.sandbox())
   assert Ok(0) == output
   assert [] == sandbox.stderr
@@ -393,7 +419,7 @@ pub fn check_accepts_a_declared_extern_test() {
 pub fn check_still_flags_an_undeclared_todo_test() {
   let input = source.Code("todo")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox.sandbox())
   assert Ok(1) == output
   let assert [message] = sandbox.stderr
@@ -406,7 +432,7 @@ pub fn check_a_declared_extern_constrains_its_use_sites_test() {
   let input =
     source.Code("extern http : (Unit) -> String\n!int_add(http({}), 1)")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox.sandbox())
   assert Ok(1) == output
   let assert [message] = sandbox.stderr
@@ -424,7 +450,7 @@ pub fn check_a_declared_extern_constrains_its_use_sites_test() {
 pub fn check_rejects_an_undeclared_builtin_test() {
   let input = source.Code("!not_a_real_builtin")
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(input, helpers.config, report.Text)
+    check.execute(input, helpers.config, report.Text, False)
     |> sandbox.run(sandbox.sandbox())
   assert Ok(1) == output
   let assert [message] = sandbox.stderr
@@ -452,7 +478,12 @@ pub fn check_accepts_every_declared_builtin_test() {
   let failures =
     list.filter_map(names, fn(name) {
       let assert #(sandbox.Returned(result), _sandbox) =
-        check.execute(source.Code("!" <> name), helpers.config, report.Text)
+        check.execute(
+          source.Code("!" <> name),
+          helpers.config,
+          report.Text,
+          False,
+        )
         |> sandbox.run(sandbox.sandbox())
       case result {
         Ok(0) -> Error(Nil)
@@ -460,4 +491,50 @@ pub fn check_accepts_every_declared_builtin_test() {
       }
     })
   assert [] == failures
+}
+
+// `check --offline`: the store, the record registry and the file system still
+// answer; the hub is refused. The M1 verify command is the second of these -
+// a check served offline entirely from what is on disk.
+
+pub fn check_offline_served_from_store_test() {
+  let #(cid_text, bytes) = string_dep_fixture()
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_file_bits("/home/test/eyg/blocks/" <> cid_text, bytes)
+  let input = source.Code("#" <> cid_text)
+  let assert #(sandbox.Returned(output), sandbox) =
+    check.execute(input, offline_config(), report.Text, True)
+    |> sandbox.run(sandbox)
+  // The block is on disk, so the offline check resolves it and prints its
+  // type without touching the network.
+  assert Ok(0) == output
+  assert ["String"] == sandbox.stdout
+}
+
+pub fn check_offline_without_block_fails_test() {
+  let #(cid_text, _bytes) = string_dep_fixture()
+  let input = source.Code("#" <> cid_text)
+  let assert #(sandbox.Returned(output), _sandbox) =
+    check.execute(input, helpers.config, report.Text, True)
+    |> sandbox.run(sandbox.sandbox())
+  // Nothing is on disk and the hub is refused, so the reference does not
+  // resolve: the check fails rather than silently reaching for the network.
+  assert Ok(1) == output
+}
+
+pub fn check_offline_relative_import_test() {
+  // The file system is not the hub: a relative import still resolves offline.
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_file(
+      "/main.eyg",
+      "let greeting = import \"./dep.eyg\"\ngreeting",
+    )
+    |> sandbox.with_file("/dep.eyg", "\"hi\"")
+  let assert #(sandbox.Returned(output), sandbox) =
+    check.execute(source.File("/main.eyg"), helpers.config, report.Text, True)
+    |> sandbox.run(sandbox)
+  assert Ok(0) == output
+  assert ["String"] == sandbox.stdout
 }
