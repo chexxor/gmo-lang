@@ -257,11 +257,14 @@ fn fetch_module(
         store.Missing ->
           case state.offline {
             True ->
-              system.Done(cache.FetchModuleCompleted(cid, Error(
-                "the module "
-                <> v1.to_string(cid)
-                <> " is not on disk, and an offline run performs no fetch; land it with `eyg add`",
-              )))
+              system.Done(cache.FetchModuleCompleted(
+                cid,
+                Error(
+                  "the module "
+                  <> v1.to_string(cid)
+                  <> " is not on disk, and an offline run performs no fetch; land it with `eyg add`",
+                ),
+              ))
             False -> hub_fetch_module(cid, state)
           }
         store.Corrupt(reason) ->
@@ -447,10 +450,8 @@ fn inject_from_store(
   // from the store (do_effect is store-first) before the module is concluded.
   use state <- system.then(update(State(..state, cache:)))
   case cache.module(state.cache, cid) {
-    cache.Available(module) ->
-      system.Done(#(Ok(module), state))
-    cache.Unavailable(reason) ->
-      system.Done(#(Error(reason), state))
+    cache.Available(module) -> system.Done(#(Ok(module), state))
+    cache.Unavailable(reason) -> system.Done(#(Error(reason), state))
     cache.Unknown ->
       system.Done(#(
         Error(abort(
