@@ -20,6 +20,7 @@
 
 import eyg/cli/eval
 import eyg/cli/helpers
+import eyg/cli/hub_fixture
 import eyg/cli/report
 import eyg/cli/run
 import gleam/int
@@ -36,6 +37,7 @@ const guide_path = "../../guides/syntax.md"
 type Kind {
   Runs(output: String)
   RunsRun(output: String)
+  RunsExample
   Fails(line: String)
   Fragment(reason: String)
   Needs(reason: String)
@@ -258,15 +260,13 @@ fn entries() -> List(Entry) {
     Entry(
       "let fs = import \"../eyg_packages/fs/index.eyg\"",
       Needs(
-        "the import resolves against the filesystem - trigger: a fixture that mounts the package tree",
+        "illustrative; ends in a dangling `let`, which the parser refuses at the top level - trigger: a sign-off-gated syntax.md edit adding a trailing expression",
       ),
     ),
     // Complete example: filtering files: the same imports plus a file tree.
     Entry(
       "let fs = import \"../eyg_packages/fs/index.eyg\"",
-      Needs(
-        "the imports plus a file tree to filter - trigger: an end-to-end use-case fixture",
-      ),
+      RunsExample,
     ),
     // Complete example: pattern matching: a full program that runs.
     Entry("let parse_age = (s) -> {", RunsRun("42")),
@@ -281,6 +281,7 @@ fn run_kind(index: Int, fence: String, kind: Kind) -> Option(String) {
     Needs(_) -> None
     RunsRun(output) -> check_run(index, fence, output)
     Runs(output) -> check_eval(index, fence, output)
+    RunsExample -> check_example(index, fence)
     Fails(line) -> check_fail(index, fence, line)
   }
 }
@@ -380,6 +381,87 @@ fn check_fail(index: Int, fence: String, line: String) -> Option(String) {
         <> ", expected 1",
       )
   }
+}
+
+/// A "Complete Example" fence runs as a file: its relative imports resolve
+/// against the mounted package tree, `@standard` (which the fs module itself
+/// imports) resolves through the offline hub fixture, and the CWD effect names
+/// /work, where the file tree it filters lives. It must exit 0 and print
+/// nothing - the filtered list is the program's value, not its output.
+fn check_example(index: Int, fence: String) -> Option(String) {
+  let fixture = hub_fixture.standard()
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_cwd("/work")
+    |> sandbox.with_files(package_files())
+    |> sandbox.with_files(example_fixtures())
+    |> sandbox.with_files([#("/guides/example.eyg", fence)])
+    |> sandbox.with_network(
+      fn(request, log) { hub_fixture.network(fixture, request, log) },
+      [],
+    )
+  let effect = run.execute(
+    source.File("/guides/example.eyg"),
+    helpers.config,
+    report.Text,
+  )
+  let assert #(sandbox.Returned(result), sandbox) =
+    effect |> sandbox.run(sandbox)
+  let #(exit, stdout, stderr) = case result {
+    Ok(status) -> #(status, sandbox.stdout, sandbox.stderr)
+    Error(reason) -> {
+      let write =
+        report.write(report.words(reason), report.Text, fn(_) {
+          system.Done(Nil)
+        })
+      let assert #(sandbox.Returned(Nil), sandbox) =
+        write |> sandbox.run(sandbox)
+      #(1, sandbox.stdout, sandbox.stderr)
+    }
+  }
+  case exit {
+    0 ->
+      case stdout {
+        [] -> None
+        non_empty ->
+          Some(
+            fence_label(index, "example")
+            <> "\n  expected no output, got: "
+            <> string.join(non_empty, "\n"),
+          )
+      }
+    _ ->
+      Some(
+        fence_label(index, "example")
+        <> "\n  exited "
+        <> int_of(exit)
+        <> ", expected 0\n  stderr: "
+        <> string.join(stderr, "\n"),
+      )
+  }
+}
+
+/// The packages the example imports by relative path, plus the standard index
+/// it imports directly. The fs module imports @standard itself, which the hub
+/// fixture resolves.
+fn package_files() -> List(#(String, String)) {
+  let assert Ok(fs_source) = simplifile.read("../../eyg_packages/fs/index.eyg")
+  let assert Ok(std_source) =
+    simplifile.read("../../eyg_packages/standard/index.eyg.json")
+  [
+    #("/eyg_packages/fs/index.eyg", fs_source),
+    #("/eyg_packages/standard/index.eyg.json", std_source),
+  ]
+}
+
+/// A small file tree under the invocation directory the CWD effect names, so
+/// the example's list_files has something to list and filter.
+fn example_fixtures() -> List(#(String, String)) {
+  [
+    #("/work/app.gleam", "module app\n"),
+    #("/work/notes.txt", "notes\n"),
+    #("/work/lib/util.gleam", "module util\n"),
+  ]
 }
 
 fn drift(
