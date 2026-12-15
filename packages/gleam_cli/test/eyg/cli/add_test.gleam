@@ -196,8 +196,9 @@ pub fn add_is_inert_for_a_module_with_effectful_top_levels_test() {
 
 pub fn add_prints_the_derived_requirements_test() {
   // A bundle whose single block is a real IR module: `let x = !equal;
-  // perform ReadFile`. The report derives both halves from the walk, splits
-  // `equal` against the reachable contract - none is, in the sandbox, so the
+  // perform ReadFile`. The report derives the name list from the walk and
+  // states the effect row under the declarations in scope, splits `equal`
+  // against the reachable contract - none is, in the sandbox, so the
   // checker's default table carries it - and names the contract as none
   // reachable. One write: what landed, and what the package requires.
   let node = ir.let_("x", ir.builtin("equal"), ir.perform("ReadFile"))
@@ -215,7 +216,7 @@ pub fn add_prints_the_derived_requirements_test() {
   assert string.contains(text, "Added hello")
   assert string.contains(text, "builtins: !equal")
   assert string.contains(text, "host grants needed: none")
-  assert string.contains(text, "effects: ReadFile")
+  assert string.contains(text, "declared effects (under your declarations): ReadFile")
   assert string.contains(text, "contract: none reachable")
 }
 

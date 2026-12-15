@@ -93,13 +93,17 @@ update.
 
 ### What the add reports
 
-After the record lands, `add` prints what the package requires of a host - derived by walking the
-bundle's blocks, never granted. The report splits the package's `!`-names by the reachable
-contract: the names the contract declares are covered, the rest need a host grant. It names the
-effect labels the blocks perform, and the contract's address - the CID the contract file's bytes
-hash to - or says that no contract is reachable and the checker's default table is the premise.
-The list is derived, not stored: the IR carries no requirements field, because the blocks the CID
-names carry it.
+After the record lands, `add` prints what the package requires of a host - never granted. The
+report splits the package's `!`-names by the reachable contract: the names the contract declares
+are covered, the rest need a host grant. It names the contract's address - the CID the contract
+file's bytes hash to - or says that no contract is reachable and the checker's default table is
+the premise. The name list is a proof, derived by walking the bundle's blocks: derived, not
+stored, because the IR carries no requirements field - the blocks the CID names carry it.
+
+The effect row is not part of that proof. The typed effect row depends on the consumer's
+declarations, so the report prints it separately, labelled **declared effects (under your
+declarations)**: a statement about the effects the blocks perform under the declarations in
+scope, not a function of the module alone.
 
 ### `--contract` - name the premise
 

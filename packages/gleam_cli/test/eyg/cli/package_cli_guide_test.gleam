@@ -161,7 +161,9 @@ fn package_cases(_fixture: published_fixture.Fixture) -> List(Case) {
     // prints after the record, so the pin is the report. The fixture
     // contract declares `list_fold`; the friend package needs no builtin
     // and performs no effect, so the split is empty on both sides and the
-    // contract line names the fixture's address and path.
+    // contract line names the fixture's address and path. The effect row is
+    // a separate line after the derived section: the derivation claim is a
+    // proof about names, the effect row a statement under the declarations.
     Case(
       key: "eyg add hello.eygpkg --as hello --contract ./contracts/hello.json",
       skip: None,
@@ -171,12 +173,12 @@ fn package_cases(_fixture: published_fixture.Fixture) -> List(Case) {
         "requires (derived from 2 blocks):",
         "  builtins: none",
         "  host grants needed: none",
-        "  effects: none",
         "  contract: "
           <> v1.to_string(fixture_contract_cid())
           <> " ("
           <> fixture_contract
           <> ")",
+        "declared effects (under your declarations): none",
       ]),
     ),
     Case(

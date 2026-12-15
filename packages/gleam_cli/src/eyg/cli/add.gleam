@@ -16,8 +16,12 @@
 //// derived by walking the blocks (research response 10, Change 1: the
 //// requirement list is derivable, so no field is added to the IR). The
 //// report grants nothing: it names the `!`-names split by the reachable
-//// contract, the effect row, and the contract's address, so a reader can
-//// see what a grant would have to cover before any grant is made.
+//// contract and the contract's address, so a reader can see what a grant
+//// would have to cover before any grant is made. The name list is the
+//// derived proof ((moduleCID, contractCID) -> names); the typed effect row
+//// depends on the consumer's declarations, so it is printed separately,
+//// labelled "declared effects (under your declarations)" - a statement,
+//// not a derivation (research conformance sweep, finding 3).
 
 import eyg/cli/internal/bundle
 import eyg/cli/internal/config
@@ -111,8 +115,10 @@ fn report_after_record(
 }
 
 /// What the package requires of a host: the `!`-names split by the reachable
-/// contract, the effect row, the contract's address, and any block the walk
-/// could not read.
+/// contract (the derived proof), the contract's address, any block the walk
+/// could not read, and - printed separately, not under the derivation header
+/// - the effect row, labelled as a statement under the consumer's
+/// declarations.
 fn report_body(
   resolution: contract.Resolution,
   block_count: Int,
@@ -152,6 +158,11 @@ fn report_body(
       )
       <> "); their requirements are unknown"
   }
+  // The effect row is NOT nested under the derivation header: the derivation
+  // claim ((moduleCID, contractCID) -> names) is a proof about names, while
+  // the typed effect row depends on the consumer's declarations. Printing it
+  // separately, under its own label, keeps the report a proof about names and
+  // a statement about effects (research conformance sweep, finding 3).
   string.join(
     list.filter(
       [
@@ -161,9 +172,10 @@ fn report_body(
         <> "):",
         "  builtins: " <> named_list(in_contract),
         "  host grants needed: " <> named_list(host_needed),
-        "  effects: " <> labels_or_none(requirements.effects),
         contract_line,
         gap_line,
+        "declared effects (under your declarations): "
+          <> labels_or_none(requirements.effects),
       ],
       fn(line) { line != "" },
     ),
