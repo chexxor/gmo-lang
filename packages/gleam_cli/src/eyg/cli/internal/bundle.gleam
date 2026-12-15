@@ -80,7 +80,32 @@ fn check_blocks(
           Error(
             "a bundle root is not one of its blocks: every root must be delivered",
           )
-        True -> Ok(Nil)
+        True ->
+          case dependencies_delivered(blocks, cids) {
+            False ->
+              Error(
+                "the bundle declares dependencies it does not carry: a bundle is refused incomplete",
+              )
+            True -> Ok(Nil)
+          }
+      }
+  }
+}
+
+fn dependencies_delivered(
+  blocks: List(#(v1.Cid, BitArray, List(v1.Cid))),
+  cids: List(v1.Cid),
+) -> Bool {
+  case blocks {
+    [] -> True
+    [block, ..rest] ->
+      case
+        list.all(block.2, fn(dependency) {
+          list.any(cids, fn(cid) { cid_equals(cid, dependency) })
+        })
+      {
+        True -> dependencies_delivered(rest, cids)
+        False -> False
       }
   }
 }

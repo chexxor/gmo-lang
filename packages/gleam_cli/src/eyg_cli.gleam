@@ -1,4 +1,5 @@
 import argv
+import eyg/cli/add
 import eyg/cli/args
 import eyg/cli/check
 import eyg/cli/compile
@@ -7,6 +8,7 @@ import eyg/cli/eval
 import eyg/cli/fetch
 import eyg/cli/internal/config
 import eyg/cli/overlay
+import eyg/cli/pack
 import eyg/cli/parse
 import eyg/cli/policy_runner
 import eyg/cli/publish
@@ -136,6 +138,8 @@ fn with_config(
     args.Elaborate(input:, table:) ->
       elaborate.execute(input, table, config) |> system.run()
     args.Share(input:) -> share.execute(input, config) |> system.run()
+    args.Pack(entry:, out:) -> pack.execute(entry, out) |> system.run()
+    args.Add(file:, name:) -> add.execute(file, name, config) |> system.run()
     args.Fetch(cid:) -> fetch.execute(cid, config) |> system.run()
     args.Publish(package:, file:) ->
       publish.execute(package, file, config) |> system.run()

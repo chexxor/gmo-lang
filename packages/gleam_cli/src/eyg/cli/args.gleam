@@ -33,6 +33,8 @@ pub type Args {
   Elaborate(input: source.Input, table: source.Input)
   Share(input: source.Input)
   Fetch(cid: String)
+  Pack(entry: source.Input, out: String)
+  Add(file: String, name: Option(String))
   SignatoryInitial(name: String)
   SignatoryList
   SignatoryShow(alias: String)
@@ -180,7 +182,8 @@ pub fn parse(arguments: List(String)) -> #(Args, Format) {
 /// The commands, so a flag straight after one is a flag on the tool.
 const commands = [
   "shell", "tui", "run", "eval", "script", "check", "compile", "parse",
-  "elaborate", "share", "fetch", "publish", "signatory", "overlay", "help",
+  "elaborate", "share", "fetch", "pack", "add", "publish", "signatory",
+  "overlay", "help",
   "version",
 ]
 
@@ -339,6 +342,8 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["share", "-"] | ["share", "--stdin"] -> Share(source.Stdin)
     ["share", file] -> Share(source.File(file))
     ["fetch", cid] -> Fetch(cid:)
+    ["pack", ..rest] -> pack_args(rest)
+    ["add", ..rest] -> add_args(rest)
     ["publish", package, file] -> Publish(package:, file:)
     ["signatory", "initial", name] -> SignatoryInitial(name:)
     ["signatory", "list"] -> SignatoryList
@@ -438,6 +443,10 @@ commands:
   share -, --stdin       share EYG source read from stdin
   share -c, --code <code>share inline EYG source
   fetch <cid>            fetch a module by content id
+  pack --entry <ref> --out <file>
+                         pack a module and its local imports into a .eygpkg bundle
+  add <file>             land a .eygpkg bundle in the block store and record it
+  add <file> --as <name> record the bundle under <name> instead of the file stem
   publish <pkg> <file>   publish a module under a package name
   signatory initial <n>  create a signatory principal called <n>
   signatory list         list local signatory metadata and current hub status
@@ -597,5 +606,48 @@ fn script_args(rest, classes) {
       Script(source.Code(code), arguments, None, classes)
     [file, ..arguments] -> Script(source.File(file), arguments, None, classes)
     [] -> InvalidArguments("usage: eyg script <file> [args...]")
+  }
+}
+
+// `eyg pack --entry <ref> --out <file>`: the entry is a source reference in
+// the tool's usual forms - a file, `-` for stdin, or a `#<cid>` / `@<pkg>`
+// content reference - and the output is where the bundle is written. One form,
+// no flags in any other order: a packing command that guesses which word is
+// which is a command that writes bundles to the wrong place.
+const pack_usage = "usage: eyg pack --entry <ref> --out <file.eygpkg>"
+
+fn pack_args(rest) {
+  case rest {
+    ["--entry", entry, "--out", out] -> pack_entry(entry, out)
+    _ -> InvalidArguments(pack_usage)
+  }
+}
+
+fn pack_entry(entry: String, out: String) -> Args {
+  case entry {
+    "" -> InvalidArguments(pack_usage)
+    "-" | "--stdin" -> out_or_usage(out, Pack(source.Stdin, out:))
+    "#" <> _ as code | "@" <> _ as code ->
+      out_or_usage(out, Pack(source.Code(code), out:))
+    path -> out_or_usage(out, Pack(source.File(path), out:))
+  }
+}
+
+fn out_or_usage(out: String, packed: Args) -> Args {
+  case out {
+    "" -> InvalidArguments(pack_usage)
+    _ -> packed
+  }
+}
+
+// `eyg add <file>` records the bundle under its file stem; `--as <name>` names
+// it instead. The record write is what `eyg run @<name>` resolves through, so
+// the name rules are the record's rules.
+fn add_args(rest) {
+  case rest {
+    [file] -> Add(file:, name: None)
+    [file, "--as", name] -> Add(file:, name: Some(name))
+    ["--as", name, file] -> Add(file:, name: Some(name))
+    _ -> InvalidArguments("usage: eyg add <file.eygpkg> [--as <name>]")
   }
 }

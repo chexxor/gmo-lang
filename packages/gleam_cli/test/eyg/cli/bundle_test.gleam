@@ -134,6 +134,15 @@ pub fn build_refuses_a_root_it_does_not_deliver_test() {
   assert string.contains(reason, "every root must be delivered")
 }
 
+pub fn build_refuses_a_dependency_it_does_not_carry_test() {
+  let only = block("one module")
+  let absent =
+    cid_of(bit_array.from_string("a module that is not in the bundle"))
+  let assert Error(reason) =
+    bundle.build([only.0], [#(only.0, only.1, [absent])])
+  assert string.contains(reason, "does not carry")
+}
+
 // ---------------------------------------------------------------- parse refusals
 
 pub fn parse_refuses_bytes_that_are_not_a_tar_test() {

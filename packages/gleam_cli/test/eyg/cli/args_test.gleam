@@ -420,3 +420,50 @@ pub fn declaration_flags_need_their_argument_test() {
   let assert Error(reason) = args.take_declared(["--certificate"])
   assert string.contains(reason, "--certificate needs the certificate file")
 }
+
+pub fn pack_file_test() {
+  assert args.Pack(source.File("main.eyg"), out: "hello.eygpkg")
+    == command(["pack", "--entry", "main.eyg", "--out", "hello.eygpkg"])
+}
+
+pub fn pack_stdin_test() {
+  assert args.Pack(source.Stdin, out: "hello.eygpkg")
+    == command(["pack", "--entry", "-", "--out", "hello.eygpkg"])
+}
+
+pub fn pack_content_reference_test() {
+  let code = "#baguqeera"
+  assert args.Pack(source.Code(code), out: "hello.eygpkg")
+    == command(["pack", "--entry", code, "--out", "hello.eygpkg"])
+}
+
+pub fn pack_without_an_output_is_usage_test() {
+  let assert args.InvalidArguments(message) =
+    command(["pack", "--entry", "main.eyg"])
+  assert string.contains(message, "usage: eyg pack")
+}
+
+pub fn pack_is_documented_test() {
+  assert string.contains(args.help_text, "pack --entry <ref> --out <file>")
+}
+
+pub fn add_file_test() {
+  assert args.Add(file: "hello.eygpkg", name: None)
+    == command(["add", "hello.eygpkg"])
+}
+
+pub fn add_with_a_name_test() {
+  assert args.Add(file: "hello.eygpkg", name: Some("greeting"))
+    == command(["add", "hello.eygpkg", "--as", "greeting"])
+  assert args.Add(file: "hello.eygpkg", name: Some("greeting"))
+    == command(["add", "--as", "greeting", "hello.eygpkg"])
+}
+
+pub fn add_without_a_file_is_usage_test() {
+  let assert args.InvalidArguments(message) = command(["add"])
+  assert string.contains(message, "usage: eyg add")
+}
+
+pub fn add_is_documented_test() {
+  assert string.contains(args.help_text, "add <file>")
+}

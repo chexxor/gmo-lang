@@ -1,0 +1,173 @@
+//// `eyg add`: land a bundle, record it.
+////
+//// Add-time verification is inert, and the inertness is the point: parse the
+//// container, verify every block by re-hashing it as it lands (`store.put`
+//// verifies before the write and again after the read-back), write the
+//// record. No module code runs - the checker's purity is the add-time
+//// guarantee, and the top levels of an imported module stay unexecuted until
+//// `eyg run` chooses to run them.
+////
+//// The record is the resolver's tier 0: `eyg run @<name>` resolves through it
+//// before the hub. An unkeyed add never overwrites an existing record - a
+//// record's trust is the tier that produced it, and updating one is M2's
+//// signed-record ceremony, not this command's.
+
+import eyg/cli/internal/bundle
+import eyg/cli/internal/config
+import filepath
+import gleam/option.{type Option, None, Some}
+import gleam/result
+import gleam/string
+import loam/records
+import loam/store
+import loam/system
+import multiformats/cid/v1
+
+pub fn execute(
+  file: String,
+  name: Option(String),
+  config: config.Config,
+) -> system.Effect(Result(Int, String)) {
+  use bytes <- system.then(read_bundle(file))
+  use bytes <- system.try(bytes)
+  use container <- system.try(bundle.parse(bytes))
+  use root <- system.try(single_root(container))
+  use landed <- system.then(land_blocks(
+    store.open(config.dirs),
+    container.blocks,
+  ))
+  use Nil <- system.try(landed)
+  use name <- system.try(record_name(file, name))
+  let registry = records.open(config.dirs)
+  use existing <- system.then(records.get(registry, name))
+  case existing {
+    Some(_) ->
+      system.Done(Error(
+        "a record for `"
+        <> name
+        <> "` already exists; an unkeyed add never overwrites a record",
+      ))
+    None -> record_it(registry, name, root)
+  }
+}
+
+/// The bundle file's bytes: its size first, then that many bytes. A bundle is
+/// binary, and it is read whole - the container parser applies its own caps.
+fn read_bundle(file: String) -> system.Effect(Result(BitArray, String)) {
+  use info <- system.then(system.file_info(file))
+  case info {
+    Error(_) ->
+      system.Done(Error("the bundle file could not be read: " <> file))
+    Ok(metadata) ->
+      case metadata.size {
+        0 -> system.Done(Error("the bundle file is empty"))
+        size -> read_whole(file, size)
+      }
+  }
+}
+
+fn read_whole(
+  file: String,
+  size: Int,
+) -> system.Effect(Result(BitArray, String)) {
+  use contents <- system.then(system.read_file_range(file, 0, size))
+  contents
+  |> result.map_error(fn(_) { "the bundle file could not be read: " <> file })
+  |> system.Done
+}
+
+/// One root per package: the record maps a name to one module CID, and a
+/// bundle that states several roots states more than this toolchain can
+/// record. (The bundle format allows several roots; the record does not.)
+fn single_root(container: bundle.Container) -> Result(v1.Cid, String) {
+  case container.manifest.roots {
+    [root] -> Ok(root)
+    [] -> Error("the bundle states no roots")
+    _ ->
+      Error(
+        "this toolchain records one root per package; this bundle states several",
+      )
+  }
+}
+
+/// Every block lands under its CID before the record names it: a record that
+/// pointed at a block that never landed would resolve to a miss.
+fn land_blocks(
+  content_store: store.Store,
+  blocks: List(#(v1.Cid, BitArray)),
+) -> system.Effect(Result(Nil, String)) {
+  case blocks {
+    [] -> system.Done(Ok(Nil))
+    [block, ..rest] -> land_one(content_store, block, rest)
+  }
+}
+
+fn land_one(
+  content_store: store.Store,
+  block: #(v1.Cid, BitArray),
+  rest: List(#(v1.Cid, BitArray)),
+) -> system.Effect(Result(Nil, String)) {
+  use outcome <- system.then(store.put(content_store, block.0, block.1))
+  case outcome {
+    Error(reason) -> system.Done(Error(reason))
+    Ok(Nil) -> land_blocks(content_store, rest)
+  }
+}
+
+fn record_name(file: String, name: Option(String)) -> Result(String, String) {
+  case name {
+    Some(name) -> valid_name(name)
+    None -> {
+      let stem = stem_of(file)
+      case valid_name(stem) {
+        Ok(name) -> Ok(name)
+        Error(_) ->
+          Error(
+            "the bundle file name `"
+            <> stem
+            <> "` is not usable as a package name; give one with --as <name>",
+          )
+      }
+    }
+  }
+}
+
+fn stem_of(file: String) -> String {
+  let base = filepath.base_name(file)
+  case string.ends_with(base, ".eygpkg") {
+    True ->
+      string.slice(base, 0, string.length(base) - string.length(".eygpkg"))
+    False -> base
+  }
+}
+
+/// The record's name rules - the same ones the registry enforces before any
+/// file is written - so the refusal names the name, not the file system.
+fn valid_name(name: String) -> Result(String, String) {
+  let has_separator = string.contains(name, "/") || string.contains(name, "\\")
+  let has_parent = string.contains(name, "..")
+  case name, has_separator, has_parent {
+    "", _, _ -> Error("a package name cannot be empty")
+    _, True, _ ->
+      Error("a package name cannot contain a path separator: " <> name)
+    _, _, True -> Error("a package name cannot contain '..': " <> name)
+    _, _, _ -> Ok(name)
+  }
+}
+
+fn record_it(
+  registry: records.Registry,
+  name: String,
+  root: v1.Cid,
+) -> system.Effect(Result(Int, String)) {
+  use now <- system.then(system.now())
+  use written <- system.then(records.put(
+    registry,
+    records.Record(name:, module: root, trust: records.Unkeyed, added_at: now),
+  ))
+  use Nil <- system.try(written)
+  use Nil <- system.then(system.stdout(
+    "Added " <> name <> " " <> v1.to_string(root),
+  ))
+  system.Done(Ok(0))
+}
