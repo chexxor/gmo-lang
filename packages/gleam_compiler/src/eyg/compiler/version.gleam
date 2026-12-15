@@ -12,6 +12,17 @@
 //// There is no derivation from the package version: Gleam gives a package no
 //// runtime access to its own `gleam.toml`, and a derived value would make the
 //// key depend on the release process rather than on the output.
+////
+//// **Grant-by-value trigger (research response, conformance sweep):** the
+//// cache key carries the contract CID, and that covers the grant only while
+//// the grant is a fixed function of the contract (today: `grant_of` derives
+//// it, and the default grant is a fixed value). The moment a
+//// consumer-supplied certificate can widen the grant beyond the contract,
+//// the grant - or the full declaration - must enter the key **by value**,
+//// not by reference, and this file's constants bump in the same commit.
+//// Until that trigger fires, a key collision between builds that differ
+//// only in a widened grant is a cache-poisoning vector (roadmap M3 row,
+//// "Tier 2"); the trigger is recorded here so the bump is not forgotten.
 
 /// The compiler pipeline version. Bump when `eyg/compiler.gleam`'s
 /// transforms change the emitted JavaScript for the same input tree.

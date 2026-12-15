@@ -169,7 +169,19 @@ fn program_cid(program) -> v1.Cid {
 
 /// The canonical digest of the foreign set: sorted by name, one entry per
 /// line. The binding table stays out of the hash (research response 9): the
-/// entries carry name, export, module and arity, never binding contents.
+/// entries carry name, export, module, arity and kind, never binding
+/// contents.
+///
+/// `kind` is in the digest even though today's emitter ignores it
+/// (`render_foreign` emits `eygForeign(module, export, arity)` and no
+/// codegen branch reads the kind), so a key collision today would be
+/// byte-identical and harmless. The digest covers everything the contract
+/// declares about the foreign set because the emitter's surface grows:
+/// `callbacks` joins this line when narrowing ships, and a kind-aware
+/// emission (pure call vs effect wrapper) is the obvious next step. A
+/// digest that grew a component later would silently split every entry;
+/// carrying it from the start costs nothing but a miss when the kind
+/// differs.
 fn foreign_digest(foreign: List(contract.Foreign)) -> String {
   foreign
   |> list.sort(fn(a, b) { string.compare(a.name, b.name) })
@@ -181,6 +193,8 @@ fn foreign_digest(foreign: List(contract.Foreign)) -> String {
     <> function.module
     <> "/"
     <> int.to_string(function.arity)
+    <> "/"
+    <> function.kind
   })
   |> string.join("\n")
 }
