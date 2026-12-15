@@ -16,7 +16,7 @@ what a resolution means (`lock`).
 ## References
 
 A reference names the module that another module imports. The grammar lives in the
-[syntax guide](/guides/syntax#references); these are the forms that matter here:
+[syntax guide](/guides/eyg-syntax-guide); these are the forms that matter here:
 
 | Reference | Meaning |
 | --- | --- |

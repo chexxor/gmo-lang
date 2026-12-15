@@ -563,7 +563,7 @@ Tools that address positions inside an IR document - span maps, patches - use
 **node paths**: slash-separated member names and array indices naming a
 position in the serialized form of one hash-schema version. The grammar is a
 frozen public interface, specified in
-[spec/node_paths.md](../spec/node_paths.md); it is not surface syntax and has
+`spec/node_paths.md`; it is not surface syntax and has
 no textual form in EYG programs.
 
 ---
