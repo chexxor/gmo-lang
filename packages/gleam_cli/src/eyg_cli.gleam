@@ -24,7 +24,6 @@ import eyg/cli/version
 import gleam/javascript/promise
 import gleam/javascript/promisex
 import gleam/option.{None, Some}
-import gleam/result
 import loam/system
 
 pub fn main() -> promise.Promise(Nil) {
@@ -96,9 +95,9 @@ fn with_config(
   declared: args.Declared,
 ) -> promise.Promise(Result(Int, String)) {
   use config <- promise.await(config.load() |> system.run())
-  use config <- promisex.try_sync(
-    config |> result.replace_error("failed to load config"),
-  )
+  // The load error is already a sentence naming what was wrong; it travels
+  // as the command's own failure.
+  use config <- promisex.try_sync(config)
   // The dialect is the flag the command line can turn on, and the declared boundary is
   // the one the host names. Both are stamped on the config the commands read.
   let config =

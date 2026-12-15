@@ -22,7 +22,7 @@ import ogre/origin
 
 const eyg_origin = origin.Origin(http.Https, "eyg.run", None)
 
-const eyg_client: client.Client = client.Client(origin: eyg_origin)
+const eyg_client: client.Client = client.Client(origin: eyg_origin, mirrors: [])
 
 pub const config: config.Config =
   config.Config(

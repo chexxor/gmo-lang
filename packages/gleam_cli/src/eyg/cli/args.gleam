@@ -474,6 +474,8 @@ diagnostics:
   are passed to the script
 environment:
   EYG_ORIGIN             override the hub origin (default: https://eyg.run)
+  EYG_ORIGINS            semicolon-separated origin fallbacks, tried in order
+                         when the hub does not serve a CID
 "
 
 // `--policy <module.eyg>` is a runner side flag: it is read before the source

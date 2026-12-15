@@ -28,7 +28,14 @@ const max_pull_retries = 3
 const pull_retry_delay = 5000
 
 pub type Client {
-  Client(origin: origin.Origin)
+  Client(
+    /// The hub this client writes to and reads first.
+    origin: origin.Origin,
+    /// User-supplied, user-ordered fallbacks, tried in order when the primary
+    /// does not serve a CID. No gateway list ships by default: a mirror is a
+    /// choice the operator makes, never a convenience the tool invents.
+    mirrors: List(origin.Origin),
+  )
 }
 
 pub fn initialise_principal(keypair, client: Client) {
@@ -154,7 +161,46 @@ pub fn get_module(
   cid: v1.Cid,
   client: Client,
 ) -> system.Effect(Result(ir.Node(Nil), String)) {
-  client.fetch_module(cid, client.origin, fetch, hash)(system.Done)
+  fetch_module_from(cid, [client.origin, ..client.mirrors], [])
+}
+
+/// A CID fetch tries each origin in order; the first that returns a
+/// CID-verified module wins. Every origin that fails contributes its reason,
+/// in the order the origins were tried, so a refusal names what each host
+/// said rather than only the last one.
+/// The verification is the hub client's: it recomputes the CID of what came
+/// back and compares, so a mirror cannot serve a wrong block by accident or
+/// design.
+fn fetch_module_from(
+  cid: v1.Cid,
+  origins: List(origin.Origin),
+  failed: List(#(origin.Origin, String)),
+) -> system.Effect(Result(ir.Node(Nil), String)) {
+  case origins {
+    [] ->
+      system.Done(Error(
+        "no origin served the module "
+        <> v1.to_string(cid)
+        <> ": "
+        <> string.join(
+          list.map(
+            list.reverse(failed),
+            fn(entry) {
+              origin.to_string(entry.0) <> " (" <> entry.1 <> ")"
+            },
+          ),
+          "; ",
+        ),
+      ))
+    [origin, ..rest] ->
+      client.fetch_module(cid, origin, fetch, hash)(fn(result) {
+        case result {
+          Ok(source) -> system.Done(Ok(source))
+          Error(reason) ->
+            fetch_module_from(cid, rest, [#(origin, reason), ..failed])
+        }
+      })
+  }
 }
 
 pub fn submit_release(
