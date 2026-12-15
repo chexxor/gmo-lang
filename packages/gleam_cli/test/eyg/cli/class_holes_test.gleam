@@ -28,7 +28,12 @@ const monoid_table: String =
 
 pub fn check_still_reports_a_class_name_as_an_undefined_variable_test() {
   let assert #(sandbox.Returned(output), sandbox) =
-    check.execute(source.Code(call_with_hole), helpers.config, report.Text)
+    check.execute(
+      source.Code(call_with_hole),
+      helpers.config,
+      report.Text,
+      False,
+    )
     |> sandbox.run(sandbox.sandbox())
   assert Ok(1) == output
   let assert [message] = sandbox.stderr

@@ -68,6 +68,7 @@ pub fn the_flag_can_sit_before_the_program_test() {
   let assert args.Check(
     input: source.File("main.eyg"),
     classes: Some(source.File("classes.json")),
+    offline: False,
   ) = command(["check", "--classes", "classes.json", "main.eyg"])
   let assert args.Script(
     input: source.File("main.eyg"),
@@ -111,7 +112,12 @@ pub fn the_help_text_names_the_flag_test() {
 /// program was written in.
 pub fn without_the_flag_a_class_name_is_an_undefined_variable_test() {
   let assert #(sandbox.Returned(output), run) =
-    check.execute(source.Code(call_with_hole), helpers.config, report.Text)
+    check.execute(
+      source.Code(call_with_hole),
+      helpers.config,
+      report.Text,
+      False,
+    )
     |> sandbox.run(sandbox.sandbox())
   assert Ok(1) == output
   let assert [message] = run.stderr
@@ -126,6 +132,7 @@ pub fn with_the_flag_a_class_name_is_a_hole_the_pass_fills_test() {
       source.Code(call_with_hole),
       opted_in(monoid_table),
       report.Text,
+      False,
     )
     |> sandbox.run(sandbox.sandbox())
   assert Error("") == output
@@ -179,6 +186,7 @@ pub fn the_flag_and_the_elaborate_command_agree_on_the_table_test() {
       source.Code(call_with_hole),
       opted_in(monoid_table),
       report.Text,
+      False,
     )
     |> sandbox.run(sandbox.sandbox())
   assert Error("") == a

@@ -26,6 +26,8 @@ import gleam/dict.{type Dict}
 import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
+import loam/records
+import loam/store
 import gleam/string
 import loam/execute
 import loam/platform/computer
@@ -120,7 +122,15 @@ pub fn elaborate_tree(
 ) {
   let context =
     infer.pure() |> infer.with_effects(interface.types(computer.effects()))
-  let state = execute.State(config.client.origin, cache.empty())
+  let state =
+    execute.State(
+      config.client.origin,
+      cache.empty(),
+      store: Some(store.open(config.dirs)),
+      records: Some(records.open(config.dirs)),
+      offline: False,
+      lock: None,
+    )
   use references <- system.then(instance_types(instances, state, dict.new()))
   system.Done(elaborate.elaborate(tree, classes, context, references, instances))
 }

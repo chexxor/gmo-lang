@@ -1,7 +1,6 @@
 import eyg/cli/internal/client
 import eyg/cli/internal/terminal
 import gleam/list
-import gleam/option
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
@@ -96,7 +95,7 @@ pub fn with_dialect(
   )
 }
 
-fn parse_origin(configured: option.Option(String)) {
+fn parse_origin(configured: Option(String)) {
   case configured {
     None -> Ok(origin.https("eyg.run"))
     Some(text) ->
@@ -107,7 +106,7 @@ fn parse_origin(configured: option.Option(String)) {
   }
 }
 
-fn parse_mirrors(configured: option.Option(String)) {
+fn parse_mirrors(configured: Option(String)) {
   case configured {
     None -> Ok([])
     Some("") -> Ok([])

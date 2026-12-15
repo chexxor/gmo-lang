@@ -33,6 +33,7 @@ fn test_config() -> config.Config {
       data_dir: "/home/test",
     ),
     styled: False,
+    opt_in: config.off,
   )
 }
 

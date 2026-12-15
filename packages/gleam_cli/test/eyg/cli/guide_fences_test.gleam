@@ -344,7 +344,12 @@ fn eval_fence(fence: Fence) {
 fn check_fence(fence: Fence) {
   has_a_recorded_result(fence)
   let assert #(sandbox.Returned(outcome), captured) =
-    check.execute(source.Code(fence.program), fence_config(fence), report.Text)
+    check.execute(
+      source.Code(fence.program),
+      fence_config(fence),
+      report.Text,
+      False,
+    )
     |> sandbox.run(sandbox.sandbox())
   let printed = output_lines(captured.stdout)
   case outcome {

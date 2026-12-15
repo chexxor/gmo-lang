@@ -35,10 +35,10 @@ pub fn execute(
   // The project lockfile beside the source, when there is one (M1.75): a
   // name pinned in it resolves through the pinned CID, records and the hub
   // only after.
-  use lock_result <- system.then(project_lock.load(source, cwd))
+  use lock_result <- system.then(project_lock.load(node, cwd))
   case lock_result {
     Error(reason) -> system.Done(Error(reason))
-    Ok(locked) -> evaluated(source, config, format, cwd, locked)
+    Ok(locked) -> evaluated(node, config, format, cwd, locked)
   }
 }
 

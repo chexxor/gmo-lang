@@ -6,6 +6,9 @@
 //
 //   Runs(output)   the fence evaluates and its first stdout line is `output`
 //   RunsRun(output) the fence is a complete program that runs (not just evals)
+//   RunsRunClasses(output) the fence is a complete program that runs under
+//                  `--classes` with an empty table, the switch the guide's
+//                  mode line names; its first stdout line is `output`
 //   Fails(line)    the guide documents the failure; the first stderr line is
 //                  `line` (an unfilled extern, a `todo`, an "incorrect" example)
 //   Fragment(reason) the fence references bindings the prose defines; it is
@@ -21,6 +24,7 @@
 import eyg/cli/eval
 import eyg/cli/helpers
 import eyg/cli/hub_fixture
+import eyg/cli/internal/config
 import eyg/cli/report
 import eyg/cli/run
 import gleam/int
@@ -37,6 +41,7 @@ const guide_path = "../../guides/syntax.md"
 type Kind {
   Runs(output: String)
   RunsRun(output: String)
+  RunsRunClasses(output: String)
   RunsExample
   Fails(line: String)
   Fragment(reason: String)
@@ -139,6 +144,17 @@ fn entries() -> List(Entry) {
     Entry("let x = 42", Runs("0")),
     // Strings.
     Entry("let a = \"hello, world\"", Runs("\"she said \\\"hi\\\"\"")),
+    // Multi-line strings, flag off: the `"""` block is not lexed, and the
+    // leftover quotes are the error the guide documents.
+    Entry(
+      "// run",
+      Fails(
+        "error: unexpected `\"\"` at position 35 — the expression is complete but there are leftover tokens",
+      ),
+    ),
+    // Multi-line strings, flag on: an empty table is enough to switch the
+    // syntax on, because there is no class to fill in.
+    Entry("// run --classes []", RunsRunClasses("select 1")),
     // Variables: references names the prose defines, not the fence.
     Entry(
       "let _ = x",
@@ -277,6 +293,7 @@ fn run_kind(index: Int, fence: String, kind: Kind) -> Option(String) {
     Fragment(_) -> None
     Needs(_) -> None
     RunsRun(output) -> check_run(index, fence, output)
+    RunsRunClasses(output) -> check_run_classes(index, fence, output)
     Runs(output) -> check_eval(index, fence, output)
     RunsExample -> check_example(index, fence)
     Fails(line) -> check_fail(index, fence, line)
@@ -336,6 +353,47 @@ fn check_run(index: Int, fence: String, output: String) -> Option(String) {
       }
     0, Error(Nil) -> Some(fence_label(index, "run") <> " printed nothing")
     _, _ -> drift(index, "run", output, "", stderr)
+  }
+}
+
+/// A fence whose mode line names `--classes` runs under the flag with an empty
+/// table: the switch the guide shows is the switch the test turns on.
+fn check_run_classes(
+  index: Int,
+  fence: String,
+  output: String,
+) -> Option(String) {
+  let sandbox = sandbox.sandbox()
+  let effect =
+    run.execute(
+      source.Code(fence),
+      config.with_classes(helpers.config, Some(source.Code("[]"))),
+      report.Text,
+    )
+  let assert #(sandbox.Returned(result), sandbox) =
+    effect |> sandbox.run(sandbox)
+  let #(exit, stdout, stderr) = case result {
+    Ok(status) -> #(status, sandbox.stdout, sandbox.stderr)
+    Error(reason) -> {
+      let write =
+        report.write(report.words(reason), report.Text, fn(_) {
+          system.Done(Nil)
+        })
+      let assert #(sandbox.Returned(Nil), sandbox) =
+        write |> sandbox.run(sandbox)
+      #(1, sandbox.stdout, sandbox.stderr)
+    }
+  }
+  case exit, first_line_of(stdout) {
+    0, Ok(actual) ->
+      case first_line(actual) == output {
+        True -> None
+        False ->
+          drift(index, "run --classes", output, first_line(actual), stderr)
+      }
+    0, Error(Nil) ->
+      Some(fence_label(index, "run --classes") <> " printed nothing")
+    _, _ -> drift(index, "run --classes", output, "", stderr)
   }
 }
 

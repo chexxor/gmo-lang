@@ -87,7 +87,7 @@ fn checked(
   code: String,
 ) -> #(Result(Int, String), sandbox.Sandbox(Nil)) {
   let assert #(sandbox.Returned(result), sandbox) =
-    check.execute(source.Code(code), config, report.Text)
+    check.execute(source.Code(code), config, report.Text, False)
     |> sandbox.run(sandbox.sandbox())
   #(result, sandbox)
 }

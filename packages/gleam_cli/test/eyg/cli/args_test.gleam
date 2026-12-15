@@ -114,11 +114,11 @@ pub fn compile_refs_is_documented_test() {
 pub fn compile_code_test() {
   let code = "!int_add(1, 1)"
   assert args.Compile(
-    source.Code(code),
-    classes: None,
-    refs: None,
-    offline: False,
-  )
+      source.Code(code),
+      classes: None,
+      refs: None,
+      offline: False,
+    )
     == command(["compile", "-c", code])
 }
 
@@ -134,31 +134,31 @@ pub fn compile_stdin_long_flag_test() {
 
 pub fn compile_refs_test() {
   assert args.Compile(
-    source.File("main.eyg"),
-    classes: None,
-    refs: Some("refs.json"),
-    offline: False,
-  )
+      source.File("main.eyg"),
+      classes: None,
+      refs: Some("refs.json"),
+      offline: False,
+    )
     == command(["compile", "--refs", "refs.json", "main.eyg"])
 }
 
 pub fn compile_offline_test() {
   assert args.Compile(
-    source.File("main.eyg"),
-    classes: None,
-    refs: None,
-    offline: True,
-  )
+      source.File("main.eyg"),
+      classes: None,
+      refs: None,
+      offline: True,
+    )
     == command(["compile", "--offline", "main.eyg"])
 }
 
 pub fn compile_refs_and_offline_test() {
   assert args.Compile(
-    source.File("main.eyg"),
-    classes: None,
-    refs: Some("refs.json"),
-    offline: True,
-  )
+      source.File("main.eyg"),
+      classes: None,
+      refs: Some("refs.json"),
+      offline: True,
+    )
     == command(["compile", "main.eyg", "--refs", "refs.json", "--offline"])
 }
 
@@ -224,12 +224,18 @@ pub fn overlay_without_file_shows_usage_test() {
 /// Text is the default, so nothing about the existing commands changes.
 pub fn format_defaults_to_text_test() {
   assert args.parse(["check", "-c", "1"])
-    == #(args.Check(source.Code("1"), classes: None, offline: False), report.Text)
+    == #(
+      args.Check(source.Code("1"), classes: None, offline: False),
+      report.Text,
+    )
 }
 
 pub fn format_json_after_the_command_test() {
   assert args.parse(["check", "--format", "json", "-c", "1"])
-    == #(args.Check(source.Code("1"), classes: None, offline: False), report.Json)
+    == #(
+      args.Check(source.Code("1"), classes: None, offline: False),
+      report.Json,
+    )
 }
 
 pub fn format_json_before_the_command_test() {
@@ -417,7 +423,7 @@ pub fn classes_flag_is_taken_before_the_command_test() {
       Some(source.File("classes.json")),
     )
   assert command(["--classes", "-", "check", "-c", "1"])
-    == args.Check(source.Code("1"), Some(source.Stdin))
+    == args.Check(source.Code("1"), Some(source.Stdin), False)
   assert command(["elaborate", "--classes", "classes.json", "main.eyg"])
     == args.Elaborate(source.File("main.eyg"), source.File("classes.json"))
 }

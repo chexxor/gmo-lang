@@ -191,8 +191,7 @@ pub fn parse(arguments: List(String)) -> #(Args, Format) {
 const commands = [
   "shell", "tui", "run", "eval", "script", "check", "compile", "parse",
   "elaborate", "share", "cid", "fetch", "pack", "add", "lock", "publish",
-  "signatory", "overlay", "help",
-  "version",
+  "signatory", "overlay", "help", "version",
 ]
 
 const flag_usage =
