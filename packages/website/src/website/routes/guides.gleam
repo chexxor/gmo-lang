@@ -82,6 +82,7 @@ fn grouped() {
     "Tooling",
     "Embedding",
     "Integrations",
+    "Contributing",
   ]
   let by_group = from_repo() |> list.group(fn(guide) { guide.group })
   list.flat_map(groups, fn(group) {

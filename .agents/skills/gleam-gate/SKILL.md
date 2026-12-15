@@ -43,8 +43,9 @@ bin/agent/gate.sh --dry-run        # the matrix, 0.02 s, runs nothing
 
 ## Fail closed
 If `gleam` or `eyg` is not installed, the gate reports UNVERIFIED for every
-package and exits 1. On this host the toolchain is not installed, so a change to
-`packages/**` cannot be claimed as gated here. Say which gate you ran and which
+package and exits 1. Check with `which gleam escript erl bun` before claiming
+either way: as of 2026-12-14 this host has the full toolchain (gleam 1.19.2)
+and `bin/agent/gate.sh website` ran green. Say which gate you ran and which
 you could not. Never describe an unrun gate as passing.
 
 ## If a failure looks pre-existing

@@ -146,4 +146,4 @@ EYG_ORIGIN=http://localhost:8001 gleam run -- publish standard ../../eyg_package
 eyg script eyg_packages/literate/cli.eyg build guides/embedding_in_browser.lit
 ```
 
-That tangles the runnable `.eyg` and weaves the readable `.md` siblings. The root suite (`eyg script entry.eyg`) fails if any committed derivation drifts from its `.lit`. Links inside a woven guide must be absolute github.com blob URLs. Design rationale and history: `notes/literate-weave-tangle.md`.
+That tangles the runnable `.eyg` and weaves the readable `.md` siblings. The root suite (`eyg script entry.eyg`) fails if any committed derivation drifts from its `.lit`. Links inside a woven guide must be absolute github.com blob URLs. Design rationale and history: `guides/literate_programs.md`.
