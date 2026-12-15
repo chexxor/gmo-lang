@@ -264,10 +264,7 @@ fn entries() -> List(Entry) {
       ),
     ),
     // Complete example: filtering files: the same imports plus a file tree.
-    Entry(
-      "let fs = import \"../eyg_packages/fs/index.eyg\"",
-      RunsExample,
-    ),
+    Entry("let fs = import \"../eyg_packages/fs/index.eyg\"", RunsExample),
     // Complete example: pattern matching: a full program that runs.
     Entry("let parse_age = (s) -> {", RunsRun("42")),
   ]
@@ -400,11 +397,8 @@ fn check_example(index: Int, fence: String) -> Option(String) {
       fn(request, log) { hub_fixture.network(fixture, request, log) },
       [],
     )
-  let effect = run.execute(
-    source.File("/guides/example.eyg"),
-    helpers.config,
-    report.Text,
-  )
+  let effect =
+    run.execute(source.File("/guides/example.eyg"), helpers.config, report.Text)
   let assert #(sandbox.Returned(result), sandbox) =
     effect |> sandbox.run(sandbox)
   let #(exit, stdout, stderr) = case result {

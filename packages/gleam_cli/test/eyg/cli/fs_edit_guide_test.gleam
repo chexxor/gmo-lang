@@ -15,8 +15,8 @@
 // does an entry no fence matches, and an empty guide with an empty table is
 // a broken parser, not a pass.
 
-import eyg/cli/hub_fixture
 import eyg/cli/helpers
+import eyg/cli/hub_fixture
 import eyg/cli/report
 import eyg/cli/run
 import gleam/int
@@ -96,23 +96,19 @@ fn modify_entries() -> List(Entry) {
     // Write text: the file appears with exactly the written content.
     Entry(
       "let edit = import \"../eyg_packages/edit/index.eyg\"",
-      Expect(
-        stdout: Some("written"),
-        wrote: [#("/work/notes.txt", "first draft\n")],
-      ),
+      Expect(stdout: Some("written"), wrote: [
+        #("/work/notes.txt", "first draft\n"),
+      ]),
     ),
     // Patch a file: the one occurrence flips, nothing else moves.
     Entry(
       "let edit = import \"../eyg_packages/edit/index.eyg\"",
-      Expect(
-        stdout: Some("config updated"),
-        wrote: [
-          #(
-            "/work/config.json",
-            "{\n  \"name\": \"demo\",\n  \"debug\": true,\n  \"level\": 3\n}\n",
-          ),
-        ],
-      ),
+      Expect(stdout: Some("config updated"), wrote: [
+        #(
+          "/work/config.json",
+          "{\n  \"name\": \"demo\",\n  \"debug\": true,\n  \"level\": 3\n}\n",
+        ),
+      ]),
     ),
     // Grep file content: the matching lines are the program's value, not its
     // output; exit 0 proves README.md was read and searched.
@@ -128,24 +124,20 @@ fn modify_entries() -> List(Entry) {
     // Append whole lines: each line gains its newline.
     Entry(
       "let edit = import \"../eyg_packages/edit/index.eyg\"",
-      Expect(
-        stdout: None,
-        wrote: [#("/work/log.txt", "step one complete\nstep two complete\n")],
-      ),
+      Expect(stdout: None, wrote: [
+        #("/work/log.txt", "step one complete\nstep two complete\n"),
+      ]),
     ),
     // Composing edits: the only .gleam file under the CWD is patched, and
     // the patch is named on stdout.
     Entry(
       "let fs   = import \"../eyg_packages/fs/index.eyg\"",
-      Expect(
-        stdout: Some("patched: /work/app/fixture.gleam"),
-        wrote: [
-          #(
-            "/work/app/fixture.gleam",
-            "module fixture\n\nlet version = \"2.0\"\n\npub fn main() {\n  version\n}\n",
-          ),
-        ],
-      ),
+      Expect(stdout: Some("patched: /work/app/fixture.gleam"), wrote: [
+        #(
+          "/work/app/fixture.gleam",
+          "module fixture\n\nlet version = \"2.0\"\n\npub fn main() {\n  version\n}\n",
+        ),
+      ]),
     ),
   ]
 }
@@ -186,15 +178,7 @@ fn check_guide(
               list.filter_map(
                 list.index_map(fences, fn(fence, index) { #(index, fence) }),
                 fn(pair) {
-                  case
-                    check_fence(
-                      path,
-                      pair.0,
-                      pair.1,
-                      entries,
-                      fixture,
-                    )
-                  {
+                  case check_fence(path, pair.0, pair.1, entries, fixture) {
                     None -> Error(Nil)
                     Some(failure) -> Ok(failure)
                   }
@@ -215,10 +199,7 @@ fn check_fence(
 ) -> Option(String) {
   case entry_at(entries, index) {
     None ->
-      Some(
-        "the table has no entry at fence index "
-        <> int.to_string(index),
-      )
+      Some("the table has no entry at fence index " <> int.to_string(index))
     Some(entry) ->
       case first_line(fence) == entry.first_line {
         False ->
@@ -262,11 +243,8 @@ fn run_fence(
       fn(request, log) { hub_fixture.network(fixture, request, log) },
       [],
     )
-  let effect = run.execute(
-    source.File("/guides/example.eyg"),
-    helpers.config,
-    report.Text,
-  )
+  let effect =
+    run.execute(source.File("/guides/example.eyg"), helpers.config, report.Text)
   let assert #(sandbox.Returned(result), sandbox) =
     effect |> sandbox.run(sandbox)
   let #(exit, _stdout, stderr) = case result {
@@ -300,13 +278,12 @@ fn run_fence(
 fn exit_failures(exit: Int, stderr: List(String)) -> List(String) {
   case exit {
     0 -> []
-    _ ->
-      [
-        "the example exited "
-        <> int.to_string(exit)
-        <> ", expected 0\n  stderr: "
-        <> string.join(stderr, "\n"),
-      ]
+    _ -> [
+      "the example exited "
+      <> int.to_string(exit)
+      <> ", expected 0\n  stderr: "
+      <> string.join(stderr, "\n"),
+    ]
   }
 }
 
@@ -320,13 +297,12 @@ fn expect_failures(
         Ok(actual) ->
           case first_line(actual) == line {
             True -> []
-            False ->
-              [
-                "stdout drifted\n  expected: "
-                <> line
-                <> "\n  actual:   "
-                <> first_line(actual),
-              ]
+            False -> [
+              "stdout drifted\n  expected: "
+              <> line
+              <> "\n  actual:   "
+              <> first_line(actual),
+            ]
           }
         Error(Nil) -> ["the example printed nothing"]
       }
@@ -334,8 +310,7 @@ fn expect_failures(
       case sandbox.stdout {
         [] -> []
         non_empty -> [
-          "stdout should be empty, carried: "
-          <> string.join(non_empty, "\n"),
+          "stdout should be empty, carried: " <> string.join(non_empty, "\n"),
         ]
       }
   }
