@@ -115,7 +115,8 @@ fn parse_mirrors(configured: option.Option(String)) {
       list.try_map(string.split(text, ";"), fn(entry) {
         case origin.from_string(entry) {
           Ok(parsed) -> Ok(parsed)
-          Error(_) -> Error("EYG_ORIGINS entry '" <> entry <> "' is not an origin")
+          Error(_) ->
+            Error("EYG_ORIGINS entry '" <> entry <> "' is not an origin")
         }
       })
   }

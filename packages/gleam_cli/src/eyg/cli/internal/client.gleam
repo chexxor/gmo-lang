@@ -183,12 +183,9 @@ fn fetch_module_from(
         <> v1.to_string(cid)
         <> ": "
         <> string.join(
-          list.map(
-            list.reverse(failed),
-            fn(entry) {
-              origin.to_string(entry.0) <> " (" <> entry.1 <> ")"
-            },
-          ),
+          list.map(list.reverse(failed), fn(entry) {
+            origin.to_string(entry.0) <> " (" <> entry.1 <> ")"
+          }),
           "; ",
         ),
       ))
