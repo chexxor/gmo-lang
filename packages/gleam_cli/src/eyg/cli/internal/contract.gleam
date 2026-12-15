@@ -30,6 +30,7 @@ import eyg/analysis/inference/levels_j/contextual as infer
 import eyg/analysis/type_/isomorphic as t
 import eyg/cli/internal/config
 import eyg/interpreter/ffi
+import filepath
 import gleam/bit_array
 import gleam/dict
 import gleam/dynamic/decode
@@ -38,6 +39,7 @@ import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
+import loam/os
 import loam/store
 import loam/system
 import multiformats/cid/v1
@@ -243,9 +245,7 @@ fn from_store(
     store.Found(bytes) ->
       case decode_contract_bytes(bytes) {
         Ok(contract) ->
-          system.Done(
-            Ok(Resolution(Contract(..contract, path: address), cid)),
-          )
+          system.Done(Ok(Resolution(Contract(..contract, path: address), cid)))
         Error(_) ->
           system.Done(Error(
             "the contract at "
@@ -303,9 +303,7 @@ fn first_file(
           use cid <- system.then(cid_of_file(path))
           case cid {
             Ok(cid) ->
-              system.Done(
-                Ok(Resolution(Contract(..contract, path: path), cid)),
-              )
+              system.Done(Ok(Resolution(Contract(..contract, path: path), cid)))
             Error(reason) -> system.Done(Error(reason))
           }
         }
@@ -408,6 +406,24 @@ pub fn declare(
 ) {
   use cwd <- system.then(system.cwd())
   use cwd <- system.try(cwd)
+  // Finding 2 (research review 7.3): a declaration whose bytes arrived by
+  // bundle extraction is browsable, never grantable. The provenance rule is
+  // enforced here, where the declaration is read, before a certificate byte
+  // is read.
+  case
+    refuse_extracted_certificates(config.dirs, config.opt_in.certificates, cwd)
+  {
+    Error(reason) -> system.Done(Error(reason))
+    Ok(Nil) -> declare_ladder(config, cwd)
+  }
+}
+
+fn declare_ladder(
+  config: config.Config,
+  cwd: String,
+) -> system.Effect(
+  Result(#(List(#(String, infer.Grant)), List(Foreign)), String),
+) {
   use resolution <- system.then(resolve(
     cwd,
     config.opt_in.contract,
@@ -422,6 +438,83 @@ pub fn declare(
   case hosts {
     Error(reason) -> system.Done(Error(reason))
     Ok(hosts) -> collect(hosts, base, [])
+  }
+}
+
+/// The certificate-provenance rule (Finding 2 of the conformance sweep): a
+/// certificate grants only when its bytes are under the consumer's control.
+/// A path that resolves inside a landing zone the package manager owns - the
+/// content store or the record registry, where `eyg add` extracts bundle bytes
+/// - names bytes that arrived by extraction: browsable, never grantable. The
+/// check is lexical and happens before any certificate byte is read, so a
+/// refusal cannot be steered past by the bytes themselves.
+fn refuse_extracted_certificates(
+  dirs: os.Directories,
+  certificates: List(String),
+  cwd: String,
+) -> Result(Nil, String) {
+  let zones = [
+    filepath.join(dirs.data_dir, "eyg"),
+    filepath.join(dirs.config_dir, "eyg"),
+  ]
+  case certificates {
+    [] -> Ok(Nil)
+    [path, ..rest] -> {
+      case zone_of(path, zones, cwd) {
+        Some(zone) ->
+          Error(
+            "--certificate "
+            <> path
+            <> ": this path resolves inside "
+            <> zone
+            <> ", a landing zone of the package manager, so the bytes it names arrived by bundle extraction; bytes that arrived by extraction are browsable, never grantable - copy the declaration into a file you control and name that",
+          )
+        None -> refuse_extracted_certificates(dirs, rest, cwd)
+      }
+    }
+  }
+}
+
+/// The landing zone a certificate path resolves inside, if any. A relative
+/// path resolves against the working directory; `.` and `..` segments are
+/// expanded before the comparison, so a path cannot walk into a zone by a
+/// detour.
+fn zone_of(path: String, zones: List(String), cwd: String) -> Option(String) {
+  let candidate = case filepath.is_absolute(path) {
+    True -> path
+    False -> filepath.join(cwd, path)
+  }
+  case zones {
+    [] -> None
+    [zone, ..rest] -> {
+      case under(zone, candidate) {
+        True -> Some(zone)
+        False -> zone_of(path, rest, cwd)
+      }
+    }
+  }
+}
+
+/// Is `candidate` strictly inside `zone`? Both are expanded first, then
+/// compared segment by segment, so `/home/x/eyg-evil` is not inside
+/// `/home/x/eyg`.
+fn under(zone: String, candidate: String) -> Bool {
+  case filepath.expand(zone), filepath.expand(candidate) {
+    Ok(zone_path), Ok(candidate_path) ->
+      case filepath.split(zone_path), filepath.split(candidate_path) {
+        zone_parts, candidate_parts ->
+          list.length(candidate_parts) > list.length(zone_parts)
+          && segments_prefix(zone_parts, candidate_parts)
+      }
+    _, _ -> False
+  }
+}
+
+fn segments_prefix(prefix: List(String), rest: List(String)) -> Bool {
+  case prefix, rest {
+    [], _ -> True
+    [p, ..rest_p], [r, ..rest_r] -> p == r && segments_prefix(rest_p, rest_r)
+    _, _ -> False
   }
 }
 
