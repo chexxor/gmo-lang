@@ -79,13 +79,18 @@ pub fn a_cid_override_resolves_from_the_store_test() {
 
 pub fn a_cid_the_store_does_not_carry_is_a_named_refusal_test() {
   // A valid CID with nothing behind it. The refusal names the address and
-  // says where to get the bytes - it never falls through to another
+  // points at the form that works today - it never falls through to another
   // premise, which is the hole the contract's address closes.
   let absent = cid_of(bit_array.from_string("a contract nobody landed"))
   let resolved = run_resolve(Some(v1.to_string(absent)), [])
   let assert Error(reason) = resolved
   should.be_true(string.contains(reason, v1.to_string(absent)))
   should.be_true(string.contains(reason, "not in the store"))
+  // The guidance must name a form that works: `eyg fetch` prints a block
+  // but does not land it - `eyg add` is the only `store.put` caller - so
+  // the refusal points at `--contract <path>`, not at fetch.
+  should.be_true(string.contains(reason, "--contract <path>"))
+  should.be_false(string.contains(reason, "eyg fetch"))
 }
 
 pub fn a_corrupt_store_block_is_a_refusal_test() {

@@ -257,7 +257,7 @@ fn from_store(
       system.Done(Error(
         "the contract "
         <> address
-        <> " is not in the store; land it first - eyg fetch, or a bundle that carries it",
+        <> " is not in the store; blocks land only with `eyg add` - name the contract with --contract <path> instead",
       ))
     store.Corrupt(reason) ->
       system.Done(Error(

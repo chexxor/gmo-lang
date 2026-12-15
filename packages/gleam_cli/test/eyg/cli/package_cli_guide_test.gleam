@@ -1,12 +1,12 @@
 // The runnable examples of guides/packages.md, run.
 //
 // The guide's ```sh fences are the package-manager command surface: cid,
-// pack, add, lock, lock --verify, fetch and check --offline. Every block is
-// accounted for here: each one runs through the real command module in the
-// loam sandbox and its documented behaviour is asserted, or it is an
-// explicit skip with a reason (the git configuration line). A guide that
-// gains a block this test does not know fails the suite, and so does an
-// entry no block matches.
+// pack, add, add --contract, lock, lock --verify, fetch and check
+// --offline. Every block is accounted for here: each one runs through the
+// real command module in the loam sandbox and its documented behaviour is
+// asserted, or it is an explicit skip with a reason (the git configuration
+// line). A guide that gains a block this test does not know fails the
+// suite, and so does an entry no block matches.
 //
 // The scenarios are the guide's own story, on the sandbox file system:
 //
@@ -32,15 +32,19 @@ import eyg/cli/eval
 import eyg/cli/fetch
 import eyg/cli/helpers
 import eyg/cli/hub_fixture
+import eyg/cli/internal/config
 import eyg/cli/lock
 import eyg/cli/pack
 import eyg/cli/published_fixture
 import eyg/cli/report
+import eyg/ir/cid as ir_cid
+import gleam/crypto
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import loam/sandbox
 import loam/sandbox/fs
+import midas/continuation
 import multiformats/cid/v1
 import simplifile
 import touch_grass/source
@@ -52,6 +56,9 @@ type Kind {
   Pack
   /// `eyg add <bundle> --as hello` on Bob's machine.
   Add
+  /// `eyg add <bundle> --as hello --contract <path>` on Bob's machine, the
+  /// report checked whole.
+  AddContract
   /// `eyg eval app/main.eyg` after the add.
   Evaluate
   /// `eyg lock app/main.eyg` after the add.
@@ -71,6 +78,11 @@ type Expect {
   /// output is the whole of a large module (fetch prints the block's JSON):
   /// the prefix pins the opening of the encoding, the exit code pins the run.
   SuccessPrefix(prefix: String)
+  /// exit 0; the whole stdout equals these lines. For the add report: the
+  /// report is the documented behaviour, so every line is pinned, and the
+  /// single-write rule (one stdout write) is pinned with it - a second write
+  /// would insert a separator the pin does not carry.
+  SuccessLines(lines: List(String))
 }
 
 type Case {
@@ -99,6 +111,35 @@ pub fn package_cli_guide_examples_test() {
 const hello_root_cid =
   "baguqeerao2bxcf3tjyh4pgpwalqmmyon3ruzl4d3juuj3azbdpq2j4j3jita"
 
+/// The real fixture contract the `--contract <path>` scenario reads. The
+/// guide's fence names the reader's own contract file; the scenario runs the
+/// same mechanism over this file, because the contract is read through the
+/// host's filesystem (simplifile - the contract is the host's declaration),
+/// so the path must exist where the suite runs. The path is relative to the
+/// package root, as in contract_test.
+const fixture_contract = "test/fixtures/ffi/reentrant_contract.json"
+
+/// The contract's address: the CID its bytes hash to, computed with the
+/// toolchain's own addressing (dag-json codec, sha256-32) - never by hand.
+fn fixture_contract_cid() -> v1.Cid {
+  let assert Ok(bytes) = simplifile.read_bits(from: fixture_contract)
+  ir_cid.from_block(bytes, fn(b) {
+    continuation.return(crypto.hash(crypto.Sha256, b))
+  })(fn(x) { x })
+}
+
+/// The config the `--contract <path>` scenario runs with: the override is
+/// the fixture's path, so the report must name the fixture's address.
+fn contract_config() -> config.Config {
+  config.Config(
+    ..helpers.config,
+    opt_in: config.OptIn(
+      ..helpers.config.opt_in,
+      contract: Some(fixture_contract),
+    ),
+  )
+}
+
 fn package_cases(_fixture: published_fixture.Fixture) -> List(Case) {
   let root = hello_root_cid
   let standard = v1.to_string(hub_fixture.standard().cid)
@@ -115,6 +156,28 @@ fn package_cases(_fixture: published_fixture.Fixture) -> List(Case) {
       skip: None,
       kind: Add,
       expect: Success("Added hello " <> root),
+    ),
+    // The whole report, pinned line by line: the guide documents what add
+    // prints after the record, so the pin is the report. The fixture
+    // contract declares `list_fold`; the friend package needs no builtin
+    // and performs no effect, so the split is empty on both sides and the
+    // contract line names the fixture's address and path.
+    Case(
+      key: "eyg add hello.eygpkg --as hello --contract ./contracts/hello.json",
+      skip: None,
+      kind: AddContract,
+      expect: SuccessLines([
+        "Added hello " <> root,
+        "requires (derived from 2 blocks):",
+        "  builtins: none",
+        "  host grants needed: none",
+        "  effects: none",
+        "  contract: "
+          <> v1.to_string(fixture_contract_cid())
+          <> " ("
+          <> fixture_contract
+          <> ")",
+      ]),
     ),
     Case(
       key: "eyg eval app/main.eyg",
@@ -247,6 +310,13 @@ fn run_case(
         |> sandbox.run(bob)
       bob
     }
+    AddContract -> {
+      let bob = bob(bundle_bytes())
+      let assert #(sandbox.Returned(Ok(0)), bob) =
+        add.execute("/home/bob/hello.eygpkg", Some("hello"), contract_config())
+        |> sandbox.run(bob)
+      bob
+    }
     Evaluate -> {
       let bob = bob_after_add()
       let assert #(sandbox.Returned(Ok(0)), bob) =
@@ -334,6 +404,17 @@ fn expect_success(
                 <> first_line(actual),
               )
           }
+      }
+    SuccessLines(lines) ->
+      case string.join(sandbox.stdout, "\n") == string.join(lines, "\n") {
+        True -> None
+        False ->
+          Some(
+            "stdout drifted\n  expected: "
+            <> string.join(lines, "\n")
+            <> "\n  actual:   "
+            <> string.join(sandbox.stdout, "\n"),
+          )
       }
   }
 }

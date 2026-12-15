@@ -59,6 +59,12 @@ Step by step, in the code:
 The published module is therefore a **closed DAG of CIDs**: nothing in it can refer to a
 mutable name.
 
+**And there is no local analysis step - that is the gap.** `eyg publish` parses and bundles
+without type-checking: the signatory check, the parse, the pin and the bundle run locally, and
+the first `infer` runs on the hub, in the gate above. A module that fails the gate is refused
+after the upload round trip, with the refusal named (`HTTP 422: unsound`). Run `eyg check` before
+you publish - it runs the same inference locally, before the network.
+
 ## What is stored, and what is not
 
 Stored: `cid`, `source` (the canonical IR JSON), `inserted_at` in `modules`; the uploader's IP
@@ -101,7 +107,9 @@ of [`ir-version-attribute`](../docs/world/proposed/ir-version-attribute.md),
   encoding (`packages/gleam_ir/src/eyg/ir/cid.gleam:8-22`), while `eyg parse` prints the JSON data
   model (`packages/gleam_cli/src/eyg/cli/parse.gleam:16`). The only command that prints a CID for
   a file is `share`, which has already uploaded it (`share.gleam:25`).
-- The gate's refusal gives no reason in the response body (`422 "unsound"` only).
+- The gate's refusal is terse: the hub answers `422 {"reason": "unsound"}` and the CLI prints it
+  (`packages/gleam_hub/src/eyg/hub/client.gleam:152-175` parses the JSON reason). The refusal
+  names no module and no inference error - you find which by running `eyg check` yourself.
 - Relative references are not preserved. `eyg publish` resolves every `Relative` reference and
   rewrites it to a `Content` reference (`packages/gleam_cli/src/eyg/cli/share.gleam:103-146`),
   so the published artifact carries no path back to the workspace it came from. `Relative` is

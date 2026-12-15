@@ -1,6 +1,6 @@
 ---
 name: packages
-description: How an EYG program finds a module by name - reference forms, the lookup ladder, moving modules between machines with pack and add, and pinning resolutions with a lockfile.
+description: How an EYG program finds a module by name - reference forms, the lookup ladder, moving modules between machines with pack and add, pinning resolutions with a lockfile, and what is decided but not yet wired (anchors, qualified names, interface accepts).
 group: Tooling
 order: 275
 ---
@@ -90,6 +90,36 @@ every block is re-hashed before it lands and again after the read-back, and no m
 the top levels of an imported module stay unexecuted until a run chooses to run them. An unkeyed
 add never overwrites an existing record: adding the same file twice is a refusal, not a silent
 update.
+
+### What the add reports
+
+After the record lands, `add` prints what the package requires of a host - derived by walking the
+bundle's blocks, never granted. The report splits the package's `!`-names by the reachable
+contract: the names the contract declares are covered, the rest need a host grant. It names the
+effect labels the blocks perform, and the contract's address - the CID the contract file's bytes
+hash to - or says that no contract is reachable and the checker's default table is the premise.
+The list is derived, not stored: the IR carries no requirements field, because the blocks the CID
+names carry it.
+
+### `--contract` - name the premise
+
+The report checks the package against a contract: the file that declares the builtin set, shaped
+like `spec/builtins.json` (the [ffi guide](/guides/ffi-overview) describes what a contract
+carries). `--contract` names it:
+
+```sh
+eyg add hello.eygpkg --as hello --contract ./contracts/hello.json
+```
+
+The path form reads the first file that decodes: the override, then `$EYG_BUILTINS`, then the
+repository's `spec/builtins.json`. With no file reachable, the checker's default table carries the
+names, and the report says so. Every resolved file carries its address in the report.
+
+`--contract` also takes a CID: a contract is content, named by the CID its bytes hash to. The CID
+form reads the contract the block store carries under that address - and a CID the store does not
+carry is a refusal that names the address, never a silent fall-through to a different premise,
+because a check against an unnamed premise is the hole the contract's address closes. Blocks land
+only with `eyg add`, so the CID form names a contract that arrived with a bundle.
 
 ## Using the package
 
@@ -193,4 +223,74 @@ A record landed by `eyg add` carries trust `unkeyed`: what add verified is the c
 author. The ladder's tiers are the trust order - a lockfile pin outranks a record, a record
 outranks the hub - and an unkeyed add never overwrites a record, so changing a name's resolution
 is a deliberate act, never a re-run of `add`. Signed records with trust tiers are planned work;
-today the record's job is to make a name resolve without the hub.
+today the record's job is to make a name resolve without the hub. The signed-record machinery is
+built and tested in the library, though - see Anchors below.
+
+## Anchors: built, not yet wired into `@name`
+
+The ladder at the top of this page is the CLI's resolution today: `eyg run @hello` goes lockfile,
+record registry, hub. The signed-record machinery built alongside it is not yet on that path -
+the anchor ladder lives in the library (`loam/resolver`, tested) and has no CLI caller yet. What
+exists:
+
+- **The resolver ladder** (`packages/loam/src/loam/resolver.gleam`): anchors in order, then the
+cache witness. One rule governs the taxonomy: authority failures (`Unauthorized`, `Stale`) stop
+the ladder where they stand; transport failures (`Transient`, `Absent`, `Corrupt`) move to the
+next anchor, and after the last one to the witness tier - the last-seen record, if the store
+carries its bytes. That is what offline-with-cache means here: not a cache hit in the
+performance sense, but the witness answering when every mirror has fallen through.
+- **Two anchor tracks.** The HTTPS track (`packages/loam/src/loam/anchor.gleam`, git version A):
+the pointer lives at `/_eyg/<name>`, the record bytes at `/records/<cid>`; the record's `prev`
+CID chain, monotonic `seq` and ed25519 signature carry the descent proof - the host is transport,
+the record is the security unit, and a compromised host can freeze or withhold a record but
+cannot forge a transition. The DNS track (`packages/loam/src/loam/dns_anchor.gleam`, DoH
+version A): the TXT record at `_eyg.<name>` carries the pointer and serves the pointer only; the
+bytes come from the ladder's HTTPS anchors.
+- **The transition check**: an update is not believed until its predecessor is produced - store
+first, anchors second - re-hashed to the CID the witness pinned, and run through the record's
+transition rules. A first contact prints the fingerprint and pins it (TOFU, like SSH); a key
+change is validated against the predecessor before it is believed.
+
+What does not exist yet: the wiring. `@name` resolution rides the record split - the publisher
+claim and the hub attestation - and the anchor ladder rides with it. Until then, the tiers on
+this page are the whole story.
+
+## Decided directions, not yet syntax
+
+Two decisions are made and recorded; neither is presented above as working today, and every
+example on this page is grammar and commands that exist now.
+
+### Qualified names (grammar A + C)
+
+The name grammar decision (M1.5) is made: authority-qualified names on the surface (option A),
+config-only entries for private names (option C), and bare `@name` kept forever as the hub-legacy
+tier. Three tiers, one rule:
+
+| tier | form | locator | discovery |
+| --- | --- | --- | --- |
+| local alias | `@alice/hello` | the record registry | pack and add |
+| key-derived | `@ed25519:<hash>/hello` | the key hash | anchors |
+| domain | `@hello.alice.net` | the domain's records | DNS |
+
+The parser does not carry them today: the charset after `@` is lowercase, digits and underscore,
+so `@alice/hello` does not parse - this section is the decision, not the syntax. The spikes exist
+and were measured (the charset extension costs nothing on sources without `@`, 2.5-4% on
+reference-heavy parse wall time); the merge rides with the record schema, which must widen from
+bare names to qualified identifiers before the surface can. Under the pick, `@standard.x` becomes
+one name rather than a field selection on a package, and keywords are names after `@` - the
+consequences are recorded in the M1.5 report.
+
+### Interface accepts and the upgrade rule (version B)
+
+Compatibility is set membership over signed evidence - not a semver claim, and not a subtyping
+judgment (the judgment was built and measured; the roadmap's own threshold says do not build it).
+Each release can carry an interface block - `{exports, effects, accepts, requires}`
+(`packages/loam/src/loam/iface.gleam`; the format is `spec/ns_format.md`) - whose `accepts` list
+names prior interfaces the publisher re-elaborated dependents against and tested, each entry
+paired with its test attestation. The upgrade rule proposes the newest release whose `accepts`
+contains the interface you pinned - newest by the record's publication `seq`, the version token
+breaking a tie - and no match is an answer, not an error: the client stays on its pin.
+
+The block is not yet wired into the record (that rides the record split), and there is no
+`eyg upgrade` command today; the mechanism is the format and the library, and this page will
+carry the command when it exists.
