@@ -579,8 +579,12 @@ no textual form in EYG programs.
 ```eyg
 let fs = import "../eyg_packages/fs/index.eyg"
 let {list} = import "../eyg_packages/standard/index.eyg.json"
+let cwd = match perform CWD({}) {
+  Ok(cwd) -> { cwd }
+  Error(reason) -> { !never(perform Abort(reason)) }
+}
 
-let files = fs.list_files({root: ".", ignore: [".git"]})
+let files = fs.list_files({root: cwd, ignore: [".git"]})
 let gleam_files = list.filter(
   (path) -> { !string_ends_with(path, ".gleam") },
   files
