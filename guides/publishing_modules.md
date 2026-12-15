@@ -101,12 +101,10 @@ of [`ir-version-attribute`](../docs/world/proposed/ir-version-attribute.md),
   `package_entries.module` - it is just not exposed.
 - One CID can be released under several package names: uniqueness is on `(package, version_)`,
   not on `module`, so the reverse lookup is a set rather than a single answer.
-- Nothing is installed. There is no `install` command, and `run`, `check` and `compile` each start
-  from an empty cache, so every invocation refetches what it needs.
-- The CID of a local file cannot be computed locally: the CID is the sha256 of the DAG-CBOR
-  encoding (`packages/gleam_ir/src/eyg/ir/cid.gleam:8-22`), while `eyg parse` prints the JSON data
-  model (`packages/gleam_cli/src/eyg/cli/parse.gleam:16`). The only command that prints a CID for
-  a file is `share`, which has already uploaded it (`share.gleam:25`).
+- Nothing is installed. There is no `install` command - and nothing is refetched twice either:
+  what `eyg add` landed is the machine's copy, served from the block store before the hub
+  (`packages/loam/src/loam/execute.gleam:365-386`), so a machine that has the bundle never needs
+  the network again. Each invocation's hub cache starts empty; only the store's misses go out.
 - The gate's refusal is terse: the hub answers `422 {"reason": "unsound"}` and the CLI prints it
   (`packages/gleam_hub/src/eyg/hub/client.gleam:152-175` parses the JSON reason). The refusal
   names no module and no inference error - you find which by running `eyg check` yourself.
