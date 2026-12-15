@@ -108,6 +108,9 @@ References are encoded as Content IDentifiers (CIDs).
 - [pkg_format.md](./pkg_format.md) - the hash-schema tag every block carries,
   the bundle manifest's `spec: "eyg/pkg/1"`, and the preserve-never-rehash
   policy.
+- [lock_format.md](./lock_format.md) - the `eyg/lock/1` lockfile: root CIDs
+  for direct `@name` references with their provenance, and the merge
+  driver's contract.
 
 ## Builtins
 
