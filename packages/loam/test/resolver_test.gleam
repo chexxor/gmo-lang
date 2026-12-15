@@ -8,11 +8,14 @@ import gleam/bit_array
 import gleam/dict
 import gleam/http/request
 import gleam/http/response
+import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/string
 import gleeunit/should
 import kryptos/eddsa
 import loam/anchor
+import loam/dns_anchor
 import loam/ns
 import loam/ns_cache
 import loam/ns_errors
@@ -127,11 +130,28 @@ fn run_lookup(
   routes: List(#(String, Route)),
   prelude: fn(record_store.Store, ns_cache.Cache) -> system.Effect(a),
 ) -> #(Result(resolver.Outcome, ns_errors.Class), List(String)) {
-  let origins = list.map(anchors, origin.https)
+  run_ladder(
+    list.map(anchors, fn(host) { resolver.HttpsAnchor(origin.https(host)) }),
+    name,
+    keys,
+    routes,
+    prelude,
+  )
+}
+
+/// The same ladder over tagged anchors: the DNS-track tests (M2 chunk e2)
+/// hand it a mix of `DohAnchor` and `HttpsAnchor` entries.
+fn run_ladder(
+  anchors: List(resolver.Anchor),
+  name: String,
+  keys: List(#(String, eddsa.PublicKey)),
+  routes: List(#(String, Route)),
+  prelude: fn(record_store.Store, ns_cache.Cache) -> system.Effect(a),
+) -> #(Result(resolver.Outcome, ns_errors.Class), List(String)) {
   let workflow = {
     use _seeded <- system.then(prelude(test_store(), test_cache()))
     use outcome <- system.then(resolver.lookup(
-      origins,
+      anchors,
       name,
       test_store(),
       test_cache(),
@@ -145,6 +165,39 @@ fn run_lookup(
       sandbox.with_network(sandbox.sandbox(), responder(routes), []),
     )
   #(outcome, final.network_state)
+}
+
+/// The TXT RDATA a zone publishes for a pointer: the pointer JSON quoted,
+/// its own quotes and backslashes escaped the way TXT RDATA escapes them.
+fn txt_value(pointer_json: String) -> String {
+  let escaped = string.replace(in: pointer_json, each: "\\", with: "\\\\")
+  let escaped = string.replace(in: escaped, each: "\"", with: "\\\"")
+  "\"" <> escaped <> "\""
+}
+
+/// The DoH JSON body: a NOERROR answer carrying one TXT record.
+fn doh_body(txt: String) -> BitArray {
+  bit_array.from_string(
+    json.to_string(
+      json.object([
+        #("Status", json.int(0)),
+        #(
+          "Answer",
+          json.array(
+            from: [
+              json.object([
+                #("name", json.string("_eyg.math.")),
+                #("type", json.int(16)),
+                #("TTL", json.int(300)),
+                #("data", json.string(txt)),
+              ]),
+            ],
+            of: fn(entry) { entry },
+          ),
+        ),
+      ]),
+    ),
+  )
 }
 
 fn anchor_routes(
@@ -503,6 +556,182 @@ pub fn no_anchors_at_all_is_absent_test() {
     run_lookup([], "math", [], [], no_prelude).0,
     Error(ns_errors.Absent),
   )
+}
+
+// -- the DNS track on the ladder (M2 chunk e2) ------------------------------
+
+pub fn the_dns_track_answers_through_the_mirrors_test() {
+  // The DNS entry serves the pointer over DoH; the record bytes come from
+  // the ladder's HTTPS anchor. The ladder climbs both and reports a live
+  // first contact.
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let first = record_at(1, None)
+  let assert Ok(signature) = ns_record.sign(first, private_key)
+  let assert Ok(envelope) = ns_record.envelope(first, [signature])
+  let record_cid = cid_in_sandbox(first)
+  let pointer = anchor.Pointer(rec: record_cid, key: "key-a")
+  let routes = [
+    #(
+      "doh.example" <> dns_anchor.query_path("math"),
+      Serve(
+        200,
+        doh_body(txt_value(anchor.pointer_to_json(pointer))),
+      ),
+    ),
+    #(
+      "mirror.example" <> anchor.record_path(record_cid),
+      Serve(200, envelope),
+    ),
+  ]
+  let #(outcome, visited) =
+    run_ladder(
+      [
+        resolver.DohAnchor(origin.https("doh.example")),
+        resolver.HttpsAnchor(origin.https("mirror.example")),
+      ],
+      "math",
+      [#("key-a", public_key)],
+      routes,
+      no_prelude,
+    )
+  let assert Ok(result) = outcome
+  should.be_true(result.first_contact)
+  should.equal(result.source, resolver.FromAnchor)
+  should.equal(result.record, first)
+  should.equal(result.cid, record_cid)
+  // The ladder asked the DNS entry first, then the HTTPS mirror.
+  let assert [first_host, ..] = list.reverse(visited)
+  should.equal(first_host, "doh.example")
+  should.be_true(list.contains(visited, "mirror.example"))
+}
+
+pub fn a_dns_failure_falls_through_to_the_https_track_test() {
+  // The DoH resolver answers 503: a transport fact, the Transient class.
+  // The ladder moves to the HTTPS anchor, which serves everything.
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let first = record_at(1, None)
+  let assert Ok(envelope) =
+    ns_record.envelope(first, [
+      ns_record.sign(first, private_key) |> result_unwrap,
+    ])
+  let routes = [
+    #("doh.example" <> dns_anchor.query_path("math"), Serve(503, <<>>)),
+    ..anchor_routes("anchor1.example", "math", first, envelope, "key-a")
+  ]
+  let #(outcome, visited) =
+    run_ladder(
+      [
+        resolver.DohAnchor(origin.https("doh.example")),
+        resolver.HttpsAnchor(origin.https("anchor1.example")),
+      ],
+      "math",
+      [#("key-a", public_key)],
+      routes,
+      no_prelude,
+    )
+  let assert Ok(result) = outcome
+  should.equal(result.source, resolver.FromAnchor)
+  let assert [first_host, ..] = list.reverse(visited)
+  should.equal(first_host, "doh.example")
+  should.be_true(list.contains(visited, "anchor1.example"))
+}
+
+pub fn the_dns_track_never_serves_record_bytes_test() {
+  // The witness names a predecessor the store lost. The predecessor fetch
+  // walks the anchors: the HTTPS entry misses, and the DNS entry is
+  // skipped - the DNS track serves the pointer only, never the bytes -
+  // even though its zone carries the old envelope at the record path. A
+  // predecessor that cannot be produced is a security event: Unauthorized.
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let old = record_at(1, None)
+  let old_cid = cid_in_sandbox(old)
+  let new = record_at(2, Some(old_cid))
+  let assert Ok(new_envelope) =
+    ns_record.envelope(new, [
+      ns_record.sign(new, private_key) |> result_unwrap,
+    ])
+  let assert Ok(old_envelope) =
+    ns_record.envelope(old, [
+      ns_record.sign(old, private_key) |> result_unwrap,
+    ])
+  // Pin the witness WITHOUT landing the bytes: the store will miss.
+  let prelude = fn(_store_dir: record_store.Store, cache_dir: ns_cache.Cache) {
+    let workflow = {
+      use _pinned <- system.then(ns_cache.put(
+        cache_dir,
+        old.name,
+        ns_cache.entry(old, old_cid),
+      ))
+      system.Done(Nil)
+    }
+    workflow
+  }
+  let routes = [
+    // The DoH zone carries the old record at the record path - if the
+    // predecessor fetch asked the DNS entry for bytes, it would find them.
+    #("doh.example" <> anchor.record_path(old_cid), Serve(200, old_envelope)),
+    ..anchor_routes("mirror.example", "math", new, new_envelope, "key-a")
+  ]
+  let #(outcome, visited) =
+    run_ladder(
+      [
+        resolver.HttpsAnchor(origin.https("mirror.example")),
+        resolver.DohAnchor(origin.https("doh.example")),
+      ],
+      "math",
+      [#("key-a", public_key)],
+      routes,
+      prelude,
+    )
+  // The store miss plus the HTTPS miss and the DNS skip: fail closed,
+  // never believe an unvalidated successor.
+  should.equal(outcome, Error(ns_errors.Unauthorized))
+  // The DNS entry was never asked for record bytes.
+  should.be_false(list.contains(visited, "doh.example"))
+}
+
+pub fn a_dns_authority_failure_stops_the_ladder_test() {
+  // The DNS track's pointer is sound, but the record it names is signed
+  // with an unknown key: an authority failure through the shared ladder.
+  // The ladder stops where it stands - the third anchor is never asked,
+  // even though the DNS track could have used it as a byte mirror.
+  let #(_private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let #(other_private, _) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let first = record_at(1, None)
+  let assert Ok(envelope) =
+    ns_record.envelope(first, [
+      ns_record.sign(first, other_private) |> result_unwrap,
+    ])
+  let record_cid = cid_in_sandbox(first)
+  let pointer = anchor.Pointer(rec: record_cid, key: "key-a")
+  let routes = [
+    #(
+      "doh.example" <> dns_anchor.query_path("math"),
+      Serve(
+        200,
+        doh_body(txt_value(anchor.pointer_to_json(pointer))),
+      ),
+    ),
+    #(
+      "anchor2.example" <> anchor.record_path(record_cid),
+      Serve(200, envelope),
+    ),
+  ]
+  let #(outcome, visited) =
+    run_ladder(
+      [
+        resolver.DohAnchor(origin.https("doh.example")),
+        resolver.HttpsAnchor(origin.https("anchor2.example")),
+        resolver.HttpsAnchor(origin.https("anchor3.example")),
+      ],
+      "math",
+      [#("key-a", public_key)],
+      routes,
+      no_prelude,
+    )
+  should.equal(outcome, Error(ns_errors.Unauthorized))
+  // anchor3 was never asked: the authority failure stopped the ladder.
+  should.be_false(list.contains(visited, "anchor3.example"))
 }
 
 fn result_unwrap(result: Result(a, String)) -> a {

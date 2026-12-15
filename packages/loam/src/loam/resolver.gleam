@@ -11,6 +11,13 @@
 //// - are the caller's, because the caller owns the data directory's
 //// lifecycle; the ladder's effect surface is reads and fetches.
 ////
+//// Two anchor tracks climb the ladder (M2 chunk e2): the HTTPS track -
+//// git version A - serves the pointer and the record bytes; the DNS
+//// track - DoH version A - serves the pointer only, and takes the
+//// ladder's HTTPS anchors as its mirrors for the bytes. Both tracks
+//// return the same `anchor.Resolved`, and the taxonomy applies to both
+//// unchanged: an authority failure from either track stops the ladder.
+////
 //// The block the store holds under a record CID is the record's CANONICAL
 //// bytes - the CID names the hash of those bytes, and the store refuses
 //// anything else. A mirror serves the envelope (the signed evidence); the
@@ -45,6 +52,7 @@
 import gleam/option.{type Option, None, Some}
 import kryptos/eddsa
 import loam/anchor
+import loam/dns_anchor
 import loam/ns
 import loam/ns_cache
 import loam/ns_errors
@@ -78,12 +86,20 @@ pub type Outcome {
   )
 }
 
-/// Look a name up: the mirrors in order, then the witness tier. `keys` are
+/// The anchor tracks the ladder can climb: the HTTPS track serves pointer
+/// and record bytes; the DNS track serves the pointer over DoH and takes
+/// the ladder's HTTPS anchors as its mirrors for the bytes.
+pub type Anchor {
+  HttpsAnchor(origin.Origin)
+  DohAnchor(origin.Origin)
+}
+
+/// Look a name up: the anchors in order, then the witness tier. `keys` are
 /// the keyids the client already trusts, with their key material - TOFU is
 /// the caller's first-contact rule, and a name whose key the client has
 /// never pinned is Unauthorized, not a pinning event.
 pub fn lookup(
-  anchors: List(origin.Origin),
+  anchors: List(Anchor),
   name: String,
   records: record_store.Store,
   cache: ns_cache.Cache,
@@ -97,19 +113,19 @@ pub fn lookup(
   }
 }
 
-/// Try the mirrors in order. An authority failure stops the ladder where it
-/// stands; every other class moves to the next mirror. Exhausting the list
+/// Try the anchors in order. An authority failure stops the ladder where it
+/// stands; every other class moves to the next anchor. Exhausting the list
 /// reports the LAST class seen - the witness tier needs to know what fell
-/// through. With no mirrors at all, the name is undiscovered: Absent.
+/// through. With no anchors at all, the name is undiscovered: Absent.
 fn try_anchors(
-  anchors: List(origin.Origin),
+  anchors: List(Anchor),
   name: String,
   keys: List(#(String, eddsa.PublicKey)),
 ) -> system.Effect(Result(anchor.Resolved, ns_errors.Class)) {
   case anchors {
     [] -> system.Done(Error(ns_errors.Absent))
-    [anchor, ..rest] ->
-      system.then(anchor.resolve(anchor, name, keys), fn(result) {
+    [entry, ..rest] ->
+      system.then(resolve_entry(entry, anchors, name, keys), fn(result) {
         case result {
           Ok(resolved) -> system.Done(Ok(resolved))
           Error(class) ->
@@ -126,6 +142,33 @@ fn try_anchors(
   }
 }
 
+/// One entry, dispatched by track. The DNS track's mirrors are the whole
+/// ladder's HTTPS anchors, not just those behind the entry: the mirrors are
+/// a property of the ladder, so a DNS entry at the head of the list still
+/// sees the HTTPS entries behind it - and any others in the list.
+fn resolve_entry(
+  entry: Anchor,
+  ladder: List(Anchor),
+  name: String,
+  keys: List(#(String, eddsa.PublicKey)),
+) -> system.Effect(Result(anchor.Resolved, ns_errors.Class)) {
+  case entry {
+    HttpsAnchor(site) -> anchor.resolve(site, name, keys)
+    DohAnchor(site) ->
+      dns_anchor.resolve(site, name, keys, https_anchors(ladder))
+  }
+}
+
+/// The HTTPS anchors in a ladder, in order: the bytes source for every
+/// DNS entry.
+fn https_anchors(anchors: List(Anchor)) -> List(origin.Origin) {
+  case anchors {
+    [] -> []
+    [HttpsAnchor(site), ..rest] -> [site, ..https_anchors(rest)]
+    [DohAnchor(_), ..rest] -> https_anchors(rest)
+  }
+}
+
 /// The witness check on a fresh answer: the cheap pre-check from memory
 /// first (a rollback needs no fetch to see), then the full transition check
 /// against the predecessor. First contact is TOFU: nothing to compare
@@ -134,7 +177,7 @@ fn witness(
   seen: Option(ns_cache.Seen),
   resolved: anchor.Resolved,
   records: record_store.Store,
-  anchors: List(origin.Origin),
+  anchors: List(Anchor),
 ) -> system.Effect(Result(Outcome, ns_errors.Class)) {
   case ns_cache.seen_problem(seen, resolved.record, resolved.cid) {
     Some(problem) -> system.Done(Error(ns_errors.classify(problem)))
@@ -169,7 +212,7 @@ fn witness(
 fn fetch_predecessor(
   pinned: ns_cache.Seen,
   records: record_store.Store,
-  anchors: List(origin.Origin),
+  anchors: List(Anchor),
 ) -> system.Effect(Result(BitArray, ns_errors.Class)) {
   use contents <- system.then(record_store.get(records, pinned.record_cid))
   case contents {
@@ -189,18 +232,22 @@ fn fetch_predecessor(
 }
 
 fn fetch_from_anchors(
-  anchors: List(origin.Origin),
+  anchors: List(Anchor),
   cid: v1.Cid,
 ) -> system.Effect(Result(BitArray, ns_errors.Class)) {
   case anchors {
     [] -> system.Done(Error(ns_errors.Absent))
-    [anchor, ..rest] ->
-      system.then(anchor.fetch_record(anchor, cid), fn(result) {
+    [HttpsAnchor(site), ..rest] ->
+      system.then(anchor.fetch_record(site, cid), fn(result) {
         case result {
           Ok(bytes) -> system.Done(Ok(bytes))
           Error(_) -> fetch_from_anchors(rest, cid)
         }
       })
+    // The DNS track serves the pointer only, never the record bytes: a
+    // DNS entry is skipped here rather than asked for bytes it does not
+    // serve.
+    [DohAnchor(_), ..rest] -> fetch_from_anchors(rest, cid)
   }
 }
 
