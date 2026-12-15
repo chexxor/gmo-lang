@@ -295,6 +295,21 @@ paired with its test attestation. The upgrade rule proposes the newest release w
 contains the interface you pinned - newest by the record's publication `seq`, the version token
 breaking a tie - and no match is an answer, not an error: the client stays on its pin.
 
+The rule's proof half is not optional: **`accepts` bounds the search; the typechecker in the
+consumer's build is the proof.** An upgrade re-elaborates the whole program against the proposed
+interface locally and refuses to write on a type error - a narrowed return union becomes a build
+error at the match, not a runtime surprise.
+
+Two limits are inherent, not bugs. A publisher cannot test dependents it has never seen: a
+`test/v1` entry proves the publisher's own dependents compile and pass, not that every consumer
+will. And no interface judgment can see a dependent's match shapes - the category limit the
+version-B measurement found. So a consumer whose matches carry catch-all arms gets no type error
+on a narrowed union: the behaviour changes silently, and the tests must catch it. The mechanism
+does not promise exhaustiveness checking.
+
+A `test/v1` issuer is the publisher by default - self-attestation is usable, not authoritative.
+The policy surface displays the issuer and allows "requires a third-party issuer".
+
 The block is not yet wired into the record (that rides the record split), and there is no
 `eyg upgrade` command today; the mechanism is the format and the library, and this page will
 carry the command when it exists.

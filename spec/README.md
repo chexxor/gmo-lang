@@ -127,6 +127,14 @@ the checker's types and the JavaScript backend's definitions are in
 `packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam` and
 `packages/gleam_compiler/test/eyg/compile/builtin_contract_test.gleam`.
 
+The contract's address is the CID its bytes hash to - `store.cid_of_bytes`, a sha256 CIDv1 -
+and that is the whole canonicalisation rule: **the file's bytes are the contract's canonical
+form**. Nothing serialises the contract into the CID; the file is hand-written and frozen, no
+tool regenerates it, and a change to the contract is an explicit edit to this file, subject to
+sign-off like any spec change. The CID therefore moves only when the contract does, by design:
+every requirement report and attestation premise that names a contract CID is stable across
+versions, because the bytes are the contract.
+
 The set of builtins is as small as possible so consistency accross implementations is achievable.
 Builtins should not be considered the EYG standard library.
 A larger library of functionality is maintained and available under the `@standard` package.
