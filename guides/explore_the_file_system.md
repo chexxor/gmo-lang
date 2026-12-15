@@ -40,7 +40,8 @@ let cwd = match perform CWD({}) {
 }
 
 let files = fs.list_files({root: cwd, ignore: [".git", ".node_modules"]})
-let json_files = list.filter((path) -> { string.ends_with(path, ".json") })
+let json_files = list.filter((path) -> { string.ends_with(path, ".json") }, files)
+json_files
 ```
 
 ## List all files and folders
@@ -70,6 +71,7 @@ let large_files = list.filter_map(({path, type}) -> {
     }
   }
 }, files_and_folders)
+large_files
 ```
 
 ## Read a file

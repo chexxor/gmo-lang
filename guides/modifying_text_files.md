@@ -89,7 +89,7 @@ let cwd = match perform CWD({}) {
 }
 
 let _ = edit.append_text({path: !string_append(cwd, "/log.txt"), text: "ping"})
-let _ = edit.append_text({path: !string_append(cwd, "/log.txt"), text: "ping"})
+edit.append_text({path: !string_append(cwd, "/log.txt"), text: "ping"})
 ```
 
 Use the `append_line` function for appending whole lines.
@@ -102,7 +102,7 @@ let cwd = match perform CWD({}) {
 }
 
 let _ = edit.append_line({path: !string_append(cwd, "/log.txt"), line: "step one complete"})
-let _ = edit.append_line({path: !string_append(cwd, "/log.txt"), line: "step two complete"})
+edit.append_line({path: !string_append(cwd, "/log.txt"), line: "step two complete"})
 ```
 
 ## Composing edits
