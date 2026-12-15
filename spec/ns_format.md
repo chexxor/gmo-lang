@@ -5,10 +5,14 @@ of the signed evidence that a name resolves to a module, the rules a resolver
 enforces before believing it, and the pointer an anchor publishes. It is spec
 first, implementation half-there: `loam/ns` carries the schema and the pure
 rules (14 tests), `loam/ns_errors` the resolver taxonomy mapping (12 tests),
-`loam/ns_cache` the cache witness (12 tests). The DAG-CBOR envelope and the
-ed25519 signatures (chunk a2) await the gbor dependency pick; the anchor
-transports await the git and DNS picks. Freezing the schema now means a2 and
-the anchors implement against a contract, not a draft.
+`loam/ns_cache` the cache witness (12 tests), `loam/ns_record` the canonical
+bytes, record CID and ed25519 envelope (chunk a2, 13 tests), `loam/anchor`
+the git anchor version A (chunk c, 13 tests), `loam/record_store` and
+`loam/resolver` the record block store and the lookup ladder (chunk b, 5 +
+13 tests), `loam/iface` the interface block (chunk d, version B, 13 tests).
+The DNS anchor (DoH, picked) awaits implementation; the attestation container
+awaits the keying answer. Freezing the schema now means the transports
+implement against a contract, not a draft.
 
 A namespace record is the resolution unit of a name. The anchor publishes the
 record's CID, not a name-to-CID mapping, so the anchor stays tiny and stable
@@ -154,11 +158,53 @@ missing name never becomes a record problem. Corrupt falls through because a
 mirror may simply be broken: the authority signed nothing wrong, the bytes
 simply are not a record.
 
+## The interface block (version B)
+
+The interface block is the package metadata that replaces the semver claim
+(roadmap, "Computed compatibility"): `{exports, effects, accepts, requires}`.
+The subtyping judgment `iface(A) ⊑ iface(B)` was built and measured
+(`spike/iface-subtyping/`): row polymorphism makes it fiddly, and the
+roadmap's own threshold says do not build it. What ships is **version B**
+(the operator's pick, `.ai-work/package-manager/M2-escalations.md` §6):
+set membership over signed evidence.
+
+- **Shape.** Four slots, all present in every block: `exports` (name to
+  type-expression CID), `effects` (declared effect labels), `accepts`
+  (prior-interface entries), `requires` (reserved, empty).
+- **Encoding.** The record's encoding: DAG-CBOR, map keys sorted by their
+  encoded bytes, CIDs as tag-42 links (`loam/cbor`). The lists are ordered
+  by the constructor - effects and requires by label, accepts by the encoded
+  bytes of each entry - so two blocks that differ only in list order share
+  a CID.
+- **The CID.** SHA-256 of the canonical bytes, v1 CID, DAG-CBOR codec
+  (0x71) - the record CID's construction. `accepts` entries carry the CID of
+  the prior interface's block: a prior interface is accepted by the address
+  of ITS block.
+- **The accepts entry.** The pair `{iface, attestation}`: the prior
+  interface's CID, and the CID of the `test/v1` attestation certifying that
+  the publisher re-elaborated dependents against it and tested them. The
+  pair is structural - an entry without its attestation cannot be written,
+  which is what makes "carries a test attestation" structural.
+- **The upgrade rule.** `eyg upgrade` proposes the newest release whose
+  `accepts` contains the pinned interface - "newest" by the record's `seq`,
+  monotonic by the chain rules above. No release carrying the entry is not
+  an error: the client stays on its pin.
+- **What fills the slots.** `exports` stays empty until a type serializer
+  exists (the IR has no type-expression node); `effects` is a declaration to
+  be checked against the derived row, never the source of truth (review §6);
+  `requires` is reserved until the 9/10 reconciliation (the DERIVED
+  requirements report of response 10 vs the `host[]`-in-the-block shape of
+  response 9).
+
+The block is not yet wired into the record: the record's publisher claim
+(response 9's split) is where accepts rides, and that wiring follows the
+record-split and attestation-keying decisions, not this format.
+
 ## What this spec does not freeze
 
 - **The anchor transports.** The pointer format is frozen; git-protocol vs raw
-  record fetch, and native resolver vs DNS-over-HTTPS, are the pending picks.
-- **The interface block** (`{exports, effects, accepts, requires}`): the
-  subtyping-judgment measurement the roadmap requires (review §4) has not run
-  yet; its both-versions report owes the pick.
+  record fetch is picked (version A) and implemented; the DNS anchor (DoH)
+  awaits implementation.
+- **The interface block's wiring into the record** - the record split and the
+  attestation keying question - and the type serializer that fills `exports`.
 - **The attestation container, the migration ceremony, `eyg upgrade`.**
