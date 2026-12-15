@@ -191,6 +191,21 @@ pub fn resolve(
   }
 }
 
+/// The verification ladder over a pointer and the record bytes it names:
+/// decode, aliasing defence, live key, CID recomputation, signatures -
+/// steps 3 to 7 of `resolve`'s list. `resolve` fetches and then runs this;
+/// a transport that obtains the bytes another way - the DoH track takes the
+/// pointer from a TXT answer and the bytes from a mirror - runs this
+/// directly, so the checks are written once.
+pub fn resolve_bytes(
+  pointer: Pointer,
+  name: String,
+  bytes: BitArray,
+  keys: List(#(String, eddsa.PublicKey)),
+) -> system.Effect(Result(Resolved, ns_errors.Class)) {
+  verify(pointer, name, bytes, keys)
+}
+
 fn verify(
   pointer: Pointer,
   name: String,

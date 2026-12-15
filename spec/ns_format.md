@@ -9,9 +9,10 @@ rules (14 tests), `loam/ns_errors` the resolver taxonomy mapping (12 tests),
 bytes, record CID and ed25519 envelope (chunk a2, 13 tests), `loam/anchor`
 the git anchor version A (chunk c, 13 tests), `loam/record_store` and
 `loam/resolver` the record block store and the lookup ladder (chunk b, 5 +
-13 tests), `loam/iface` the interface block (chunk d, version B, 13 tests).
-The DNS anchor (DoH, picked) awaits implementation; the attestation container
-awaits the keying answer. Freezing the schema now means the transports
+13 tests), `loam/iface` the interface block (chunk d, version B, 13 tests),
+`loam/dns_anchor` the DNS anchor version A (chunk e1, DoH, 11 tests; the
+resolver-ladder wiring for both tracks is pending). The attestation
+container awaits the keying answer. Freezing the schema now means the transports
 implement against a contract, not a draft.
 
 A namespace record is the resolution unit of a name. The anchor publishes the
