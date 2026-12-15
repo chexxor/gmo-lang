@@ -17,6 +17,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
+import loam/lock
 import loam/platform/computer
 import loam/records
 import loam/source as source_io
@@ -70,6 +71,12 @@ pub type State {
     /// named, not fetched. The checker sets it from `--offline`; every other
     /// command leaves it `False`.
     offline: Bool,
+    /// The project lockfile (M1.75), when the command loaded one. The lock
+    /// tier sits above the record registry: a name pinned in the lockfile
+    /// resolves to the pinned CID through the same path any CID does - store
+    /// first, hub after - without consulting records or the hub for the name.
+    /// `None` on every command that does not read a lockfile.
+    lock: Option(lock.Lockfile),
   )
 }
 
@@ -435,6 +442,23 @@ fn lookup_reference_from_hub(
 }
 
 pub fn lookup_package(
+  package: String,
+  state: State,
+) -> system.Effect(#(Result(Module, Reason), State)) {
+  // Lock tier (M1.75): a name pinned in the project lockfile resolves to the
+  // pinned CID - store first, hub after - without consulting records or the
+  // hub for the name. A name the lockfile does not pin falls through.
+  case state.lock {
+    Some(locked) ->
+      case lock.get(locked, package) {
+        Some(cid) -> lookup_reference(cid, state)
+        None -> lookup_package_unpinned(package, state)
+      }
+    None -> lookup_package_unpinned(package, state)
+  }
+}
+
+fn lookup_package_unpinned(
   package: String,
   state: State,
 ) -> system.Effect(#(Result(Module, Reason), State)) {

@@ -66,6 +66,7 @@ fn linked_stdout(guide: String, answers: List(#(String, String))) -> String {
       store: None,
       records: None,
       offline: False,
+      lock: None,
     )
   let assert #(sandbox.Returned(#(result, _, _)), sandbox) =
     execute.block_tracked(filled, [], state)

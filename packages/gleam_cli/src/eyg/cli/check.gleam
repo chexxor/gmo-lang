@@ -13,7 +13,7 @@ import eyg/parser
 import filepath
 import gleam/dict
 import gleam/list
-import gleam/option.{Some}
+import gleam/option.{None, Some}
 import loam/execute
 import loam/platform/computer
 import loam/records
@@ -61,7 +61,7 @@ pub fn execute(
         // answer; the hub is refused. `--offline` is a checker flag: a check
         // that succeeds offline is served entirely from what is on disk.
         offline: offline,
-      )
+        lock: None,
       )
 
     use #(_poly, type_, errors, _) <- system.then(check_from(

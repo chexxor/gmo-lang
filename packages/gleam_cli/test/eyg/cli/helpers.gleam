@@ -39,6 +39,7 @@ pub fn state() {
     store: None,
     records: None,
     offline: False,
+    lock: None,
   )
 }
 

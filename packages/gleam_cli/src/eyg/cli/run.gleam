@@ -6,7 +6,7 @@ import eyg/cli/report
 import eyg/hub/cache
 import eyg/ir/link as link_failure
 import eyg/ir/tree as ir
-import gleam/option.{Some}
+import gleam/option.{None, Some}
 import loam/execute
 import loam/link
 import loam/records
@@ -109,6 +109,7 @@ fn run_module(
       store: Some(store.open(config.dirs)),
       records: Some(records.open(config.dirs)),
       offline: False,
+      lock: None,
     )
   use #(result, _, produced) <- system.then(execute.block_tracked(
     module,

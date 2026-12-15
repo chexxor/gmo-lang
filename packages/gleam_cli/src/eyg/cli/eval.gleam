@@ -5,7 +5,7 @@ import eyg/cli/report
 import eyg/hub/cache
 import eyg/interpreter/expression
 import eyg/interpreter/simple_debug
-import gleam/option.{Some}
+import gleam/option.{None, Some}
 import loam/execute
 import loam/records
 import loam/source as source_io
@@ -43,6 +43,7 @@ pub fn execute(
         store: Some(store.open(config.dirs)),
         records: Some(records.open(config.dirs)),
         offline: False,
+        lock: None,
       )
     use #(result, _) <- system.then(execute.pure_loop(
       expression.execute(program, []),

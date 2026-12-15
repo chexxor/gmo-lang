@@ -86,6 +86,7 @@ pub fn execute(
       store: Some(store.open(config.dirs)),
       records: Some(records.open(config.dirs)),
       offline: False,
+      lock: None,
     )
   use #(result, state) <- system.then(setup(
     input,
