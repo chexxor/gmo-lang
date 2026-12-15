@@ -14,7 +14,6 @@
 import eyg/ir/cid
 import filepath
 import gleam/list
-import gleam/option.{type Option, None, from_result}
 import gleam/result
 import loam/os
 import loam/system
@@ -158,20 +157,65 @@ fn read_range(
   |> system.Done
 }
 
-/// The block's bytes, or `None` when it is absent or unreadable: a miss here
-/// means "not in the store", and the caller goes to the network.
-pub fn get(store: Store, cid: v1.Cid) -> system.Effect(Option(BitArray)) {
+/// What a read found. Corruption is a distinct outcome from a miss: a caller
+/// that folds corruption into a miss serves hub content over a poisoned
+/// store, and nobody finds out until the hub is gone.
+pub type Read {
+  /// The block is there and its bytes hash to its name.
+  Found(bytes: BitArray)
+  /// No block under this CID.
+  Missing
+  /// A block is there but its bytes do not hash to its name, or it cannot be
+  /// read at all. The reason names the CID.
+  Corrupt(reason: String)
+}
+
+/// The block's bytes, verified on read: every byte `get` returns re-hashes to
+/// the CID it is stored under, including content this toolchain wrote itself.
+/// A miss is `Missing`; a block that does not hash to its name is `Corrupt`,
+/// never a silent miss - recompute-on-read is M1's answer to a poisoned store.
+pub fn get(store: Store, cid: v1.Cid) -> system.Effect(Read) {
   let path = path_for(store, cid)
   use info <- system.then(system.file_info(path))
   case info {
-    Error(_) -> system.Done(None)
-    Ok(metadata) -> read_whole(path, metadata.size)
+    Error(_) -> system.Done(Missing)
+    Ok(metadata) -> read_verified(path, cid, metadata.size)
   }
 }
 
-fn read_whole(path: String, size: Int) -> system.Effect(Option(BitArray)) {
+fn read_verified(path: String, cid: v1.Cid, size: Int) -> system.Effect(Read) {
+  case size {
+    0 -> system.Done(corrupt(cid, "is empty"))
+    _ -> read_then_verify(path, cid, size)
+  }
+}
+
+fn read_then_verify(
+  path: String,
+  cid: v1.Cid,
+  size: Int,
+) -> system.Effect(Read) {
   use contents <- system.then(system.read_file_range(path, 0, size))
-  system.Done(from_result(contents))
+  case contents {
+    Error(_) -> system.Done(corrupt(cid, "could not be read"))
+    Ok(bytes) -> verify_bytes(cid, bytes)
+  }
+}
+
+fn verify_bytes(cid: v1.Cid, bytes: BitArray) -> system.Effect(Read) {
+  use calculation <- system.then(cid_of_bytes(bytes))
+  case calculation {
+    Error(reason) -> system.Done(corrupt(cid, reason))
+    Ok(calculated) ->
+      case v1.to_string(calculated) == v1.to_string(cid) {
+        True -> system.Done(Found(bytes))
+        False -> system.Done(corrupt(cid, "does not hash to its name"))
+      }
+  }
+}
+
+fn corrupt(cid: v1.Cid, detail: String) -> Read {
+  Corrupt("the block for " <> v1.to_string(cid) <> " " <> detail)
 }
 
 pub fn has(store: Store, cid: v1.Cid) -> system.Effect(Bool) {

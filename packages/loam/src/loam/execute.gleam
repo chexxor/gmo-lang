@@ -307,8 +307,12 @@ pub fn lookup_reference(
     Some(block_store) -> {
       use contents <- system.then(store.get(block_store, cid))
       case contents {
-        None -> lookup_reference_from_hub(cid, state)
-        Some(bytes) -> lookup_reference_from_store(cid, bytes, state)
+        store.Missing -> lookup_reference_from_hub(cid, state)
+        store.Corrupt(reason) ->
+          // A corrupt block is an error, never a silent fall-through to the
+          // hub: the store is data, and poisoning it is not a network miss.
+          system.Done(#(Error(abort(reason)), state))
+        store.Found(bytes) -> lookup_reference_from_store(cid, bytes, state)
       }
     }
   }

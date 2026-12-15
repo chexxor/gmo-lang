@@ -2,7 +2,7 @@
 //// only when its bytes hash to its name, and a miss is a miss, not an error.
 
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/string
 import gleeunit/should
 import loam/sandbox
 import loam/store
@@ -37,7 +37,7 @@ pub fn put_get_round_trip_test() {
   let assert #(sandbox.Returned(#(outcome, contents)), _) =
     sandbox.run(workflow, sandbox.sandbox())
   let assert Ok(Nil) = outcome
-  let assert Some(loaded) = contents
+  let assert store.Found(loaded) = contents
   should.be_true(loaded == bytes)
 }
 
@@ -52,14 +52,31 @@ pub fn put_refuses_bytes_that_do_not_hash_to_the_cid_test() {
   let assert #(sandbox.Returned(#(outcome, contents)), _) =
     sandbox.run(workflow, sandbox.sandbox())
   let assert Error(_) = outcome
-  should.be_true(contents == None)
+  should.be_true(contents == store.Missing)
 }
 
-pub fn get_of_a_missing_block_is_none_test() {
+pub fn get_of_a_missing_block_is_missing_test() {
   let workflow = store.get(test_store(), cid_of(<<7, 7>>))
   let assert #(sandbox.Returned(contents), _) =
     sandbox.run(workflow, sandbox.sandbox())
-  should.be_true(contents == None)
+  should.be_true(contents == store.Missing)
+}
+
+pub fn get_of_a_corrupted_block_is_not_a_miss_test() {
+  // A block whose bytes do not hash to its name, written straight into the
+  // store path - past `put`'s verification. `get` re-computes on read
+  // (M1): the corruption is reported, never folded into a miss.
+  let cid = cid_of(<<1, 2, 3>>)
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_file_bits(store.path_for(test_store(), cid), <<9, 9, 9>>)
+  let workflow = store.get(test_store(), cid)
+  let assert #(sandbox.Returned(read), _) = sandbox.run(workflow, sandbox)
+  case read {
+    store.Corrupt(reason) ->
+      should.be_true(string.contains(reason, "does not hash to its name"))
+    _ -> panic as "the corrupted block is reported as corrupted"
+  }
 }
 
 pub fn remove_deletes_once_test() {
