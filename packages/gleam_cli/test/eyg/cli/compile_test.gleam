@@ -2,12 +2,17 @@ import eyg/cli/compile
 import eyg/cli/helpers
 import eyg/cli/internal/config
 import eyg/cli/report
+import eyg/ir/cid
 import eyg/ir/dag_json
+import gleam/bit_array
+import gleam/crypto
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
 import loam/os
 import loam/sandbox
+import loam/sandbox/fs
+import midas/continuation.{return}
 import multiformats/cid/v1
 import touch_grass/source
 
@@ -325,4 +330,82 @@ pub fn compile_package_without_record_refused_test() {
     }
     Ok(_) -> panic as "a package name with no record must be refused"
   }
+}
+
+// The compile cache (M5.5): the first compile fills the cache under the
+// cache directory, the next identical compile emits the stored bytes, and a
+// corrupted entry is recomputed rather than emitted - wrong bytes never
+// leave the tool.
+
+fn cache_directory() -> String {
+  // test_config puts every directory at /home/test, and the cache lives at
+  // `cache_dir/eyg/compile`.
+  "/home/test/eyg/compile"
+}
+
+fn cache_entries(sandbox: sandbox.Sandbox(Nil)) -> List(String) {
+  let assert Ok(entries) =
+    fs.read_directory(sandbox.file_system, cache_directory())
+  entries
+}
+
+/// The CID the emitted bytes hash to, through the same path the cache's own
+/// frame checksum uses.
+fn cached_cid(js: String) -> v1.Cid {
+  cid.from_block(
+    bit_array.from_string(js),
+    fn(data) { return(crypto.hash(crypto.Sha256, data)) },
+  )(fn(calculated) { calculated })
+}
+
+pub fn compile_cache_hit_and_corruption_test() {
+  let config = test_config()
+  let sandbox =
+    sandbox.sandbox() |> sandbox.with_file("/main.eyg", "\"three\"")
+  let assert #(sandbox.Returned(output), sandbox) =
+    compile.execute(source.File("/main.eyg"), config, report.Text, None, False)
+    |> sandbox.run(sandbox)
+  assert Ok(0) == output
+  let first = joined_stdout(sandbox)
+
+  // The fill wrote exactly one entry, and the entry is a frame whose
+  // checksum matches the bytes it carries.
+  let assert [name] = cache_entries(sandbox)
+  let assert Ok(frame) =
+    fs.read(sandbox.file_system, cache_directory() <> "/" <> name)
+  let assert Ok(#(checksum, js)) = string.split_once(frame, "\n")
+  assert first == js
+  assert v1.to_string(cached_cid(js)) == checksum
+
+  // The second compile emits the same bytes, from the cache: still exactly
+  // one entry, and the frame is untouched.
+  let assert #(sandbox.Returned(output), sandbox) =
+    compile.execute(source.File("/main.eyg"), config, report.Text, None, False)
+    |> sandbox.run(sandbox)
+  assert Ok(0) == output
+  // stdout prepends: the head is this run's output alone.
+  let assert Ok(second) = list.first(sandbox.stdout)
+  assert first == second
+  let assert [name] = cache_entries(sandbox)
+
+  // Corrupt the entry: the next compile recomputes instead of emitting the
+  // stored bytes, and the recompute overwrites the entry with a valid frame.
+  let sandbox =
+    sandbox
+    |> sandbox.with_file_bits(
+      cache_directory() <> "/" <> name,
+      <<255, 254, 253>>,
+    )
+  let assert #(sandbox.Returned(output), sandbox) =
+    compile.execute(source.File("/main.eyg"), config, report.Text, None, False)
+    |> sandbox.run(sandbox)
+  assert Ok(0) == output
+  let assert Ok(third) = list.first(sandbox.stdout)
+  assert first == third
+  let assert [name] = cache_entries(sandbox)
+  let assert Ok(frame) =
+    fs.read(sandbox.file_system, cache_directory() <> "/" <> name)
+  let assert Ok(#(checksum, js)) = string.split_once(frame, "\n")
+  assert first == js
+  assert v1.to_string(cached_cid(js)) == checksum
 }

@@ -238,6 +238,33 @@ contains `Perform`, `Handle`, `fix`, `list_fold` or `binary_fold` does the compi
 `eyg compile -c 'perform StandardOut("hi\n")'` prints that trampoline;
 `eyg compile -c 'let x = 5 !int_add(x, 2)'` prints three lines.
 
+#### The compile cache
+
+The emitted JavaScript is cached under the platform cache directory,
+`.../eyg/compile` (`packages/loam/src/loam/compile_cache.gleam`). A later
+compile of the same program emits the stored bytes without running codegen
+again.
+
+The cache key is an address of everything the emission depends on: the CID of
+the resolved program's canonical tree (so the root, every inlined dependency
+and every relative import are covered by content, and positions are not -
+they do not reach the output), the compiler and backend versions, the target,
+the resolved contract's CID, and a canonical digest of the foreign set. A
+differing requirement set is a differing key; entries are never shared across
+it.
+
+An entry is a frame: the CID the bytes hash to, a newline, the bytes. Every
+read recomputes that CID before the bytes are handed over, so corruption or
+poisoning is a miss and wrong bytes are never emitted; the next compile
+overwrites the entry. The capability check still runs on every compile, hit
+or miss - the cache skips codegen, never policy.
+
+The cache is safe to delete at any time: every entry is regenerable, and a
+deleted cache costs one codegen per program, not correctness. It lives under
+the *cache* directory, not the block store's data directory, because the store
+may hold the only copy of a fetched block (`eyg add`) while a cache entry never
+does.
+
 ### 8. Publishing: IR becomes an address
 
 A published module is the dag-json encoding of its IR, wrapped in a CAR archive
