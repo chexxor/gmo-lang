@@ -5,8 +5,10 @@ import eyg/cli/report
 import eyg/hub/cache
 import eyg/interpreter/expression
 import eyg/interpreter/simple_debug
+import gleam/option.{Some}
 import loam/execute
 import loam/source as source_io
+import loam/store
 import loam/system
 import touch_grass/source
 
@@ -33,7 +35,12 @@ pub fn execute(
     use declared <- system.then(contract.declare(config))
     use _ok <- system.try(declared)
 
-    let state = execute.State(config.client.origin, cache.empty())
+    let state =
+      execute.State(
+        config.client.origin,
+        cache.empty(),
+        store: Some(store.open(config.dirs)),
+      )
     use #(result, _) <- system.then(execute.pure_loop(
       expression.execute(program, []),
       state,

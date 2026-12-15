@@ -17,6 +17,7 @@ import gleam/option.{Some}
 import loam/execute
 import loam/platform/computer
 import loam/source as source_io
+import loam/store
 import loam/system
 import touch_grass/file_system
 import touch_grass/interface
@@ -48,7 +49,12 @@ pub fn execute(
       |> infer.with_effects(interface.types(computer.effects()))
       |> infer.with_declarations(extern_declarations(code))
       |> infer.with_builtins(grant)
-    let state = execute.State(config.client.origin, cache.empty())
+    let state =
+      execute.State(
+        config.client.origin,
+        cache.empty(),
+        store: Some(store.open(config.dirs)),
+      )
 
     use #(_poly, type_, errors, _) <- system.then(check_from(
       program,

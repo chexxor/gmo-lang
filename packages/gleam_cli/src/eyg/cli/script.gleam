@@ -8,6 +8,7 @@ import eyg/interpreter/state
 import gleam/option.{None, Some}
 import loam/execute
 import loam/source as source_io
+import loam/store
 import loam/system
 import touch_grass/source
 
@@ -29,7 +30,12 @@ pub fn execute(
     format,
   )
   opt_in.with_classes(node, cwd, config, fn(source) {
-    let state = execute.State(config.client.origin, cache.empty())
+    let state =
+      execute.State(
+        config.client.origin,
+        cache.empty(),
+        store: Some(store.open(config.dirs)),
+      )
     // The synthetic `.script(arguments)` wrapper carries the user source's
     // location so any error here is rendered against the actual source.
     let user_meta = source.1

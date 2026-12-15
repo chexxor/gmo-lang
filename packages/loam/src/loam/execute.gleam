@@ -8,14 +8,17 @@ import eyg/interpreter/expression
 import eyg/interpreter/simple_debug
 import eyg/interpreter/state
 import eyg/interpreter/value as v
+import eyg/ir/dag_json
 import eyg/ir/tree as ir
 import eyg/parser/diagnostic
+import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import loam/platform/computer
 import loam/source as source_io
+import loam/store
 import loam/system
 import multiformats/cid/v1
 import ogre/origin
@@ -55,7 +58,11 @@ pub type Resolution {
 }
 
 pub type State {
-  State(origin: origin.Origin, cache: Cache(source.Location))
+  State(
+    origin: origin.Origin,
+    cache: Cache(source.Location),
+    store: Option(store.Store),
+  )
 }
 
 pub fn block(source, scope, state) {
@@ -287,6 +294,95 @@ pub fn take_type(in: system.Effect(#(Result(Module, _), State)), errors) {
 }
 
 pub fn lookup_reference(
+  cid: v1.Cid,
+  state: State,
+) -> system.Effect(#(Result(Module, Reason), State)) {
+  // The store first: a block that is already verified on disk is served from
+  // there, and only a miss goes to the hub. The store is data, not a cache -
+  // what `eyg add` landed is the only copy when a bundle never comes back.
+  case state.store {
+    None -> lookup_reference_from_hub(cid, state)
+    Some(block_store) -> {
+      use contents <- system.then(store.get(block_store, cid))
+      case contents {
+        None -> lookup_reference_from_hub(cid, state)
+        Some(bytes) -> lookup_reference_from_store(cid, bytes, state)
+      }
+    }
+  }
+}
+
+fn lookup_reference_from_store(
+  cid: v1.Cid,
+  bytes: BitArray,
+  state: State,
+) -> system.Effect(#(Result(Module, Reason), State)) {
+  // A store block is verified before it is trusted: the bytes must hash to
+  // the name they are stored under, and they must be a term. A block that
+  // fails either check is an error, never a silent fall-through to the hub.
+  use calculation <- system.then(store.cid_of_bytes(bytes))
+  case calculation {
+    Error(reason) -> system.Done(#(Error(abort(reason)), state))
+    Ok(calculated) ->
+      case v1.to_string(calculated) == v1.to_string(cid) {
+        False ->
+          system.Done(#(
+            Error(abort(
+              "the store block for "
+              <> v1.to_string(cid)
+              <> " does not hash to its name",
+            )),
+            state,
+          ))
+        True ->
+          case json.parse_bits(bytes, dag_json.decoder(Nil)) {
+            Error(_) ->
+              system.Done(#(
+                Error(abort(
+                  "the store block for "
+                  <> v1.to_string(cid)
+                  <> " is not a term in the codec grammar",
+                )),
+                state,
+              ))
+            Ok(decoded) -> inject_from_store(cid, decoded, state)
+          }
+      }
+  }
+}
+
+fn inject_from_store(
+  cid: v1.Cid,
+  decoded: ir.Node(Nil),
+  state: State,
+) -> system.Effect(#(Result(Module, Reason), State)) {
+  // The same completion the hub path produces, from the store's bytes: the
+  // cache evaluates the module and cascades its dependencies exactly as a
+  // fetch would.
+  let #(cache, _resolutions) =
+    cache.update(
+      state.cache,
+      cache.FetchModuleCompleted(cid, Ok(decoded)),
+      fn(_) { source.Location(source.Content(cid), source.Json) },
+    )
+  case cache.module(cache, cid) {
+    cache.Available(module) ->
+      system.Done(#(Ok(module), State(..state, cache:)))
+    cache.Unavailable(reason) ->
+      system.Done(#(Error(reason), State(..state, cache:)))
+    cache.Unknown ->
+      system.Done(#(
+        Error(abort(
+          "the store block for "
+          <> v1.to_string(cid)
+          <> " could not be evaluated (the module itself or one of its dependencies could not be resolved)",
+        )),
+        State(..state, cache:),
+      ))
+  }
+}
+
+fn lookup_reference_from_hub(
   cid: v1.Cid,
   state: State,
 ) -> system.Effect(#(Result(Module, Reason), State)) {

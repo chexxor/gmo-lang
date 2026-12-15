@@ -29,6 +29,7 @@ import gleam/option.{type Option, None, Some}
 import loam/execute
 import loam/platform/computer
 import loam/source as source_io
+import loam/store
 import loam/system
 import touch_grass/harness/computer as harness_computer
 import touch_grass/interface
@@ -56,7 +57,12 @@ pub fn load(
     String,
   ),
 ) {
-  let empty = execute.State(config.client.origin, cache.empty())
+  let empty =
+    execute.State(
+      config.client.origin,
+      cache.empty(),
+      store: Some(store.open(config.dirs)),
+    )
   use input <- system.try(source.normalize_input(cwd, input))
   use code <- system.then(source_io.read_input(input))
   use code <- system.try(code)

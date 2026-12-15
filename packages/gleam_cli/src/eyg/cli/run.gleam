@@ -6,9 +6,11 @@ import eyg/cli/report
 import eyg/hub/cache
 import eyg/ir/link as link_failure
 import eyg/ir/tree as ir
+import gleam/option.{Some}
 import loam/execute
 import loam/link
 import loam/source as source_io
+import loam/store
 import loam/system
 import touch_grass/source
 
@@ -99,7 +101,12 @@ fn run_module(
   format: report.Format,
   cwd: String,
 ) -> system.Effect(Result(Int, String)) {
-  let state = execute.State(config.client.origin, cache.empty())
+  let state =
+    execute.State(
+      config.client.origin,
+      cache.empty(),
+      store: Some(store.open(config.dirs)),
+    )
   use #(result, _, produced) <- system.then(execute.block_tracked(
     module,
     [],

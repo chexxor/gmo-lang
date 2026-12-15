@@ -3,6 +3,7 @@ import eyg/interpreter/expression
 import eyg/interpreter/simple_debug
 import eyg/ir/link as failure
 import gleam/list
+import gleam/option.{None}
 import gleam/string
 import loam/execute
 import loam/link
@@ -58,7 +59,7 @@ fn linked_stdout(guide: String, answers: List(#(String, String))) -> String {
   let assert Ok(filled) = link.plan(module, source.Inline, answers)
   // The module imports nothing, so the hub origin is never reached; the
   // state only carries it.
-  let state = execute.State(origin.https("eyg.run"), cache.empty())
+  let state = execute.State(origin.https("eyg.run"), cache.empty(), store: None)
   let assert #(sandbox.Returned(#(result, _, _)), sandbox) =
     execute.block_tracked(filled, [], state)
     |> sandbox.run(sandbox.sandbox())
