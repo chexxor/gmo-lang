@@ -682,6 +682,29 @@ pub fn fix_of_effectful_constructor_test() {
   |> should.equal(Ok(#(Error(error.MissingRow("Log")), "15", "")))
 }
 
+// G1's premise for M5 definition-level addressing (audit 2026-12-15,
+// decision 7a): top-level definitions can be neither self-recursive nor
+// mutually recursive - a declaration is in scope for the body, not for
+// its own value (parser.gleam:210). Recursion arrives through `!fix`
+// above, where the recursive reference is a parameter the builtin binds,
+// so a definition's dependency graph is a DAG and no SCC machinery (M6)
+// is needed. If these fail, M5's design premise must be revisited.
+pub fn self_referential_definitions_are_rejected_test() {
+  let source = parse("let f = (x) -> { f(x) } f")
+  let assert j.Done(analysis) = j.check(j.pure(), source)
+  let assert [#(_, reason)] = j.all_errors(analysis)
+  reason
+  |> should.equal(error.MissingVariable(label: "f", candidates: ["x"]))
+}
+
+pub fn mutually_recursive_definitions_are_rejected_test() {
+  let source = parse("let f = (x) -> { g(x) } let g = (x) -> { f(x) } f")
+  let assert j.Done(analysis) = j.check(j.pure(), source)
+  let assert [#(_, reason)] = j.all_errors(analysis)
+  reason
+  |> should.equal(error.MissingVariable(label: "g", candidates: ["x"]))
+}
+
 // (x) -<Log String {}, Alert String 0, ..1> List(x)
 pub fn perform_test() {
   let state = dict.new()
