@@ -557,6 +557,17 @@ The imported value is the module's exported value (usually a record of functions
 
 ---
 
+### Node paths
+
+Tools that address positions inside an IR document - span maps, patches - use
+**node paths**: slash-separated member names and array indices naming a
+position in the serialized form of one hash-schema version. The grammar is a
+frozen public interface, specified in
+[spec/node_paths.md](../spec/node_paths.md); it is not surface syntax and has
+no textual form in EYG programs.
+
+---
+
 ## Vacant
 
 `vacant` (shown as `?` in the structural editor) is a placeholder for an expression that has not yet been written. It has no textual syntax but appears in the IR. The parser produces `Vacant` when a `let` binding is the last line of a block with no following expression, and `extern` declarations desugar to `Vacant` bindings (see [Extern Declarations](#extern-declarations)).

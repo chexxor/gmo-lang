@@ -26,7 +26,10 @@ A guided introduction to the representation itself is in [`../guides/ir.md`](../
 ## Intermediate Representation(IR) in JSON
 
 This section describes the JSON structure of a stored EYG program.
-Tests for encoding, decoding and hashing are in [ir_suite.json](./ir_suite.json)
+Tests for encoding, decoding and hashing are in [ir_suite.json](./ir_suite.json).
+Each entry may also carry a `text` field: the surface form that parses to
+exactly the entry's term. `text` is `null` for entries whose term has no
+exact surface form; the term-level contract is unchanged.
 
 **NOTE:** EYG does not have an official syntax, instead the IR is the front-end for the language tooling.
 
@@ -97,6 +100,14 @@ References are encoded as Content IDentifiers (CIDs).
 // release(project,version,identifer)
 {"0": "@", "p": string, "r": integer, "l": cid}
 ```
+
+## Addressing and packaging
+
+- [node_paths.md](./node_paths.md) - the frozen grammar of node paths,
+  layout addresses inside a serialized IR document.
+- [pkg_format.md](./pkg_format.md) - the hash-schema tag every block carries,
+  the bundle manifest's `spec: "eyg/pkg/1"`, and the preserve-never-rehash
+  policy.
 
 ## Builtins
 
