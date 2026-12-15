@@ -118,7 +118,7 @@ fn run_resolve_on_a_dead_anchor(
 
 fn pointer_routes(
   queried: String,
-  signed: ns.Record,
+  _signed: ns.Record,
   envelope: BitArray,
   pointer_key: String,
   rec: v1.Cid,
@@ -166,6 +166,7 @@ pub fn resolve_fetches_the_pointer_then_the_record_test() {
   should.equal(result.record, signed)
   should.equal(result.cid, record_cid)
   should.equal(result.signatures, [signature])
+  should.equal(result.envelope, envelope)
 }
 
 pub fn an_unregistered_name_is_absent_test() {

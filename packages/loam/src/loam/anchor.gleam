@@ -56,10 +56,17 @@ pub type Pointer {
 }
 
 /// What a successful resolution returns: the record, the CID the pointer
-/// named (recomputed from the decoded record and matched), and the
-/// envelope's signatures.
+/// named (recomputed from the decoded record and matched), the envelope's
+/// signatures, and the envelope bytes themselves - the caller lands them in
+/// the block store under the CID, and the resolver ladder re-verifies a
+/// successor against its predecessor's bytes.
 pub type Resolved {
-  Resolved(record: ns.Record, cid: v1.Cid, signatures: List(BitArray))
+  Resolved(
+    record: ns.Record,
+    cid: v1.Cid,
+    signatures: List(BitArray),
+    envelope: BitArray,
+  )
 }
 
 /// The path an anchor serves a name's pointer at.
@@ -212,6 +219,7 @@ fn verify(
                             record: record,
                             cid: pointer.rec,
                             signatures: signatures,
+                            envelope: bytes,
                           )
                         })
                         |> system.Done()

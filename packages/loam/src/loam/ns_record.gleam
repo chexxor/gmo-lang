@@ -66,13 +66,22 @@ pub fn canonical(record: ns.Record) -> Result(BitArray, String) {
 pub fn record_cid(record: ns.Record) -> system.Effect(Result(v1.Cid, String)) {
   case canonical(record) {
     Error(reason) -> system.Done(Error(reason))
-    Ok(bytes) ->
-      system.Hash(effect.Sha256, bytes, fn(digest) {
-        system.Done(
-          Ok(v1.Cid(record_code, hashes.Multihash(hashes.Sha256, digest))),
-        )
-      })
+    Ok(bytes) -> cid_of_canonical_bytes(bytes)
   }
+}
+
+/// The CID canonical bytes hash to: the same construction `record_cid`
+/// makes from a record, over bytes the caller already holds. The record
+/// store verifies its blocks with this - a record block lands only when its
+/// bytes hash to the record CID it is stored under.
+pub fn cid_of_canonical_bytes(
+  bytes: BitArray,
+) -> system.Effect(Result(v1.Cid, String)) {
+  system.Hash(effect.Sha256, bytes, fn(digest) {
+    system.Done(
+      Ok(v1.Cid(record_code, hashes.Multihash(hashes.Sha256, digest))),
+    )
+  })
 }
 
 /// ed25519 over the canonical record bytes. The signature proves the
@@ -125,6 +134,18 @@ pub fn decode(bytes: BitArray) -> Result(#(ns.Record, List(BitArray)), String) {
   use record <- result.try(record_from_map(map))
   use signatures <- result.try(signatures_from_map(map))
   Ok(#(record, signatures))
+}
+
+/// Decode bare canonical record bytes - a map WITHOUT `sigs`, the form the
+/// block store holds under a record CID, because the CID names the hash of
+/// the canonical bytes. The envelope reader (`decode`) is the signed-
+/// evidence form; this is the content form. Envelope bytes also decode here:
+/// the extra `sigs` key is simply not a record field, and the CID check is
+/// what binds whatever arrives to the address it claims.
+pub fn decode_record(bytes: BitArray) -> Result(ns.Record, String) {
+  use value <- result.try(decode_cbor(bytes))
+  use map <- result.try(as_map(value))
+  record_from_map(map)
 }
 
 /// Verify an envelope against the keys that may have signed it:
