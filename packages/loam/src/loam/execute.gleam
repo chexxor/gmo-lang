@@ -224,8 +224,59 @@ fn do_effect(
   action: cache.Action,
   state: State,
 ) -> system.Effect(cache.ActionCompleted) {
+  case action {
+    cache.FetchModule(cid) -> fetch_module(cid, state)
+    cache.PullPackages(_) ->
+      cache.compute(
+        action,
+        state.origin,
+        fn(request) { system.Fetch(request, _) },
+        fn(algorithm, bytes) { system.Hash(algorithm, bytes, _) },
+      )(system.Done)
+  }
+}
+
+/// A module fetch is store-first, exactly like the first hop of a reference
+/// lookup: a block verified on disk answers, and only a miss goes to the hub.
+/// This is what lets a bundle's closure - the dependencies the root module's
+/// own references name - resolve from the store it landed in, offline and
+/// with no hub copy.
+fn fetch_module(
+  cid: v1.Cid,
+  state: State,
+) -> system.Effect(cache.ActionCompleted) {
+  case state.store {
+    None -> hub_fetch_module(cid, state)
+    Some(block_store) -> {
+      use contents <- system.then(store.get(block_store, cid))
+      case contents {
+        store.Found(bytes) -> {
+          use verified <- system.then(verify_store_block(cid, bytes))
+          system.Done(cache.FetchModuleCompleted(cid, verified))
+        }
+        store.Missing ->
+          case state.offline {
+            True ->
+              system.Done(cache.FetchModuleCompleted(cid, Error(
+                "the module "
+                <> v1.to_string(cid)
+                <> " is not on disk, and an offline run performs no fetch; land it with `eyg add`",
+              )))
+            False -> hub_fetch_module(cid, state)
+          }
+        store.Corrupt(reason) ->
+          system.Done(cache.FetchModuleCompleted(cid, Error(reason)))
+      }
+    }
+  }
+}
+
+fn hub_fetch_module(
+  cid: v1.Cid,
+  state: State,
+) -> system.Effect(cache.ActionCompleted) {
   cache.compute(
-    action,
+    cache.FetchModule(cid),
     state.origin,
     fn(request) { system.Fetch(request, _) },
     fn(algorithm, bytes) { system.Hash(algorithm, bytes, _) },
@@ -336,35 +387,42 @@ fn lookup_reference_from_store(
   bytes: BitArray,
   state: State,
 ) -> system.Effect(#(Result(Module, Reason), State)) {
-  // A store block is verified before it is trusted: the bytes must hash to
-  // the name they are stored under, and they must be a term. A block that
-  // fails either check is an error, never a silent fall-through to the hub.
+  use verified <- system.then(verify_store_block(cid, bytes))
+  case verified {
+    Error(reason) -> system.Done(#(Error(abort(reason)), state))
+    Ok(decoded) -> inject_from_store(cid, decoded, state)
+  }
+}
+
+/// A store block is verified before it is trusted: the bytes must hash to
+/// the name they are stored under, and they must be a term in the codec
+/// grammar. The same check guards a block the cache queues mid-evaluation -
+/// a bundle's dependency is verified by the bytes it lands under, whoever
+/// asks for it.
+fn verify_store_block(
+  cid: v1.Cid,
+  bytes: BitArray,
+) -> system.Effect(Result(ir.Node(Nil), String)) {
   use calculation <- system.then(store.cid_of_bytes(bytes))
   case calculation {
-    Error(reason) -> system.Done(#(Error(abort(reason)), state))
+    Error(reason) -> system.Done(Error(reason))
     Ok(calculated) ->
       case v1.to_string(calculated) == v1.to_string(cid) {
         False ->
-          system.Done(#(
-            Error(abort(
-              "the store block for "
-              <> v1.to_string(cid)
-              <> " does not hash to its name",
-            )),
-            state,
+          system.Done(Error(
+            "the store block for "
+            <> v1.to_string(cid)
+            <> " does not hash to its name",
           ))
         True ->
           case json.parse_bits(bytes, dag_json.decoder(Nil)) {
             Error(_) ->
-              system.Done(#(
-                Error(abort(
-                  "the store block for "
-                  <> v1.to_string(cid)
-                  <> " is not a term in the codec grammar",
-                )),
-                state,
+              system.Done(Error(
+                "the store block for "
+                <> v1.to_string(cid)
+                <> " is not a term in the codec grammar",
               ))
-            Ok(decoded) -> inject_from_store(cid, decoded, state)
+            Ok(decoded) -> system.Done(Ok(decoded))
           }
       }
   }
@@ -384,11 +442,15 @@ fn inject_from_store(
       cache.FetchModuleCompleted(cid, Ok(decoded)),
       fn(_) { source.Location(source.Content(cid), source.Json) },
     )
-  case cache.module(cache, cid) {
+  // The module's own references can be content references the store already
+  // carries - a bundle's closure. Flushing the queued fetches resolves them
+  // from the store (do_effect is store-first) before the module is concluded.
+  use state <- system.then(update(State(..state, cache:)))
+  case cache.module(state.cache, cid) {
     cache.Available(module) ->
-      system.Done(#(Ok(module), State(..state, cache:)))
+      system.Done(#(Ok(module), state))
     cache.Unavailable(reason) ->
-      system.Done(#(Error(reason), State(..state, cache:)))
+      system.Done(#(Error(reason), state))
     cache.Unknown ->
       system.Done(#(
         Error(abort(
@@ -396,7 +458,7 @@ fn inject_from_store(
           <> v1.to_string(cid)
           <> " could not be evaluated (the module itself or one of its dependencies could not be resolved)",
         )),
-        State(..state, cache:),
+        state,
       ))
   }
 }
