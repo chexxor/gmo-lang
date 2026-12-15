@@ -41,6 +41,8 @@ pub type Args {
   Fetch(cid: String)
   Pack(entry: source.Input, out: String)
   Add(file: String, name: Option(String))
+  Lock(input: source.Input, verify: Bool)
+  LockMerge(base: String, ours: String, theirs: String)
   SignatoryInitial(name: String)
   SignatoryList
   SignatoryShow(alias: String)
@@ -188,7 +190,7 @@ pub fn parse(arguments: List(String)) -> #(Args, Format) {
 /// The commands, so a flag straight after one is a flag on the tool.
 const commands = [
   "shell", "tui", "run", "eval", "script", "check", "compile", "parse",
-  "elaborate", "share", "cid", "fetch", "pack", "add", "publish",
+  "elaborate", "share", "cid", "fetch", "pack", "add", "lock", "publish",
   "signatory", "overlay", "help",
   "version",
 ]
@@ -341,6 +343,7 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["fetch", cid] -> Fetch(cid:)
     ["pack", ..rest] -> pack_args(rest)
     ["add", ..rest] -> add_args(rest)
+    ["lock", ..rest] -> lock_args(rest)
     ["publish", package, file] -> Publish(package:, file:)
     ["signatory", "initial", name] -> SignatoryInitial(name:)
     ["signatory", "list"] -> SignatoryList
@@ -454,6 +457,17 @@ commands:
                          pack a module and its local imports into a .eygpkg bundle
   add <file>             land a .eygpkg bundle in the block store and record it
   add <file> --as <name> record the bundle under <name> instead of the file stem
+  lock <file>            write eyg.lock beside <file>: the CIDs its @name
+  lock -, --stdin         references resolve to, and which tier vouched for
+  lock -c, --code <code>  each; an inline source locks into the cwd. A name
+                         that does not resolve is named, and nothing is written
+  lock --verify <src>     re-resolve every @name reference and diff against the
+                         lockfile: drift, missing and stale pins fail the run
+                         with exit 1
+  lock --merge <base> <ours> <theirs>
+                         the git merge driver: the union of ours and theirs by
+                         name, written to <ours>; a same-name-different-CID
+                         conflict is named and exits non-zero
   publish <pkg> <file>   publish a module under a package name
   signatory initial <n>  create a signatory principal called <n>
   signatory list         list local signatory metadata and current hub status
@@ -747,5 +761,54 @@ fn add_args(rest) {
     [file, "--as", name] -> Add(file:, name: Some(name))
     ["--as", name, file] -> Add(file:, name: Some(name))
     _ -> InvalidArguments("usage: eyg add <file.eygpkg> [--as <name>]")
+  }
+}
+
+// `eyg lock <src>` pins what the source's `@name` references resolve to;
+// `--verify` diffs the pins against a fresh resolution instead; `--merge`
+// takes three lockfile paths and is the git merge driver, not a source form.
+// A `#<cid>` or `@<pkg>` source is refused: a lockfile needs a home beside a
+// project source, and neither reference form has one.
+const lock_usage = "usage: eyg lock <file> | -c <code> | - [--verify]"
+
+const lock_merge_usage = "usage: eyg lock --merge <base> <ours> <theirs>"
+
+fn lock_args(rest: List(String)) -> Args {
+  case rest {
+    ["--merge", base, ours, theirs] -> LockMerge(base:, ours:, theirs:)
+    ["--merge", ..] -> InvalidArguments(lock_merge_usage)
+    _ ->
+      case take_lock_flags(rest, False, []) {
+        Error(message) -> InvalidArguments(message)
+        Ok(#(verify, remaining)) ->
+          case lock_source(remaining) {
+            Error(message) -> InvalidArguments(message)
+            Ok(input) -> Lock(input:, verify:)
+          }
+      }
+  }
+}
+
+fn take_lock_flags(
+  words: List(String),
+  verify: Bool,
+  keep: List(String),
+) -> Result(#(Bool, List(String)), String) {
+  case words {
+    [] -> Ok(#(verify, list.reverse(keep)))
+    ["--verify", ..rest] -> take_lock_flags(rest, True, keep)
+    // A word that is not the flag stays for the source-form match, which
+    // refuses it with the usage line.
+    [word, ..rest] -> take_lock_flags(rest, verify, [word, ..keep])
+  }
+}
+
+fn lock_source(words: List(String)) -> Result(source.Input, String) {
+  case words {
+    ["-c", code] | ["--code", code] -> Ok(source.Code(code))
+    ["-"] | ["--stdin"] -> Ok(source.Stdin)
+    ["#" <> _, ..] | ["@" <> _, ..] -> Error(lock_usage)
+    [file] -> Ok(source.File(file))
+    [] | [_, ..] -> Error(lock_usage)
   }
 }

@@ -8,6 +8,7 @@ import eyg/cli/elaborate
 import eyg/cli/eval
 import eyg/cli/fetch
 import eyg/cli/internal/config
+import eyg/cli/lock
 import eyg/cli/overlay
 import eyg/cli/pack
 import eyg/cli/parse
@@ -141,6 +142,12 @@ fn with_config(
     args.Cid(input:) -> cid.execute(input) |> system.run()
     args.Pack(entry:, out:) -> pack.execute(entry, out) |> system.run()
     args.Add(file:, name:) -> add.execute(file, name, config) |> system.run()
+    args.Lock(input:, verify: False) ->
+      lock.execute(input, config, format) |> system.run()
+    args.Lock(input:, verify: True) ->
+      lock.verify(input, config, format) |> system.run()
+    args.LockMerge(base:, ours:, theirs:) ->
+      lock.merge(base, ours, theirs) |> system.run()
     args.Fetch(cid:) -> fetch.execute(cid, config) |> system.run()
     args.Publish(package:, file:) ->
       publish.execute(package, file, config) |> system.run()

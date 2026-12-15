@@ -530,3 +530,59 @@ pub fn add_without_a_file_is_usage_test() {
 pub fn add_is_documented_test() {
   assert string.contains(args.help_text, "add <file>")
 }
+
+pub fn lock_file_test() {
+  assert args.Lock(input: source.File("main.eyg"), verify: False)
+    == command(["lock", "main.eyg"])
+}
+
+pub fn lock_code_test() {
+  let code = "@hello"
+  assert args.Lock(input: source.Code(code), verify: False)
+    == command(["lock", "-c", code])
+}
+
+pub fn lock_stdin_test() {
+  assert args.Lock(input: source.Stdin, verify: False) == command(["lock", "-"])
+}
+
+pub fn lock_verify_test() {
+  // The flag sits anywhere among the source words.
+  assert args.Lock(input: source.File("main.eyg"), verify: True)
+    == command(["lock", "--verify", "main.eyg"])
+  assert args.Lock(input: source.File("main.eyg"), verify: True)
+    == command(["lock", "main.eyg", "--verify"])
+}
+
+pub fn lock_merge_test() {
+  assert args.LockMerge(base: "a", ours: "b", theirs: "c")
+    == command(["lock", "--merge", "a", "b", "c"])
+}
+
+pub fn lock_merge_needs_three_lockfiles_test() {
+  let assert args.InvalidArguments(message) = command(["lock", "--merge", "a"])
+  assert string.contains(message, "usage: eyg lock --merge")
+  let assert args.InvalidArguments(message) =
+    command(["lock", "--merge", "a", "b", "c", "d"])
+  assert string.contains(message, "usage: eyg lock --merge")
+}
+
+pub fn lock_refuses_reference_sources_test() {
+  // A lockfile needs a home beside a project source; neither reference form
+  // has one, so both are refused with the usage line.
+  let assert args.InvalidArguments(message) = command(["lock", "#abc123"])
+  assert string.contains(message, "usage: eyg lock")
+  let assert args.InvalidArguments(message) = command(["lock", "@hello"])
+  assert string.contains(message, "usage: eyg lock")
+}
+
+pub fn lock_without_a_source_is_usage_test() {
+  let assert args.InvalidArguments(message) = command(["lock"])
+  assert string.contains(message, "usage: eyg lock")
+}
+
+pub fn lock_is_documented_test() {
+  assert string.contains(args.help_text, "lock <file>")
+  assert string.contains(args.help_text, "lock --verify <src>")
+  assert string.contains(args.help_text, "lock --merge <base> <ours> <theirs>")
+}

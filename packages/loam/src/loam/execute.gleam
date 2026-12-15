@@ -508,6 +508,40 @@ fn lookup_package_from_hub(
   }
 }
 
+/// The CID the hub resolves a package name to: the module CID of the latest
+/// release, after the package pull has run. `eyg lock` pins this CID with the
+/// provenance `"hub"`; the module itself is not evaluated here - the lockfile
+/// records what the name resolves to, and a run against the lock resolves the
+/// CID through the ordinary store-first path.
+pub fn resolve_package_cid(
+  package: String,
+  state: State,
+) -> system.Effect(#(Result(v1.Cid, Reason), State)) {
+  case state.offline {
+    True ->
+      system.Done(#(
+        Error(abort(
+          "the package @"
+          <> package
+          <> " is not recorded locally, and an offline run performs no pull; land it with `eyg add`",
+        )),
+        state,
+      ))
+    False -> {
+      let cache = cache.pull(state.cache)
+      use state <- system.then(update(State(..state, cache:)))
+      case cache.package(state.cache, package) {
+        Ok(cache.Entry(module:, ..)) -> system.Done(#(Ok(module), state))
+        Error(Nil) ->
+          system.Done(#(
+            Error(break.UndefinedReference(ir.Package(package))),
+            state,
+          ))
+      }
+    }
+  }
+}
+
 pub fn lookup_version(
   package: String,
   version: Int,
