@@ -20,7 +20,7 @@ fn record(
   name: String,
   seq: Int,
   prev: Option(v1.Cid),
-  releases: List(#(String, v1.Cid)),
+  releases: List(#(String, ns.ReleaseEntry)),
   latest: String,
 ) -> ns.Record {
   ns.Record(
@@ -36,13 +36,18 @@ fn record(
   )
 }
 
+/// Helper to create a release entry with no accepts.
+pub fn release(cid: v1.Cid) -> ns.ReleaseEntry {
+  ns.ReleaseEntry(cid: cid, accepts: [])
+}
+
 pub fn a_well_formed_first_record_verifies_test() {
-  let first = record("math", 1, None, [#("1.0.0", cid(1))], "1.0.0")
+  let first = record("math", 1, None, [#("1.0.0", release(cid(1)))], "1.0.0")
   assert ns.verify_first(first) == Ok(Nil)
 }
 
 pub fn a_record_for_another_spec_is_refused_test() {
-  let good = record("math", 1, None, [#("1.0.0", cid(1))], "1.0.0")
+  let good = record("math", 1, None, [#("1.0.0", release(cid(1)))], "1.0.0")
   let bad = ns.Record(..good, spec: "eyg/pkg/1")
   assert ns.record_problem(bad) == Some(ns.WrongSpec("eyg/pkg/1"))
 }
@@ -57,13 +62,13 @@ pub fn bad_names_are_refused_test() {
 
 pub fn a_name_mismatch_record_is_refused_test() {
   // The aliasing defence: a record is only evidence for the name it carries.
-  let rec = record("math", 1, None, [#("1.0.0", cid(1))], "1.0.0")
+  let rec = record("math", 1, None, [#("1.0.0", release(cid(1)))], "1.0.0")
   assert ns.validate(rec, "math", 1500) == Ok(Nil)
   assert ns.validate(rec, "maths", 1500) == Error(ns.NameMismatch)
 }
 
 pub fn an_expired_record_fails_new_lookups_test() {
-  let base = record("math", 1, None, [#("1.0.0", cid(1))], "1.0.0")
+  let base = record("math", 1, None, [#("1.0.0", release(cid(1)))], "1.0.0")
   let expiring = ns.Record(..base, expires: Some(2000))
   // Expiry gates NEW lookups: before the hour it passes, at and after it fails.
   assert ns.validate(expiring, "math", 1999) == Ok(Nil)
@@ -74,22 +79,28 @@ pub fn an_expired_record_fails_new_lookups_test() {
 }
 
 pub fn a_seq_regression_is_refused_test() {
-  let old = record("math", 5, Some(cid(10)), [#("1.0.0", cid(1))], "1.0.0")
-  let new = record("math", 4, Some(cid(10)), [#("1.0.0", cid(1))], "1.0.0")
+  let old =
+    record("math", 5, Some(cid(10)), [#("1.0.0", release(cid(1)))], "1.0.0")
+  let new =
+    record("math", 4, Some(cid(10)), [#("1.0.0", release(cid(1)))], "1.0.0")
   assert ns.verify_transition(old, cid(10), new, cid(11))
     == Error(ns.SeqRegression)
 }
 
 pub fn a_same_seq_different_cid_record_is_a_fork_test() {
-  let old = record("math", 5, Some(cid(10)), [#("1.0.0", cid(1))], "1.0.0")
-  let new = record("math", 5, Some(cid(10)), [#("1.0.0", cid(2))], "1.0.0")
+  let old =
+    record("math", 5, Some(cid(10)), [#("1.0.0", release(cid(1)))], "1.0.0")
+  let new =
+    record("math", 5, Some(cid(10)), [#("1.0.0", release(cid(2)))], "1.0.0")
   assert ns.verify_transition(old, cid(10), new, cid(11)) == Error(ns.Fork)
 }
 
 pub fn a_same_seq_same_cid_repeat_passes_test() {
   // A mirror serving the same record again is a re-announcement, not a fork.
-  let old = record("math", 5, Some(cid(10)), [#("1.0.0", cid(1))], "1.0.0")
-  let new = record("math", 5, Some(cid(10)), [#("1.0.0", cid(1))], "1.0.0")
+  let old =
+    record("math", 5, Some(cid(10)), [#("1.0.0", release(cid(1)))], "1.0.0")
+  let new =
+    record("math", 5, Some(cid(10)), [#("1.0.0", release(cid(1)))], "1.0.0")
   assert ns.verify_transition(old, cid(10), new, cid(10)) == Ok(Nil)
 }
 
@@ -99,7 +110,10 @@ pub fn a_changed_token_cid_mapping_is_a_fork_test() {
       "math",
       3,
       Some(cid(10)),
-      [#("1.0.0", cid(1)), #("1.1.0", cid(2))],
+      [
+        #("1.0.0", release(cid(1))),
+        #("1.1.0", ns.ReleaseEntry(cid: cid(2), accepts: [])),
+      ],
       "1.1.0",
     )
   let new =
@@ -107,7 +121,10 @@ pub fn a_changed_token_cid_mapping_is_a_fork_test() {
       "math",
       4,
       Some(cid(11)),
-      [#("1.0.0", cid(7)), #("1.1.0", cid(2))],
+      [
+        #("1.0.0", release(cid(7))),
+        #("1.1.0", ns.ReleaseEntry(cid: cid(2), accepts: [])),
+      ],
       "1.1.0",
     )
   assert ns.verify_transition(old, cid(11), new, cid(12))
@@ -116,13 +133,17 @@ pub fn a_changed_token_cid_mapping_is_a_fork_test() {
 
 pub fn added_tokens_are_allowed_test() {
   // Releases are append-only per token: new tokens may be added.
-  let old = record("math", 3, Some(cid(11)), [#("1.0.0", cid(1))], "1.0.0")
+  let old =
+    record("math", 3, Some(cid(11)), [#("1.0.0", release(cid(1)))], "1.0.0")
   let new =
     record(
       "math",
       4,
       Some(cid(11)),
-      [#("1.0.0", cid(1)), #("1.1.0", cid(2))],
+      [
+        #("1.0.0", release(cid(1))),
+        #("1.1.0", ns.ReleaseEntry(cid: cid(2), accepts: [])),
+      ],
       "1.1.0",
     )
   assert ns.verify_transition(old, cid(11), new, cid(12)) == Ok(Nil)
@@ -136,26 +157,32 @@ pub fn a_pruned_token_is_not_a_fork_test() {
       "math",
       3,
       Some(cid(11)),
-      [#("1.0.0", cid(1)), #("0.9.0", cid(9))],
+      [
+        #("1.0.0", release(cid(1))),
+        #("0.9.0", ns.ReleaseEntry(cid: cid(9), accepts: [])),
+      ],
       "1.0.0",
     )
-  let new = record("math", 4, Some(cid(11)), [#("1.0.0", cid(1))], "1.0.0")
+  let new =
+    record("math", 4, Some(cid(11)), [#("1.0.0", release(cid(1)))], "1.0.0")
   assert ns.verify_transition(old, cid(11), new, cid(12)) == Ok(Nil)
 }
 
 pub fn a_broken_chain_is_refused_test() {
-  let old = record("math", 3, Some(cid(11)), [#("1.0.0", cid(1))], "1.0.0")
+  let old =
+    record("math", 3, Some(cid(11)), [#("1.0.0", release(cid(1)))], "1.0.0")
   let wrong_prev =
-    record("math", 4, Some(cid(99)), [#("1.0.0", cid(1))], "1.0.0")
+    record("math", 4, Some(cid(99)), [#("1.0.0", release(cid(1)))], "1.0.0")
   assert ns.verify_transition(old, cid(11), wrong_prev, cid(12))
     == Error(ns.BrokenChain)
 }
 
 pub fn an_unannounced_key_change_is_refused_test() {
-  let old = record("math", 3, Some(cid(11)), [#("1.0.0", cid(1))], "1.0.0")
+  let old =
+    record("math", 3, Some(cid(11)), [#("1.0.0", release(cid(1)))], "1.0.0")
   let rotated =
     ns.Record(
-      ..record("math", 4, Some(cid(11)), [#("1.0.0", cid(1))], "1.0.0"),
+      ..record("math", 4, Some(cid(11)), [#("1.0.0", release(cid(1)))], "1.0.0"),
       keys: ns.Keys(active: "key-b", threshold: 1, next: None),
     )
   assert ns.verify_transition(old, cid(11), rotated, cid(12))
@@ -170,7 +197,7 @@ pub fn an_unannounced_key_change_is_refused_test() {
 }
 
 pub fn an_unknown_latest_token_is_refused_test() {
-  let bad = record("math", 1, None, [#("1.0.0", cid(1))], "9.9.9")
+  let bad = record("math", 1, None, [#("1.0.0", release(cid(1)))], "9.9.9")
   assert ns.verify_first(bad) == Error(ns.LatestUnknown("9.9.9"))
 }
 

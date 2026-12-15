@@ -95,7 +95,9 @@ pub fn fetch(cache: Cache, key: Key) -> system.Effect(Result(String, Nil)) {
         Error(Nil) -> system.Done(Error(Nil))
         Ok(#(checksum, js)) ->
           system.Done(
-            case v1.to_string(sha256_cid(bit_array.from_string(js))) == checksum {
+            case
+              v1.to_string(sha256_cid(bit_array.from_string(js))) == checksum
+            {
               True -> Ok(js)
               False -> Error(Nil)
             },
@@ -115,9 +117,9 @@ pub fn store(
   use created <- system.then(system.create_directory(cache.directory))
   case created {
     Error(reason) ->
-      system.Done(
-        Error("the compile cache directory could not be created: " <> reason),
-      )
+      system.Done(Error(
+        "the compile cache directory could not be created: " <> reason,
+      ))
     Ok(Nil) -> {
       let checksum = v1.to_string(sha256_cid(bit_array.from_string(js)))
       use written <- system.then(system.write_file(path, checksum <> "\n" <> js))

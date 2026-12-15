@@ -44,7 +44,10 @@ fn record_at(seq: Int, prev: Option(v1.Cid)) -> ns.Record {
     prev: prev,
     issued: 1000,
     expires: None,
-    releases: dict.from_list([#("1.0.0", cid(1)), #("2.0.0", cid(2))]),
+    releases: dict.from_list([
+      #("1.0.0", ns.ReleaseEntry(cid: cid(1), accepts: [])),
+      #("2.0.0", ns.ReleaseEntry(cid: cid(2), accepts: [])),
+    ]),
     latest: "2.0.0",
     keys: ns.Keys(active: "key-a", threshold: 1, next: None),
   )
@@ -346,7 +349,10 @@ pub fn a_token_fork_is_stale_test() {
   let forked =
     ns.Record(
       ..record_at(3, Some(old_cid)),
-      releases: dict.from_list([#("1.0.0", cid(9)), #("2.0.0", cid(2))]),
+      releases: dict.from_list([
+        #("1.0.0", ns.ReleaseEntry(cid: cid(9), accepts: [])),
+        #("2.0.0", ns.ReleaseEntry(cid: cid(2), accepts: [])),
+      ]),
     )
   let assert Ok(forked_envelope) =
     ns_record.envelope(forked, [
@@ -573,15 +579,9 @@ pub fn the_dns_track_answers_through_the_mirrors_test() {
   let routes = [
     #(
       "doh.example" <> dns_anchor.query_path("math"),
-      Serve(
-        200,
-        doh_body(txt_value(anchor.pointer_to_json(pointer))),
-      ),
+      Serve(200, doh_body(txt_value(anchor.pointer_to_json(pointer)))),
     ),
-    #(
-      "mirror.example" <> anchor.record_path(record_cid),
-      Serve(200, envelope),
-    ),
+    #("mirror.example" <> anchor.record_path(record_cid), Serve(200, envelope)),
   ]
   let #(outcome, visited) =
     run_ladder(
@@ -707,15 +707,9 @@ pub fn a_dns_authority_failure_stops_the_ladder_test() {
   let routes = [
     #(
       "doh.example" <> dns_anchor.query_path("math"),
-      Serve(
-        200,
-        doh_body(txt_value(anchor.pointer_to_json(pointer))),
-      ),
+      Serve(200, doh_body(txt_value(anchor.pointer_to_json(pointer)))),
     ),
-    #(
-      "anchor2.example" <> anchor.record_path(record_cid),
-      Serve(200, envelope),
-    ),
+    #("anchor2.example" <> anchor.record_path(record_cid), Serve(200, envelope)),
   ]
   let #(outcome, visited) =
     run_ladder(

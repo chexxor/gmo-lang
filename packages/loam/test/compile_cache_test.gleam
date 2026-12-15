@@ -27,9 +27,11 @@ fn test_key() {
 
 pub fn round_trip_test() {
   let workflow = {
-    use stored <- system.then(
-      compile_cache.store(test_cache(), test_key(), "let x = 3"),
-    )
+    use stored <- system.then(compile_cache.store(
+      test_cache(),
+      test_key(),
+      "let x = 3",
+    ))
     use hit <- system.then(compile_cache.fetch(test_cache(), test_key()))
     system.Done(#(stored, hit))
   }
@@ -74,13 +76,16 @@ pub fn a_corrupt_entry_is_overwritten_by_the_next_store_test() {
       "deadbeef\nlet x = 3",
     )
   let workflow = {
-    use stored <- system.then(
-      compile_cache.store(test_cache(), test_key(), "let x = 3"),
-    )
+    use stored <- system.then(compile_cache.store(
+      test_cache(),
+      test_key(),
+      "let x = 3",
+    ))
     use hit <- system.then(compile_cache.fetch(test_cache(), test_key()))
     system.Done(#(stored, hit))
   }
-  let assert #(sandbox.Returned(#(stored, hit)), _) = sandbox.run(workflow, sandbox)
+  let assert #(sandbox.Returned(#(stored, hit)), _) =
+    sandbox.run(workflow, sandbox)
   let assert Ok(Nil) = stored
   should.equal(Ok("let x = 3"), hit)
 }
@@ -95,5 +100,7 @@ pub fn every_key_component_separates_entries_test() {
   should.be_true(differs(compile_cache.Key(..base, target: "erlang")))
   should.be_true(differs(compile_cache.Key(..base, backend: "basic-2")))
   should.be_true(differs(compile_cache.Key(..base, foreign: "f/x/y/z/1")))
-  should.be_true(differs(compile_cache.Key(..base, contract: Some(dag_json.vacant_cid))))
+  should.be_true(differs(
+    compile_cache.Key(..base, contract: Some(dag_json.vacant_cid)),
+  ))
 }

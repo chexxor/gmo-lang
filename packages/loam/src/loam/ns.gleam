@@ -13,6 +13,7 @@
 //// here, so the chain rule stays pure.
 
 import gleam/dict.{type Dict}
+import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import multiformats/cid/v1
@@ -29,12 +30,20 @@ pub type Keys {
   Keys(active: String, threshold: Int, next: Option(String))
 }
 
+/// A release entry: the content CID the token names and the interface CIDs
+/// this release accepts. The accepts list is a publisher claim about the
+/// release - which interface blocks this release is compatible with.
+pub type ReleaseEntry {
+  ReleaseEntry(cid: v1.Cid, accepts: List(v1.Cid))
+}
+
 /// One signed namespace record.
 ///
-/// `releases` maps a version token to the CID the token names. Releases are
-/// append-only per token: a token's CID may never change, so a changed mapping
-/// is a fork. `latest` names the token the record currently points at and
-/// must be one of the tokens `releases` carries.
+/// `releases` maps a version token to a release entry. Releases are
+/// append-only per token: a token's CID may never change, and accepts entries
+/// may be added but never removed (order-insensitive superset). `latest` names
+/// the token the record currently points at and must be one of the tokens
+/// `releases` carries.
 pub type Record {
   Record(
     spec: String,
@@ -43,7 +52,7 @@ pub type Record {
     prev: Option(v1.Cid),
     issued: Int,
     expires: Option(Int),
-    releases: Dict(String, v1.Cid),
+    releases: Dict(String, ReleaseEntry),
     latest: String,
     keys: Keys,
   )
@@ -238,28 +247,37 @@ fn transition_rules(
 }
 
 /// Every token the old record carried must still name the same CID in the new
-/// one. A token that vanished is the roadmap's pruning allowance, not a fork;
-/// a token that changed CID is.
+/// one, and its accepts list must be a superset (order-insensitive). A token
+/// that vanished is the roadmap's pruning allowance, not a fork; a token that
+/// changed CID or lost accepts entries is.
 fn token_mapping_held(old: Record, new: Record) -> Option(String) {
   check_tokens(dict.to_list(old.releases), new.releases)
 }
 
 fn check_tokens(
-  entries: List(#(String, v1.Cid)),
-  releases: Dict(String, v1.Cid),
+  entries: List(#(String, ReleaseEntry)),
+  releases: Dict(String, ReleaseEntry),
 ) -> Option(String) {
   case entries {
     [] -> None
-    [#(token, cid), ..rest] ->
+    [#(token, old_entry), ..rest] ->
       case dict.get(releases, token) {
         Error(Nil) -> check_tokens(rest, releases)
-        Ok(other) ->
-          case other == cid {
+        Ok(new_entry) ->
+          case
+            old_entry.cid == new_entry.cid
+            && accepts_superset(old_entry.accepts, new_entry.accepts)
+          {
             True -> check_tokens(rest, releases)
             False -> Some(token)
           }
       }
   }
+}
+
+/// Check that `old` is a subset of `new` (order-insensitive).
+fn accepts_superset(old: List(v1.Cid), new: List(v1.Cid)) -> Bool {
+  list.all(old, fn(cid) { list.contains(new, cid) })
 }
 
 /// The pure part of the key lifecycle: when the active key changes, the

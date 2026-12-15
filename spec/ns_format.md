@@ -32,7 +32,7 @@ refused before any other rule runs.
 | `prev` | CID or none | The CID of the predecessor record's canonical bytes. `none` only for the first record of a name. |
 | `issued` | integer | Issuance time. |
 | `expires` | integer or none | The lookup gate (below). Local and team anchors omit it. |
-| `releases` | token to CID | The version tokens the record names and the module CID each token resolves to. |
+| `releases` | token to release entry | The version tokens the record names and the release each token resolves to. A release entry is `{cid: CID, accepts: [CID, ...]}` - the module CID and the interface CIDs this release accepts. |
 | `latest` | token | The token the record currently points at; must be one of `releases`. |
 | `keys` | object | `{active: keyid, threshold: integer, next: keyid or none}` - the signing state (below). |
 
@@ -41,9 +41,7 @@ are M3.5's decision (opaque tokens); the record format does not change when
 that lands - `@name:1` today and any token form later encode to the same
 string-keyed map.
 
-Releases are **append-only per token**: a token's CID may never change. Old
-tokens may be pruned but never rewritten - a pruned token is the roadmap's
-allowance, not a fork; a rewritten one is.
+Releases are **append-only per token**: a token's CID may never change, and its `accepts` list may grow but never shrink (order-insensitive superset). Old tokens may be pruned but never rewritten - a pruned token is the roadmap's allowance, not a fork; a rewritten one is. A token that lost accepts entries is also a fork.
 
 ## The name rules
 
@@ -200,6 +198,24 @@ set membership over signed evidence.
 The block is not yet wired into the record: the record's publisher claim
 (response 9's split) is where accepts rides, and that wiring follows the
 record-split and attestation-keying decisions, not this format.
+
+## Extension rule
+
+The record format tolerates unknown fields on decode: a record with extra
+fields decodes successfully, ignoring the unknown fields. This allows the
+format to evolve without breaking old readers.
+
+**Requirement for the version that introduces unknown fields**: The signature
+verification must verify against the received bytes, not re-derived bytes.
+This means either:
+
+1. **Raw-field preservation**: Keep the original CBOR bytes for signature
+   verification, or
+2. **Record the requirement**: Document that unknown fields must be preserved
+   for signature verification.
+
+This requirement is deferred to the attestation container task, which will
+need to make this decision.
 
 ## What this spec does not freeze
 

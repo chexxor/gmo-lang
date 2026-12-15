@@ -211,12 +211,25 @@ fn record_pairs(
 }
 
 fn releases_to_cbor(
-  releases: Dict(String, v1.Cid),
+  releases: Dict(String, ns.ReleaseEntry),
 ) -> Result(gbor.CBOR, String) {
-  releases
-  |> dict.to_list()
-  |> list.map(fn(entry) { #(gbor.CBString(entry.0), cbor.cid_to_cbor(entry.1)) })
-  |> cbor.canonical_map()
+  use pairs <- result.try(
+    releases
+    |> dict.to_list()
+    |> list.try_map(fn(entry) {
+      use encoded <- result.try(release_entry_to_cbor(entry.1))
+      Ok(#(gbor.CBString(entry.0), encoded))
+    }),
+  )
+  cbor.canonical_map(pairs)
+}
+
+fn release_entry_to_cbor(entry: ns.ReleaseEntry) -> Result(gbor.CBOR, String) {
+  let accepts_array = gbor.CBArray(list.map(entry.accepts, cbor.cid_to_cbor))
+  cbor.canonical_map([
+    #(gbor.CBString("accepts"), accepts_array),
+    #(gbor.CBString("cid"), cbor.cid_to_cbor(entry.cid)),
+  ])
 }
 
 fn keys_to_cbor(keys: ns.Keys) -> Result(gbor.CBOR, String) {
@@ -256,17 +269,48 @@ fn record_from_map(
 
 fn releases_from_map(
   map: List(#(gbor.CBOR, gbor.CBOR)),
-) -> Result(Dict(String, v1.Cid), String) {
+) -> Result(Dict(String, ns.ReleaseEntry), String) {
   use value <- result.try(cbor.field(map, "releases"))
   use pairs <- result.try(cbor.as_map_value(value))
   list.try_map(pairs, fn(entry) {
     case entry {
       #(gbor.CBString(token), link) ->
-        result.map(cbor.cbor_to_cid(link), fn(cid) { #(token, cid) })
+        result.try(release_entry_from_cbor(link), fn(release) {
+          Ok(#(token, release))
+        })
       _ -> Error("a release token is not a string")
     }
   })
   |> result.map(dict.from_list)
+}
+
+fn release_entry_from_cbor(
+  value: gbor.CBOR,
+) -> Result(ns.ReleaseEntry, String) {
+  use pairs <- result.try(cbor.as_map_value(value))
+  use cid <- result.try(cid_field(pairs, "cid"))
+  use accepts <- result.try(cid_array_field(pairs, "accepts"))
+  Ok(ns.ReleaseEntry(cid: cid, accepts: accepts))
+}
+
+fn cid_field(
+  pairs: List(#(gbor.CBOR, gbor.CBOR)),
+  name: String,
+) -> Result(v1.Cid, String) {
+  use value <- result.try(cbor.field(pairs, name))
+  cbor.cbor_to_cid(value)
+}
+
+fn cid_array_field(
+  pairs: List(#(gbor.CBOR, gbor.CBOR)),
+  name: String,
+) -> Result(List(v1.Cid), String) {
+  use value <- result.try(cbor.field(pairs, name))
+  case value {
+    gbor.CBArray(entries) ->
+      list.try_map(entries, fn(entry) { cbor.cbor_to_cid(entry) })
+    _ -> Error("the field " <> name <> " is not an array")
+  }
 }
 
 fn keys_from_map(

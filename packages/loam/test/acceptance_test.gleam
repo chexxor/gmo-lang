@@ -70,7 +70,9 @@ pub fn the_two_machine_acceptance_scenario_test() {
       prev: None,
       issued: 1000,
       expires: None,
-      releases: dict.from_list([#("1.0.0", module_cid)]),
+      releases: dict.from_list([
+        #("1.0.0", ns.ReleaseEntry(cid: module_cid, accepts: [])),
+      ]),
       latest: "1.0.0",
       keys: ns.Keys(active: "key-a", threshold: 1, next: None),
     )

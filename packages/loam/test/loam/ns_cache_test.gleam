@@ -32,7 +32,9 @@ fn record(seq: Int, key: String) -> ns.Record {
     prev: None,
     issued: 1000,
     expires: None,
-    releases: dict.from_list([#("1.0.0", cid(1))]),
+    releases: dict.from_list([
+      #("1.0.0", ns.ReleaseEntry(cid: cid(1), accepts: [])),
+    ]),
     latest: "1.0.0",
     keys: ns.Keys(active: key, threshold: 1, next: None),
   )
