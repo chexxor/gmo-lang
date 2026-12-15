@@ -32,6 +32,7 @@ import gleam/string
 import gleam_community/ansi
 import loam/execute
 import loam/platform/computer
+import loam/records
 import loam/source as source_io
 import loam/store
 import loam/system
@@ -83,6 +84,7 @@ pub fn execute(
       config.client.origin,
       cache.empty(),
       store: Some(store.open(config.dirs)),
+      records: Some(records.open(config.dirs)),
     )
   use #(result, state) <- system.then(setup(
     input,

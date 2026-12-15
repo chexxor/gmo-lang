@@ -7,6 +7,7 @@ import eyg/interpreter/cast
 import eyg/interpreter/state
 import gleam/option.{None, Some}
 import loam/execute
+import loam/records
 import loam/source as source_io
 import loam/store
 import loam/system
@@ -35,6 +36,7 @@ pub fn execute(
         config.client.origin,
         cache.empty(),
         store: Some(store.open(config.dirs)),
+        records: Some(records.open(config.dirs)),
       )
     // The synthetic `.script(arguments)` wrapper carries the user source's
     // location so any error here is rendered against the actual source.

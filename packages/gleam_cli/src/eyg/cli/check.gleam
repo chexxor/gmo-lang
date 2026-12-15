@@ -16,6 +16,7 @@ import gleam/list
 import gleam/option.{Some}
 import loam/execute
 import loam/platform/computer
+import loam/records
 import loam/source as source_io
 import loam/store
 import loam/system
@@ -54,6 +55,7 @@ pub fn execute(
         config.client.origin,
         cache.empty(),
         store: Some(store.open(config.dirs)),
+        records: Some(records.open(config.dirs)),
       )
 
     use #(_poly, type_, errors, _) <- system.then(check_from(

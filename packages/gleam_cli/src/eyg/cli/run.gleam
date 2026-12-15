@@ -9,6 +9,7 @@ import eyg/ir/tree as ir
 import gleam/option.{Some}
 import loam/execute
 import loam/link
+import loam/records
 import loam/source as source_io
 import loam/store
 import loam/system
@@ -106,6 +107,7 @@ fn run_module(
       config.client.origin,
       cache.empty(),
       store: Some(store.open(config.dirs)),
+      records: Some(records.open(config.dirs)),
     )
   use #(result, _, produced) <- system.then(execute.block_tracked(
     module,

@@ -49,7 +49,12 @@ pub fn with_run(state, active, occured) {
 }
 
 pub fn execute_state() {
-  execute.State(origin.https("eyg.test"), cache.empty(), store: None)
+  execute.State(
+    origin.https("eyg.test"),
+    cache.empty(),
+    store: None,
+    records: None,
+  )
 }
 
 pub fn block_from_string(src) {

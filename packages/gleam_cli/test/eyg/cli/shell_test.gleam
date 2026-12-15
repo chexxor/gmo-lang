@@ -210,5 +210,6 @@ fn state() -> execute.State {
     origin: helpers.config.client.origin,
     cache: cache.empty(),
     store: None,
+    records: None,
   )
 }

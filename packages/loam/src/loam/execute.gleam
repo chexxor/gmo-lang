@@ -17,6 +17,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import loam/platform/computer
+import loam/records
 import loam/source as source_io
 import loam/store
 import loam/system
@@ -62,6 +63,7 @@ pub type State {
     origin: origin.Origin,
     cache: Cache(source.Location),
     store: Option(store.Store),
+    records: Option(records.Registry),
   )
 }
 
@@ -410,6 +412,27 @@ fn lookup_reference_from_hub(
 }
 
 pub fn lookup_package(
+  package: String,
+  state: State,
+) -> system.Effect(#(Result(Module, Reason), State)) {
+  // Local tier 0: a record in the local registry resolves the name without a
+  // hub round trip. A miss falls through to the hub pull, unchanged.
+  case state.records {
+    None -> lookup_package_from_hub(package, state)
+    Some(registry) -> {
+      use maybe <- system.then(records.get(registry, package))
+      case maybe {
+        Some(record) ->
+          // The record names the module; the module resolves through the
+          // same path any CID does - store first, hub after.
+          lookup_reference(record.module, state)
+        None -> lookup_package_from_hub(package, state)
+      }
+    }
+  }
+}
+
+fn lookup_package_from_hub(
   package: String,
   state: State,
 ) -> system.Effect(#(Result(Module, Reason), State)) {

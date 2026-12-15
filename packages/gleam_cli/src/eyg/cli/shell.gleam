@@ -15,6 +15,7 @@ import gleam/result
 import gleam/string
 import loam/execute
 import loam/ir
+import loam/records
 import loam/source as source_io
 import loam/store
 import loam/system
@@ -26,6 +27,7 @@ pub fn execute(input, config: config.Config) {
       config.client.origin,
       cache.empty(),
       store: Some(store.open(config.dirs)),
+      records: Some(records.open(config.dirs)),
     )
   use initial <- system.then(read_input(input, state))
   use #(scope, state) <- system.try(initial)
