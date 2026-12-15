@@ -29,7 +29,7 @@ let x 5
 ```
 
 > error: unexpected `+` at position 2 — the expression is complete but there are leftover tokens
-> hint: EYG uses function calls for operations (e.g. !int_add(a, b)), not infix operators
+> hint: write the operation as a call (e.g. !int_add(a, b)), or declare the operator with `let infix` to write it between operands
 
 ## A3 — `eval`
 
