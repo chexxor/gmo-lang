@@ -94,16 +94,60 @@ pub fn check_stdin_long_flag_test() {
 
 pub fn compile_code_test() {
   let code = "!int_add(1, 1)"
-  assert args.Compile(source.Code(code), None)
+  assert args.Compile(
+    source.Code(code),
+    classes: None,
+    refs: None,
+    offline: False,
+  )
     == command(["compile", "-c", code])
 }
 
 pub fn compile_stdin_test() {
-  assert args.Compile(source.Stdin, None) == command(["compile", "-"])
+  assert args.Compile(source.Stdin, classes: None, refs: None, offline: False)
+    == command(["compile", "-"])
 }
 
 pub fn compile_stdin_long_flag_test() {
-  assert args.Compile(source.Stdin, None) == command(["compile", "--stdin"])
+  assert args.Compile(source.Stdin, classes: None, refs: None, offline: False)
+    == command(["compile", "--stdin"])
+}
+
+pub fn compile_refs_test() {
+  assert args.Compile(
+    source.File("main.eyg"),
+    classes: None,
+    refs: Some("refs.json"),
+    offline: False,
+  )
+    == command(["compile", "--refs", "refs.json", "main.eyg"])
+}
+
+pub fn compile_offline_test() {
+  assert args.Compile(
+    source.File("main.eyg"),
+    classes: None,
+    refs: None,
+    offline: True,
+  )
+    == command(["compile", "--offline", "main.eyg"])
+}
+
+pub fn compile_refs_and_offline_test() {
+  assert args.Compile(
+    source.File("main.eyg"),
+    classes: None,
+    refs: Some("refs.json"),
+    offline: True,
+  )
+    == command(["compile", "main.eyg", "--refs", "refs.json", "--offline"])
+}
+
+pub fn compile_refs_without_file_test() {
+  case command(["compile", "--refs"]) {
+    args.InvalidArguments(_) -> Nil
+    _ -> panic as "expected a refusal for a --refs without a file"
+  }
 }
 
 pub fn script_from_cid_test() {

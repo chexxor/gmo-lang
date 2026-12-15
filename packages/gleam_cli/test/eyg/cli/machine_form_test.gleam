@@ -363,7 +363,13 @@ pub fn a_check_on_a_json_document_reports_a_position_test() {
 /// JavaScript gets an absent program rather than a half-built one.
 pub fn a_compile_failure_names_the_construct_and_its_stage_test() {
   let #(return, stdout, _, form) =
-    compile.execute(source.Code("match 5 {}"), helpers.config, report.Json)
+    compile.execute(
+      source.Code("match 5 {}"),
+      helpers.config,
+      report.Json,
+      None,
+      False,
+    )
     |> machine_form()
   assert Ok(1) == return
   assert stdout == []

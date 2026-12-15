@@ -193,7 +193,8 @@ fn check_example(
         "run", [] -> run.execute(input, helpers.config, command.format)
         "run", answers ->
           run.linked_execute(input, helpers.config, command.format, answers)
-        "compile", _ -> compile.execute(input, helpers.config, command.format)
+        "compile", _ ->
+          compile.execute(input, helpers.config, command.format, None, False)
         other, _ -> {
           let message =
             "the guide documents a command this test does not know: " <> other

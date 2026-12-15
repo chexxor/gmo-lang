@@ -28,7 +28,12 @@ pub type Args {
     classes: Option(source.Input),
   )
   Check(input: source.Input, classes: Option(source.Input))
-  Compile(input: source.Input, classes: Option(source.Input))
+  Compile(
+    input: source.Input,
+    classes: Option(source.Input),
+    refs: Option(String),
+    offline: Bool,
+  )
   Parse(input: source.Input, classes: Option(source.Input))
   Elaborate(input: source.Input, table: source.Input)
   Share(input: source.Input)
@@ -256,7 +261,7 @@ pub fn classes(parsed: Args) -> Option(source.Input) {
     Script(input: _, arguments: _, policy: _, classes: classes) -> classes
     Eval(input: _, policy: _, classes: classes) -> classes
     Check(input: _, classes: classes) -> classes
-    Compile(input: _, classes: classes) -> classes
+    Compile(input: _, classes: classes, refs: _, offline: _) -> classes
     Parse(input: _, classes: classes) -> classes
     _ -> option.None
   }
@@ -288,13 +293,7 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["check", "#" <> _ as code] | ["check", "@" <> _ as code] ->
       Check(source.Code(code), classes: classes)
     ["check", file] -> Check(source.File(file), classes: classes)
-    ["compile", "-c", code] | ["compile", "--code", code] ->
-      Compile(source.Code(code), classes: classes)
-    ["compile", "-"] | ["compile", "--stdin"] ->
-      Compile(source.Stdin, classes: classes)
-    ["compile", "#" <> _ as code] | ["compile", "@" <> _ as code] ->
-      Compile(source.Code(code), classes: classes)
-    ["compile", file] -> Compile(source.File(file), classes: classes)
+    ["compile", ..rest] -> compile_args(rest, classes)
     ["parse", "-c", code] | ["parse", "--code", code] ->
       Parse(source.Code(code), classes: classes)
     ["parse", "-"] | ["parse", "--stdin"] ->
@@ -428,6 +427,11 @@ commands:
   compile -c, --code <code>
                          compile inline EYG source to JavaScript
   compile #<mod>, @<pkg> Compile a module or package to JavaScript
+  compile --refs <file>  resolve content references from <file>, a JSON map of
+                         CID to module block; nothing else supplies a reference
+  compile --offline      refuse every network fetch; references resolve from
+                         the refs file, the block store, records and the
+                         file system only
   parse <file>           parse EYG source from file and write JSON to stdout
   parse -, --stdin       parse EYG source read from stdin and write JSON to stdout
   parse -c, --code <code>parse inline EYG source and write JSON to stdout
@@ -644,6 +648,55 @@ fn out_or_usage(out: String, packed: Args) -> Args {
   case out {
     "" -> InvalidArguments(pack_usage)
     _ -> packed
+  }
+}
+
+// `eyg compile`'s own flags: `--refs <file>` names the hermetic reference map,
+// `--offline` forbids the network. The flags may sit anywhere among the source
+// words; the source itself is exactly one of the usual forms, and anything left
+// over is a usage error rather than a guess.
+const compile_usage =
+  "usage: eyg compile <file> | -c <code> | - [--refs <file>] [--offline]"
+
+fn compile_args(rest: List(String), classes: Option(source.Input)) -> Args {
+  case take_compile_flags(rest, None, False, []) {
+    Error(message) -> InvalidArguments(message)
+    Ok(#(refs, offline, remaining)) ->
+      case compile_source(remaining) {
+        Error(message) -> InvalidArguments(message)
+        Ok(input) -> Compile(input:, classes:, refs:, offline:)
+      }
+  }
+}
+
+fn take_compile_flags(
+  words: List(String),
+  refs: Option(String),
+  offline: Bool,
+  keep: List(String),
+) -> Result(#(Option(String), Bool, List(String)), String) {
+  case words {
+    [] -> Ok(#(refs, offline, list.reverse(keep)))
+    ["--refs"] -> Error(compile_usage <> "; --refs needs a file")
+    ["--refs", file, ..rest] ->
+      case refs {
+        Some(_) -> Error(compile_usage <> "; one --refs file per compile")
+        None -> take_compile_flags(rest, Some(file), offline, keep)
+      }
+    ["--offline", ..rest] -> take_compile_flags(rest, refs, True, keep)
+    // A word that is neither a known flag nor a source form stays for the
+    // source-form match, which refuses it with the usage line.
+    [word, ..rest] -> take_compile_flags(rest, refs, offline, [word, ..keep])
+  }
+}
+
+fn compile_source(words: List(String)) -> Result(source.Input, String) {
+  case words {
+    ["-c", code] | ["--code", code] -> Ok(source.Code(code))
+    ["-"] | ["--stdin"] -> Ok(source.Stdin)
+    ["#" <> _ as code] | ["@" <> _ as code] -> Ok(source.Code(code))
+    [file] -> Ok(source.File(file))
+    [] | [_, ..] -> Error(compile_usage)
   }
 }
 
