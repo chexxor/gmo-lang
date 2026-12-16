@@ -15,6 +15,7 @@ import eyg/cli/pack
 import eyg/cli/parse
 import eyg/cli/policy_runner
 import eyg/cli/publish
+import eyg/cli/rebuild
 import eyg/cli/record
 import eyg/cli/report
 import eyg/cli/run
@@ -161,6 +162,8 @@ fn with_config(
       diff.diff(diff.Request(before:, after:, consumer:), config)
       |> system.run()
     args.Show(cid:) -> diff.show(diff.ShowRequest(cid:), config) |> system.run()
+    args.Rebuild(cid:, out:) ->
+      rebuild.execute(rebuild.Request(cid:, out:), config) |> system.run()
     args.Publish(package:, file:) ->
       publish.execute(package, file, config) |> system.run()
     args.RecordInit(name:, key:, anchor:, token_env:, releases:, latest:) ->

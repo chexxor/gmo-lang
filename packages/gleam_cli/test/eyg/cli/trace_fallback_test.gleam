@@ -32,7 +32,6 @@ import loam/sandbox
 import loam/store
 import loam/system
 import multiformats/cid/v1
-import multiformats/hashes
 import ogre/origin
 import touch_grass/source
 
@@ -131,7 +130,6 @@ pub fn a_runtime_error_inside_an_added_package_names_the_cid_and_says_node_paths
   assert string.contains(error, "Aborted with reason: \"bad value\"")
   assert string.contains(error, "  in #" <> v1.to_string(cid))
   assert string.contains(error, "node paths unavailable")
-
   // Observation, not the contract: the user's call site does not appear in
   // the trace, and no frame carries the primary marker - `find_focus` has no
   // user-code frame to land on, and the runtime records no Trace frame for

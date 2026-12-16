@@ -41,6 +41,7 @@ pub type Args {
   Fetch(cid: String)
   Diff(before: String, after: String, consumer: Option(source.Input))
   Show(cid: String)
+  Rebuild(cid: String, out: Option(String))
   Pack(entry: source.Input, out: String, classes: Option(source.Input))
   Add(file: String, name: Option(String))
   Lock(input: source.Input, verify: Bool)
@@ -372,6 +373,7 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["diff", ..rest] -> diff_args(rest)
     ["show", cid] -> Show(cid:)
     ["show", ..] -> InvalidArguments("usage: eyg show <cid>")
+    ["rebuild", ..rest] -> rebuild_args(rest)
     ["pack", ..rest] -> pack_args(rest, classes)
     ["add", ..rest] -> add_args(rest)
     ["lock", ..rest] -> lock_args(rest)
@@ -494,6 +496,10 @@ commands:
   diff --consumer <src>  trace the consumer's selection sites; <src> is a
                          file, -c <code> or -
   show <cid>             print a block's IR and the record that binds it
+  rebuild <cid>          the independent rebuilder: re-emit the block's bytes from
+                         its IR and compare addresses; a match produces a repro/v1
+                         attestation (the subject is the CID), a mismatch refuses;
+                         --out <file> records the attestation's bytes
   pack --entry <ref> --out <file> [--classes <table>]
                          pack a module and its local imports into a .eygpkg bundle;
                          --classes runs the class-dictionary pass before hashing, so
@@ -1100,6 +1106,18 @@ fn upgrade_source(words: List(String)) -> Result(source.Input, String) {
     ["-"] | ["--stdin"] -> Ok(source.Stdin)
     [file] -> Ok(source.File(file))
     [] | [_, ..] -> Error(upgrade_usage)
+  }
+}
+
+// `eyg rebuild <cid> [--out <file>]`: the independent rebuilder. The CID is
+// the block the rebuild verifies; --out is where the attestation's bytes land.
+const rebuild_usage = "usage: eyg rebuild <cid> [--out <file>]"
+
+fn rebuild_args(rest: List(String)) -> Args {
+  case rest {
+    [cid] -> Rebuild(cid:, out: None)
+    [cid, "--out", out] -> Rebuild(cid:, out: Some(out))
+    _ -> InvalidArguments(rebuild_usage)
   }
 }
 
