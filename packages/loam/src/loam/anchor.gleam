@@ -268,8 +268,10 @@ fn pointer_names_a_live_key(pointer: Pointer, record: ns.Record) -> Bool {
 
 /// The envelope must verify (threshold signatures, one from the active
 /// key), and the client must know the key the anchor names - an anchor
-/// pointing at a key this client has never pinned is Unauthorized, not a
-/// TOFU event. TOFU is the resolver ladder's first-contact rule.
+/// pointing at a key this client has never pinned is `KeyMismatch`: the
+/// refusal W2 names at the command line, hard, with no fall-through. A
+/// known key whose signatures do not verify stays Unauthorized. TOFU is the
+/// resolver ladder's first-contact rule; neither branch is a pinning event.
 fn signatures_ok(
   pointer: Pointer,
   envelope: BitArray,
@@ -277,7 +279,7 @@ fn signatures_ok(
 ) -> Result(Nil, ns_errors.Class) {
   let known = list.key_find(keys, pointer.key)
   case known {
-    Error(Nil) -> Error(ns_errors.Unauthorized)
+    Error(Nil) -> Error(ns_errors.KeyMismatch)
     Ok(_) ->
       ns_record.verify_envelope(envelope, keys)
       |> result.replace_error(ns_errors.Unauthorized)

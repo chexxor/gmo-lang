@@ -21,10 +21,10 @@
 ////   line, where the refusal can say which token forked.
 
 import eyg/cli/internal/config
+import eyg/cli/internal/keyids
 import eyg/cli/internal/store
 import filepath
 import gleam/bit_array
-import gleam/crypto
 import gleam/dict
 import gleam/http
 import gleam/int
@@ -32,7 +32,6 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
-import kryptos/eddsa
 import loam/anchor
 import loam/ns
 import loam/ns_record
@@ -855,17 +854,11 @@ fn verify_links(chain: List(Stored), old: Stored) -> Result(Nil, String) {
 // records and signatures
 // ---------------------------------------------------------------------------
 
-/// The key id the record tier names a signing key with: the hex SHA-256 of
-/// the ed25519 public key bytes. spec/ns_format.md does not freeze the
-/// keyid encoding; what it needs is that the id names the same key wherever
-/// it appears - the record's `keys.active`, the anchor's pointer, the
-/// resolver's pin - and a hash of the key does that without a registry.
+/// The key id the record tier names a signing key with - the one derivation
+/// `eyg record` and `eyg trust` share (`internal/keyids.gleam`), so a pin
+/// always matches the record it is meant to vouch for.
 fn key_id(signatory: store.Signatory) -> String {
-  crypto.hash(
-    crypto.Sha256,
-    eddsa.public_key_to_bytes(signatory.keypair.public_key),
-  )
-  |> bit_array.base16_encode
+  keyids.of_public_key(signatory.keypair.public_key)
 }
 
 /// The release map with `request.releases` applied: a new token appends, a

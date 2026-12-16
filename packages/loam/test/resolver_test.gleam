@@ -458,6 +458,33 @@ pub fn an_authority_failure_stops_the_ladder_test() {
   should.be_false(list.contains(visited, "anchor2.example"))
 }
 
+pub fn a_key_mismatch_stops_the_ladder_test() {
+  // The anchor's record names a key the client has not pinned: the
+  // key-mismatch refusal - W2's `eyg trust` names it at the command line.
+  // The ladder stops where it stands: a record signed by a different key
+  // is not evidence for this name, and no other anchor or tier is asked.
+  let #(other_private, other_public) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let first = record_at(1, None)
+  let assert Ok(envelope) =
+    ns_record.envelope(first, [
+      ns_record.sign(first, other_private) |> result_unwrap,
+    ])
+  let #(outcome, visited) =
+    run_ladder(
+      [
+        resolver.HttpsAnchor(origin.https("anchor1.example")),
+        resolver.HttpsAnchor(origin.https("anchor2.example")),
+      ],
+      "math",
+      [#("key-pinned", other_public)],
+      anchor_routes("anchor1.example", "math", first, envelope, "key-a"),
+      no_prelude,
+    )
+  should.equal(outcome, Error(ns_errors.KeyMismatch))
+  // anchor2 was never asked: the mismatch stopped the ladder.
+  should.be_false(list.contains(visited, "anchor2.example"))
+}
+
 pub fn a_transient_anchor_falls_through_to_the_next_test() {
   let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
   let first = record_at(1, None)

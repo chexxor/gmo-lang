@@ -21,6 +21,7 @@ import eyg/cli/script
 import eyg/cli/share
 import eyg/cli/shell
 import eyg/cli/signatory
+import eyg/cli/trust
 import eyg/cli/tui
 import eyg/cli/version
 import gleam/javascript/promise
@@ -166,6 +167,16 @@ fn with_config(
       )
       |> system.run()
     args.RecordShow(name:) -> record.show(name, config) |> system.run()
+    args.TrustAdd(name:, public_key:, from:, force:) ->
+      trust.add(
+        trust.Request(name:, public_key_text: public_key, from:, force:),
+        config,
+      )
+      |> system.run()
+    args.TrustList -> trust.list(config) |> system.run()
+    args.TrustExport(file:) -> trust.export(config, file) |> system.run()
+    args.TrustImport(file:, force:) ->
+      trust.import_pins(config, file, force) |> system.run()
     args.SignatoryInitial(name:) ->
       signatory.initial(name, config) |> system.run()
     args.SignatoryList -> signatory.list(config) |> system.run()

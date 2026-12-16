@@ -64,6 +64,10 @@ pub type Args {
     latest: Option(String),
   )
   RecordShow(name: String)
+  TrustAdd(name: String, public_key: String, from: String, force: Bool)
+  TrustList
+  TrustExport(file: String)
+  TrustImport(file: String, force: Bool)
   Overlay(input: source.Input)
   InvalidArguments(message: String)
   Help
@@ -367,6 +371,7 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["lock", ..rest] -> lock_args(rest)
     ["publish", package, file] -> Publish(package:, file:)
     ["record", ..rest] -> record_args(rest)
+    ["trust", ..rest] -> trust_args(rest)
     ["signatory", "initial", name] -> SignatoryInitial(name:)
     ["signatory", "list"] -> SignatoryList
     ["signatory", "show", alias] -> SignatoryShow(alias:)
@@ -506,6 +511,17 @@ commands:
                         placed at --anchor as above
   record show <name>     render the local record chain, re-verifying every
                         link and every signature against the local store
+  trust <name> <pubkey>  pin the key a name's records must be signed by -
+                        the known_hosts of the record tier: <pubkey> is PEM
+                        or the hex of the raw ed25519 public key bytes,
+                        --from <origin> is the anchor the key was seen at
+                        and the one re-resolved through; a name with no pin
+                        never resolves, and an existing pin refuses unless
+                        --force overwrites it
+  trust list             list the trusted keys
+  trust --export <file>  write the whole pin set as one JSON document
+  trust --import <file>  land a pin set; a name already pinned refuses the
+                        import whole unless --force overwrites it
   signatory initial <n>  create a signatory principal called <n>
   signatory list         list local signatory metadata and current hub status
   signatory show <name>  show signatory metadata and complete hub event history
@@ -927,6 +943,81 @@ fn repeated(flag: String, seen: Option(String)) -> Result(Nil, String) {
   case seen {
     Some(_) -> Error("a second " <> flag <> "; " <> flag <> " is given once")
     None -> Ok(Nil)
+  }
+}
+
+const trust_usage =
+  "usage: eyg trust <name> <pubkey> --from <origin> [--force] | eyg trust list | eyg trust --export <file> | eyg trust --import <file> [--force]"
+
+type TrustFlags {
+  TrustFlags(
+    name: Option(String),
+    public_key: Option(String),
+    from: Option(String),
+    force: Bool,
+  )
+}
+
+fn trust_args(rest: List(String)) -> Args {
+  case rest {
+    [] -> InvalidArguments(trust_usage)
+    ["list"] -> TrustList
+    ["--export", file] -> TrustExport(file:)
+    ["--export"] ->
+      InvalidArguments("`--export` needs a file: `eyg trust --export <file>`")
+    ["--import", file, ..flags] ->
+      case trust_import_flags(flags) {
+        Error(message) -> InvalidArguments(message)
+        Ok(force) -> TrustImport(file:, force:)
+      }
+    ["--import"] ->
+      InvalidArguments("`--import` needs a file: `eyg trust --import <file>`")
+    _ -> trust_add(rest)
+  }
+}
+
+fn trust_import_flags(words: List(String)) -> Result(Bool, String) {
+  case words {
+    [] -> Ok(False)
+    ["--force"] -> Ok(True)
+    [other, ..] ->
+      Error("`" <> other <> "` is not a trust flag; " <> trust_usage)
+  }
+}
+
+fn trust_add(words: List(String)) -> Args {
+  trust_add_go(words, TrustFlags(None, None, None, False))
+}
+
+fn trust_add_go(words: List(String), flags: TrustFlags) -> Args {
+  case words {
+    [] ->
+      case flags.name, flags.public_key, flags.from {
+        Some(name), Some(public_key), Some(from) ->
+          TrustAdd(name:, public_key:, from:, force: flags.force)
+        _, _, _ ->
+          InvalidArguments(
+            "the trust ceremony needs a name, a public key, and --from <origin>: "
+            <> trust_usage,
+          )
+      }
+    ["--from"] -> InvalidArguments("--from needs a locator: --from <origin>")
+    ["--from", locator, ..rest] ->
+      case repeated("--from", flags.from) {
+        Error(message) -> InvalidArguments(message)
+        Ok(Nil) -> trust_add_go(rest, TrustFlags(..flags, from: Some(locator)))
+      }
+    ["--force", ..rest] -> trust_add_go(rest, TrustFlags(..flags, force: True))
+    [word, ..rest] ->
+      case flags.name {
+        None -> trust_add_go(rest, TrustFlags(..flags, name: Some(word)))
+        Some(_) ->
+          case flags.public_key {
+            None ->
+              trust_add_go(rest, TrustFlags(..flags, public_key: Some(word)))
+            Some(_) -> InvalidArguments("too many arguments: " <> trust_usage)
+          }
+      }
   }
 }
 

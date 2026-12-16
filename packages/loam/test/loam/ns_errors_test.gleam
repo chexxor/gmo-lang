@@ -55,6 +55,7 @@ pub fn empty_releases_is_corrupt_test() {
 
 pub fn authority_failures_never_fall_through_test() {
   assert ns_errors.authority_failure(ns_errors.Unauthorized)
+  assert ns_errors.authority_failure(ns_errors.KeyMismatch)
   assert ns_errors.authority_failure(ns_errors.Stale)
   assert !ns_errors.authority_failure(ns_errors.Transient)
   assert !ns_errors.authority_failure(ns_errors.Absent)

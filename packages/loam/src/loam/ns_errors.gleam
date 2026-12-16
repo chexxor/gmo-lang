@@ -22,6 +22,12 @@ pub type Class {
   /// Bad signature, name mismatch, unknown key → hard fail, security event,
   /// no fallback.
   Unauthorized
+  /// The anchor's record names a key this client has not pinned: the
+  /// key-mismatch form of an authority failure. Hard fail, named, and it
+  /// never falls through to another anchor or tier - the pin is the
+  /// evidence, and a record signed by a different key is not evidence for
+  /// this name. W2's `eyg trust` refuses it by name; the ladder stops.
+  KeyMismatch
   /// Expired, seq regression, token fork → hard fail.
   Stale
   /// CID mismatch → next mirror, then hard fail.
@@ -70,6 +76,7 @@ pub fn classify(problem: ns.Problem) -> Class {
 pub fn authority_failure(class: Class) -> Bool {
   case class {
     Unauthorized -> True
+    KeyMismatch -> True
     Stale -> True
     Transient -> False
     Absent -> False

@@ -303,9 +303,10 @@ pub fn a_signature_from_an_unknown_key_is_unauthorized_test() {
   should.equal(resolved, Error(ns_errors.Unauthorized))
 }
 
-pub fn an_anchor_naming_an_unpinned_key_is_unauthorized_test() {
+pub fn an_anchor_naming_an_unpinned_key_is_key_mismatch_test() {
   // TOFU is the resolver ladder's job, not the anchor's: a pointer naming
-  // a key the client has never pinned is a hard fail, not a pinning event.
+  // a key the client has never pinned is the key-mismatch refusal - hard,
+  // named, never a fall-through, and never a pinning event.
   let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
   let #(_, other_public) = eddsa.generate_key_pair(eddsa.Ed25519)
   let signed = record(1)
@@ -318,7 +319,7 @@ pub fn an_anchor_naming_an_unpinned_key_is_unauthorized_test() {
       [#("key-b", other_public)],
       pointer_routes("math", signed, envelope, "key-a", record_cid),
     )
-  should.equal(resolved, Error(ns_errors.Unauthorized))
+  should.equal(resolved, Error(ns_errors.KeyMismatch))
   // The signature itself is sound - only the pinning is missing.
   should.be_true(public_key != other_public)
 }

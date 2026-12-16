@@ -99,7 +99,8 @@ pub type Anchor {
 /// Look a name up: the anchors in order, then the witness tier. `keys` are
 /// the keyids the client already trusts, with their key material - TOFU is
 /// the caller's first-contact rule, and a name whose key the client has
-/// never pinned is Unauthorized, not a pinning event.
+/// never pinned is `KeyMismatch`: the named refusal W2 surfaces, not a
+/// pinning event.
 pub fn lookup(
   anchors: List(Anchor),
   name: String,
