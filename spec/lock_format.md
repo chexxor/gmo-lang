@@ -102,3 +102,35 @@ rare because independent additions are the common case.
 - **Regeneration re-resolves.** `eyg lock <src>` resolves every name from
   records and the hub; it does not preserve an existing lockfile's pins.
   A refresh is a refresh.
+
+## Reserved: v1.1 - detection and per-pin record identity
+
+One reservation, recorded now and landing as one change (plan H9(c):
+format cost is cheap today, breaking later). A lockfile v1.1 carries the
+two facts v1's coherence checks rely on but the file does not record:
+
+- **Per-pin `(recordCID, issuer)`.** A pin vouched by a local record names
+  the record's CID and the record's issuer. `eyg lock --verify` refuses a
+  re-point today by reading the live registry (H9(b): the record under a
+  token now names a different CID, and the pin is named as a re-point -
+  the record-pin check reads the record the pin vouched by, not just the
+  CIDs). With the record's identity in the file, the check is
+  self-contained: a record re-pointed, replaced or deleted under the same
+  token is caught by the pin itself, and the vouching is auditable
+  without the registry. The rule this field makes permanent: a token
+  re-pointed at a different CID with a valid record must not pass
+  verification.
+- **The detection field.** The lockfile records that `eyg lock` ran the
+  closure coherence walk - one CID per name across the whole closure -
+  and found it coherent. A reader (CI, `eyg upgrade`) can tell a lockfile
+  locked without the check from one locked with it. The field's exact name
+  and shape are the landing implementation's; the constraint is the
+  additive rule below.
+
+The landing rule is the `iface` extension rule: the fields are additive,
+a reader that knows nothing of them parses the file ignoring them, and a
+lockfile without them is not broken - it simply carries no record identity
+and no detection stamp yet. Backtracking and constraint propagation (T1's
+solver) stay parked and T1's trigger is unchanged; this reservation is the
+format half of the detection half H9 landed, so the solver never needs a
+breaking format change.
