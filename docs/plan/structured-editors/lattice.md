@@ -211,6 +211,231 @@ outermost, display order = items order) applies to Cons (list) and Case
 (match) chains; the rule is recorded for extend chains as the plan asks, and
 the list/case renderers follow the same principle.
 
+## Review-response work items (critic review 2026-12-16 — planned, operator review pending, O6)
+
+Source: `.ai-work/structured-editors/weave-lattice-critic-review-1.md` (critic
+agent, 2026-12-16; operator instruction: "Update the plans for lever and lattice
+to address the review by the critic agent"). The critic read the branch, both
+packages and the commit trail. **Every code claim below was re-verified against
+this tree on 2026-12-16 before being written into the plan**; the verification
+notes and two corrections to the critic's text are recorded at the end of this
+section. This is a plan, not a scope change in force: **no work item below starts
+before the operator reviews it** (PLAN.md §4; O6).
+
+The critic's headline — "the two things that produce your 'can only edit leaves'
+symptom" — is the same gap the operator's question found from the other side
+("I don't understand how I can use that to build a new EYG expression or
+module"). The items below are the concrete path to closing it: `Edit.Replace` at
+a path, `Vacant` as a target, a seed document, four commands on top.
+
+### Triage (each critic item -> disposition)
+
+| # | critic item | disposition | lands in |
+|---|---|---|---|
+| P0.1 | the lens type has no structural case; every edit is leaf->leaf | **ACCEPT** — `Kind {IntKind, StrKind, VarKind}` (cell.gleam:64-67, verified) is the whole edit vocabulary; `document.update` only ever `parse_leaf`es and replaces one node | LR1 |
+| P0.2 | `Vacant` is `Constant("vacant")` — a hole is inert; renders identically to `Variable("vacant")` | **ACCEPT** — cell.gleam:152 vs :144 (verified); `to_text` injectivity broken | LR2 |
+| P0.3 | no seed: no "new document", no root-`Vacant` constructor | **ACCEPT** — app.gleam:34-38 `init` picks the first corpus program; model.gleam:63 `empty()` is an empty model, not an empty program (verified) | LR3 |
+| P1.4 | the app does not use `buffer.gleam`/`navigate.gleam` — two state machines, the tested one unused | **ACCEPT** — app.gleam imports verified (no buffer, no navigate); buffer.gleam:116-155 carries undo+redo+check+error_count+move/next/previous; the Model carries an app-local `undo: List(ir.Node)` with no redo | LR5 |
+| P1.5 | no `encode` — no save, no round-trip property | **ACCEPT** — document.gleam has open/update/replace_at only; grep for encode: 0 hits (verified) | LR6 |
+| P1.6 | labels are `Constant` — nothing can be renamed | **ACCEPT** — cell.gleam:92-98 (lambda binder), :128-132 (let binder), :156-160 (Extend/Select/Overwrite/Tag/Case), all verified | LR7 |
+| P1.7 | the navigation carve-out is 7/32 programs (22%) | **ACCEPT — and the F5 trigger fires.** lattice.md L1.2 recorded exactly this: all 7 destructuring programs fail I3, 5 also fail I1; root cause `gather_assignments`/`gather_destructure` (editable.gleam:259). F5 was ruled B-for-now with trigger "the first editor that needs destructuring navigation" — LR5 (the app on `navigate`) and any sibling reorder IS that editor | LR9 |
+| P1.8 | the F1 workaround is a latent hazard (sugar.commit + the `$` rewrite) | **ACCEPT — decision needed now** | LR8 |
+| P2.9 | the text notation is not checked against the parser | **ACCEPT** — `to_text` emits `<binary>`/`<reference>`/`cons`/`{}`/`case` (cell.gleam:151-164, verified); `parse(to_text(program)) == program` fails today, and the failure list IS the fix list | LR10 |
+| P2.13 | no task suite or timings | **SPLIT** — the measurement harness (timings, the 16 ms render budget, navigation-never-clears-analysis as an executed property): accepted as optional. The ten-task benchmark/user studies: stays out of scope — PLAN.md §6.1 put the source's evaluation protocol out at prototype depth; an operator ruling would change that | LR11 |
+
+Critic items P2.10-12 are lever items: they land in `lever.md`'s review-response
+section (LR-L1..L3), with one correction recorded there (the field-sort claim
+overstates the bug; the code-pane symptom is stale, not empty).
+
+### LR1 — `Edit.Replace(path, node)`: the structural edit channel
+
+The critic's shape, adopted: `Edit { SetLeaf(lens) | Replace(path, with: ir.Node(Nil)) }`,
+and `document.update` routed through it. The primitive already exists and is
+public: `document.replace_at` (document.gleam:89, verified) is generic over any
+`ir.Node`, and `descend` (:100-136, verified) covers all three child-bearing
+constructors. The fix is additive, not architectural. The commands then collapse
+to `Replace` at a path: `clear` = `Replace(path, Vacant)`; `fill(kind)` on a
+`Vacant` = `Replace(path, shape(kind))` with `Vacant` children; `wrap(lambda)` =
+`Replace(path, Lambda("x", old))`; `insertMember` = `Replace(path, Extend("new", old))`
+etc. These are the same semantics lever's patch channel already ships
+(`patch.edit(node, target.path, replacement)`, app.gleam:148) — one vocabulary,
+different host bindings (commands.md records the shared set).
+Gate: every existing leaf edit is expressible as a `Replace` (a `SetLeaf` ==
+`Replace` property); the no-op-edit identity (L0.3) still holds; per-command
+tests.
+
+### LR2 — `Vacant` becomes a target
+
+`Vacant` gets its own cell role (not `Constant("vacant")`, cell.gleam:152) and
+renders as `?`. Plus the injectivity property on `to_text`: no two distinct IR
+nodes render alike — today `ir.Vacant` -> `Constant("vacant")` and
+`ir.Variable("vacant")` -> `Property(current: "vacant")` render the same
+characters (verified). One note the critic did not have: the interpreter already
+treats evaluating a `Vacant` as a failure (`break.Reason.Vacant`) — a hole is a
+runtime stop, not a value; the editor must not pretend otherwise (the fill action
+is what completes it).
+Gate: the injectivity property over the corpus; a `Vacant` cell is selectable and
+reports what would fill it.
+
+### LR3 — the seed: `document.new()`
+
+A root-`Vacant` document + an app entry point. The critic's words, kept: "five
+lines, and it is the difference between 'I can edit leaves' and 'I can write a
+program'." This is the operator's question answered in code: a lattice document
+that did not come from the corpus. The L0.3 storage rule is unchanged (IR-only;
+no text round-trip is introduced here — that is LR6/LR10).
+Gate: a new document opens, renders, its root `Vacant` is fillable (LR2+LR4),
+and the result re-renders from IR.
+
+### LR4 — four commands on top: `fill`, `clear`, `wrap`, `insertMember`
+
+Each roughly `Replace(path, shape(...))`. `fill` is lattice's name for filling a
+`Vacant` with a constructed shape — the act weave M3 gets from the type shadow's
+prefill; `clear`/`wrap`/`insertMember` carry the same semantics as the weave M3
+planned commands (commands.md records the shared vocabulary; `insertMember`
+dispatches on chain kind — cons/extend/case/apply spine).
+Gate: corpus property — every command's result re-renders through the cell tree
+and the no-op-edit identity holds; refusals say exactly why (principle 5).
+
+### LR5 — one state machine: `Buffer` (+ `navigate`) in the Model
+
+The Model gains a `Buffer` field; undo/redo/analysis/`error_count`/position come
+from the tested modules (buffer.gleam:77-155, verified) instead of the app-local
+`undo: List(ir.Node)`. `navigate`'s `Projection` is the navigation truth; the app
+edits by path today. This removes the duplication the critic found: the tested
+module (40 M1 tests) was never wired into the shipped app, so the M2 "lens sets
+equal across views" result was a pure-function result while the demo ran a second
+code path. After LR5 the property suite describes the product.
+**Dependency note:** `navigate`'s I1/I3 fail on the 7 destructuring programs
+(LR9). App-driven navigation on top of them is wrong on 22% of the corpus until
+LR9 lands — sequence LR9 before (or with) LR5, or ship LR5 with the F5
+carve-out + pin and the 7 programs excluded from app-driven navigation.
+Recommendation: LR9 first (it is the F5 trigger firing), then LR5.
+Gate: the navigate property suite re-run against app-driven state; analysis
+preserved across navigation and cleared by edits (morph's buffer rule — verified:
+buffer.gleam `edit`/`undo`/`redo` vs `move`/`next`/`previous`); `error_count`
+displayed.
+
+### LR6 — `document.encode` + the round-trip property
+
+One function mirroring `open`; `open(encode(x)) == x` over the corpus. Until it
+exists, `replace_at`'s correctness is checked only by re-rendering cells, not
+against the format other tools read. It also unblocks write-back to `.eyg.json`,
+layout persistence, and diff (later).
+Gate: the property over all 32 programs.
+
+### LR7 — `LabelKind`: renaming binders, fields, case labels
+
+`Kind` gains a fourth case; label cells become editable (a `Replace` on the
+label node). The critic's warning is right: a binder rename is a **dependency**
+edition — renaming `x` must update its uses or the program breaks. With
+`Buffer.check` (morph analysis) available from LR5, a rename with free
+occurrences can be flagged rather than silently applied. Record-field and
+case-label renames are local (the label IS the field/arm name in the
+`Extend`/`Case` node).
+Gate: renaming a record field updates the tree and the table notation row;
+renaming a binder with free occurrences reports instead of breaking.
+
+### LR8 — the F1 hazard: decide the authoring channel now (decision; ratify at review)
+
+`sugar.commit` (`to_annotated` + `replace_at`) is pinned NOT for destructuring
+constructs (F1: the `$` rewrite). That is safe today because every edit is a leaf
+edit that bypasses sugar. The moment `wrap`/`insert`/`clear` commit through sugar
+for `Let` chains (blocks), the `$` rewrite lands. Options: **(a)** `replace_at`
+is the ONLY authoring channel for structural edits; `sugar.commit` stays pinned.
+**(b)** fix F1 first, then sugar may author. Recommendation: **(a)** — LR1's
+`Replace` channel is exactly this, and it does not block on a morph change. The
+decision is recorded here; ratify or overturn at the O6 review.
+
+### LR9 — fix the destructuring navigation gap upstream (morph)
+
+7/32 programs (22%) fail I1/I3 via the `AssignField` <-> `AssignPattern`
+granularity conflation: `gather_assignments` runs every let through
+`gather_destructure` (editable.gleam:259), fusing field-access-let chains, and
+the reverse lacks `AssignField(empty-pre) -> AssignPattern` (lattice.md L1.2
+records all of this with the probe numbers — 400 failing positions on
+large/02_record, and the disproof of the earlier "destructuring-first" diagnosis).
+This is **F5's recorded trigger firing**: the long-term path A was "fix morph,
+then delete both the carve-out and the pin". Morph is a trunk package — the
+change needs operator ratification (it changes morph behaviour for every
+consumer: website, TUI, lattice).
+Gate: morph's navigation property suite passes I1/I3 on all 32 programs;
+lattice's F5 carve-out and the `destructuring_programs_drift_test` pin are
+DELETED (the pin flips to a pass); `gate.sh morph` PASS on every target; lattice
+suite re-run.
+
+### LR10 — make the text notation checkable: `parse(to_text(program)) == program`
+
+The M2 property compares cell trees to cell trees; the canonical-inverse rule is
+stronger, and it fails today on `vacant`/`{}`/`cons`/`<binary>`/`<reference>`
+(cell.gleam:151-164, verified) — exactly the list LR2 fixes and the notation
+registry must settle (the row-order choice for `table`). One property, three
+payoffs: it validates `to_text`, the registry, and the table row order.
+Gate: the property over all 32 programs; the failure list is fixed to empty, or
+each remaining case is recorded with a reason (a `Constant` that is genuinely
+not parseable text gets a parseable rendering, or the property names the
+exception).
+
+### LR11 — measurement harness (optional; the half of P2.13 that is not user studies)
+
+`sweep.cjs` prints id/status/widget/result — a demonstration, not an experiment.
+The harness that needs no users: per-program timings (render, edit, notation
+switch), the 16 ms render-budget check, and navigation-never-clears-analysis as
+an executed property. The ten-task benchmark with users stays out of scope
+(PLAN.md §6.1; the source's evaluation protocol) until the operator rules.
+Gate (if accepted): timings recorded per AGENTS.md "measure before you quote a
+cost"; the budget asserted in a test, like weave's W1.3 regression ceiling.
+
+### Verification notes and corrections (code beats the review)
+
+Every code claim above was re-checked against the tree on 2026-12-16 before
+being written in. Two corrections to the critic's text, recorded so the plan does
+not inherit them:
+
+1. **The critic's lever field-sort item (P2.10) overstates the bug.** Lever's
+   provenance maps record fields BY LABEL, not by chain position:
+   `handle.gleam` `build_fields` sorts for rendering and then looks each field's
+   origin up by name (`list.key_find(origins, label)`), and provenance's
+   `extend_origin` replaces a label's entry on a duplicate-label extend (matching
+   the value semantics — the later extend wins) while `select_origin` looks up by
+   label (verified). A drag on a rendered field patches the origin of that NAME —
+   the correct field for unique-label records and for duplicate-label overwrites.
+   The "first lens will patch the wrong field" claim does not hold for the shipped
+   M1 design; the L2.3 measurement (0 multi-edit ambiguity) stands. The DESIGN
+   NOTE stands: chain-order information is lost in the rendered Form, and any
+   future command needing chain POSITIONS must render in chain order or record the
+   permutation. Recorded in lever.md LR-L1.
+2. **The critic's lever code-pane item (P2.12) — the symptom is stale, not empty.**
+   `view.gleam` `code_view` renders `model.source`, which is set at load and never
+   updated after a patch (model.gleam:27-28 records the rule: "Edits patch this
+   tree, never the source text"). After an edit the pane silently shows the
+   PRE-edit program — worse than showing nothing, because it looks right. The
+   IR->widget rendering primitive exists (`editable.from_annotated` takes an IR
+   node), but `code_elements` takes source text. Recorded in lever.md LR-L3 with
+   this correction.
+
+Also recorded: the interpreter's failure reasons are rich (`break.Reason`:
+`UndefinedVariable`, `NoMatch`, `UnhandledEffect(label)`, `MissingField(label,
+record)`, `Vacant`, ...) — lever's "evaluation failed" throws them away
+(run.gleam:48, `Error(_) ->`); lever.md LR-L2 names the fix.
+
+### Order (the critic's smallest-next-patch, mapped to LR ids)
+
+The critic's six-step patch, in its order: LR6 (encode) -> LR2 (Vacant target) ->
+LR1 (Replace channel) -> LR4 (four commands) -> LR5 (Buffer in Model) -> LR3
+(seed). The plan keeps that order with one amendment: LR9 (the morph navigation
+fix) before LR5's app-driven navigation, per the dependency note above — or LR5
+ships with the carve-out and the 7 programs excluded. LR7/LR8/LR10/LR11 follow.
+**No item starts before the O6 review.**
+
+### Review-response gates (all items)
+
+`bin/agent/gate.sh` PASS for every touched package on every target it supports
+(LR9 touches morph — a trunk package — so the gate runs on morph too, and the
+change needs operator ratification); `bin/agent/audit.sh` exit 0; every new
+property recorded like the L1.2 navigation suite; Review entry + status board
+updated. `eyg_packages/` untouched.
+
 ## Pitfalls checklist (source §lattice) — honoured, checked at close
 
 - [ ] Don't rebuild MPS: ~15 editors, not 300 — scope ruthlessly (L1.1).
@@ -853,3 +1078,46 @@ the M0 evidence.
   (printed, not silent) until `to_annotated` is stack-safe; triggered by the first
   program needing round-trip above that depth. Both deferred paths are recorded in
   `notes/structured-editors-future-options.md`.
+- 2026-12-16, delegate (review-response plan, operator instruction: "Update the
+  plans for lever and lattice to address the review by the critic agent"):
+  **the critic review is digested into the review-response section above; no
+  code, operator review pending (O6).** What the digest did, and what it changed:
+
+  - **Every code claim re-verified before writing** (the critic cited raw
+    file:line references; each was re-checked against the tree): `Kind` has three
+    cases (cell.gleam:64-67); `Vacant -> Constant("vacant")` (:152) vs
+    `Variable -> Property` (:144) — the text collision is real; binder and field
+    labels are all `Constant` (:92-160); `document.gleam` has no `encode`;
+    `app.gleam` imports no `buffer`/`navigate`; `buffer.gleam` carries the tested
+    undo/redo/check/error_count the app never calls; `init` picks the first corpus
+    program and `empty()` is an empty model. The P0 diagnosis — "the lens type has
+    no structural case" + "a hole is inert" — is confirmed, and it is the same gap
+    the operator's question found from the outside.
+  - **Two corrections recorded, not inherited**: the lever field-sort claim
+    overstates the bug (provenance is label-keyed — verified in handle.gleam
+    `build_fields` + provenance `key_find`; the design note about chain order
+    stands for future position-based commands); the lever code-pane symptom is
+    stale, not empty (`model.source` renders the pre-edit program after a patch).
+    Both live in lever.md's review-response section.
+  - **F5's trigger is recorded as firing**: the critic's P1.7 (the 22% carve-out)
+    and P1.4 (the app on `navigate`) are exactly "the first editor that needs
+    destructuring navigation" the B-for-now ruling named. LR9 is path A (fix
+    morph, delete carve-out + pin) and needs operator ratification because morph
+    is a trunk package.
+  - **The F1 authoring-channel decision (LR8) is put to the operator now**, with
+    the recommendation recorded: `replace_at`/`Replace` is the only authoring
+    channel for structural edits; `sugar.commit` stays pinned away from
+    destructuring constructs.
+  - **The seed (LR3) is the answer to the operator's question in code**: a
+    document that did not come from the corpus. The critic's own framing is kept:
+    five lines, and the difference between "I can edit leaves" and "I can write a
+    program".
+  - **P2.13 split, not accepted whole**: the measurement harness is optional work
+    (LR11); the ten-task user benchmark stays out of scope per PLAN.md §6.1 until
+    the operator rules.
+  - **Vocabulary single-sourced**: LR4's `fill`/`clear`/`wrap`/`insertMember` are
+    the same semantics as the weave M3 planned commands and lever's shipped patch
+    channel; commands.md records the shared set plus `fill`.
+
+  The review-response section is the plan's record for this digest; the items
+  start only on the operator's review of O6 (PLAN.md §8.1).

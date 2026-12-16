@@ -203,6 +203,100 @@ signal, not new lens code:
 - M2 gates: `bin/agent/gate.sh lever` PASS; `bin/agent/audit.sh` exit 0;
   Review entry plus findings updated (PLAN.md D6: no close on assertion).
 
+## Review-response work items (critic review 2026-12-16 — planned, operator review pending, O6)
+
+Source: `.ai-work/structured-editors/weave-lattice-critic-review-1.md` (critic
+agent, 2026-12-16). The critic's items that land on lever are P2.10-13; each was
+re-verified against the tree on 2026-12-16 before being written into the plan
+(two corrections recorded below — code beats the review). Plan only: **no work
+item starts before the operator reviews O6** (PLAN.md §4).
+
+### LR-L1 — record field order: the design note stands, the bug claim does not
+
+Critic (P2.10): lever's `Form` sorts fields alphabetically (verified:
+value.gleam:24,45,54-57 — "fields sorted by name for stable rendering"), which is
+"directly hostile to M1" because provenance must map a rendered field back to its
+`Extend` chain position, "or your first lens will patch the wrong field."
+
+**Correction (code beats the review):** lever's mapping is label-keyed, not
+position-keyed. `handle.gleam` `build_fields` sorts for rendering and then looks
+each field's origin up BY NAME (`list.key_find(origins, label)`); provenance's
+`extend_origin` replaces a label's entry on a duplicate-label extend (matching the
+value semantics — the later extend wins) and `select_origin` looks up by label
+(verified). A drag on a rendered field patches the origin of that NAME — the
+correct field for unique-label records and for duplicate-label overwrites. The
+shipped M1 design does not patch the wrong field; the L2.3 measurement (0
+multi-edit ambiguity, provenance pins the naive edit) stands.
+
+**The design note stands:** chain-order information is lost in the rendered Form.
+Any future command that needs chain POSITIONS (insertMember-style member edits,
+field reorder — the shared vocabulary in commands.md) must render in chain order
+or record the permutation in the widget. Work item, for when such a command
+lands: `value.gleam` renders fields in chain order (the tracer's `RecordFields`
+already carries them in field order — provenance.gleam:51) or the widget carries
+the permutation. Not a now-fix; recorded so the next editor does not re-derive it
+(and so the critic's claim is not re-litigated without this evidence).
+
+### LR-L2 — stop throwing away the evaluation reason
+
+Critic (P2.11): "An output-directed editor whose drag produces 'it failed' cannot
+teach the user anything; the error's label/construct is the whole feedback loop."
+Verified: run.gleam:48 `Error(_) -> Error(EvalFailure("evaluation failed"))` — and
+the reason EXISTS: `expression.execute` returns `Result(Value, state.Debug)`,
+`Debug = #(Reason, span, Env, Stack)`, and `break.Reason` names the construct
+(`UndefinedVariable(variable)`, `NoMatch(term)`, `UnhandledEffect(label, value)`,
+`MissingField(label, record)`, `IncorrectTerm(expected, got)`, `Vacant`, ...).
+run.gleam's own doc comment already said "naming the failing construct is M1+
+work" — this item names the work. It is also the direct answer to the operator's
+question about `03_task_tracker` showing "evaluate: evaluation failed": the
+message cannot say *which* construct failed because the reason is discarded. (The
+no-package-resolution finding itself is the M0 close-out above; the reason would
+at least have localised it.)
+
+Work item: `EvalFailure` carries the `break.Reason` rendered with its label/
+construct, plus the span converted like every other diagnostic. Gate: a broken
+program's failure message names the construct; the corpus sweep shows distinct
+messages for distinct failures.
+
+### LR-L3 — the code pane goes stale after a patch (correction: stale, not empty)
+
+Critic (P2.12): "no `ir -> text` printer, so after a patch the code pane has
+nothing to show." **Correction:** the code pane renders `model.source` — the
+ORIGINAL text — via morph's rendering (`view.gleam` `code_view`/`code_elements`,
+verified), and `model.source` is never updated after a patch (model.gleam:27-28
+records the rule: "Edits patch this tree, never the source text";
+app.gleam:287 acknowledges "the edited value has no source text yet"). So after an
+edit the pane silently shows the PRE-edit program — worse than showing nothing,
+because it looks right.
+
+Work item, two halves: **(a)** render the code pane from the CURRENT tree — the
+primitive exists (`editable.from_annotated` takes an IR node; `code_elements`
+takes text and re-parses, so the fix is a tree-entry rendering path), or **(b)**
+write the `ir -> text` printer and keep the pane text-driven. (a) is the more
+honest demo (the critic's own words) and needs no new dependency; (b) is needed
+anyway for any write-back (shared with lattice LR6's `encode`). Decision at
+review; recommendation (a) now, (b) with the printer when write-back is planned.
+Gate: after an edit, the code pane shows the patched program (demo evidence); the
+M1 diff-before-apply preview is unaffected.
+
+### LR-L4 — `sweep.cjs` is a demonstration, not an experiment (the lever half of P2.13)
+
+Same triage as lattice LR11: the measurement harness (timings, the 16 ms render
+budget, the R2/R3 ambiguity probes as executed experiments with recorded numbers)
+is accepted as optional; the ten-task user benchmark stays out of scope until the
+operator rules (PLAN.md §6.1). The L2.3 ambiguity rate is already a measured
+finding — the harness would make the render-latency numbers (112-151 ms measured
+at M0) a standing test instead of a one-time record, like weave's W1.3 regression
+ceiling.
+Gate (if accepted): timings recorded per AGENTS.md "measure before you quote a
+cost"; the budget asserted in a test.
+
+### Review-response gates
+
+`bin/agent/gate.sh lever` PASS on every target it supports;
+`bin/agent/audit.sh` exit 0; Review entry + status board updated. No item starts
+before the O6 review.
+
 ## Pitfalls checklist (source §1) — honoured, checked at close
 
 1. Canvas is never the only surface — L0.4; verified at M0 close.
@@ -440,3 +534,30 @@ scope expansion and completes first).
   **lever is complete**: M0/M1/M2 all demonstrated, findings document
   (ambiguity.gleam + this Review) written, M3 parameterization and the
   chooser remain named future work, not silent gaps.
+- 2026-12-16, delegate (review-response plan, operator instruction: "Update the
+  plans for lever and lattice to address the review by the critic agent"):
+  **the critic's lever items (P2.10-13) are digested into the review-response
+  section above; no code, operator review pending (O6).** What the digest did:
+
+  - **P2.10 corrected with evidence, not absorbed**: the "wrong field" mechanism
+    does not hold for the shipped design (provenance is label-keyed —
+    handle.gleam `build_fields` + `key_find`, provenance `extend_origin`/
+    `select_origin`, all verified); the chain-order design note is kept as future
+    work for position-based commands. LR-L1.
+  - **P2.11 accepted with the fix made concrete**: the interpreter's
+    `break.Reason` already names the construct (`UndefinedVariable`, `NoMatch`,
+    `MissingField`, ...); run.gleam discards it at `Error(_)`. LR-L2 also records
+    that this is the answer to the operator's `03_task_tracker` question — the
+    message could not localise the failure because the reason was thrown away.
+  - **P2.12 corrected**: the code pane is stale after a patch (renders the
+    pre-edit `model.source`), not empty; the rendering primitive exists but takes
+    text. LR-L3 records both halves ((a) render the current tree, (b) the
+    printer) with a recommendation.
+  - **P2.13 split** like lattice LR11: harness optional, user benchmark out of
+    scope until ruled. LR-L4.
+  - The lattice-side P0/P1 items are digested in `lattice.md`'s review-response
+    section; the shared vocabulary (`fill`/`clear`/`wrap`/`insertMember`) is
+    single-sourced in `commands.md`.
+
+  The review-response section is the plan's record for this digest; the items
+  start only on the operator's review of O6 (PLAN.md §8.1).

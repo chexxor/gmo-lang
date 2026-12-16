@@ -76,6 +76,16 @@ editing. Commands explicitly not added: structural copy/paste (needs the
 capture check), rename (the text editor does it), split/join/case-split
 (compositions — `abstract` already is extract-to-let).
 
+Lattice's review-response items (LR4 in `lattice.md`, critic review 2026-12-16)
+adopt the same `clear`/`wrap`/`insertMember` semantics via
+`Edit.Replace(path, node)` — one vocabulary, bound per host — plus **`fill`**:
+fill a `Vacant` with a `shape(kind)` (the lattice name for the act weave's
+type-shadow prefill performs). Lever's patch channel
+(`patch.edit(node, path, replacement)`) is the same semantics already shipped.
+Binder renames (lattice LR7's `LabelKind`) stay out of this vocabulary until
+the dependency edit they require is designed: a binder rename must update its
+uses, which is analysis work, not a node shape.
+
 ## Host bindings
 
 - **lattice** (keyboard-first): keys bind the core commands; icons/menus bind
