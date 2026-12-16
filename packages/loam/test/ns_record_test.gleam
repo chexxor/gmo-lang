@@ -10,8 +10,10 @@ import gleam/crypto
 import gleam/dict
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/result
 import gleeunit/should
 import kryptos/eddsa
+import loam/cbor
 import loam/ns
 import loam/ns_record
 import loam/sandbox
@@ -220,4 +222,92 @@ pub fn tampering_with_the_envelope_breaks_verification_test() {
 
 pub fn decode_refuses_bytes_that_are_not_an_envelope_test() {
   should.be_error(ns_record.decode(<<1, 2, 3>>))
+}
+
+// -- the extension rule: verification over the received bytes ------------
+//
+// spec/ns_format.md, "Extension rule": the version that introduces unknown
+// fields verifies against the received bytes, not re-derived bytes. These
+// tests build a record carrying a field this reader does not know and pin
+// that it verifies - and that it is not tamperable.
+
+fn record_map_pairs(
+  record: ns.Record,
+) -> Result(List(#(gbor.CBOR, gbor.CBOR)), String) {
+  use canonical <- result.try(ns_record.canonical(record))
+  use value <- result.try(cbor.decode(canonical))
+  cbor.as_map(value)
+}
+
+fn extended_envelope(
+  signed: ns.Record,
+  private_key: eddsa.PrivateKey,
+  extra_key: String,
+  extra_value: gbor.CBOR,
+) -> Result(BitArray, String) {
+  use pairs <- result.try(record_map_pairs(signed))
+  let extended_pairs =
+    list.append(pairs, [#(gbor.CBString(extra_key), extra_value)])
+  use extended_map <- result.try(cbor.canonical_map(extended_pairs))
+  use extended <- result.try(cbor.to_bit_array(extended_map))
+  let signature = eddsa.sign(private_key, extended)
+  envelope_bytes(extended_pairs, [signature])
+}
+
+fn envelope_bytes(
+  pairs: List(#(gbor.CBOR, gbor.CBOR)),
+  signatures: List(BitArray),
+) -> Result(BitArray, String) {
+  let sigs = #(
+    gbor.CBString("sigs"),
+    gbor.CBArray(list.map(signatures, gbor.CBBinary)),
+  )
+  use map <- result.try(cbor.canonical_map(list.append(pairs, [sigs])))
+  cbor.to_bit_array(map)
+}
+
+pub fn an_envelope_carrying_an_unknown_field_still_verifies_test() {
+  // The extension rule: the unknown field is inside the signed bytes, so
+  // the envelope verifies over the received bytes, and the typed record
+  // reads with the unknown field dropped.
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let assert Ok(bytes) =
+    extended_envelope(record(1, None), private_key, "future", gbor.CBInt(42))
+  should.be_ok(ns_record.verify_envelope(bytes, [#("key-a", public_key)]))
+  let assert Ok(#(decoded, _)) = ns_record.decode(bytes)
+  should.equal(decoded, record(1, None))
+}
+
+pub fn an_unknown_field_is_covered_by_the_signature_test() {
+  // Raw-field preservation does not make unknown fields tamperable:
+  // changing the unknown field changes the received bytes the signatures
+  // cover, so verification refuses.
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let assert Ok(bytes) =
+    extended_envelope(record(1, None), private_key, "future", gbor.CBInt(42))
+  let assert Ok(gbor.CBMap(pairs)) = decode.from_bit_array(bytes)
+  let tampered_pairs =
+    list.map(pairs, fn(pair) {
+      case pair {
+        #(gbor.CBString("future"), _) -> #(
+          gbor.CBString("future"),
+          gbor.CBInt(43),
+        )
+        other -> other
+      }
+    })
+  let assert Ok(tampered) = encode.to_bit_array(gbor.CBMap(tampered_pairs))
+  should.be_error(ns_record.verify_envelope(tampered, [#("key-a", public_key)]))
+}
+
+pub fn signed_record_bytes_are_the_signed_bytes_from_the_received_bytes_test() {
+  // Bare record bytes: the record's own canonical bytes. Envelope bytes:
+  // the same bytes, `sigs` removed.
+  let signed = record(1, None)
+  let assert Ok(canonical) = ns_record.canonical(signed)
+  should.equal(ns_record.signed_record_bytes(canonical), Ok(canonical))
+  let #(private_key, _) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let assert Ok(signature) = ns_record.sign(signed, private_key)
+  let assert Ok(envelope) = ns_record.envelope(signed, [signature])
+  should.equal(ns_record.signed_record_bytes(envelope), Ok(canonical))
 }

@@ -164,8 +164,9 @@ pub fn fetch_record(
 ///    Unauthorized otherwise, never a fall-through;
 /// 5. the pointer must name a live key: the record's active key, or its
 ///    announced successor during a rotation - Corrupt otherwise;
-/// 6. the record's CID must recompute to the pointer's `rec` - Corrupt
-///    otherwise;
+/// 6. the CID of the RECEIVED canonical bytes must equal the pointer's
+///    `rec` - recomputed over the bytes that arrived, not over bytes
+///    re-derived from the decoded record - Corrupt otherwise;
 /// 7. the envelope must carry `threshold` verifying signatures, one from
 ///    the active key (`ns_record.verify_envelope`), and the client must
 ///    know the pointer's key - Unauthorized otherwise.
@@ -221,26 +222,33 @@ fn verify(
           case pointer_names_a_live_key(pointer, record) {
             False -> system.Done(Error(ns_errors.Corrupt))
             True ->
-              system.then(ns_record.record_cid(record), fn(computed) {
-                case computed {
-                  Error(_) -> system.Done(Error(ns_errors.Corrupt))
-                  Ok(cid) ->
-                    case v1.to_string(cid) == v1.to_string(pointer.rec) {
-                      False -> system.Done(Error(ns_errors.Corrupt))
-                      True ->
-                        signatures_ok(pointer, bytes, keys)
-                        |> result.map(fn(_) {
-                          Resolved(
-                            record: record,
-                            cid: pointer.rec,
-                            signatures: signatures,
-                            envelope: bytes,
-                          )
-                        })
-                        |> system.Done()
-                    }
-                }
-              })
+              case ns_record.signed_record_bytes(bytes) {
+                Error(_) -> system.Done(Error(ns_errors.Corrupt))
+                Ok(signed) ->
+                  system.then(
+                    ns_record.cid_of_canonical_bytes(signed),
+                    fn(computed) {
+                      case computed {
+                        Error(_) -> system.Done(Error(ns_errors.Corrupt))
+                        Ok(cid) ->
+                          case v1.to_string(cid) == v1.to_string(pointer.rec) {
+                            False -> system.Done(Error(ns_errors.Corrupt))
+                            True ->
+                              signatures_ok(pointer, bytes, keys)
+                              |> result.map(fn(_) {
+                                Resolved(
+                                  record: record,
+                                  cid: pointer.rec,
+                                  signatures: signatures,
+                                  envelope: bytes,
+                                )
+                              })
+                              |> system.Done()
+                          }
+                      }
+                    },
+                  )
+              }
           }
       }
   }

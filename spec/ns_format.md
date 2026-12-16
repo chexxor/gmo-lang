@@ -214,8 +214,13 @@ This means either:
 2. **Record the requirement**: Document that unknown fields must be preserved
    for signature verification.
 
-This requirement is deferred to the attestation container task, which will
-need to make this decision.
+**Decision: raw-field preservation, implemented.** The shipped verifier
+follows option 1: `ns_record.verify_envelope` verifies the signatures over
+the canonical record bytes taken from the received bytes - the envelope's
+map minus `sigs` - and every CID check re-hashes the received bytes, never
+bytes re-derived from a decoded record. Unknown fields therefore stay
+verifiable, and tampering with any field, known or unknown, refuses the
+record.
 
 ## What this spec does not freeze
 

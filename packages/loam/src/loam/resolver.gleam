@@ -22,7 +22,9 @@
 //// bytes - the CID names the hash of those bytes, and the store refuses
 //// anything else. A mirror serves the envelope (the signed evidence); the
 //// predecessor fetch tolerates either form, because `decode_record` reads
-//// the record fields and the CID check is what binds them to the address.
+//// the record fields and the CID check - run over the RECEIVED bytes, so
+//// unknown fields stay inside the hashed bytes (spec/ns_format.md's
+//// extension rule) - is what binds them to the address.
 ////
 //// The fall-through rule, per class (spec/ns_format.md's taxonomy table):
 //// Unauthorized and Stale stop the ladder where they stand - trying another
@@ -264,40 +266,44 @@ fn transition(
   case ns_record.decode_record(old_bytes) {
     Error(_) -> system.Done(Error(ns_errors.Unauthorized))
     Ok(old) ->
-      system.then(ns_record.record_cid(old), fn(computed) {
-        case computed {
-          Error(_) -> system.Done(Error(ns_errors.Unauthorized))
-          Ok(old_cid) ->
-            case v1.to_string(old_cid) == v1.to_string(pinned.record_cid) {
-              False -> system.Done(Error(ns_errors.Unauthorized))
-              True ->
-                case
-                  ns.verify_transition(
-                    old,
-                    pinned.record_cid,
-                    resolved.record,
-                    resolved.cid,
-                  )
-                {
-                  Error(problem) ->
-                    system.Done(Error(ns_errors.classify(problem)))
-                  Ok(Nil) ->
-                    system.Done(
-                      Ok(Outcome(
-                        record: resolved.record,
-                        cid: resolved.cid,
-                        source: FromAnchor,
-                        first_contact: False,
-                        key_changed: ns_cache.key_changed(
-                          pinned,
-                          resolved.record,
-                        ),
-                      )),
-                    )
+      case ns_record.signed_record_bytes(old_bytes) {
+        Error(_) -> system.Done(Error(ns_errors.Unauthorized))
+        Ok(signed) ->
+          system.then(ns_record.cid_of_canonical_bytes(signed), fn(computed) {
+            case computed {
+              Error(_) -> system.Done(Error(ns_errors.Unauthorized))
+              Ok(old_cid) ->
+                case v1.to_string(old_cid) == v1.to_string(pinned.record_cid) {
+                  False -> system.Done(Error(ns_errors.Unauthorized))
+                  True ->
+                    case
+                      ns.verify_transition(
+                        old,
+                        pinned.record_cid,
+                        resolved.record,
+                        resolved.cid,
+                      )
+                    {
+                      Error(problem) ->
+                        system.Done(Error(ns_errors.classify(problem)))
+                      Ok(Nil) ->
+                        system.Done(
+                          Ok(Outcome(
+                            record: resolved.record,
+                            cid: resolved.cid,
+                            source: FromAnchor,
+                            first_contact: False,
+                            key_changed: ns_cache.key_changed(
+                              pinned,
+                              resolved.record,
+                            ),
+                          )),
+                        )
+                    }
                 }
             }
-        }
-      })
+          })
+      }
   }
 }
 
@@ -337,25 +343,34 @@ fn from_witness_bytes(
       case ns.matches_name(record, name) {
         False -> system.Done(Error(ns_errors.Unauthorized))
         True ->
-          system.then(ns_record.record_cid(record), fn(computed) {
-            case computed {
-              Error(_) -> system.Done(Error(ns_errors.Unauthorized))
-              Ok(cid) ->
-                case v1.to_string(cid) == v1.to_string(pinned.record_cid) {
-                  False -> system.Done(Error(ns_errors.Unauthorized))
-                  True ->
-                    system.Done(
-                      Ok(Outcome(
-                        record: record,
-                        cid: pinned.record_cid,
-                        source: FromWitness,
-                        first_contact: False,
-                        key_changed: False,
-                      )),
-                    )
-                }
-            }
-          })
+          case ns_record.signed_record_bytes(bytes) {
+            Error(_) -> system.Done(Error(ns_errors.Unauthorized))
+            Ok(signed) ->
+              system.then(
+                ns_record.cid_of_canonical_bytes(signed),
+                fn(computed) {
+                  case computed {
+                    Error(_) -> system.Done(Error(ns_errors.Unauthorized))
+                    Ok(cid) ->
+                      case
+                        v1.to_string(cid) == v1.to_string(pinned.record_cid)
+                      {
+                        False -> system.Done(Error(ns_errors.Unauthorized))
+                        True ->
+                          system.Done(
+                            Ok(Outcome(
+                              record: record,
+                              cid: pinned.record_cid,
+                              source: FromWitness,
+                              first_contact: False,
+                              key_changed: False,
+                            )),
+                          )
+                      }
+                  }
+                },
+              )
+          }
       }
   }
 }

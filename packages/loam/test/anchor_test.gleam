@@ -3,15 +3,18 @@
 //// bytes evidence. One test per taxonomy class the module maps, plus the
 //// rotation window.
 
+import gbor
 import gleam/bit_array
 import gleam/dict
 import gleam/http/request
 import gleam/http/response
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/result
 import gleeunit/should
 import kryptos/eddsa
 import loam/anchor
+import loam/cbor
 import loam/ns
 import loam/ns_errors
 import loam/ns_record
@@ -151,6 +154,63 @@ pub fn the_pointer_json_round_trips_test() {
 
 pub fn a_pointer_that_is_not_json_is_refused_test() {
   should.be_error(anchor.pointer_from_bits(<<1, 2, 3>>))
+}
+
+// -- the extension rule over the anchor track ----------------------------
+
+fn run_cid_of_bytes(bytes: BitArray) -> v1.Cid {
+  let workflow = {
+    use calculated <- system.then(ns_record.cid_of_canonical_bytes(bytes))
+    system.Done(calculated)
+  }
+  let assert #(sandbox.Returned(Ok(calculated)), _) =
+    sandbox.run(workflow, sandbox.sandbox())
+  calculated
+}
+
+/// The envelope of a record carrying one unknown field: #(extended
+/// canonical record bytes, envelope). The field is inside the signed bytes,
+/// so a reader that re-derived bytes from the decoded record would refuse
+/// this envelope; one that verifies over the received bytes accepts it.
+fn extended_envelope(
+  signed: ns.Record,
+  private_key: eddsa.PrivateKey,
+) -> Result(#(BitArray, BitArray), String) {
+  use canonical <- result.try(ns_record.canonical(signed))
+  use value <- result.try(cbor.decode(canonical))
+  use pairs <- result.try(cbor.as_map(value))
+  let extended_pairs =
+    list.append(pairs, [#(gbor.CBString("future"), gbor.CBInt(42))])
+  use extended_map <- result.try(cbor.canonical_map(extended_pairs))
+  use extended <- result.try(cbor.to_bit_array(extended_map))
+  let signature = eddsa.sign(private_key, extended)
+  let sigs = #(gbor.CBString("sigs"), gbor.CBArray([gbor.CBBinary(signature)]))
+  use envelope_map <- result.try(
+    cbor.canonical_map(list.append(extended_pairs, [sigs])),
+  )
+  use envelope <- result.try(cbor.to_bit_array(envelope_map))
+  Ok(#(extended, envelope))
+}
+
+pub fn a_record_carrying_an_unknown_field_resolves_test() {
+  // The extension rule end to end: the anchor serves a record with a field
+  // this reader does not know. The pointer's `rec` names the CID of the
+  // RECEIVED canonical bytes - unknown field included - and the signatures
+  // cover those bytes, so resolution succeeds and the typed record reads
+  // with the unknown field dropped.
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let signed = record(1)
+  let assert Ok(#(extended, envelope)) = extended_envelope(signed, private_key)
+  let record_cid = run_cid_of_bytes(extended)
+  let resolved =
+    run_resolve(
+      "math",
+      [#("key-a", public_key)],
+      pointer_routes("math", signed, envelope, "key-a", record_cid),
+    )
+  let assert Ok(result) = resolved
+  should.equal(result.record, signed)
+  should.equal(result.cid, record_cid)
 }
 
 pub fn resolve_fetches_the_pointer_then_the_record_test() {

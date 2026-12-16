@@ -18,6 +18,11 @@
 //// - signatures are ed25519 over the canonical record bytes - over the
 ////   record, not over the envelope, so what the publisher vouches for is
 ////   the record content;
+//// - verification runs over the RECEIVED bytes: the signatures are checked
+////   over the canonical record bytes as they arrived (the envelope's map
+////   minus `sigs`), never over bytes re-derived from a decoded record, so
+////   a record carrying unknown fields still verifies - spec/ns_format.md,
+////   "Extension rule";
 //// - the envelope is the record's map plus a `sigs` array, sorted with the
 ////   rest of the keys.
 ////
@@ -136,11 +141,43 @@ pub fn decode_record(bytes: BitArray) -> Result(ns.Record, String) {
   record_from_map(map)
 }
 
+/// The canonical record bytes the signatures cover, taken from the RECEIVED
+/// bytes rather than re-derived from a decoded record: the document's map
+/// with the `sigs` pair removed, re-canonicalised. Bare record bytes carry
+/// no `sigs`, so they pass through as their own canonical form. This is the
+/// raw-field preservation spec/ns_format.md's extension rule requires of
+/// the version that introduces unknown fields: unknown fields stay inside
+/// the signed bytes, so an evolved record still verifies, and a tampered
+/// unknown field still refuses.
+pub fn signed_record_bytes(bytes: BitArray) -> Result(BitArray, String) {
+  use value <- result.try(cbor.decode(bytes))
+  use map <- result.try(cbor.as_map(value))
+  signed_bytes_of_map(map)
+}
+
+fn signed_bytes_of_map(
+  map: List(#(gbor.CBOR, gbor.CBOR)),
+) -> Result(BitArray, String) {
+  let pairs =
+    list.filter(map, fn(pair) {
+      case pair.0 {
+        gbor.CBString("sigs") -> False
+        _ -> True
+      }
+    })
+  use canonical <- result.try(cbor.canonical_map(pairs))
+  cbor.to_bit_array(canonical)
+}
+
 /// Verify an envelope against the keys that may have signed it:
 ///
-/// - the record inside must decode, and its canonical bytes must re-derive
-///   from what decoded - tampering with the envelope changes the record,
-///   which changes the bytes the signatures cover, which refuses them;
+/// - the signatures must verify over the canonical record bytes taken from
+///   the RECEIVED bytes - the envelope's map minus `sigs`, never bytes
+///   re-derived from the decoded record. Unknown fields therefore stay
+///   verifiable (spec/ns_format.md's extension rule), and tampering with
+///   any field, known or unknown, changes the covered bytes and refuses;
+/// - the record inside must decode - the typed record drops unknown fields,
+///   which is what the extension rule promises;
 /// - at least `record.keys.threshold` signatures must verify against one of
 ///   the supplied keys;
 /// - at least one must verify against the key the record names as active, so
@@ -155,10 +192,13 @@ pub fn verify_envelope(
   bytes: BitArray,
   keys: List(#(String, eddsa.PublicKey)),
 ) -> Result(Nil, String) {
-  use #(record, signatures) <- result.try(decode(bytes))
-  use canonical_bytes <- result.try(canonical(record))
+  use value <- result.try(cbor.decode(bytes))
+  use map <- result.try(cbor.as_map(value))
+  use signed_bytes <- result.try(signed_bytes_of_map(map))
+  use signatures <- result.try(signatures_from_map(map))
+  use record <- result.try(record_from_map(map))
   let verifies = fn(public_key: eddsa.PublicKey, signature: BitArray) -> Bool {
-    eddsa.verify(public_key, canonical_bytes, signature)
+    eddsa.verify(public_key, signed_bytes, signature)
   }
   let valid =
     list.filter(signatures, fn(signature) {
