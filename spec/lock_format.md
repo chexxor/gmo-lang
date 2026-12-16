@@ -103,11 +103,13 @@ rare because independent additions are the common case.
   records and the hub; it does not preserve an existing lockfile's pins.
   A refresh is a refresh.
 
-## Reserved: v1.1 - detection and per-pin record identity
+## Reserved: v1.1 - detection, record identity, and the vouching anchor
 
 One reservation, recorded now and landing as one change (plan H9(c):
 format cost is cheap today, breaking later). A lockfile v1.1 carries the
-two facts v1's coherence checks rely on but the file does not record:
+two facts v1's coherence checks rely on but the file does not record,
+plus the vouching anchor added by operator decision 2026-12-16
+(`.ai-work/package-manager/NS-AUDIT-escalations.md`, decision 9):
 
 - **Per-pin `(recordCID, issuer)`.** A pin vouched by a local record names
   the record's CID and the record's issuer. `eyg lock --verify` refuses a
@@ -126,11 +128,20 @@ two facts v1's coherence checks rely on but the file does not record:
   locked without the check from one locked with it. The field's exact name
   and shape are the landing implementation's; the constraint is the
   additive rule below.
+- **The vouching anchor kind and locator.** Per pin, the lockfile records
+  which anchor kind vouched it and where: `anchor: "dns-txt" | "well-known"
+  | "git" | "lockfile"`, `locator: string`. `eyg lock` writes what the pin
+  (or the resolution) consulted; `eyg lock --verify` re-checks through the
+  same kind and reports `anchor-kind-mismatch` when the vouching path is
+  gone (a DNS TXT removed, a well-known file deleted). Without this field
+  a pin carrying `(recordCID, issuer)` detects a re-point but not the loss
+  of the vouching path; with it, `--offline` state names the tier it fell
+  back to, and the vouching is auditable end to end.
 
 The landing rule is the `iface` extension rule: the fields are additive,
 a reader that knows nothing of them parses the file ignoring them, and a
-lockfile without them is not broken - it simply carries no record identity
-and no detection stamp yet. Backtracking and constraint propagation (T1's
+lockfile without them is not broken - it simply carries no record identity,
+no detection stamp, and no vouching anchor yet. Backtracking and constraint propagation (T1's
 solver) stay parked and T1's trigger is unchanged; this reservation is the
 format half of the detection half H9 landed, so the solver never needs a
 breaking format change.
