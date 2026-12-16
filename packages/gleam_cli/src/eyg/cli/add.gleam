@@ -14,8 +14,11 @@
 ////
 //// After the record lands, add prints what the package requires of a host -
 //// derived by walking the blocks (research response 10, Change 1: the
-//// requirement list is derivable, so no field is added to the IR). The
-//// report grants nothing: it names the `!`-names split by the reachable
+//// requirement list is derivable, so no field is added to the IR) - and what
+//// the local attestation store already carries for the landed CID (the
+//// resolver surfacing attestations; trust is `eyg attest verify`'s answer,
+//// not this report's).
+//// The report grants nothing: it names the `!`-names split by the reachable
 //// contract and the contract's address, so a reader can see what a grant
 //// would have to cover before any grant is made. The name list is the
 //// derived proof ((moduleCID, contractCID) -> names); the typed effect row
@@ -33,6 +36,9 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
+import loam/attestation_record
+import loam/attestation_store
+import loam/os
 import loam/records
 import loam/store
 import loam/system
@@ -73,6 +79,7 @@ pub fn execute(
       report_after_record(
         resolution,
         registry,
+        config.dirs,
         name,
         root,
         list.length(container.blocks),
@@ -93,6 +100,7 @@ fn resolve_contract(
 fn report_after_record(
   resolution: contract.Resolution,
   registry: records.Registry,
+  dirs: os.Directories,
   name: String,
   root: v1.Cid,
   block_count: Int,
@@ -101,17 +109,57 @@ fn report_after_record(
 ) -> system.Effect(Result(Int, String)) {
   use written <- system.then(record_it(registry, name, root))
   use Nil <- system.try(written)
-  // One write: what landed, and what the package requires of a host. The
-  // report is derived, not granted - printing it asks nothing of the host.
+  // One write: what landed, what the package requires of a host, and what
+  // the local attestation store already vouches for. The report is derived,
+  // not granted - printing it asks nothing of the host.
+  use attestations <- system.then(attestations_line(dirs, root))
   use _out <- system.then(system.stdout(
     "Added "
     <> name
     <> " "
     <> v1.to_string(root)
     <> "\n"
-    <> report_body(resolution, block_count, requirements, gaps),
+    <> report_body(resolution, block_count, requirements, gaps)
+    <> "\n"
+    <> attestations,
   ))
   system.Done(Ok(0))
+}
+
+/// The attestations line: how many signed attestations the local store
+/// already carries for the landed root CID. The resolver surfaces them here;
+/// trust is `eyg attest verify`'s answer, not this report's.
+fn attestations_line(
+  dirs: os.Directories,
+  root: v1.Cid,
+) -> system.Effect(String) {
+  let subject = v1.to_string(root)
+  use reads <- system.then(attestation_store.scan(attestation_store.open(dirs)))
+  let count = subject_attestation_count(reads, subject)
+  system.Done(case count {
+    0 -> "attestations in the local store: none"
+    _ -> "attestations in the local store: " <> int.to_string(count) <> " found"
+  })
+}
+
+fn subject_attestation_count(
+  reads: List(attestation_store.Read),
+  subject: String,
+) -> Int {
+  list.fold(reads, 0, fn(count, read) {
+    case read {
+      attestation_store.Found(statement_cid: _, record_cid: _, bytes:) ->
+        case attestation_record.statement_of(bytes) {
+          Ok(statement) ->
+            case statement.subject.digest.value == subject {
+              True -> count + 1
+              False -> count
+            }
+          Error(_) -> count
+        }
+      attestation_store.Corrupt(_) -> count
+    }
+  })
 }
 
 /// What the package requires of a host: the `!`-names split by the reachable

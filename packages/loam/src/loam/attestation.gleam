@@ -170,6 +170,23 @@ pub fn decode(bytes: BitArray) -> Result(Statement, String) {
   ))
 }
 
+/// The bytes are exactly what the statement they decode to re-canonicalises
+/// to: the canonical form of a statement, and only that. Bytes that decode
+/// but are not canonical name two answers for one statement - the bytes they
+/// carry and the bytes the encoder writes - and every address derived from
+/// one disagrees with the other.
+pub fn is_canonical(bytes: BitArray) -> Result(Nil, String) {
+  use statement <- result.try(decode(bytes))
+  use canonical <- result.try(canonical(statement))
+  case canonical == bytes {
+    True -> Ok(Nil)
+    False ->
+      Error(
+        "the bytes are not the canonical encoding of the statement they decode to",
+      )
+  }
+}
+
 /// Decode a subject from a map.
 fn subject_from_map(
   map: List(#(gbor.CBOR, gbor.CBOR)),

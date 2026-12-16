@@ -164,6 +164,9 @@ fn package_cases(_fixture: published_fixture.Fixture) -> List(Case) {
     // contract line names the fixture's address and path. The effect row is
     // a separate line after the derived section: the derivation claim is a
     // proof about names, the effect row a statement under the declarations.
+    // The last line is the resolver's attestation surfacing: what the local
+    // store already carries for the landed CID (trust is `eyg attest
+    // verify`'s answer, never this report's).
     Case(
       key: "eyg add hello.eygpkg --as hello --contract ./contracts/hello.json",
       skip: None,
@@ -179,6 +182,7 @@ fn package_cases(_fixture: published_fixture.Fixture) -> List(Case) {
           <> fixture_contract
           <> ")",
         "declared effects (under your declarations): none",
+        "attestations in the local store: none",
       ]),
     ),
     Case(

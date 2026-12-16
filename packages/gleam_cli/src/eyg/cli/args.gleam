@@ -42,6 +42,10 @@ pub type Args {
   Diff(before: String, after: String, consumer: Option(source.Input))
   Show(cid: String)
   Rebuild(cid: String, out: Option(String))
+  AttestShow(cid: String)
+  AttestVerify(cid: String, policy: Option(String))
+  AttestAdd(file: String)
+  AttestSign(statement: String, key: String, out: String)
   Pack(entry: source.Input, out: String, classes: Option(source.Input))
   Add(file: String, name: Option(String))
   Lock(input: source.Input, verify: Bool)
@@ -374,6 +378,7 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["show", cid] -> Show(cid:)
     ["show", ..] -> InvalidArguments("usage: eyg show <cid>")
     ["rebuild", ..rest] -> rebuild_args(rest)
+    ["attest", ..rest] -> attest_args(rest)
     ["pack", ..rest] -> pack_args(rest, classes)
     ["add", ..rest] -> add_args(rest)
     ["lock", ..rest] -> lock_args(rest)
@@ -500,6 +505,24 @@ commands:
                          its IR and compare addresses; a match produces a repro/v1
                          attestation (the subject is the CID), a mismatch refuses;
                          --out <file> records the attestation's bytes
+  attest show <cid>      list the attestations filed under a subject CID: the
+                         predicate type, the issuance, the issuer's hex key, the
+                         record address, and whether the signature verifies
+  attest verify <cid>    the trust verdict on every attestation filed under a CID:
+                         the signature, the issuer's place in the policy, and the
+                         max age decide \"trusted\", \"expired - not trusted\",
+                         \"issuer not in policy - not trusted\" or \"signature
+                         invalid - not trusted\"; exit 0 only when at least one is
+                         trusted; --policy <file> names the policy (default
+                         <config dir>/eyg/attest-policy.json; no policy file
+                         trusts no issuer)
+  attest add <file>      land a signed attestation envelope in the local store:
+                         the signature must verify and the statement must be
+                         canonically encoded before the record lands
+  attest sign <stmt>     sign a statement file into an envelope: --key <pem> names
+                         the PEM private key, --out <file> the envelope; the
+                         statement must be canonically encoded, and the record's
+                         CID goes to stdout
   pack --entry <ref> --out <file> [--classes <table>]
                          pack a module and its local imports into a .eygpkg bundle;
                          --classes runs the class-dictionary pass before hashing, so
@@ -1118,6 +1141,75 @@ fn rebuild_args(rest: List(String)) -> Args {
     [cid] -> Rebuild(cid:, out: None)
     [cid, "--out", out] -> Rebuild(cid:, out: Some(out))
     _ -> InvalidArguments(rebuild_usage)
+  }
+}
+
+// `eyg attest show|verify|add|sign`: the attestation ecosystem tooling.
+// Each subcommand takes its own positional word and, for verify and sign,
+// its own flags; an unknown subcommand or a malformed flag set is refused
+// with the whole surface named.
+const attest_usage =
+  "usage: eyg attest show <cid> | eyg attest verify <cid> [--policy <file>]"
+  <> " | eyg attest add <file> | eyg attest sign <statement> --key <pem> --out <record>"
+
+fn attest_args(rest: List(String)) -> Args {
+  case rest {
+    ["show", cid] -> AttestShow(cid:)
+    ["show", ..] -> InvalidArguments("usage: eyg attest show <cid>")
+    ["verify", cid, ..flags] -> verify_args(cid, flags)
+    ["verify"] ->
+      InvalidArguments("attest verify needs a CID: " <> attest_usage)
+    ["add", file] -> AttestAdd(file:)
+    ["add", ..] -> InvalidArguments("usage: eyg attest add <file>")
+    ["sign", statement, ..flags] -> sign_args(statement, flags)
+    ["sign"] ->
+      InvalidArguments("attest sign needs a statement file: " <> attest_usage)
+    _ -> InvalidArguments(attest_usage)
+  }
+}
+
+fn verify_args(cid: String, flags: List(String)) -> Args {
+  case flags {
+    [] -> AttestVerify(cid:, policy: None)
+    ["--policy"] ->
+      InvalidArguments("--policy needs a policy file: --policy <file>")
+    ["--policy", policy] -> AttestVerify(cid:, policy: Some(policy))
+    [other, ..] ->
+      InvalidArguments(
+        "`" <> other <> "` is not an attest verify flag; " <> attest_usage,
+      )
+  }
+}
+
+fn sign_args(statement: String, flags: List(String)) -> Args {
+  case sign_flags(flags, None, None) {
+    Error(message) -> InvalidArguments(message)
+    Ok(#(Some(key), Some(out))) -> AttestSign(statement:, key:, out:)
+    Ok(_) -> InvalidArguments(attest_usage)
+  }
+}
+
+fn sign_flags(
+  words: List(String),
+  key: Option(String),
+  out: Option(String),
+) -> Result(#(Option(String), Option(String)), String) {
+  case words {
+    [] -> Ok(#(key, out))
+    ["--key"] -> Error("--key needs a PEM private key file: --key <file>")
+    ["--key", path, ..rest] ->
+      case repeated("--key", key) {
+        Error(message) -> Error(message)
+        Ok(Nil) -> sign_flags(rest, Some(path), out)
+      }
+    ["--out"] -> Error("--out needs a record file: --out <file>")
+    ["--out", path, ..rest] ->
+      case repeated("--out", out) {
+        Error(message) -> Error(message)
+        Ok(Nil) -> sign_flags(rest, key, Some(path))
+      }
+    [other, ..] ->
+      Error("`" <> other <> "` is not an attest sign flag; " <> attest_usage)
   }
 }
 

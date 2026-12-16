@@ -109,6 +109,11 @@ declarations, so the report prints it separately, labelled **declared effects (u
 declarations)**: a statement about the effects the blocks perform under the declarations in
 scope, not a function of the module alone.
 
+The report closes with what the local attestation store already carries for the landed CID -
+the resolver's attestation surfacing. The line names a count, or says none: it is a fact about
+what the store holds, not a trust verdict. Trust is `eyg attest verify`'s answer: signature,
+issuer policy and max age decide, and an unconfigured issuer is reported, never trusted.
+
 ### `--contract` - name the premise
 
 The report checks the package against a contract: the file that declares the builtin set, shaped

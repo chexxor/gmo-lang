@@ -1,6 +1,7 @@
 import argv
 import eyg/cli/add
 import eyg/cli/args
+import eyg/cli/attest
 import eyg/cli/check
 import eyg/cli/cid
 import eyg/cli/compile
@@ -164,6 +165,14 @@ fn with_config(
     args.Show(cid:) -> diff.show(diff.ShowRequest(cid:), config) |> system.run()
     args.Rebuild(cid:, out:) ->
       rebuild.execute(rebuild.Request(cid:, out:), config) |> system.run()
+    args.AttestShow(cid:) -> attest.show(cid, config) |> system.run()
+    args.AttestVerify(cid:, policy:) ->
+      attest.verify(attest.VerifyRequest(cid:, policy:), config)
+      |> system.run()
+    args.AttestAdd(file:) -> attest.add(file, config) |> system.run()
+    args.AttestSign(statement:, key:, out:) ->
+      attest.sign(attest.SignRequest(statement:, key:, out:))
+      |> system.run()
     args.Publish(package:, file:) ->
       publish.execute(package, file, config) |> system.run()
     args.RecordInit(name:, key:, anchor:, token_env:, releases:, latest:) ->
