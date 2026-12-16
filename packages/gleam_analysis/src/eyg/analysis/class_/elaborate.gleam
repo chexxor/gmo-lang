@@ -33,9 +33,9 @@
 //// - a canonical instance may also come from another module: an `External` names the
 ////   instance and carries the `Reference` to the published module whose entry value
 ////   is that dictionary, and `rewrite` emits that reference - an existing IR node,
-////   typed by the same `references` dictionary inference resolves references with.
+////   typed by the same `references` table inference resolves references with.
 ////   Eligibility is still decided by unifying the class row against that type, so a
-////   reference the dictionary cannot answer is reported rather than guessed, and a
+////   reference the table cannot answer is reported rather than guessed, and a
 ////   name the program has in scope wins over a published entry of the same name;
 //// - the coherence rule is one scope: a name visible from a scope has one meaning
 ////   there, and an exact entry hides the blanket entry of that scope. Provenance -
@@ -120,11 +120,12 @@ pub type Origin {
 
 /// A canonical instance the program does not have in scope: the name the naming
 /// convention asks for, and the reference to the published module whose entry value
-/// is that dictionary. Its type comes from the `references` dictionary the caller
-/// gives `elaborate` - the same one inference resolves references with - so a
-/// published candidate goes through the same `fits` check as a local one. Only the
-/// references that dictionary can answer (`Content`, `Pinned`) have a type; the rest
-/// are reported, not guessed.
+/// is that dictionary. Its type comes from the `references` table the caller gives
+/// `elaborate` - the same one inference resolves references with - so a published
+/// candidate goes through the same `fits` check as a local one. A published
+/// candidate is always a content or pinned reference, and it is those the table's
+/// content-id half answers; a reference that half cannot answer is reported, not
+/// guessed.
 pub type External {
   External(name: String, reference: ir.Reference)
 }
@@ -156,17 +157,21 @@ pub type Failure(annotation) {
 /// Elaborate `source`: solve every class-name hole, rewrite it to the instance
 /// chosen for it, and require the rewritten program to type-check.
 ///
-/// `references` types the references in the program and in `externals`; `externals`
-/// is the canonical table that lives in other modules. Both are handed to the second
-/// inference pass unchanged, so what the pass checked is what inference re-derives.
+/// `references` types the references in the program and in `externals`; it is the
+/// table `j.check_with_ref_table` answers lookups from, so a program that imports
+/// modules elaborates when the caller resolved those imports - H10: the pass runs
+/// over the consumer's own source, and the source's `@name` and relative imports
+/// are references like any other. `externals` is the canonical table that lives in
+/// other modules. Both are handed to the second inference pass unchanged, so what
+/// the pass checked is what inference re-derives.
 pub fn elaborate(
   source: ir.Node(a),
   classes: List(canonical.Class),
   context: j.Context,
-  references: Dict(v1.Cid, binding.Poly),
+  references: j.RefTable,
   externals: List(External),
 ) -> Result(#(ir.Node(a), List(Selection)), List(Failure(a))) {
-  let analysis = j.check_with_references(context, references, source)
+  let analysis = j.check_with_ref_table(context, references, source)
   let annotated = nodes(analysis.tree)
   case list.strict_zip(annotated, nodes(analysis.original)) {
     Error(Nil) -> Error([Malformed])
@@ -187,7 +192,7 @@ pub fn elaborate(
         Error(failures) -> Error(failures)
         Ok(picked) -> {
           let #(rewritten, _) = rewrite(source, picked, 0)
-          let second = j.check_with_references(context, references, rewritten)
+          let second = j.check_with_ref_table(context, references, rewritten)
           case j.all_errors(second) {
             [] -> Ok(#(rewritten, list.map(picked, fn(pair) { pair.1 })))
             errors -> Error([Unresolved(errors: errors)])
@@ -234,7 +239,7 @@ fn solve(
   ),
   level: Int,
   bindings: Dict(Int, binding.Binding),
-  references: Dict(v1.Cid, binding.Poly),
+  references: j.RefTable,
   externals: List(External),
 ) -> Result(List(#(Int, Selection)), List(Failure(a))) {
   let #(picked, failures) =
@@ -267,7 +272,7 @@ fn choose(
   scope: List(#(String, binding.Poly)),
   level: Int,
   bindings: Dict(Int, binding.Binding),
-  references: Dict(v1.Cid, binding.Poly),
+  references: j.RefTable,
   externals: List(External),
 ) -> Result(#(Dict(Int, binding.Binding), Selection), Failure(a)) {
   case well_formed(class) {
@@ -346,7 +351,7 @@ fn fits(
   scope: List(#(String, binding.Poly)),
   level: Int,
   bindings: Dict(Int, binding.Binding),
-  references: Dict(v1.Cid, binding.Poly),
+  references: j.RefTable,
 ) -> Result(Nil, error.Reason) {
   case scheme_of(candidate, scope, references) {
     Error(reason) -> Error(reason)
@@ -362,14 +367,15 @@ fn fits(
 
 /// The scheme a candidate is declared with. For a binding in scope that is the
 /// ordinary innermost-first lookup, the same one inference performs; for a published
-/// entry it is whatever the caller put in the reference table, which is what
-/// `j.check_with_references` will hand the second pass - so the pass checks the type
-/// inference will use, not a guess at it. A reference that table cannot answer is a
-/// report, not a silent skip: the caller named an instance it could not resolve.
+/// entry it is whatever the caller put in the reference table's content-id half,
+/// which is what `j.check_with_ref_table` will hand the second pass - so the pass
+/// checks the type inference will use, not a guess at it. A reference that table
+/// cannot answer is a report, not a silent skip: the caller named an instance it
+/// could not resolve.
 fn scheme_of(
   candidate: Candidate,
   scope: List(#(String, binding.Poly)),
-  references: Dict(v1.Cid, binding.Poly),
+  references: j.RefTable,
 ) -> Result(binding.Poly, error.Reason) {
   case candidate.origin {
     InScope ->
@@ -381,12 +387,12 @@ fn scheme_of(
     Published(reference) ->
       case reference {
         ir.Content(cid) ->
-          case dict.get(references, cid) {
+          case dict.get(references.by_cid, cid) {
             Ok(scheme) -> Ok(scheme)
             Error(Nil) -> Error(error.MissingReference(reference))
           }
         ir.Pinned(release) ->
-          case dict.get(references, release.module) {
+          case dict.get(references.by_cid, release.module) {
             Ok(scheme) -> Ok(scheme)
             Error(Nil) -> Error(error.MissingReference(reference))
           }

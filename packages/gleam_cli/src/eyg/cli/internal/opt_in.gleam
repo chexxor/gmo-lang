@@ -14,20 +14,21 @@
 import eyg/analysis/class_/canonical
 import eyg/analysis/class_/elaborate
 import eyg/analysis/inference/levels_j/contextual as infer
-import eyg/analysis/type_/binding
 import eyg/analysis/type_/binding/debug
 import eyg/analysis/type_/binding/error
 import eyg/cli/internal/class_table
 import eyg/cli/internal/config
+import eyg/cli/internal/project_lock
+import eyg/cli/internal/resolve
 import eyg/hub/cache
 import eyg/ir/tree as ir
 import eyg/parser/location
-import gleam/dict.{type Dict}
 import gleam/int
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, None, Some}
 import gleam/string
 import loam/execute
+import loam/lock
 import loam/platform/computer
 import loam/records
 import loam/source as source_io
@@ -65,22 +66,33 @@ pub fn with_classes(
       case decoded {
         Error(message) -> system.Done(Error(message))
         Ok(#(classes, instances)) -> {
-          use pass <- system.then(elaborate_tree(
-            classes,
-            instances,
-            config,
-            tree,
-          ))
-          case pass {
-            Ok(#(rewritten, _)) -> then(rewritten)
-            Error(failures) -> {
-              use Nil <- system.then(
-                list.map(failures, fn(failure) { failure_lines(failure) })
-                |> list.flatten
-                |> list.map(system.stdout)
-                |> system.each(),
-              )
-              system.Done(Error(""))
+          // The pass sees the resolution the run will see (H10): the project
+          // lockfile beside the source is the first tier of the lookup ladder,
+          // and the program the pass elaborates is the program that runs.
+          use locked <- system.then(project_lock.load(tree, cwd))
+          case locked {
+            Error(reason) -> system.Done(Error(reason))
+            Ok(locked) -> {
+              use pass <- system.then(elaborate_tree(
+                classes,
+                instances,
+                config,
+                tree,
+                cwd,
+                locked,
+              ))
+              case pass {
+                Ok(#(rewritten, _)) -> then(rewritten)
+                Error(failures) -> {
+                  use Nil <- system.then(
+                    list.map(failures, fn(failure) { failure_lines(failure) })
+                    |> list.flatten
+                    |> list.map(system.stdout)
+                    |> system.each(),
+                  )
+                  system.Done(Error(""))
+                }
+              }
             }
           }
         }
@@ -106,14 +118,21 @@ pub fn read_table(
   system.Done(Ok(#(classes, instances)))
 }
 
-/// Elaborate with the table already decoded, looking up the type of every published
-/// instance the table names. The result is the rewritten program and the dictionary
-/// chosen for each hole, or the reasons the program could not be rewritten.
+/// Elaborate with the table already decoded. The reference table the pass
+/// answers lookups from carries every reference the class table names and
+/// every reference the program writes, resolved through the lookup ladder -
+/// the lockfile beside the source first, then the record registry, the store
+/// and the hub (H10): a program that imports modules elaborates when the
+/// caller resolved those imports, and the resolution is the one the run
+/// performs. A reference the ladder cannot answer is left out rather than
+/// guessed at, and the pass then reports it as a missing reference.
 pub fn elaborate_tree(
   classes: List(canonical.Class),
   instances: List(elaborate.External),
   config: config.Config,
   tree: ir.Node(source.Location),
+  cwd: String,
+  locked: Option(lock.Lockfile),
 ) -> system.Effect(
   Result(
     #(ir.Node(source.Location), List(elaborate.Selection)),
@@ -129,46 +148,15 @@ pub fn elaborate_tree(
       store: Some(store.open(config.dirs)),
       records: Some(records.open(config.dirs)),
       offline: False,
-      lock: None,
+      lock: locked,
     )
-  use references <- system.then(instance_types(instances, state, dict.new()))
+  use references <- system.then(resolve.reference_table(
+    instances,
+    tree,
+    cwd,
+    state,
+  ))
   system.Done(elaborate.elaborate(tree, classes, context, references, instances))
-}
-
-/// The types of the published instances, in the form the pass and inference both read:
-/// the dictionary keyed by content id that `j.check_with_references` answers lookups
-/// from. A reference the hub cannot answer is left out rather than guessed at, and the
-/// pass then reports it as a missing reference - the same words a program hears when it
-/// imports a module that is not there.
-fn instance_types(
-  instances: List(elaborate.External),
-  state: execute.State,
-  found: Dict(v1.Cid, binding.Poly),
-) -> system.Effect(Dict(v1.Cid, binding.Poly)) {
-  case instances {
-    [] -> system.Done(found)
-    [first, ..rest] ->
-      case first.reference {
-        ir.Content(cid) ->
-          case dict.has_key(found, cid) {
-            True -> instance_types(rest, state, found)
-            False -> {
-              use #(result, state) <- system.then(execute.lookup_reference(
-                cid,
-                state,
-              ))
-              let found = case result {
-                Ok(module) -> dict.insert(found, cid, module.type_)
-                Error(_) -> found
-              }
-              instance_types(rest, state, found)
-            }
-          }
-        // The decoder only produces content references, so this branch is the pass'
-        // API reached from another caller, not a table the command wrote.
-        _ -> instance_types(rest, state, found)
-      }
-  }
 }
 
 /// The dictionary chosen for one hole: the class, the head of the type the program pins

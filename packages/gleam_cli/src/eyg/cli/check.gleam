@@ -7,6 +7,7 @@ import eyg/cli/internal/config
 import eyg/cli/internal/contract
 import eyg/cli/internal/opt_in
 import eyg/cli/internal/project_lock
+import eyg/cli/internal/resolve
 import eyg/cli/report
 import eyg/hub/cache
 import eyg/ir/tree as ir
@@ -22,7 +23,6 @@ import loam/records
 import loam/source as source_io
 import loam/store
 import loam/system
-import touch_grass/file_system
 import touch_grass/interface
 import touch_grass/source
 
@@ -221,88 +221,8 @@ pub fn check_from(
   let step = infer.check(context, source)
   // Imported modules evaluate in an empty scope without top-level effects.
   let dependency_context = infer.pure()
-  check_loop(step, dependency_context, dir, state, [], [path])
+  resolve.check_loop(step, dependency_context, dir, state, [], [path])
 }
-
-/// A diagnostic is the shape; the text is the renderer's. See `eyg/cli/diagnostics`.
-fn check_loop(
-  step: infer.Step(infer.Analysis(source.Location)),
-  context: infer.Context,
-  directory: String,
-  state: execute.State,
-  errors: List(infer.Report(source.Location)),
-  visited: List(String),
-) -> system.Effect(#(Poly, Mono, _, _)) {
-  case step {
-    infer.Done(analysis) ->
-      system.Done(#(
-        infer.poly_type(analysis),
-        infer.type_(analysis),
-        list.append(errors, infer.all_reports(analysis)),
-        analysis,
-      ))
-    infer.Lookup(reference:, resume:) -> {
-      use #(type_, state, errors) <- system.then(case reference {
-        ir.Content(cid:) ->
-          execute.take_type(execute.lookup_reference(cid, state), errors)
-        ir.Package(package:) ->
-          execute.take_type(execute.lookup_package(package, state), errors)
-        ir.Version(package:, version:) ->
-          execute.take_type(
-            execute.lookup_version(package, version, state),
-            errors,
-          )
-        ir.Pinned(release:) ->
-          execute.take_type(execute.lookup_pinned(release, state), errors)
-        ir.Relative(location:) ->
-          case file_system.resolve_path(Some(directory), location) {
-            Ok(path) ->
-              case cycle_check(visited, path) {
-                Ok(Nil) -> {
-                  use code <- system.then(system.read_file(path))
-                  case code {
-                    Ok(code) ->
-                      case source.parse_input(code, source.File(location)) {
-                        Ok(dependency) -> {
-                          let check =
-                            check_loop(
-                              infer.check(context, dependency),
-                              context,
-                              filepath.directory_name(path),
-                              state,
-                              errors,
-                              [path, ..visited],
-                            )
-                          use #(poly, _type_, errors, _) <- system.map(check)
-                          #(Ok(poly), state, errors)
-                        }
-                        Error(_reason) ->
-                          system.Done(#(Error(Nil), state, errors))
-                      }
-                    Error(_reason) -> system.Done(#(Error(Nil), state, errors))
-                  }
-                }
-                Error(_cycle) -> system.Done(#(Error(Nil), state, errors))
-              }
-
-            Error(_reason) -> system.Done(#(Error(Nil), state, errors))
-          }
-      })
-      type_
-      |> resume()
-      |> check_loop(context, directory, state, errors, visited)
-    }
-  }
-}
-
-pub fn cycle_check(visited, path) {
-  do_cycle_check(visited, path, [])
-}
-
-fn do_cycle_check(visited, path, acc) {
-  case visited {
-    [] -> Ok(Nil)
-    [parent, ..] if parent == path -> Error([path, ..acc])
-    [parent, ..rest] -> do_cycle_check(rest, path, [parent, ..acc])
-  }
-}
+/// The lookup loop and the reference table live in `eyg/cli/internal/resolve`
+/// (H10): the elaboration pass walks the same imports through the same ladder,
+/// and Gleam carries no import cycles, so the loop is not here.

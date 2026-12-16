@@ -28,8 +28,8 @@
 //// loader in `eyg/cli/share`, one module at a time, with the visited list
 //// that turns a cycle into a refusal instead of a non-terminating walk.
 
-import eyg/cli/check
 import eyg/cli/internal/client
+import eyg/cli/internal/resolve
 import eyg/ir/cid
 import eyg/ir/dag_json
 import eyg/ir/tree as ir
@@ -222,7 +222,7 @@ fn resolve_relative(
         "the import " <> location <> " cannot be resolved from " <> directory,
       )
     Ok(path) ->
-      case check.cycle_check(visited, path) {
+      case resolve.cycle_check(visited, path) {
         Error(_) ->
           halt(
             "the import "
