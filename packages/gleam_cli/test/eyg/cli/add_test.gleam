@@ -163,6 +163,37 @@ pub fn add_records_under_the_given_name_test() {
   assert v1.to_string(record.module) == v1.to_string(sample_root())
 }
 
+/// H5: a bundle of one block resolves like any other. The record names the
+/// single root, the block lands under its CID, and nothing in the resolver asks
+/// whether the module exports anything - a bundle is a module and its closure,
+/// and an empty closure is not a degenerate bundle, it is a bundle.
+pub fn add_resolves_a_single_block_bundle_test() {
+  let root = cid_of(bit_array.from_string("the only module"))
+  let blocks = [#(root, bit_array.from_string("the only module"), [])]
+  let assert Ok(bytes) = bundle.build([root], blocks)
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_file_bits("/bundles/solo.eygpkg", bytes)
+    |> sandbox.with_now(1234)
+  let assert #(sandbox.Returned(Ok(0)), landed) =
+    add.execute("/bundles/solo.eygpkg", Some("solo"), test_config())
+    |> sandbox.run(sandbox)
+  let workflow = {
+    use found <- system.then(records.get(test_registry(), "solo"))
+    use root_landed <- system.then(store.has(test_store(), root))
+    system.Done(#(found, root_landed))
+  }
+  let assert #(sandbox.Returned(#(found, root_landed)), _) =
+    workflow |> sandbox.run(landed)
+  case found {
+    Some(record) -> {
+      assert v1.to_string(record.module) == v1.to_string(root)
+    }
+    None -> panic as "the record landed"
+  }
+  assert root_landed
+}
+
 pub fn add_is_inert_for_a_module_with_effectful_top_levels_test() {
   // A module whose top level performs an effect. If add evaluated it, the
   // marker file would appear; add parses, verifies and records, and that is

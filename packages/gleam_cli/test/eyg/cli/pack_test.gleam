@@ -3,6 +3,7 @@ import eyg/cli/internal/bundle
 import eyg/cli/internal/config
 import eyg/cli/internal/tar
 import eyg/cli/pack
+import eyg/ir/tree as ir
 import gleam/bit_array
 import gleam/list
 import gleam/option.{Some}
@@ -12,6 +13,49 @@ import loam/sandbox/fs
 import loam/system
 import multiformats/cid/v1
 import touch_grass/source
+
+/// H5, the degenerate shapes that are not errors. An empty entry file holds no
+/// program: the pack refuses at the parse, naming the end of input. It never
+/// packs a bundle of nothing, and it never guesses that the empty file meant
+/// the empty term.
+pub fn pack_refuses_an_empty_entry_file_test() {
+  let files = [#("/project/empty.eyg", "")]
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_files(files)
+    |> sandbox.with_cwd("/project")
+  let assert #(sandbox.Returned(Error(reason)), _) =
+    pack.execute(source.File("empty.eyg"), "/out/x.eygpkg", helpers.config)
+    |> sandbox.run(sandbox)
+  assert string.contains(reason, "unexpected end of input")
+}
+
+/// H5, the degenerate shape that is not an error either: a module with no
+/// imports and no exports - the final expression `42` is not an export spine -
+/// packs as a bundle of one block, and the root is the CID of the term itself.
+/// The bundle layer is export-blind by design: the export set is the record
+/// and diff layers' view of a module, never a pack gate.
+pub fn pack_a_module_with_no_imports_or_exports_test() {
+  let files = [#("/project/mod.eyg", "42")]
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_files(files)
+    |> sandbox.with_cwd("/project")
+  let assert #(sandbox.Returned(Ok(0)), written) =
+    pack.execute(source.File("mod.eyg"), "/out/mod.eygpkg", helpers.config)
+    |> sandbox.run(sandbox)
+  let assert [root_text] = written.stdout
+  let assert Ok(#(root, <<>>)) = v1.from_string(root_text)
+  // The root is the term's own CID: the packed block is the canonical IR of
+  // `42`, nothing added, nothing removed.
+  assert root == helpers.cid_from_tree(ir.integer(42))
+  let assert Ok(bytes) = fs.read_bits(written.file_system, "/out/mod.eygpkg")
+  let assert Ok(container) = bundle.parse(bytes)
+  let assert [container_root] = container.manifest.roots
+  assert container_root == root
+  // One block: the module itself. No imports, no closure to walk.
+  let assert [#(_, _)] = container.blocks
+}
 
 /// `eyg pack` is local: the bundle it writes is content, and nothing here
 /// touches the network. The tests pack real files in the sandbox and read the

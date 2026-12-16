@@ -92,6 +92,33 @@ pins this: it packs the same tree in two sandboxes that differ in cwd and
 `HOME` and asserts the bundles are byte-identical. A pack whose bytes move
 with the machine breaks that test, not this file.
 
+## Empty and degenerate packages
+
+The degenerate shapes state their behaviour, so a publisher meets a named
+refusal and a resolver meets a named answer, never a guess. The policy under
+the table: **a bundle is a module and its import closure, addressed by CID.**
+Nothing in the format requires a module to export anything - the export set
+is the record and diff layers' view of a module, never a pack or add gate -
+and a closure of one is not a degenerate bundle, it is a bundle. The only
+hard minimum is one root delivered: a bundle exists to deliver something.
+
+| shape | layer | behaviour | pinned by |
+| --- | --- | --- | --- |
+| empty entry file | `eyg pack` | refuses: `error: unexpected end of input` - an empty file holds no program, and the pack never guesses it meant the empty term | `pack_refuses_an_empty_entry_file_test` |
+| module with no imports and no exports (the term `42`) | `eyg pack` | packs: a one-block bundle whose root is the CID of the term itself | `pack_a_module_with_no_imports_or_exports_test` |
+| bundle of one block | `eyg add` | resolves: the record names the single root, the block lands under its CID; the resolver never asks whether the module exports anything | `add_resolves_a_single_block_bundle_test` |
+| bundle with no roots | `bundle.build` | refuses: `a bundle needs at least one root` | `build_refuses_a_bundle_without_roots_test` |
+| manifest naming no roots | `bundle.parse` | refuses: `the bundle manifest names no roots` | `parse_refuses_a_manifest_without_roots_test` |
+| bundle with no `manifest.json` | `bundle.parse` | refuses: `the bundle has no manifest.json` | `parse_refuses_a_bundle_without_a_manifest_test` |
+| bundle with an entry that is not a block | `bundle.parse` | refuses: `the bundle has an entry that is not a block` | `parse_refuses_an_entry_that_is_not_a_block_test` |
+| manifest declaring a block the tar does not carry | `bundle.parse` | refuses: `the manifest lists blocks the bundle does not contain` | `parse_refuses_a_bundle_that_is_missing_a_declared_block_test` |
+| manifest stating an unknown spec | `bundle.parse` | refuses: `the bundle states spec ...; this toolchain knows eyg/pkg/1` | `parse_refuses_a_spec_it_does_not_know_test` |
+
+The tests live in
+[packages/gleam_cli/test/eyg/cli](../packages/gleam_cli/test/eyg/cli): the
+first two rows in `pack_test.gleam`, the third in `add_test.gleam`, the rest
+in `bundle_test.gleam`.
+
 ## Policy: build preserves, never rehashes
 
 `eyg build` (and every tool that turns content into other content) **preserves
