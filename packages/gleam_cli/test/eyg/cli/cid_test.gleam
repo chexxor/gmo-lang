@@ -1,4 +1,5 @@
 import eyg/cli/cid
+import eyg/cli/helpers
 import eyg/cli/pack
 import gleam/string
 import loam/sandbox
@@ -52,7 +53,7 @@ pub fn cid_agrees_with_the_packed_bundle_root_test() {
   let assert [root_text] = written.stdout
 
   let assert #(sandbox.Returned(Ok(0)), packed) =
-    pack.execute(source.File("main.eyg"), "/out/hello.eygpkg")
+    pack.execute(source.File("main.eyg"), "/out/hello.eygpkg", helpers.config)
     |> sandbox.run(sandbox)
   let assert [pack_root_text] = packed.stdout
   assert pack_root_text == root_text

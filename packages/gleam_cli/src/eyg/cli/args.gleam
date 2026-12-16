@@ -39,7 +39,7 @@ pub type Args {
   Share(input: source.Input)
   Cid(input: source.Input)
   Fetch(cid: String)
-  Pack(entry: source.Input, out: String)
+  Pack(entry: source.Input, out: String, classes: Option(source.Input))
   Add(file: String, name: Option(String))
   Lock(input: source.Input, verify: Bool)
   LockMerge(base: String, ours: String, theirs: String)
@@ -100,7 +100,7 @@ fn pull_declared(
       pull_declared(rest, before, Declared(..declared, contract: Some(file)))
     ["--contract"] ->
       Error(
-        "--contract needs a contract file or CID: --contract <builtins.json|cid>"
+        "--contract needs a contract file or CID: --contract <builtins.json|cid>",
       )
     ["--certificate", file, ..rest] ->
       pull_declared(
@@ -268,6 +268,7 @@ pub fn classes(parsed: Args) -> Option(source.Input) {
     Check(input: _, classes: classes, offline: _) -> classes
     Compile(input: _, classes: classes, refs: _, offline: _) -> classes
     Parse(input: _, classes: classes) -> classes
+    Pack(entry: _, out: _, classes: classes) -> classes
     _ -> option.None
   }
 }
@@ -344,7 +345,7 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["cid", "-"] | ["cid", "--stdin"] -> Cid(source.Stdin)
     ["cid", file] -> Cid(source.File(file))
     ["fetch", cid] -> Fetch(cid:)
-    ["pack", ..rest] -> pack_args(rest)
+    ["pack", ..rest] -> pack_args(rest, classes)
     ["add", ..rest] -> add_args(rest)
     ["lock", ..rest] -> lock_args(rest)
     ["publish", package, file] -> Publish(package:, file:)
@@ -456,8 +457,10 @@ commands:
   cid -, --stdin         print the root CID of EYG source read from stdin
   cid -c, --code <code>  print the root CID of inline EYG source
   fetch <cid>            fetch a module by content id
-  pack --entry <ref> --out <file>
-                         pack a module and its local imports into a .eygpkg bundle
+  pack --entry <ref> --out <file> [--classes <table>]
+                         pack a module and its local imports into a .eygpkg bundle;
+                         --classes runs the class-dictionary pass before hashing, so
+                         the bundle carries the resolved selection, not the hole
   add <file>             land a .eygpkg bundle in the block store and record it
   add <file> --as <name> record the bundle under <name> instead of the file stem
   lock <file>            write eyg.lock beside <file>: the CIDs its @name
@@ -640,22 +643,27 @@ fn script_args(rest, classes) {
 // content reference - and the output is where the bundle is written. One form,
 // no flags in any other order: a packing command that guesses which word is
 // which is a command that writes bundles to the wrong place.
-const pack_usage = "usage: eyg pack --entry <ref> --out <file.eygpkg>"
+const pack_usage =
+  "usage: eyg pack --entry <ref> --out <file.eygpkg> [--classes <table>]"
 
-fn pack_args(rest) {
+fn pack_args(rest, classes) {
   case rest {
-    ["--entry", entry, "--out", out] -> pack_entry(entry, out)
+    ["--entry", entry, "--out", out] -> pack_entry(entry, out, classes)
     _ -> InvalidArguments(pack_usage)
   }
 }
 
-fn pack_entry(entry: String, out: String) -> Args {
+fn pack_entry(
+  entry: String,
+  out: String,
+  classes: Option(source.Input),
+) -> Args {
   case entry {
     "" -> InvalidArguments(pack_usage)
-    "-" | "--stdin" -> out_or_usage(out, Pack(source.Stdin, out:))
+    "-" | "--stdin" -> out_or_usage(out, Pack(source.Stdin, out:, classes:))
     "#" <> _ as code | "@" <> _ as code ->
-      out_or_usage(out, Pack(source.Code(code), out:))
-    path -> out_or_usage(out, Pack(source.File(path), out:))
+      out_or_usage(out, Pack(source.Code(code), out:, classes:))
+    path -> out_or_usage(out, Pack(source.File(path), out:, classes:))
   }
 }
 

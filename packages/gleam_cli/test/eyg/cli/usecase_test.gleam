@@ -63,7 +63,11 @@ fn pack_friend_bundle() -> #(BitArray, v1.Cid, sandbox.Sandbox(_)) {
     |> sandbox.with_files(friend_files())
     |> sandbox.with_cwd("/home/alice")
   let assert #(sandbox.Returned(Ok(0)), alice) =
-    pack.execute(source.File("hello.eyg"), "/home/alice/hello.eygpkg")
+    pack.execute(
+      source.File("hello.eyg"),
+      "/home/alice/hello.eygpkg",
+      helpers.config,
+    )
     |> sandbox.run(alice)
   // Standard output carries the root CID, and nothing else.
   let assert [root_text] = alice.stdout
@@ -233,7 +237,11 @@ pub fn team_multiple_publishers_can_publish_test() {
     |> sandbox.with_files([#("/home/alice/hello.eyg", "\"Hello from Alice\"")])
     |> sandbox.with_cwd("/home/alice")
   let assert #(sandbox.Returned(Ok(0)), alice) =
-    pack.execute(source.File("hello.eyg"), "/home/alice/hello.eygpkg")
+    pack.execute(
+      source.File("hello.eyg"),
+      "/home/alice/hello.eygpkg",
+      helpers.config,
+    )
     |> sandbox.run(alice)
   let assert Ok(bundle) =
     fs.read_bits(alice.file_system, "/home/alice/hello.eygpkg")
@@ -244,7 +252,11 @@ pub fn team_multiple_publishers_can_publish_test() {
     |> sandbox.with_files([#("/home/bob/goodbye.eyg", "\"Goodbye from Bob\"")])
     |> sandbox.with_cwd("/home/bob")
   let assert #(sandbox.Returned(Ok(0)), bob) =
-    pack.execute(source.File("goodbye.eyg"), "/home/bob/goodbye.eygpkg")
+    pack.execute(
+      source.File("goodbye.eyg"),
+      "/home/bob/goodbye.eygpkg",
+      helpers.config,
+    )
     |> sandbox.run(bob)
   let assert Ok(bob_bundle) =
     fs.read_bits(bob.file_system, "/home/bob/goodbye.eygpkg")

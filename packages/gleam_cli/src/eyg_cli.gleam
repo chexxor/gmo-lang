@@ -140,7 +140,8 @@ fn with_config(
       elaborate.execute(input, table, config) |> system.run()
     args.Share(input:) -> share.execute(input, config) |> system.run()
     args.Cid(input:) -> cid.execute(input) |> system.run()
-    args.Pack(entry:, out:) -> pack.execute(entry, out) |> system.run()
+    args.Pack(entry:, out:, classes: _) ->
+      pack.execute(entry, out, config) |> system.run()
     args.Add(file:, name:) -> add.execute(file, name, config) |> system.run()
     args.Lock(input:, verify: False) ->
       lock.execute(input, config, format) |> system.run()

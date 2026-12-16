@@ -491,19 +491,38 @@ pub fn declaration_flags_need_their_argument_test() {
 }
 
 pub fn pack_file_test() {
-  assert args.Pack(source.File("main.eyg"), out: "hello.eygpkg")
+  assert args.Pack(source.File("main.eyg"), out: "hello.eygpkg", classes: None)
     == command(["pack", "--entry", "main.eyg", "--out", "hello.eygpkg"])
 }
 
 pub fn pack_stdin_test() {
-  assert args.Pack(source.Stdin, out: "hello.eygpkg")
+  assert args.Pack(source.Stdin, out: "hello.eygpkg", classes: None)
     == command(["pack", "--entry", "-", "--out", "hello.eygpkg"])
 }
 
 pub fn pack_content_reference_test() {
   let code = "#baguqeera"
-  assert args.Pack(source.Code(code), out: "hello.eygpkg")
+  assert args.Pack(source.Code(code), out: "hello.eygpkg", classes: None)
     == command(["pack", "--entry", code, "--out", "hello.eygpkg"])
+}
+
+/// `--classes` is pulled out before the command is read, so it may sit on either
+/// side of `pack`, and the table it names rides on the `Pack` command.
+pub fn pack_with_classes_threads_the_table_test() {
+  assert args.Pack(
+      source.File("main.eyg"),
+      out: "hello.eygpkg",
+      classes: Some(source.File("monoid.json")),
+    )
+    == command([
+      "--classes",
+      "monoid.json",
+      "pack",
+      "--entry",
+      "main.eyg",
+      "--out",
+      "hello.eygpkg",
+    ])
 }
 
 pub fn pack_without_an_output_is_usage_test() {

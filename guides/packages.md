@@ -76,6 +76,10 @@ eyg pack --entry hello.eyg --out hello.eygpkg
 The command prints the root CID. The entry is a file, `-` for stdin, or a `#<cid>` / `@<pkg>`
 reference. A reference the closure cannot resolve locally halts the pack with the reference named.
 
+A module that uses a class name where a dictionary belongs must be packed with `--classes <table>`:
+the class-dictionary pass runs before hashing, so the bundle carries the resolved selection, not the
+hole, and the consumer needs no table. Without the flag the module is packed as written, hole and all.
+
 ## `eyg add` - land a bundle, record it
 
 `eyg add` lands a bundle in the block store and records it under a name, so `eyg run @hello`

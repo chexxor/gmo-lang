@@ -9,6 +9,8 @@
 //// does not guess what the entry meant.
 
 import eyg/cli/internal/bundle
+import eyg/cli/internal/config
+import eyg/cli/internal/opt_in
 import eyg/cli/share
 import eyg/hub/cache
 import eyg/ir/dag_json
@@ -16,6 +18,7 @@ import eyg/ir/tree as ir
 import filepath
 import gleam/json
 import gleam/list
+import gleam/option.{None, Some}
 import gleam/result
 import loam/source as source_io
 import loam/system
@@ -25,8 +28,9 @@ import touch_grass/source
 pub fn execute(
   entry: source.Input,
   out: String,
+  config: config.Config,
 ) -> system.Effect(Result(Int, String)) {
-  use packed <- system.then(pack(entry))
+  use packed <- system.then(pack(entry, config))
   use #(bytes, root) <- system.try(packed)
   use out_dir <- system.then(create_out_dir(out))
   use Nil <- system.try(out_dir)
@@ -41,13 +45,25 @@ pub fn execute(
 
 fn pack(
   entry: source.Input,
+  config: config.Config,
 ) -> system.Effect(Result(#(BitArray, v1.Cid), String)) {
   use cwd <- system.then(system.cwd())
   use cwd <- system.try(cwd)
   use input <- system.try(source.normalize_input(cwd, entry))
   use code <- system.then(source_io.read_input(input))
   use code <- system.try(code)
-  use parsed <- system.try(source.parse_input(code, input))
+  // The `"""` string blocks are read only under the flag, the same dialect `run`
+  // and `check` read (`opt_in.blocks`).
+  use parsed <- system.try(source.parse_input_with(
+    code,
+    input,
+    opt_in.blocks(config.opt_in),
+  ))
+  // The class-dictionary pass runs before hashing (the 0.2 decision: pre-elaborate
+  // in pack), so a bundle made from a class-using module carries the resolved
+  // selection, not the hole, and the consumer needs no table.
+  use parsed <- system.then(elaborate_entry(parsed, cwd, config))
+  use parsed <- system.try(parsed)
   let #(dir, path) = case parsed.1.origin {
     source.Host(path:) -> #(filepath.directory_name(path), path)
     // A source without a file resolves imports against the working directory.
@@ -65,6 +81,48 @@ fn pack(
   use blocks <- system.try(block_deps([module, ..dependencies]))
   use bytes <- system.try(bundle.build([root], blocks))
   system.Done(Ok(#(bytes, root)))
+}
+
+/// Elaborate the entry module with the class table the caller named, so the packed
+/// block carries the resolved selection instead of the hole. Without the flag the
+/// tree is packed as it stands. A table the command cannot read, or a pass that
+/// cannot fill every hole, is a refusal: the pass prints the same `error:`/`hint:`
+/// lines `eyg elaborate` prints, and nothing is packed - a half-rewritten module is
+/// not a module.
+fn elaborate_entry(
+  tree: ir.Node(source.Location),
+  cwd: String,
+  config: config.Config,
+) -> system.Effect(Result(ir.Node(source.Location), String)) {
+  case config.opt_in.classes {
+    None -> system.Done(Ok(tree))
+    Some(table) -> {
+      use decoded <- system.then(opt_in.read_table(table, cwd))
+      case decoded {
+        Error(message) -> system.Done(Error(message))
+        Ok(#(classes, instances)) -> {
+          use pass <- system.then(opt_in.elaborate_tree(
+            classes,
+            instances,
+            config,
+            tree,
+          ))
+          case pass {
+            Ok(#(rewritten, _)) -> system.Done(Ok(rewritten))
+            Error(failures) -> {
+              use Nil <- system.then(
+                list.map(failures, opt_in.failure_lines)
+                |> list.flatten
+                |> list.map(system.stdout)
+                |> system.each(),
+              )
+              system.Done(Error("the entry module could not be elaborated"))
+            }
+          }
+        }
+      }
+    }
+  }
 }
 
 fn create_out_dir(out: String) -> system.Effect(Result(Nil, String)) {

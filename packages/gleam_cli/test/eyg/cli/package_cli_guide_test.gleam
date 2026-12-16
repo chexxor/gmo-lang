@@ -250,7 +250,11 @@ fn alice() -> sandbox.Sandbox(_) {
 fn bundle_bytes() -> BitArray {
   let sandbox = alice()
   let assert #(sandbox.Returned(Ok(0)), sandbox) =
-    pack.execute(source.File("hello.eyg"), "/home/alice/hello.eygpkg")
+    pack.execute(
+      source.File("hello.eyg"),
+      "/home/alice/hello.eygpkg",
+      helpers.config,
+    )
     |> sandbox.run(sandbox)
   let assert Ok(bundle) =
     fs.read_bits(sandbox.file_system, "/home/alice/hello.eygpkg")
@@ -301,7 +305,11 @@ fn run_case(
     Pack -> {
       let sandbox = alice()
       let assert #(sandbox.Returned(Ok(0)), sandbox) =
-        pack.execute(source.File("hello.eyg"), "/home/alice/hello.eygpkg")
+        pack.execute(
+          source.File("hello.eyg"),
+          "/home/alice/hello.eygpkg",
+          helpers.config,
+        )
         |> sandbox.run(sandbox)
       sandbox
     }

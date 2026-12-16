@@ -178,7 +178,7 @@ pub fn add_is_inert_for_a_module_with_effectful_top_levels_test() {
     |> sandbox.with_files(files)
     |> sandbox.with_cwd("/project/app")
   let assert #(sandbox.Returned(Ok(0)), packed) =
-    pack.execute(source.File("main.eyg"), "/out/hello.eygpkg")
+    pack.execute(source.File("main.eyg"), "/out/hello.eygpkg", test_config())
     |> sandbox.run(sandbox)
   let assert #(sandbox.Returned(Ok(0)), landed) =
     add.execute("/out/hello.eygpkg", Some("performer"), test_config())
@@ -216,7 +216,10 @@ pub fn add_prints_the_derived_requirements_test() {
   assert string.contains(text, "Added hello")
   assert string.contains(text, "builtins: !equal")
   assert string.contains(text, "host grants needed: none")
-  assert string.contains(text, "declared effects (under your declarations): ReadFile")
+  assert string.contains(
+    text,
+    "declared effects (under your declarations): ReadFile",
+  )
   assert string.contains(text, "contract: none reachable")
 }
 
@@ -226,10 +229,11 @@ pub fn add_refuses_a_contract_cid_the_store_does_not_carry_test() {
   // refusal leaves no record and no block behind.
   let bytes = sample_bundle()
   let absent = v1.to_string(cid_of(bit_array.from_string("nobody landed it")))
-  let config = config.Config(
-    ..test_config(),
-    opt_in: config.OptIn(..config.off, contract: Some(absent)),
-  )
+  let config =
+    config.Config(
+      ..test_config(),
+      opt_in: config.OptIn(..config.off, contract: Some(absent)),
+    )
   let sandbox =
     sandbox.sandbox()
     |> sandbox.with_file_bits("/bundles/hello.eygpkg", bytes)
