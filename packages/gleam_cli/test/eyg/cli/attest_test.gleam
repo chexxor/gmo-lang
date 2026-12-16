@@ -89,6 +89,35 @@ fn statement_bytes() -> BitArray {
   bytes
 }
 
+/// The fixture statement's subject digest, with its algorithm name replaced:
+/// the value still names cid(1), the algorithm is whatever the test asks for.
+/// The predicate is borrowed from the statement producer - gbor is not a
+/// direct dependency of this package, so the predicate is not rebuilt here.
+fn statement_with_algorithm(algorithm: String) -> BitArray {
+  let attestation.Statement(subject: _, predicate_type:, predicate:) =
+    attestation.repro_statement(
+      cid(1),
+      cid(2),
+      cid(1),
+      "1",
+      "javascript",
+      issued,
+    )
+  let statement = attestation.Statement(
+    subject: attestation.Subject(
+      name: "module",
+      digest: attestation.Digest(
+        algorithm: algorithm,
+        value: v1.to_string(cid(1)),
+      ),
+    ),
+    predicate_type: predicate_type,
+    predicate: predicate,
+  )
+  let assert Ok(bytes) = attestation.canonical(statement)
+  bytes
+}
+
 /// A signed envelope for the fixture statement, with its two addresses and
 /// the issuer's hex key: the record's issuer is the key the signature was
 /// made with, and the hex is the form the policy file uses.
@@ -99,10 +128,24 @@ fn signed() -> #(
   attestation_record.AttestationRecord,
   String,
 ) {
+  signed_envelope_for(statement_bytes())
+}
+
+/// The signing machinery over any statement bytes: a fresh key, the record,
+/// the envelope, and the two addresses the store files them under.
+fn signed_envelope_for(
+  statement: BitArray,
+) -> #(
+  v1.Cid,
+  v1.Cid,
+  BitArray,
+  attestation_record.AttestationRecord,
+  String,
+) {
   let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
   let record =
     attestation_record.AttestationRecord(
-      statement: statement_bytes(),
+      statement: statement,
       issuer: eddsa.public_key_to_bytes(public_key),
       issued:,
     )
@@ -302,6 +345,50 @@ pub fn an_explicitly_untrusted_issuer_is_not_trusted_either_test() {
   let assert [output] = sandbox.stdout
   should_contains(output, "not trusted")
   should_contains(reason, "no attestation")
+}
+
+pub fn an_attestation_with_an_unknown_digest_algorithm_is_refused_by_name_test() {
+  // H6: the value matches the subject, the signature is valid, and the
+  // issuer is trusted - and still the attestation is not trusted, because
+  // the digest names an algorithm this toolchain does not know. The reader
+  // refuses it by name; it never compares the value as if it were hashed
+  // with a known algorithm. The refusal comes before the trust facts: the
+  // policy trusts the issuer and the verdict is still the algorithm's.
+  let #(statement_cid, record_cid, envelope, _, issuer_hex) =
+    signed_envelope_for(statement_with_algorithm("sha512"))
+  let sandbox =
+    project_with(statement_cid, record_cid, envelope)
+    |> sandbox.with_file(
+      "/project/.eyg/config/eyg/attest-policy.json",
+      policy_text(issuer_hex, True, None),
+    )
+  let assert #(sandbox.Returned(Error(reason)), sandbox) =
+    attest.verify(
+      attest.VerifyRequest(cid: v1.to_string(cid(1)), policy: None),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert [output] = sandbox.stdout
+  should_contains(output, "attestations for")
+  should_contains(output, "unknown digest algorithm 'sha512' - not trusted")
+  should_contains(reason, "no attestation")
+}
+
+pub fn attest_show_refuses_an_unknown_digest_algorithm_by_name_test() {
+  // H6: the listing names the refusal. The statement is not counted as an
+  // attestation for the subject - a note names the algorithm and says it is
+  // refused, not counted. A listing that dropped it silently would hide a
+  // claim the operator is entitled to see named.
+  let #(statement_cid, record_cid, envelope, _, _) =
+    signed_envelope_for(statement_with_algorithm("sha512"))
+  let sandbox = project_with(statement_cid, record_cid, envelope)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    attest.show(v1.to_string(cid(1)), test_config())
+    |> sandbox.run(sandbox)
+  let assert [output] = sandbox.stdout
+  should_contains(output, "attestations for")
+  should_contains(output, "digest algorithm 'sha512'")
+  should_contains(output, "refused, not counted")
 }
 
 pub fn a_policy_named_by_flag_is_the_one_read_test() {

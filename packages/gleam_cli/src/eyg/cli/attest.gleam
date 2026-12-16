@@ -10,13 +10,16 @@
 //// - `attest show <cid>` lists every attestation filed under a subject CID:
 ////   the predicate type, the issuance time, the issuer's hex key, the record
 ////   address, and whether the signature verifies. Listing is a fact, not a
-////   verdict.
+////   verdict. A statement whose digest names an algorithm this toolchain
+////   does not know is not listed as one: a note names the algorithm and says
+////   it is refused, not counted.
 //// - `attest verify <cid> [--policy <file>]` decides trust per attestation,
 ////   from three facts: the signature verifies (the record's own key), the
 ////   issuer is in the policy and trusted, and the attestation is within its
 ////   max age. The verdicts are "trusted", "expired - not trusted", "issuer
-////   not in policy - not trusted" and "signature invalid - not trusted"; an
-////   unconfigured issuer is REPORTED, never enforced-as-true. Exit 0 only
+////   not in policy - not trusted", "signature invalid - not trusted" and
+////   "unknown digest algorithm '<name>' - not trusted"; an unconfigured
+////   issuer is REPORTED, never enforced-as-true. Exit 0 only
 ////   when at least one attestation is trusted.
 //// - `attest add <file>` ingests a signed envelope: the signature must
 ////   verify and the statement must be canonically encoded before the record
@@ -77,7 +80,11 @@ pub fn show(
   use reads <- system.then(scan(config))
   let subject = v1.to_string(cid)
   let entries = subject_entries(reads, subject)
-  let notes = corrupt_notes(reads, subject)
+  let notes =
+    list.append(
+      unknown_algorithm_notes(reads, subject),
+      corrupt_notes(reads, subject),
+    )
   let lines =
     list.append(list.map(entries, fn(entry) { entry_line(entry) }), notes)
   let header = "attestations for " <> subject <> ":"
@@ -135,14 +142,62 @@ fn subject_entries(
                 case statement.subject.digest.value == subject {
                   False -> Error(Nil)
                   True ->
-                    Ok(SubjectEntry(
-                      predicate_type: statement.predicate_type,
-                      issued: record.issued,
-                      issuer_hex: attestation_record.issuer_hex(record),
-                      record_cid: v1.to_string(record_cid),
-                      signature_valid: attestation_record.verify(bytes)
-                        == Ok(Nil),
-                    ))
+                    case attestation.digest_is_known(statement.subject.digest) {
+                      // A digest naming an unknown algorithm is not an
+                      // attestation for this subject: its value is not a
+                      // hash under a known algorithm. The refusal that
+                      // names it is a note below, not a silent drop.
+                      False -> Error(Nil)
+                      True ->
+                        Ok(SubjectEntry(
+                          predicate_type: statement.predicate_type,
+                          issued: record.issued,
+                          issuer_hex: attestation_record.issuer_hex(record),
+                          record_cid: v1.to_string(record_cid),
+                          signature_valid: attestation_record.verify(bytes)
+                            == Ok(Nil),
+                        ))
+                    }
+                }
+            }
+        }
+      attestation_store.Corrupt(_) -> Error(Nil)
+    }
+  })
+}
+
+/// One note per statement whose digest names an algorithm this toolchain
+/// does not know: the subject's value matches, but the algorithm is not one
+/// this toolchain can verify, so the value is not a hash of anything this
+/// toolchain can check. The note names the algorithm: a listing that dropped
+/// them silently would hide a claim the operator is entitled to see named.
+fn unknown_algorithm_notes(
+  reads: List(attestation_store.Read),
+  subject: String,
+) -> List(String) {
+  list.filter_map(reads, fn(read) {
+    case read {
+      attestation_store.Found(statement_cid: _, record_cid: _, bytes:) ->
+        case attestation_record.decode(bytes) {
+          Error(_) -> Error(Nil)
+          Ok(#(record, _)) ->
+            case attestation.decode(record.statement) {
+              Error(_) -> Error(Nil)
+              Ok(statement) ->
+                case statement.subject.digest.value == subject {
+                  False -> Error(Nil)
+                  True ->
+                    case attestation.digest_is_known(statement.subject.digest) {
+                      True -> Error(Nil)
+                      False ->
+                        Ok(
+                          "  note: a statement filed under this subject declares digest algorithm '"
+                          <> statement.subject.digest.algorithm
+                          <> "'; this toolchain knows only '"
+                          <> attestation.known_digest_algorithm
+                          <> "' - refused, not counted",
+                        )
+                    }
                 }
             }
         }
@@ -261,13 +316,31 @@ fn subject_verdicts(
                 case statement.subject.digest.value == subject {
                   False -> Error(Nil)
                   True ->
-                    Ok(Verdict(
-                      predicate_type: statement.predicate_type,
-                      issued: record.issued,
-                      issuer_hex: attestation_record.issuer_hex(record),
-                      record_cid: v1.to_string(record_cid),
-                      verdict: decide(policy, record, bytes, now_seconds),
-                    ))
+                    case attestation.digest_is_known(statement.subject.digest) {
+                      // The algorithm refusal comes before the trust facts:
+                      // a digest naming an unknown algorithm is not an
+                      // attestation about this subject, so the signature,
+                      // the policy and the age never get to decide it.
+                      False ->
+                        Ok(Verdict(
+                          predicate_type: statement.predicate_type,
+                          issued: record.issued,
+                          issuer_hex: attestation_record.issuer_hex(record),
+                          record_cid: v1.to_string(record_cid),
+                          verdict:
+                            "unknown digest algorithm '"
+                            <> statement.subject.digest.algorithm
+                            <> "' - not trusted",
+                        ))
+                      True ->
+                        Ok(Verdict(
+                          predicate_type: statement.predicate_type,
+                          issued: record.issued,
+                          issuer_hex: attestation_record.issuer_hex(record),
+                          record_cid: v1.to_string(record_cid),
+                          verdict: decide(policy, record, bytes, now_seconds),
+                        ))
+                    }
                 }
             }
         }

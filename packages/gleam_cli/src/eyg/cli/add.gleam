@@ -36,6 +36,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
+import loam/attestation
 import loam/attestation_record
 import loam/attestation_store
 import loam/os
@@ -152,7 +153,16 @@ fn subject_attestation_count(
         case attestation_record.statement_of(bytes) {
           Ok(statement) ->
             case statement.subject.digest.value == subject {
-              True -> count + 1
+              True ->
+                // A digest naming an algorithm this toolchain does not know
+                // is not an attestation for this subject: its value is not a
+                // hash under a known algorithm, so counting it would claim a
+                // fact the toolchain cannot verify. The refusal that names
+                // the algorithm is `eyg attest show`/`verify`'s.
+                case attestation.digest_is_known(statement.subject.digest) {
+                  True -> count + 1
+                  False -> count
+                }
               False -> count
             }
           Error(_) -> count

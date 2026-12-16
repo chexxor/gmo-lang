@@ -37,6 +37,22 @@ pub type Digest {
   Digest(algorithm: String, value: String)
 }
 
+/// The only digest algorithm this toolchain produces and verifies. The
+/// digest carries its algorithm name so that a move to a post-quantum
+/// algorithm is a migration of one field on the producers that know it, not
+/// a re-signing of the world: post-quantum agility is the reason the field
+/// exists. A reader that meets a digest naming another algorithm refuses it
+/// by name - it never compares the value as if it were hashed with a known
+/// algorithm.
+pub const known_digest_algorithm = "sha256"
+
+/// Whether the digest names an algorithm this toolchain knows. The refusal
+/// of an unknown one is the reader's job and it names the algorithm; this
+/// is the only fact the readers ask.
+pub fn digest_is_known(digest: Digest) -> Bool {
+  digest.algorithm == known_digest_algorithm
+}
+
 /// The subject: a name (for display) and a digest. The name is not
 /// load-bearing for verification - the digest is the identity - but it makes
 /// the statement readable.
@@ -241,7 +257,7 @@ fn string_field(
 
 /// Encode a CID to a digest.
 pub fn cid_to_digest(cid: v1.Cid) -> Digest {
-  Digest(algorithm: "sha256", value: v1.to_string(cid))
+  Digest(algorithm: known_digest_algorithm, value: v1.to_string(cid))
 }
 
 /// Create a test/v1 statement.

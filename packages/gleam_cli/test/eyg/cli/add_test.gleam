@@ -12,6 +12,10 @@ import gleam/crypto
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
+import kryptos/eddsa
+import loam/attestation
+import loam/attestation_record
+import loam/cbor
 import loam/os
 import loam/records
 import loam/sandbox
@@ -252,6 +256,78 @@ pub fn add_prints_the_derived_requirements_test() {
     "declared effects (under your declarations): ReadFile",
   )
   assert string.contains(text, "contract: none reachable")
+}
+
+/// H6: a signed statement whose digest names an algorithm this toolchain
+/// does not know is not counted as an attestation for the landed CID - its
+/// value is not a hash under a known algorithm, so counting it would claim
+/// a fact the toolchain cannot verify. The refusal that names it is `eyg
+/// attest show`/`verify`'s; the count here must not claim it.
+pub fn add_does_not_count_an_unknown_digest_algorithm_statement_test() {
+  let root = sample_root()
+  // The statement: the repro/v1 predicate the producer writes, with the
+  // subject digest's algorithm named sha512 and its value the root's CID.
+  let attestation.Statement(subject: _, predicate_type:, predicate:) =
+    attestation.repro_statement(
+      root,
+      root,
+      root,
+      "1",
+      "javascript",
+      1_734_336_000,
+    )
+  let statement = attestation.Statement(
+    subject: attestation.Subject(
+      name: "module",
+      digest: attestation.Digest(
+        algorithm: "sha512",
+        value: v1.to_string(root),
+      ),
+    ),
+    predicate_type: predicate_type,
+    predicate: predicate,
+  )
+  let assert Ok(statement_bytes) = attestation.canonical(statement)
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let record = attestation_record.AttestationRecord(
+    statement: statement_bytes,
+    issuer: eddsa.public_key_to_bytes(public_key),
+    issued: 1_734_336_000,
+  )
+  let assert Ok(signature) = attestation_record.sign(record, private_key)
+  let assert Ok(envelope) = attestation_record.envelope(record, [signature])
+  let assert Ok(signed) = attestation_record.signed_bytes(envelope)
+  let statement_workflow = {
+    use statement_cid <- system.then(
+      cbor.cid_of_canonical_bytes(statement_bytes),
+    )
+    system.Done(statement_cid)
+  }
+  let assert #(sandbox.Returned(Ok(statement_cid)), _) =
+    sandbox.run(statement_workflow, sandbox.sandbox())
+  let record_workflow = {
+    use record_cid <- system.then(cbor.cid_of_canonical_bytes(signed))
+    system.Done(record_cid)
+  }
+  let assert #(sandbox.Returned(Ok(record_cid)), _) =
+    sandbox.run(record_workflow, sandbox.sandbox())
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_file_bits("/bundles/hello.eygpkg", sample_bundle())
+    |> sandbox.with_file_bits(
+      "/home/test/eyg/attestations/"
+      <> v1.to_string(statement_cid)
+      <> "/"
+      <> v1.to_string(record_cid),
+      envelope,
+    )
+    |> sandbox.with_now(1234)
+  let assert #(sandbox.Returned(Ok(0)), landed) =
+    add.execute("/bundles/hello.eygpkg", None, test_config())
+    |> sandbox.run(sandbox)
+  let assert [report] = landed.stdout
+  assert string.contains(report, "Added hello")
+  assert string.contains(report, "attestations in the local store: none")
 }
 
 pub fn add_refuses_a_contract_cid_the_store_does_not_carry_test() {
