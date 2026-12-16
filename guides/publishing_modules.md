@@ -18,6 +18,9 @@ them are visible from the CLI help.
    anything unsound (`422 "unsound"`).
 3. What the hub stores is the CID and the IR text. It does **not** store documentation, a
    licence, the IR dialect version, or the type it inferred.
+4. The hub is a **legacy name tier, never an authority**. A name's evidence is its signed
+   **name record** at an anchor you control, produced by `eyg record` - a different command,
+   a different rung of the sharing ladder, and `eyg publish` neither writes nor reads it.
 
 ## Before you publish
 
@@ -64,6 +67,54 @@ without type-checking: the signatory check, the parse, the pin and the bundle ru
 the first `infer` runs on the hub, in the gate above. A module that fails the gate is refused
 after the upload round trip, with the refusal named (`HTTP 422: unsound`). Run `eyg check` before
 you publish - it runs the same inference locally, before the network.
+
+## The record tier: `eyg record`
+
+The sharing ladder (`.ai-work/code-sharing-situations.md`) runs workspace → localhost →
+friend → team (private git anchor + key) → **stranger** (signed namespace record). The
+stranger rung is what `eyg record` implements: a **name record** is a signed, hash-chained
+document that says *this name's releases are these CIDs, and this token is the latest*,
+placed at an **anchor** - an HTTP origin the publisher controls. The record is the evidence;
+everyone can verify it without trusting the anchor or the hub.
+
+**The relationship to `eyg publish`, stated once.** `eyg publish` stays the hub upload
+command: it pins, bundles, uploads, and the hub gates the module. It resolves names against
+the hub's release chains, never against anchors. `eyg record publish` is **not** an alias of
+`eyg publish`, and `eyg publish` does not write records - the two commands share nothing but
+the signatory store. A package may live in the hub tier, the record tier, or both; the hub
+remains a convenience tier, and a record at an anchor is what a stranger can verify.
+
+| command | what it does |
+| --- | --- |
+| `eyg record init <name> --key <alias> --release <token>=<cid>` | signs the genesis record (seq 1, at least one release is required); with `--anchor <origin>` it places the record, without it the signed bytes stay local and the output prints where they are and how to place them |
+| `eyg record publish <name> --release <token>=<cid>` | extends the chain: seq bumps, the release map appends, the successor is signed by the record's active key and placed the same way |
+| `eyg record show <name>` | renders the local chain, re-verifies every signature against the signatory store and every link with `ns.verify_transition`; a tampered chain exits 1 with the problem named |
+
+Placement is two writes, in the anchor's order: **POST the envelope bytes** to
+`/records/<cid>` first, then **PUT the pointer** `{"rec": "<cid>", "key": "<keyid>"}` to
+`/_eyg/<name>` (`packages/loam/src/loam/anchor.gleam`). Bytes first, pointer last - a
+pointer naming bytes that are not there yet is a broken resolution, while bytes without a
+pointer are an orphan nobody resolves. A failed placement rolls the local writes back; the
+POST is idempotent, so a retry is safe. The bearer token comes from the environment variable
+named by `--token-env` (default `EYG_ANCHOR_TOKEN`) - never from a flag, never from a record.
+
+The rules the ceremony enforces (`packages/gleam_cli/src/eyg/cli/record.gleam`, each pinned
+by a test in `packages/gleam_cli/test/eyg/cli/record_test.gleam`):
+
+- **Keys never leave the signatory store.** The record carries a key id - the hex SHA-256 of
+  the ed25519 public key - never key material, on disk or in output.
+- **The chain is verified before it is extended.** A tampered envelope refuses `publish`
+  with the problem named, and never gets a successor.
+- **Releases are append-only.** A token the old record carried may never change CID; asking
+  it to is a fork, refused at the command line before anything is signed.
+- **Anchors are hints, never authorities.** The resolver re-verifies the record's signature
+  and the chain on resolution; a wrong or hostile anchor cannot make a stranger believe a
+  record it did not sign (`guides/key_custody.md` covers who holds the key).
+
+Without `--anchor` - for an anchor the tool cannot reach, a DNS TXT record or a git repo -
+the record is still signed and stored, and the output names the exact envelope path and the
+two writes that place it. That is the print-and-instruct path: the bytes are on disk, byte
+for byte, and the publisher performs the writes.
 
 ## What is stored, and what is not
 

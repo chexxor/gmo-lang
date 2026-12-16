@@ -14,6 +14,7 @@ import eyg/cli/pack
 import eyg/cli/parse
 import eyg/cli/policy_runner
 import eyg/cli/publish
+import eyg/cli/record
 import eyg/cli/report
 import eyg/cli/run
 import eyg/cli/script
@@ -152,6 +153,19 @@ fn with_config(
     args.Fetch(cid:) -> fetch.execute(cid, config) |> system.run()
     args.Publish(package:, file:) ->
       publish.execute(package, file, config) |> system.run()
+    args.RecordInit(name:, key:, anchor:, token_env:, releases:, latest:) ->
+      record.init(
+        record.Request(name:, key:, anchor:, token_env:, releases:, latest:),
+        config,
+      )
+      |> system.run()
+    args.RecordPublish(name:, key:, anchor:, token_env:, releases:, latest:) ->
+      record.publish(
+        record.Request(name:, key:, anchor:, token_env:, releases:, latest:),
+        config,
+      )
+      |> system.run()
+    args.RecordShow(name:) -> record.show(name, config) |> system.run()
     args.SignatoryInitial(name:) ->
       signatory.initial(name, config) |> system.run()
     args.SignatoryList -> signatory.list(config) |> system.run()

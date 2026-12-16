@@ -47,6 +47,23 @@ pub type Args {
   SignatoryList
   SignatoryShow(alias: String)
   Publish(package: String, file: String)
+  RecordInit(
+    name: String,
+    key: Option(String),
+    anchor: Option(String),
+    token_env: Option(String),
+    releases: List(#(String, String)),
+    latest: Option(String),
+  )
+  RecordPublish(
+    name: String,
+    key: Option(String),
+    anchor: Option(String),
+    token_env: Option(String),
+    releases: List(#(String, String)),
+    latest: Option(String),
+  )
+  RecordShow(name: String)
   Overlay(input: source.Input)
   InvalidArguments(message: String)
   Help
@@ -349,6 +366,7 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["add", ..rest] -> add_args(rest)
     ["lock", ..rest] -> lock_args(rest)
     ["publish", package, file] -> Publish(package:, file:)
+    ["record", ..rest] -> record_args(rest)
     ["signatory", "initial", name] -> SignatoryInitial(name:)
     ["signatory", "list"] -> SignatoryList
     ["signatory", "show", alias] -> SignatoryShow(alias:)
@@ -474,7 +492,20 @@ commands:
                          the git merge driver: the union of ours and theirs by
                          name, written to <ours>; a same-name-different-CID
                          conflict is named and exits non-zero
-  publish <pkg> <file>   publish a module under a package name
+  publish <pkg> <file>   publish a module under a package name (the hub is a
+                        legacy name tier, never an authority)
+  record init <name>     sign the genesis record for <name> and place it at
+                        --anchor <origin>; --release <token>=<cid> names a
+                        release (repeat for more), --key <alias> the signatory,
+                        --latest <token> what the record points at, --token-env
+                        <VAR> the anchor's bearer token variable (default
+                        EYG_ANCHOR_TOKEN); without --anchor the signed bytes
+                        and the placement instructions are printed
+  record publish <name>  extend the record: seq bumps, releases append, the
+                        chain is re-verified first, and the new record is
+                        placed at --anchor as above
+  record show <name>     render the local record chain, re-verifying every
+                        link and every signature against the local store
   signatory initial <n>  create a signatory principal called <n>
   signatory list         list local signatory metadata and current hub status
   signatory show <name>  show signatory metadata and complete hub event history
@@ -772,6 +803,130 @@ fn add_args(rest) {
     [file, "--as", name] -> Add(file:, name: Some(name))
     ["--as", name, file] -> Add(file:, name: Some(name))
     _ -> InvalidArguments("usage: eyg add <file.eygpkg> [--as <name>]")
+  }
+}
+
+// `eyg record init|publish|show`: the publisher ceremony of the record tier.
+// Flags may sit in any order after the subcommand and the name; `--release
+// <token>=<cid>` repeats, the other flags do not.
+const record_usage =
+  "usage: eyg record init <name> [--key <alias>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>]"
+  <> " | eyg record publish <name> [--key <alias>] [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>]"
+  <> " | eyg record show <name>"
+
+type RecordFlags {
+  RecordFlags(
+    key: Option(String),
+    anchor: Option(String),
+    token_env: Option(String),
+    releases: List(#(String, String)),
+    latest: Option(String),
+  )
+}
+
+fn record_args(rest: List(String)) -> Args {
+  case rest {
+    ["show", name] -> RecordShow(name:)
+    ["show", ..] -> InvalidArguments("usage: eyg record show <name>")
+    ["init", name, ..flags] ->
+      case record_flags(flags) {
+        Error(message) -> InvalidArguments(message)
+        Ok(flags) ->
+          RecordInit(
+            name:,
+            key: flags.key,
+            anchor: flags.anchor,
+            token_env: flags.token_env,
+            releases: flags.releases,
+            latest: flags.latest,
+          )
+      }
+    ["publish", name, ..flags] ->
+      case record_flags(flags) {
+        Error(message) -> InvalidArguments(message)
+        Ok(flags) ->
+          RecordPublish(
+            name:,
+            key: flags.key,
+            anchor: flags.anchor,
+            token_env: flags.token_env,
+            releases: flags.releases,
+            latest: flags.latest,
+          )
+      }
+    ["init"] | ["publish"] ->
+      InvalidArguments("the record ceremony needs a name: " <> record_usage)
+    _ -> InvalidArguments(record_usage)
+  }
+}
+
+fn record_flags(words: List(String)) -> Result(RecordFlags, String) {
+  record_flags_go(words, RecordFlags(None, None, None, [], None))
+}
+
+fn record_flags_go(
+  words: List(String),
+  flags: RecordFlags,
+) -> Result(RecordFlags, String) {
+  case words {
+    [] -> Ok(flags)
+    ["--key"] -> Error("--key needs a signatory alias: --key <alias>")
+    ["--key", alias, ..rest] ->
+      case repeated("--key", flags.key) {
+        Error(message) -> Error(message)
+        Ok(Nil) -> record_flags_go(rest, RecordFlags(..flags, key: Some(alias)))
+      }
+    ["--anchor"] -> Error("--anchor needs an origin: --anchor <origin>")
+    ["--anchor", anchor, ..rest] ->
+      case repeated("--anchor", flags.anchor) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, anchor: Some(anchor)))
+      }
+    ["--token-env"] ->
+      Error("--token-env needs a variable name: --token-env <VAR>")
+    ["--token-env", name, ..rest] ->
+      case repeated("--token-env", flags.token_env) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, token_env: Some(name)))
+      }
+    ["--release"] ->
+      Error("a release is `token=<cid>`: --release <token>=<cid>")
+    ["--release", pair, ..rest] ->
+      case string.split_once(pair, "=") {
+        Error(Nil) ->
+          Error("a release is `token=<cid>`; `" <> pair <> "` has no `=`")
+        Ok(#(token, cid)) ->
+          case token, cid {
+            "", _ -> Error("a release needs a token before its `=`")
+            _, "" -> Error("the release `" <> token <> "` has no CID")
+            _, _ ->
+              record_flags_go(
+                rest,
+                RecordFlags(
+                  ..flags,
+                  releases: list.append(flags.releases, [#(token, cid)]),
+                ),
+              )
+          }
+      }
+    ["--latest"] -> Error("--latest needs a token: --latest <token>")
+    ["--latest", token, ..rest] ->
+      case repeated("--latest", flags.latest) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, latest: Some(token)))
+      }
+    [other, ..] ->
+      Error("`" <> other <> "` is not a record flag; " <> record_usage)
+  }
+}
+
+fn repeated(flag: String, seen: Option(String)) -> Result(Nil, String) {
+  case seen {
+    Some(_) -> Error("a second " <> flag <> "; " <> flag <> " is given once")
+    None -> Ok(Nil)
   }
 }
 
