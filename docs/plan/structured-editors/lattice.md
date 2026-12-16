@@ -1252,3 +1252,114 @@ the M0 evidence.
   propagation). The pre-existing `io.println`/`echo` debug in
   move_left/move_right (navigation.gleam:669/742) still pollutes test output;
   left alone, not this task's surface.
+- 2026-12-16, delegate (task `lattice-commands` under goal mxpodepb-7reg7t,
+  O6 ratified LR8): **LR4 implemented - the four commands over the ONE
+  structural channel.** `packages/lattice/src/lattice/commands.gleam`:
+  `fill`, `clear`, `wrap`, `insert_member`, each an `Edit.Replace` value
+  (LR8: `Replace` is the only authoring channel for structural edits), with
+  `CommandError` refusals in weave's exact wordings (`reason`), `Shape` for
+  fill, seven `WrapKind`s, five `ChainKind`s, `chain_at`/`Chain`, and the
+  read-side `node_at`. Suite `test/lattice/commands_test.gleam` (7 properties
+  + pins) and `test/lattice/lr4_demo_test.gleam` (the demo per command
+  family, W2.3 pattern: real modules, real corpus, exact text, refusals
+  reported not applied).
+
+  **The chain shapes are raw-IR, verified against corpus dumps, not sugar.**
+  No `from_annotated` anywhere, so no F1 round-trip risk and no panic
+  surface: record layer `Apply(Apply(Extend(l), v), rest)` (terminal EMPTY),
+  list layer `Apply(Apply(Cons, item), rest)` (terminal Tail), case arm layer
+  `Apply(Apply(Case(l), body), rest)` (terminal NoCases/otherwise), match
+  node `M = Apply(arm_chain, top)` with the arms on the func side, empty
+  match `Apply(NoCases, top)`, apply spine = nested Apply on the func side.
+  Member value paths are `layer + [0, 1]`; a chain descends via `[1]`.
+
+  **Selection semantics (weave's, over IR paths).** `insertMember` dispatches
+  on the INNERMOST chain around the selection (the selection itself included,
+  walk up; first chain head wins); the selected member is the deepest member
+  whose value path is a prefix of the selection; a selection that IS the
+  chain root (or a scrutinee above the arms) refuses `NotAMember`. The
+  apply spine is one formula for every position:
+  `Replace(root + [0]*steps, Apply(node_at(root + [0]*steps), Vacant))`,
+  `steps` the member path's [0] count - hand-verified f(a)(b) both
+  positions (after a -> f(a)(_)(b), after b -> f(a)(b)(_)). The empty match
+  takes a first arm whatever the selection inside it (weave: the arm goes
+  before the `}`). Marker-chain surgery: the new layer goes in the slot after
+  the member's layer, the node there becomes its rest.
+
+  **Design decisions recorded.** (1) `fill` takes an explicit `Shape`
+  (`ShapeInteger/ShapeString/ShapeVariable/ShapeVacant`): lattice has no
+  type shadow, so the shape is an argument; when analysis arrives (LR5) the
+  app can default shapes from the checker - the command stays type-free.
+  Filling a hole with a hole is the no-op, which keeps the no-op-edit
+  identity meaningful on this channel. (2) `clear` never refuses for shape
+  reasons (a hole fits any slot); a stale path is `apply_edit`'s
+  `PathMismatch` backstop. (3) `wrap` carries the SEVEN kinds the shipped
+  weave M3 surface carries (lambda/list/record/let/apply_fun/apply_arg/
+  match), a superset of the four-kind digest - apply is two kinds here.
+  (4) Reserved-word validation is NOT in lattice: weave's reserved list is
+  private to `gleam_parser` and no new dependency is allowed (a hard
+  constraint of this goal); the text layer owns it (weave's M0 contract).
+  Recorded boundary, not an omission. (5) A member whose node is ITSELF a
+  chain root is skipped by the enumeration (`NotAMember` by design): the
+  innermost chain around it is the nested one, and the nested chain's own
+  surgeries are covered by its own enumeration - found by the first corpus
+  run (small/11_infix: `add(subtract(10)(3))(2)`).
+
+  **A measured correction.** The corpus carries THREE holes, not five:
+  small/09_hole 1, medium/10_extern 2. The earlier probe's "5" matched
+  `"z"` in label position too - small/01_arith carries binders NAMED z; the
+  tag-position count (`"0":"z"`) is the fill surface, and the fill test pins
+  it (3 holes x 4 shapes = 12 fills, hole-with-hole is the no-op).
+
+  **Coverage (W3.5-style, every position of every program, measured).**
+  chain kind per innermost chain: cons=3427, extend=2884, case=1943,
+  apply=4824, no_cases=0 (no_cases exists only after a wrap-match,
+  exercised by the demo's wrap-match composition and the refusal test).
+  Every family the corpus carries resolves.
+
+  **The two performance decisions, earned by measurement.** (1) Ancestor
+  collection is ONE top-down descent with the path prefix carried REVERSED
+  (O(1) prepend per step); the first version walked up with a bare
+  `case path { init -> ... }` - which binds the WHOLE path and recurred
+  forever (caught by the first run) - and then used `list.append` per step
+  (O(depth^2) per call), which exhausted the JS heap on large/04_big_list
+  (~1600 deep). (2) The `ChainRef` split: enumerating chains by materializing
+  `chain_at` per position retained every chain WITH its member lists
+  (~800 roots x ~800 members x ~800-int paths on big_list - gigabytes, OOM).
+  `chain_ref_at` classifies without building members (same walk, same
+  predicate, same refusals); `maximal_chains` is three passes (candidates via
+  `chain_ref_at`, maximality filter via `chain_ref_at(parent)`, full chains
+  only for the winners); the coverage test reads the kind via `chain_ref_at`
+  (the counts above are identical to the `chain_at` measurement - the
+  classification did not move); `is_nested_chain_root` is exact with
+  `chain_ref_at` (its root IS the member exactly when the member's node is a
+  chain head). `verify_insertion` split the same way: the surgery's SHAPE
+  (marker/hole/rest placement, apply slot) at every insertion of every
+  program - path arithmetic and `node_at` only; the chain ACCOUNTING (rebuilt
+  member list grew by one, new member right after the selected one) at every
+  insertion of the small tier and a stride-25 sample on the large one, where
+  the rebuild is O(members) with member paths as long as the chain is deep.
+  Tier strategy: full re-render (`cell.editor` + `to_text`) on programs with
+  <= 500 atoms (`render_limit`), `cell.editor` at a stride-25 sample above
+  it; structural checks at EVERY position of EVERY program regardless.
+
+  **The corpus measurement (the Review evidence).** clear: 15,852 positions,
+  all re-rendered. identity: 15,852 positions, all equal. wrap: 15,852
+  positions x 7 kinds = 110,964 wraps, every result checked against the kind
+  shape written out independently of the module. insertMember: 1,160 maximal
+  chains, 3,754 inserts (skips: 31 nested chain roots - 1 in 11_infix, 14 in
+  the medium tier, 16 in the realistic tier; large/01_chain 500 chains/1000
+  inserts, 02_record 2/402, 03_tower 302/604, 04_big_list 7 chains/813
+  members, 05_function_zoo 201/600). Refusals fire with the exact wordings
+  on hand-built cases (NoChain, NotAMember, MissingLabel per command and
+  slot, PathNotFound, NotAVacant naming the node, EmptyName) - reported,
+  never applied.
+
+  **Evidence.** 103 lattice tests pass, no failures (90 before this task:
+  +9 properties/pins in commands_test +4 demos in lr4_demo_test; the
+  navigation_test `_id` warning fix rides along). `bin/agent/gate.sh lattice`
+  PASS (pass=2 fail=0 unverified=0 uncovered=0, 567 s wall, including the
+  root EYG suite 158/0 - the `catfact`/`spotless` unreferenced-package warn
+  is pre-existing). Suite runtime 5m55s wall before the demo file, measured
+  with the two heap fixes in; the first full-suite run OOM'd at 4GB on
+  large/04_big_list and is the measurement the ChainRef split replaced.

@@ -44,7 +44,7 @@ fn for_each_program(then: fn(String, e.Expression) -> Nil) {
 
 // I1 + I2 + I5 at every screen-order position of every corpus program.
 pub fn screen_order_round_trips_test() {
-  for_each_program(fn(id, exp) {
+  for_each_program(fn(_id, exp) {
     let #(positions, capped) = navigate.walk_leaves(exp, walk_budget)
     // The walk closes on its own. This answers the trunk's walk-closure flag
     // (O2) in the editor layer: path-keyed dedup in lattice/navigate.gleam
@@ -112,7 +112,7 @@ fn check_statement_inverse(proj) -> Nil {
 // I3 + I4: statement-granularity up/down inverses at top-level Assign focuses,
 // and the screen-order walk visits each path at most once.
 pub fn statement_navigation_test() {
-  for_each_program(fn(id, exp) {
+  for_each_program(fn(_id, exp) {
     let #(positions, capped) = navigate.walk_leaves(exp, walk_budget)
     should.be_false(capped)
     // I4: no duplicate paths.
