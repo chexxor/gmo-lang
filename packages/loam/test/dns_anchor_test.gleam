@@ -353,3 +353,289 @@ pub fn a_record_for_another_name_is_unauthorized_test() {
   let resolved = run_resolve("math", [#("key-a", public_key)], routes)
   should.equal(resolved, Error(ns_errors.Unauthorized))
 }
+
+// -- T17: multiplicity ------------------------------------------------------
+//
+// EVERY TXT entry is read, never the first alone. Entries that parse to the
+// same binding collapse (answer order cannot change the answer); two
+// DISTINCT bindings claiming the name refuse and show both. The
+// rough-cases layer's other rules ride the same answer: CNAMEs refused,
+// foreign-named answers refused, names normalised and gated to DNS hostnames
+// (the v1 A-label shape), TTLs clamped, DNSSEC reporting carried never gated.
+
+fn txt_entry(name: String, data: String) -> #(String, Int, Int, String) {
+  #(name, 16, 300, data)
+}
+
+fn cname_entry(name: String, data: String) -> #(String, Int, Int, String) {
+  #(name, 5, 300, data)
+}
+
+/// A NOERROR body with one answer per entry, and optionally the resolver's
+/// DNSSEC signal in the optional `ad` field.
+fn doh_body_entries(
+  entries: List(#(String, Int, Int, String)),
+  dnssec: Bool,
+) -> BitArray {
+  let answer =
+    list.map(entries, fn(entry) {
+      let #(name, rtype, ttl, data) = entry
+      json_object([
+        #("name", json_string(name)),
+        #("type", json_int(rtype)),
+        #("TTL", json_int(ttl)),
+        #("data", json_string(data)),
+      ])
+    })
+  let fields = [
+    #("Status", json_int(0)),
+    #("Answer", json_array(answer)),
+  ]
+  let fields = case dnssec {
+    True -> [#("ad", json_bool(True)), ..fields]
+    False -> fields
+  }
+  bit_array.from_string(json_string_(json_object(fields)))
+}
+
+fn json_bool(value: Bool) -> json.Json {
+  json.bool(value)
+}
+
+fn run_fetch_pointer(
+  name: String,
+  routes: List(#(String, #(Int, BitArray))),
+) -> Result(dns_anchor.ZoneVerdict, ns_errors.Class) {
+  let workflow = {
+    use verdict <- system.then(dns_anchor.fetch_pointer(doh_host(), name))
+    system.Done(verdict)
+  }
+  let assert #(sandbox.Returned(verdict), _) =
+    sandbox.run(
+      workflow,
+      sandbox.with_network(sandbox.sandbox(), responder(routes), Nil),
+    )
+  verdict
+}
+
+fn cp(value: Int) {
+  let assert Ok(cp) = string.utf_codepoint(value)
+  cp
+}
+
+pub fn two_txt_entries_with_the_same_binding_collapse_test() {
+  // The same binding spelled twice is one binding: a duplicate is not a
+  // conflict, and the answer does not depend on answer order.
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let signed = record(1)
+  let assert Ok(signature) = ns_record.sign(signed, private_key)
+  let assert Ok(envelope) = ns_record.envelope(signed, [signature])
+  let record_cid = run_cid(signed)
+  let pointer = anchor.Pointer(rec: record_cid, key: "key-a")
+  let same = txt_value(anchor.pointer_to_json(pointer))
+  let routes = [
+    #(
+      doh_host().host <> dns_anchor.query_path("math"),
+      #(
+        200,
+        doh_body_entries(
+          [txt_entry("_eyg.math.", same), txt_entry("_eyg.math.", same)],
+          False,
+        ),
+      ),
+    ),
+    #(mirror_host().host <> anchor.record_path(record_cid), #(200, envelope)),
+  ]
+  let resolved = run_resolve("math", [#("key-a", public_key)], routes)
+  let assert Ok(result) = resolved
+  should.equal(result.record, signed)
+}
+
+pub fn two_txt_entries_naming_different_bindings_refuse_and_show_both_test() {
+  // AT Protocol's live rule: multiple valid records with different values
+  // refuse resolution. The class is Unauthorized - an authority failure, so
+  // the ladder never falls through - and the verdict shows every distinct
+  // binding, in first-seen order.
+  let pointer_a = anchor.Pointer(rec: cid(1), key: "key-a")
+  let pointer_b = anchor.Pointer(rec: cid(2), key: "key-a")
+  let routes = [
+    #(
+      doh_host().host <> dns_anchor.query_path("math"),
+      #(
+        200,
+        doh_body_entries(
+          [
+            txt_entry(
+              "_eyg.math.",
+              txt_value(anchor.pointer_to_json(pointer_a)),
+            ),
+            txt_entry(
+              "_eyg.math.",
+              txt_value(anchor.pointer_to_json(pointer_b)),
+            ),
+          ],
+          False,
+        ),
+      ),
+    ),
+  ]
+  should.equal(run_resolve("math", [], routes), Error(ns_errors.Unauthorized))
+  let assert Ok(dns_anchor.Conflict(bindings, _)) =
+    run_fetch_pointer("math", routes)
+  should.equal(bindings, [pointer_a, pointer_b])
+}
+
+pub fn a_cname_answer_is_refused_test() {
+  // RFC 1034 3.6.2: a CNAME moves authority to a domain the reader never
+  // checked; v1 refuses it, even beside a TXT entry that would parse.
+  let routes = [
+    #(
+      doh_host().host <> dns_anchor.query_path("math"),
+      #(
+        200,
+        doh_body_entries(
+          [
+            cname_entry("_eyg.math.", "target.example."),
+            txt_entry("_eyg.math.", "\"not-a-pointer\""),
+          ],
+          False,
+        ),
+      ),
+    ),
+  ]
+  should.equal(run_fetch_pointer("math", routes), Error(ns_errors.Corrupt))
+}
+
+pub fn an_answer_for_another_name_is_refused_test() {
+  // An answer whose owner name is not the queried name answers a different
+  // question - refused. Corrupt: no authority decision was made, so the
+  // ladder may fall through.
+  let routes = [
+    #(
+      doh_host().host <> dns_anchor.query_path("math"),
+      #(
+        200,
+        doh_body_entries([txt_entry("_eyg.other.", "\"not-a-pointer\"")], False),
+      ),
+    ),
+  ]
+  should.equal(run_fetch_pointer("math", routes), Error(ns_errors.Corrupt))
+}
+
+pub fn an_unparseable_entry_beside_a_pointer_is_skipped_test() {
+  // A TXT record claiming no binding (garbage) cannot be the aliasing
+  // vector the name checks stop: garbage names nothing, so it is skipped,
+  // not fatal. (Zero parseable entries is Corrupt - the single-entry case
+  // already covers that.)
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let signed = record(1)
+  let assert Ok(signature) = ns_record.sign(signed, private_key)
+  let assert Ok(envelope) = ns_record.envelope(signed, [signature])
+  let record_cid = run_cid(signed)
+  let pointer = anchor.Pointer(rec: record_cid, key: "key-a")
+  let routes = [
+    #(
+      doh_host().host <> dns_anchor.query_path("math"),
+      #(
+        200,
+        doh_body_entries(
+          [
+            txt_entry("_eyg.math.", "\"not-a-pointer-garbage\""),
+            txt_entry("_eyg.math.", txt_value(anchor.pointer_to_json(pointer))),
+          ],
+          False,
+        ),
+      ),
+    ),
+    #(mirror_host().host <> anchor.record_path(record_cid), #(200, envelope)),
+  ]
+  let resolved = run_resolve("math", [#("key-a", public_key)], routes)
+  let assert Ok(result) = resolved
+  should.equal(result.record, signed)
+}
+
+pub fn ttls_are_clamped_to_the_roadmap_window_test() {
+  // Respect the TTL, but a 10-minute key rotation must not take a week to
+  // become visible, and a 1-hour TTL must not be trusted as fresh.
+  should.equal(dns_anchor.clamp_ttl(0), 300)
+  should.equal(dns_anchor.clamp_ttl(60), 300)
+  should.equal(dns_anchor.clamp_ttl(600), 600)
+  should.equal(dns_anchor.clamp_ttl(3600), 3600)
+  should.equal(dns_anchor.clamp_ttl(99_999), 3600)
+}
+
+pub fn a_non_ascii_anchor_name_is_refused_test() {
+  // The Cyrillic homograph of "math" (U+0430 in place of the first "a"):
+  // outside the v1 ASCII gate, so the track refuses before querying - no
+  // punycode conversion exists in v1. The refusal happens before any query:
+  // with no routes mapped, a queried name would come back Transient.
+  let homograph =
+    string.from_utf_codepoints([cp(109), cp(1072), cp(116), cp(104)])
+  should.equal(dns_anchor.checked_name(homograph), Error(ns_errors.Corrupt))
+  should.equal(run_fetch_pointer(homograph, []), Error(ns_errors.Corrupt))
+  // The ASCII shape passes and normalises; an empty name is a bad input.
+  should.equal(dns_anchor.checked_name("MATH."), Ok("math"))
+  should.equal(dns_anchor.checked_name(""), Error(ns_errors.Unauthorized))
+}
+
+pub fn dnssec_reporting_is_carried_never_gated_test() {
+  // The resolver's DNSSEC signal rides in the verdict; resolution 2 does
+  // not demand it, so a signed answer still resolves.
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let signed = record(1)
+  let assert Ok(signature) = ns_record.sign(signed, private_key)
+  let assert Ok(envelope) = ns_record.envelope(signed, [signature])
+  let record_cid = run_cid(signed)
+  let pointer = anchor.Pointer(rec: record_cid, key: "key-a")
+  let routes = [
+    #(
+      doh_host().host <> dns_anchor.query_path("math"),
+      #(
+        200,
+        doh_body_entries(
+          [
+            txt_entry("_eyg.math.", txt_value(anchor.pointer_to_json(pointer))),
+          ],
+          True,
+        ),
+      ),
+    ),
+    #(mirror_host().host <> anchor.record_path(record_cid), #(200, envelope)),
+  ]
+  let assert Ok(dns_anchor.ZoneVerdict(_, True)) =
+    run_fetch_pointer("math", routes)
+  let resolved = run_resolve("math", [#("key-a", public_key)], routes)
+  let assert Ok(result) = resolved
+  should.equal(result.record, signed)
+}
+
+pub fn the_anchor_name_is_normalised_test() {
+  // Lowercase and one trailing dot are stripped before the query and before
+  // an answer's name is compared, so "MATH" and an answer for "_eyg.MATH."
+  // resolve the same anchor.
+  should.equal(dns_anchor.query_name("MATH."), "_eyg.math")
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let signed = record(1)
+  let assert Ok(signature) = ns_record.sign(signed, private_key)
+  let assert Ok(envelope) = ns_record.envelope(signed, [signature])
+  let record_cid = run_cid(signed)
+  let pointer = anchor.Pointer(rec: record_cid, key: "key-a")
+  let routes = [
+    #(
+      doh_host().host <> dns_anchor.query_path("MATH"),
+      #(
+        200,
+        doh_body_entries(
+          [
+            txt_entry("_eyg.MATH.", txt_value(anchor.pointer_to_json(pointer))),
+          ],
+          False,
+        ),
+      ),
+    ),
+    #(mirror_host().host <> anchor.record_path(record_cid), #(200, envelope)),
+  ]
+  let resolved = run_resolve("MATH", [#("key-a", public_key)], routes)
+  let assert Ok(result) = resolved
+  should.equal(result.record, signed)
+}
