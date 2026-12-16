@@ -276,31 +276,33 @@ pub fn add_does_not_count_an_unknown_digest_algorithm_statement_test() {
       "javascript",
       1_734_336_000,
     )
-  let statement = attestation.Statement(
-    subject: attestation.Subject(
-      name: "module",
-      digest: attestation.Digest(
-        algorithm: "sha512",
-        value: v1.to_string(root),
+  let statement =
+    attestation.Statement(
+      subject: attestation.Subject(
+        name: "module",
+        digest: attestation.Digest(
+          algorithm: "sha512",
+          value: v1.to_string(root),
+        ),
       ),
-    ),
-    predicate_type: predicate_type,
-    predicate: predicate,
-  )
+      predicate_type: predicate_type,
+      predicate: predicate,
+    )
   let assert Ok(statement_bytes) = attestation.canonical(statement)
   let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
-  let record = attestation_record.AttestationRecord(
-    statement: statement_bytes,
-    issuer: eddsa.public_key_to_bytes(public_key),
-    issued: 1_734_336_000,
-  )
+  let record =
+    attestation_record.AttestationRecord(
+      statement: statement_bytes,
+      issuer: eddsa.public_key_to_bytes(public_key),
+      issued: 1_734_336_000,
+    )
   let assert Ok(signature) = attestation_record.sign(record, private_key)
   let assert Ok(envelope) = attestation_record.envelope(record, [signature])
   let assert Ok(signed) = attestation_record.signed_bytes(envelope)
   let statement_workflow = {
-    use statement_cid <- system.then(
-      cbor.cid_of_canonical_bytes(statement_bytes),
-    )
+    use statement_cid <- system.then(cbor.cid_of_canonical_bytes(
+      statement_bytes,
+    ))
     system.Done(statement_cid)
   }
   let assert #(sandbox.Returned(Ok(statement_cid)), _) =
@@ -316,9 +318,9 @@ pub fn add_does_not_count_an_unknown_digest_algorithm_statement_test() {
     |> sandbox.with_file_bits("/bundles/hello.eygpkg", sample_bundle())
     |> sandbox.with_file_bits(
       "/home/test/eyg/attestations/"
-      <> v1.to_string(statement_cid)
-      <> "/"
-      <> v1.to_string(record_cid),
+        <> v1.to_string(statement_cid)
+        <> "/"
+        <> v1.to_string(record_cid),
       envelope,
     )
     |> sandbox.with_now(1234)

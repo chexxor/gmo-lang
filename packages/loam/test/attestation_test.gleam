@@ -1,4 +1,11 @@
+//// The license/v1 predicate's loam-layer contract (plan H1): the statement
+//// constructor round-trips through canonical bytes, the predicate reader
+//// reads the facts back, and it refuses a statement that is not a license
+//// statement by name - a reader that read another predicate's bytes as a
+//// license would answer one question with another's.
+
 import gleam/option.{Some}
+import gleam/string
 import gleeunit/should
 import loam/attestation
 import loam/sandbox
@@ -111,4 +118,65 @@ pub fn a_digest_carries_the_algorithm_name_test() {
   // The digest should carry the algorithm name
   assert statement.subject.digest.algorithm == "sha256"
   assert statement.subject.digest.value == v1.to_string(interface)
+}
+
+fn license_fixture() -> attestation.Statement {
+  attestation.license_statement(
+    attestation.Subject(
+      name: "module",
+      digest: attestation.cid_to_digest(cid(1)),
+    ),
+    "MIT",
+    attestation.license_declared,
+  )
+}
+
+pub fn a_license_statement_round_trips_through_its_canonical_bytes_test() {
+  let statement = license_fixture()
+  let assert Ok(bytes) = attestation.canonical(statement)
+  // The bytes are canonical, and they decode back to the statement they came
+  // from: the address and the claim agree.
+  should.equal(attestation.is_canonical(bytes), Ok(Nil))
+  let assert Ok(decoded) = attestation.decode(bytes)
+  should.equal(decoded.predicate_type, "license/v1")
+  should.equal(decoded.subject.name, "module")
+  should.equal(attestation.license_predicate(decoded), Ok(#("MIT", "declared")))
+}
+
+pub fn the_status_constants_are_the_two_stated_kinds_test() {
+  // declared vs concluded: the publisher's own statement and the scanner's
+  // conclusion. Which signers count is the trust policy's answer, never this
+  // pair's.
+  should.equal(attestation.license_declared, "declared")
+  should.equal(attestation.license_concluded, "concluded")
+}
+
+pub fn the_predicate_reader_refuses_a_non_license_statement_by_name_test() {
+  let statement =
+    attestation.repro_statement(cid(1), cid(2), cid(1), "1", "javascript", 0)
+  let assert Error(reason) = attestation.license_predicate(statement)
+  should.be_true(string.contains(reason, "not a license/v1 statement"))
+  // The refusal names the predicate type the statement actually carries.
+  should.be_true(string.contains(reason, "repro/v1"))
+}
+
+pub fn a_concluded_license_round_trips_too_test() {
+  let statement =
+    attestation.license_statement(
+      attestation.Subject(
+        name: "record",
+        digest: attestation.cid_to_digest(cid(7)),
+      ),
+      "Apache-2.0",
+      attestation.license_concluded,
+    )
+  let assert Ok(bytes) = attestation.canonical(statement)
+  let assert Ok(decoded) = attestation.decode(bytes)
+  should.equal(
+    attestation.license_predicate(decoded),
+    Ok(#("Apache-2.0", "concluded")),
+  )
+  // The subject class travels with the statement: a record-CID subject is
+  // the package-identity answer, and the digest still names the record.
+  should.equal(decoded.subject.digest.value, v1.to_string(cid(7)))
 }

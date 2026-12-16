@@ -37,10 +37,11 @@
 //// counts, nothing silently upgrades. A policy file that exists but does not
 //// parse is refused by name: a broken policy is not "no policy".
 ////
-//// The predicate catalogue this toolchain ships is `repro/v1` and `test/v1`
-//// (`predicate_catalogue` below, pinned by a test). It is documentation, not
-//// a gate: the container stays generic, and a predicate format published is
-//// a compatibility surface this toolchain does not refuse.
+//// The predicate catalogue this toolchain ships is `license/v1`, `repro/v1`
+//// and `test/v1` (`predicate_catalogue` below, pinned by a test). It is
+//// documentation, not a gate: the container stays generic, and a predicate
+//// format published is a compatibility surface this toolchain does not
+//// refuse.
 
 import eyg/cli/internal/config
 import filepath
@@ -62,7 +63,7 @@ import multiformats/cid/v1
 
 /// The predicate catalogue this toolchain ships. Pinned by a test; not
 /// enforced anywhere - the container stays generic.
-pub const predicate_catalogue = ["repro/v1", "test/v1"]
+pub const predicate_catalogue = ["license/v1", "repro/v1", "test/v1"]
 
 // ---------------------------------------------------------------------------
 // show
@@ -85,12 +86,29 @@ pub fn show(
       unknown_algorithm_notes(reads, subject),
       corrupt_notes(reads, subject),
     )
+  // The license question is answered for every subject shown, even the one
+  // with no attestations at all: none declared means none assumed.
+  let has_license = list.any(entries, fn(entry) { entry.license != None })
+  let unlicensed = case has_license {
+    True -> []
+    False -> ["license: none declared - none assumed"]
+  }
   let lines =
-    list.append(list.map(entries, fn(entry) { entry_line(entry) }), notes)
+    list.append(
+      list.append(list.map(entries, fn(entry) { entry_line(entry) }), notes),
+      unlicensed,
+    )
   let header = "attestations for " <> subject <> ":"
-  let body = case lines {
-    [] -> "no attestations are filed under " <> subject
-    _ -> string.join(list.prepend(lines, header), "\n")
+  let body = case entries, notes {
+    [], [] ->
+      string.join(
+        [
+          "no attestations are filed under " <> subject,
+          "license: none declared - none assumed",
+        ],
+        "\n",
+      )
+    _, _ -> string.join(list.prepend(lines, header), "\n")
   }
   use Nil <- system.then(system.stdout(body))
   system.Done(Ok(0))
@@ -103,6 +121,11 @@ fn entry_line(entry: SubjectEntry) -> String {
     True -> "signature: valid"
     False -> "signature: INVALID"
   }
+  let license = case entry.license {
+    None -> ""
+    Some(#(license, status)) ->
+      "  license: " <> license <> " (" <> status <> ")"
+  }
   "  "
   <> entry.predicate_type
   <> "  issued "
@@ -113,6 +136,7 @@ fn entry_line(entry: SubjectEntry) -> String {
   <> entry.record_cid
   <> "  "
   <> signature
+  <> license
 }
 
 /// The attestations filed under one subject, in store-scan order.
@@ -123,6 +147,11 @@ type SubjectEntry {
     issuer_hex: String,
     record_cid: String,
     signature_valid: Bool,
+    /// The license/v1 facts - the SPDX identifier and the status - when the
+    /// statement carries them, None otherwise. A license/v1 statement whose
+    /// predicate does not read lists without the fact: the entry is still a
+    /// fact about what is filed, and the reader sees what is missing.
+    license: Option(#(String, String)),
   )
 }
 
@@ -149,14 +178,22 @@ fn subject_entries(
                       // names it is a note below, not a silent drop.
                       False -> Error(Nil)
                       True ->
-                        Ok(SubjectEntry(
-                          predicate_type: statement.predicate_type,
-                          issued: record.issued,
-                          issuer_hex: attestation_record.issuer_hex(record),
-                          record_cid: v1.to_string(record_cid),
-                          signature_valid: attestation_record.verify(bytes)
-                            == Ok(Nil),
-                        ))
+                        Ok(
+                          SubjectEntry(
+                            predicate_type: statement.predicate_type,
+                            issued: record.issued,
+                            issuer_hex: attestation_record.issuer_hex(record),
+                            record_cid: v1.to_string(record_cid),
+                            signature_valid: attestation_record.verify(bytes)
+                              == Ok(Nil),
+                            license: case
+                              attestation.license_predicate(statement)
+                            {
+                              Ok(facts) -> Some(facts)
+                              Error(_) -> None
+                            },
+                          ),
+                        )
                     }
                 }
             }
@@ -327,8 +364,7 @@ fn subject_verdicts(
                           issued: record.issued,
                           issuer_hex: attestation_record.issuer_hex(record),
                           record_cid: v1.to_string(record_cid),
-                          verdict:
-                            "unknown digest algorithm '"
+                          verdict: "unknown digest algorithm '"
                             <> statement.subject.digest.algorithm
                             <> "' - not trusted",
                         ))

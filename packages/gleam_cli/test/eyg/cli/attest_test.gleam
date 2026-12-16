@@ -103,17 +103,18 @@ fn statement_with_algorithm(algorithm: String) -> BitArray {
       "javascript",
       issued,
     )
-  let statement = attestation.Statement(
-    subject: attestation.Subject(
-      name: "module",
-      digest: attestation.Digest(
-        algorithm: algorithm,
-        value: v1.to_string(cid(1)),
+  let statement =
+    attestation.Statement(
+      subject: attestation.Subject(
+        name: "module",
+        digest: attestation.Digest(
+          algorithm: algorithm,
+          value: v1.to_string(cid(1)),
+        ),
       ),
-    ),
-    predicate_type: predicate_type,
-    predicate: predicate,
-  )
+      predicate_type: predicate_type,
+      predicate: predicate,
+    )
   let assert Ok(bytes) = attestation.canonical(statement)
   bytes
 }
@@ -135,13 +136,7 @@ fn signed() -> #(
 /// the envelope, and the two addresses the store files them under.
 fn signed_envelope_for(
   statement: BitArray,
-) -> #(
-  v1.Cid,
-  v1.Cid,
-  BitArray,
-  attestation_record.AttestationRecord,
-  String,
-) {
+) -> #(v1.Cid, v1.Cid, BitArray, attestation_record.AttestationRecord, String) {
   let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
   let record =
     attestation_record.AttestationRecord(
@@ -173,6 +168,29 @@ fn signed_envelope_for(
     record,
     attestation_record.issuer_hex(record),
   )
+}
+
+/// A signed license/v1 statement under one subject CID: the subject's name
+/// is the class ("module", "block" or "record" - the identity question the
+/// spec says each answers), the digest names the subject CID, and the
+/// predicate carries the SPDX identifier and the status.
+fn signed_license_under(
+  subject_name: String,
+  subject: v1.Cid,
+  license: String,
+  status: String,
+) -> #(v1.Cid, v1.Cid, BitArray, attestation_record.AttestationRecord, String) {
+  let statement =
+    attestation.license_statement(
+      attestation.Subject(
+        name: subject_name,
+        digest: attestation.cid_to_digest(subject),
+      ),
+      license,
+      status,
+    )
+  let assert Ok(bytes) = attestation.canonical(statement)
+  signed_envelope_for(bytes)
 }
 
 /// The store path an envelope lands under.
@@ -261,6 +279,143 @@ pub fn show_of_a_cid_with_no_attestations_says_so_test() {
     |> sandbox.run(sandbox)
   let assert [line] = sandbox.stdout
   should_contains(line, "no attestations are filed under")
+  // H1: the license question is answered even for the subject with no
+  // attestations at all - none declared means none assumed.
+  should_contains(line, "license: none declared - none assumed")
+}
+
+fn should_not_contains(haystack: String, needle: String) {
+  case string.contains(haystack, needle) {
+    True ->
+      // The message is a literal: the test name names the needle.
+      case needle {
+        _ -> panic as "expected the needle NOT in the haystack"
+      }
+    False -> Nil
+  }
+}
+
+pub fn a_declared_license_for_a_cid_renders_test() {
+  // H1 contract (a): a declared license for a CID renders - the predicate,
+  // the SPDX identifier and the status, in the listing.
+  let #(statement_cid, record_cid, envelope, _, _) =
+    signed_license_under("module", cid(1), "MIT", attestation.license_declared)
+  let sandbox = project_with(statement_cid, record_cid, envelope)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    attest.show(v1.to_string(cid(1)), test_config())
+    |> sandbox.run(sandbox)
+  let assert [output] = sandbox.stdout
+  should_contains(output, "license/v1")
+  should_contains(output, "license: MIT (declared)")
+}
+
+pub fn two_packages_sharing_a_block_do_not_merge_attributions_test() {
+  // H1 contract (b): two roots each carry their own license claim, and the
+  // shared block carries none. The store dedups blocks; the attributions
+  // stay separate because each claim names one subject CID - no listing
+  // merges them, and the shared block is reported unlicensed, never assumed
+  // to carry either root's claim.
+  let mit =
+    signed_license_under("module", cid(1), "MIT", attestation.license_declared)
+  let apache =
+    signed_license_under(
+      "module",
+      cid(2),
+      "Apache-2.0",
+      attestation.license_concluded,
+    )
+  let #(mit_statement, mit_record, mit_envelope, _, _) = mit
+  let #(apache_statement, apache_record, apache_envelope, _, _) = apache
+  // Each show runs from the same base sandbox, so each listing's stdout is
+  // its own.
+  let base =
+    project_with(mit_statement, mit_record, mit_envelope)
+    |> sandbox.with_file_bits(
+      store_path(apache_statement, apache_record),
+      apache_envelope,
+    )
+  // Root 1 shows its own claim and never the other's.
+  let assert #(sandbox.Returned(Ok(0)), first) =
+    attest.show(v1.to_string(cid(1)), test_config())
+    |> sandbox.run(base)
+  let assert [output] = first.stdout
+  should_contains(output, "license: MIT (declared)")
+  should_not_contains(output, "Apache-2.0")
+  // Root 2 shows its own claim and never the first's.
+  let assert #(sandbox.Returned(Ok(0)), second) =
+    attest.show(v1.to_string(cid(2)), test_config())
+    |> sandbox.run(base)
+  let assert [output] = second.stdout
+  should_contains(output, "license: Apache-2.0 (concluded)")
+  should_not_contains(output, "MIT")
+  // The shared block itself carries no claim: unlicensed, never assumed.
+  let assert #(sandbox.Returned(Ok(0)), third) =
+    attest.show(v1.to_string(cid(3)), test_config())
+    |> sandbox.run(base)
+  let assert [line] = third.stdout
+  should_contains(line, "no attestations are filed under")
+  should_contains(line, "license: none declared - none assumed")
+}
+
+pub fn two_license_claims_under_one_cid_both_render_test() {
+  // The sharper form of the no-merge rule: two claims under the SAME CID
+  // both render, each with its own status - a listing never collapses them
+  // into one answer.
+  let mit =
+    signed_license_under("module", cid(1), "MIT", attestation.license_declared)
+  let apache =
+    signed_license_under(
+      "module",
+      cid(1),
+      "Apache-2.0",
+      attestation.license_concluded,
+    )
+  let #(mit_statement, mit_record, mit_envelope, _, _) = mit
+  let #(apache_statement, apache_record, apache_envelope, _, _) = apache
+  let sandbox =
+    project_with(mit_statement, mit_record, mit_envelope)
+    |> sandbox.with_file_bits(
+      store_path(apache_statement, apache_record),
+      apache_envelope,
+    )
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    attest.show(v1.to_string(cid(1)), test_config())
+    |> sandbox.run(sandbox)
+  let assert [output] = sandbox.stdout
+  should_contains(output, "license: MIT (declared)")
+  should_contains(output, "license: Apache-2.0 (concluded)")
+}
+
+pub fn a_subject_with_a_non_license_attestation_is_still_reported_unlicensed_test() {
+  // H1 contract (c): the fixture's repro/v1 statement under cid(1) lists,
+  // and the license question is still answered - none declared, none
+  // assumed. A toolchain that has an attestation is not a toolchain that
+  // has a license.
+  let #(statement_cid, record_cid, envelope, _, _) = signed()
+  let sandbox = project_with(statement_cid, record_cid, envelope)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    attest.show(v1.to_string(cid(1)), test_config())
+    |> sandbox.run(sandbox)
+  let assert [output] = sandbox.stdout
+  should_contains(output, "repro/v1")
+  should_contains(output, "license: none declared - none assumed")
+}
+
+pub fn a_license_under_a_record_cid_answers_the_package_identity_question_test() {
+  // The purl-vs-CID duality: a license/v1 statement whose subject is the
+  // RECORD cid answers "is @foo/bar MIT?" - the listing reaches it by
+  // resolving the name to its record and showing that CID. The statement
+  // shape is the same as the byte-identity form; the subject class is the
+  // difference.
+  let #(statement_cid, record_cid, envelope, _, _) =
+    signed_license_under("record", cid(9), "MIT", attestation.license_declared)
+  let sandbox = project_with(statement_cid, record_cid, envelope)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    attest.show(v1.to_string(cid(9)), test_config())
+    |> sandbox.run(sandbox)
+  let assert [output] = sandbox.stdout
+  should_contains(output, "license: MIT (declared)")
+  should_not_contains(output, "none assumed")
 }
 
 // ---------------------------------------------------------------------------
@@ -584,7 +739,7 @@ pub fn attest_sign_refuses_a_file_that_is_not_a_statement_test() {
 // ---------------------------------------------------------------------------
 
 pub fn the_predicate_catalogue_pins_the_shipped_predicates_test() {
-  should.equal(attest.predicate_catalogue, ["repro/v1", "test/v1"])
+  should.equal(attest.predicate_catalogue, ["license/v1", "repro/v1", "test/v1"])
 }
 
 pub fn attest_arguments_parse_test() {

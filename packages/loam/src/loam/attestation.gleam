@@ -318,3 +318,63 @@ pub fn ns_accept_statement(
     ]),
   )
 }
+
+// ---------------------------------------------------------------------------
+// license/v1
+// ---------------------------------------------------------------------------
+
+/// The license/v1 predicate's two status values: what kind of claim it is.
+/// "declared" is the publisher's own statement about its package; "concluded"
+/// is what a scanner concluded about bytes. Which signers count is the trust
+/// policy's answer (`eyg attest verify`'s issuer rules), never this field's.
+pub const license_declared = "declared"
+
+pub const license_concluded = "concluded"
+
+/// Create a license/v1 statement: `{license, status}` about one subject CID.
+/// The subject decides which identity question the statement answers - a
+/// module or block CID answers the byte-identity question ("is my copy
+/// covered?"), a record CID answers the package-identity question ("is
+/// `@foo/bar` MIT?", reached by resolving the name to its record). Blocks
+/// carry no license field: the license is provenance, not storage, and the
+/// obligations attach to the address a statement names - two packages sharing
+/// a block each carry their own statements, and no reader merges them.
+pub fn license_statement(
+  subject: Subject,
+  license: String,
+  status: String,
+) -> Statement {
+  Statement(
+    subject: subject,
+    predicate_type: "license/v1",
+    predicate: gbor.CBMap([
+      #(gbor.CBString("license"), gbor.CBString(license)),
+      #(gbor.CBString("status"), gbor.CBString(status)),
+    ]),
+  )
+}
+
+/// The license/v1 predicate's facts: the SPDX identifier and the status. A
+/// statement that is not a license/v1 statement refuses by name: the facts
+/// belong to the predicate type, and a reader that read them anyway would
+/// answer one question with another predicate's bytes.
+pub fn license_predicate(
+  statement: Statement,
+) -> Result(#(String, String), String) {
+  case statement.predicate_type {
+    "license/v1" ->
+      case cbor.as_map(statement.predicate) {
+        Error(_) -> Error("the license/v1 predicate is not a map")
+        Ok(pairs) ->
+          case cbor.string_field(pairs, "license") {
+            Error(reason) -> Error(reason)
+            Ok(license) ->
+              case cbor.string_field(pairs, "status") {
+                Error(reason) -> Error(reason)
+                Ok(status) -> Ok(#(license, status))
+              }
+          }
+      }
+    other -> Error("the statement is not a license/v1 statement: " <> other)
+  }
+}

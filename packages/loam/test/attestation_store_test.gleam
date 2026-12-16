@@ -44,42 +44,44 @@ fn store() -> attestation_store.Store {
 }
 
 fn statement_bytes() -> BitArray {
-  let statement = attestation.repro_statement(
-    cid(1),
-    cid(2),
-    cid(1),
-    "1",
-    "javascript",
-    1734336000,
-  )
+  let statement =
+    attestation.repro_statement(
+      cid(1),
+      cid(2),
+      cid(1),
+      "1",
+      "javascript",
+      1_734_336_000,
+    )
   let assert Ok(bytes) = attestation.canonical(statement)
   bytes
 }
 
-fn record_with(public_key: eddsa.PublicKey) -> attestation_record.AttestationRecord {
+fn record_with(
+  public_key: eddsa.PublicKey,
+) -> attestation_record.AttestationRecord {
   attestation_record.AttestationRecord(
     statement: statement_bytes(),
     issuer: eddsa.public_key_to_bytes(public_key),
-    issued: 1734336000,
+    issued: 1_734_336_000,
   )
 }
 
 /// A signed envelope and the two addresses it lands under, computed the way
 /// the tooling computes them: the statement CID is the CID of the statement's
 /// canonical bytes, the record CID the CID of the signed bytes.
-fn signed(public_key: eddsa.PublicKey, private_key: eddsa.PrivateKey) -> #(
-  v1.Cid,
-  v1.Cid,
-  BitArray,
-) {
+fn signed(
+  public_key: eddsa.PublicKey,
+  private_key: eddsa.PrivateKey,
+) -> #(v1.Cid, v1.Cid, BitArray) {
   let record = record_with(public_key)
   let assert Ok(signature) = attestation_record.sign(record, private_key)
   let assert Ok(envelope) = attestation_record.envelope(record, [signature])
   let assert Ok(signed) = attestation_record.signed_bytes(envelope)
   let statement_workflow = {
-    use statement_cid <- system.then(
-      cbor.cid_of_canonical_bytes(record.statement),
-    )
+    use statement_cid <- system.then(cbor.cid_of_canonical_bytes(
+      record.statement,
+    ))
     system.Done(statement_cid)
   }
   let assert #(sandbox.Returned(Ok(statement_cid)), _) =
@@ -100,13 +102,15 @@ fn land(
   envelope: BitArray,
 ) -> sandbox.Sandbox(a) {
   let workflow = {
-    use landed <- system.then(
-      attestation_store.put(store(), statement_cid, record_cid, envelope),
-    )
+    use landed <- system.then(attestation_store.put(
+      store(),
+      statement_cid,
+      record_cid,
+      envelope,
+    ))
     system.Done(landed)
   }
-  let assert #(sandbox.Returned(Ok(Nil)), next) =
-    sandbox.run(workflow, sandbox)
+  let assert #(sandbox.Returned(Ok(Nil)), next) = sandbox.run(workflow, sandbox)
   next
 }
 
@@ -152,9 +156,12 @@ pub fn put_refuses_a_statement_that_does_not_hash_to_its_directory_test() {
   let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
   let #(statement_cid, record_cid, envelope) = signed(public_key, private_key)
   let workflow = {
-    use outcome <- system.then(
-      attestation_store.put(store(), cid(9), record_cid, envelope),
-    )
+    use outcome <- system.then(attestation_store.put(
+      store(),
+      cid(9),
+      record_cid,
+      envelope,
+    ))
     system.Done(outcome)
   }
   let assert #(sandbox.Returned(Error(reason)), _) =
@@ -167,9 +174,12 @@ pub fn put_refuses_bytes_that_do_not_hash_to_the_record_cid_test() {
   let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
   let #(statement_cid, _, envelope) = signed(public_key, private_key)
   let workflow = {
-    use outcome <- system.then(
-      attestation_store.put(store(), statement_cid, cid(8), envelope),
-    )
+    use outcome <- system.then(attestation_store.put(
+      store(),
+      statement_cid,
+      cid(8),
+      envelope,
+    ))
     system.Done(outcome)
   }
   let assert #(sandbox.Returned(Error(reason)), _) =
@@ -184,7 +194,8 @@ pub fn put_refuses_bytes_that_do_not_hash_to_the_record_cid_test() {
 pub fn two_issuers_coexist_under_one_statement_test() {
   let #(private_key_a, public_key_a) = eddsa.generate_key_pair(eddsa.Ed25519)
   let #(private_key_b, public_key_b) = eddsa.generate_key_pair(eddsa.Ed25519)
-  let #(statement_cid, record_cid_a, envelope_a) = signed(public_key_a, private_key_a)
+  let #(statement_cid, record_cid_a, envelope_a) =
+    signed(public_key_a, private_key_a)
   let #(_, record_cid_b, envelope_b) = signed(public_key_b, private_key_b)
   // Both land under the SAME statement address - the directory states the
   // ingest rule, and two issuers are two files in it.
@@ -219,10 +230,7 @@ pub fn scan_reports_a_record_that_does_not_hash_to_its_names_test() {
 pub fn a_stray_name_at_the_store_root_is_skipped_test() {
   let sandbox =
     sandbox.sandbox()
-    |> sandbox.with_file(
-      filepath.join(store().directory, "not-a-cid"),
-      "stray",
-    )
+    |> sandbox.with_file(filepath.join(store().directory, "not-a-cid"), "stray")
   let assert #(sandbox.Returned(reads), _) =
     sandbox.run(attestation_store.scan(store()), sandbox)
   should.equal(reads, [])

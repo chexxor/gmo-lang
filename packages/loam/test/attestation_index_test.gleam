@@ -46,40 +46,41 @@ fn store() -> attestation_store.Store {
 }
 
 fn statement_bytes() -> BitArray {
-  let statement = attestation.repro_statement(
-    cid(1),
-    cid(2),
-    cid(1),
-    "1",
-    "javascript",
-    1734336000,
-  )
+  let statement =
+    attestation.repro_statement(
+      cid(1),
+      cid(2),
+      cid(1),
+      "1",
+      "javascript",
+      1_734_336_000,
+    )
   let assert Ok(bytes) = attestation.canonical(statement)
   bytes
 }
 
-fn record_with(public_key: eddsa.PublicKey) -> attestation_record.AttestationRecord {
+fn record_with(
+  public_key: eddsa.PublicKey,
+) -> attestation_record.AttestationRecord {
   attestation_record.AttestationRecord(
     statement: statement_bytes(),
     issuer: eddsa.public_key_to_bytes(public_key),
-    issued: 1734336000,
+    issued: 1_734_336_000,
   )
 }
 
-fn signed(public_key: eddsa.PublicKey, private_key: eddsa.PrivateKey) -> #(
-  v1.Cid,
-  v1.Cid,
-  BitArray,
-  attestation_record.AttestationRecord,
-) {
+fn signed(
+  public_key: eddsa.PublicKey,
+  private_key: eddsa.PrivateKey,
+) -> #(v1.Cid, v1.Cid, BitArray, attestation_record.AttestationRecord) {
   let record = record_with(public_key)
   let assert Ok(signature) = attestation_record.sign(record, private_key)
   let assert Ok(envelope) = attestation_record.envelope(record, [signature])
   let assert Ok(signed) = attestation_record.signed_bytes(envelope)
   let statement_workflow = {
-    use statement_cid <- system.then(
-      cbor.cid_of_canonical_bytes(record.statement),
-    )
+    use statement_cid <- system.then(cbor.cid_of_canonical_bytes(
+      record.statement,
+    ))
     system.Done(statement_cid)
   }
   let assert #(sandbox.Returned(Ok(statement_cid)), _) =
@@ -100,13 +101,15 @@ fn land(
   envelope: BitArray,
 ) -> sandbox.Sandbox(a) {
   let workflow = {
-    use landed <- system.then(
-      attestation_store.put(store(), statement_cid, record_cid, envelope),
-    )
+    use landed <- system.then(attestation_store.put(
+      store(),
+      statement_cid,
+      record_cid,
+      envelope,
+    ))
     system.Done(landed)
   }
-  let assert #(sandbox.Returned(Ok(Nil)), next) =
-    sandbox.run(workflow, sandbox)
+  let assert #(sandbox.Returned(Ok(Nil)), next) = sandbox.run(workflow, sandbox)
   next
 }
 
@@ -133,16 +136,17 @@ pub fn an_index_rebuilt_from_the_store_equals_the_built_index_test() {
     let assert Ok(decoded) = attestation.decode(record.statement)
     decoded
   }
-  let built = attestation_index.build([
-    attestation_index.IndexEntry(
-      subject: statement.subject.digest.value,
-      predicate_type: statement.predicate_type,
-      issuer: attestation_record.issuer_hex(record),
-      statement_cid: v1.to_string(statement_cid),
-      record_cid: v1.to_string(record_cid),
-      issued: record.issued,
-    ),
-  ])
+  let built =
+    attestation_index.build([
+      attestation_index.IndexEntry(
+        subject: statement.subject.digest.value,
+        predicate_type: statement.predicate_type,
+        issuer: attestation_record.issuer_hex(record),
+        statement_cid: v1.to_string(statement_cid),
+        record_cid: v1.to_string(record_cid),
+        issued: record.issued,
+      ),
+    ])
   should.equal(rebuilt, built)
 }
 
