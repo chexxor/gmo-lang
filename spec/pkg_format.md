@@ -35,6 +35,51 @@ they are, addressed by the CID those bytes produce. Every block travels with a
   silently invalidates a content-addressed ecosystem, so two implementations
   must agree byte-for-byte, and the corpus is the agreement.
 
+## Cycles: the module reference graph is acyclic
+
+A module reaches another module by reference: a content reference names a
+block's CID, a pinned reference names a release, a relative reference names a
+file. The reference graph those references form is **acyclic by
+construction**, and this paragraph states that as the invariant, with the
+paths that keep it - and the one path that does not, named as a defect.
+
+- **A cycle of content references cannot be built.** Each block's CID is
+  computed from its bytes; a cyclic pair would need CID(A) computed from
+  bytes carrying CID(B) *and* CID(B) computed from bytes carrying CID(A) - a
+  fixed point of the hash, which no builder computes bottom-up. Nothing lands
+  a cyclic pair either: the store re-hashes every block under the name it is
+  filed by (`verify_store_block` in
+  [packages/loam/src/loam/execute.gleam](../packages/loam/src/loam/execute.gleam)),
+  and the hub client recomputes the CID from the bytes it parses before it
+  answers. A block that does not hash to its name is refused at both doors.
+- **A published module carries no relative reference.** `eyg share` and
+  `eyg pack` rewrite every relative import to the content reference of its
+  dependency, and refuse an import cycle on that path: a transitive cycle is
+  named, not packed (`share_fails_transitive_import_cycle_test`).
+- **The tools that resolve a local import graph refuse a cycle.** `eyg check`
+  walks the import graph with a visited path; a cyclic import is reported as
+  a missing reference - the type the cycle needs cannot be computed - and the
+  command exits 1 (`check_refuses_a_cyclic_import_test`).
+
+**The run-time loop does not refuse, and that is a defect, not semantics.**
+The effect loop `eyg run`, `eyg eval` and `eyg script` evaluate with
+([packages/loam/src/loam/execute.gleam](../packages/loam/src/loam/execute.gleam))
+carries no visited set on the relative lookup: a cyclic local import
+re-reads, re-parses and re-evaluates the cycle until the process is killed.
+Measured 2026-12-16: a three-file cycle under `eyg run` exceeded a 15-second
+timeout with no output (exit 124). The fix - a visited path through the
+lookup ladder - is parked; its trigger is the next change to that ladder, or
+the first operator report of a hung run.
+
+**If a cycle ever reached the module cache, the wait would still terminate.**
+The cache does not re-hash: presented with two mutually referencing modules,
+both enter `DependsOn` waiting on the other, no fetch action remains, and the
+pair resolves to `Unknown` - the store path names that outcome "could not be
+evaluated". Nothing in that bookkeeping recurses:
+`a_mutual_reference_deadlocks_the_wait_and_resolves_unknown_test` pins it.
+The graph stays acyclic by construction; this is what the machinery does if a
+future reference form ever breaks that.
+
 ## Bundles
 
 A **bundle** is a container of blocks plus a manifest. The manifest carries:

@@ -199,6 +199,45 @@ pub fn fetch_dependent_invalid_references_test() {
   assert cache.Unavailable(reason) == cache.module(cache, child_cid)
 }
 
+/// A cyclic pair of modules - each references the other - is unconstructible
+/// between two blocks (each CID is computed from bytes carrying the other's,
+/// a hash fixed point), and the cache never re-hashes. This pins what the
+/// machinery does if a cycle ever reaches it: the waits close into a
+/// deadlock, no action remains, and both modules resolve to Unknown - the
+/// runtime's store path names that outcome "could not be evaluated".
+/// spec/pkg_format.md, "Cycles".
+pub fn a_mutual_reference_deadlocks_the_wait_and_resolves_unknown_test() {
+  // Two CIDs chosen up front from unrelated terms: the cache compares CIDs
+  // as values, so the pair below is a cycle the cache can be presented with
+  // even though no store could ever hold it.
+  let a_cid = cid_from_tree(ir.integer(101))
+  let b_cid = cid_from_tree(ir.integer(202))
+  let a = ir.reference(b_cid) |> ir.map_annotation(fn(_) { [] })
+  let b = ir.reference(a_cid) |> ir.map_annotation(fn(_) { [] })
+
+  // A arrives first: evaluating it breaks on B, so A waits on B.
+  let #(cache, done) = cache.fetch_module_completed(cache.empty(), a_cid, Ok(a))
+  assert [] == done
+  let assert Ok(cache.DependsOn(dep:, ..)) =
+    dict.get(cache.fetching_modules, a_cid)
+  assert cache.Content(b_cid) == dep
+
+  // The runtime fetches B (store-first) and it arrives: evaluating it breaks
+  // on A, which already waits - the waits close into a deadlock.
+  let assert #(cache, [cache.FetchModule(b_cid)]) = cache.flush(cache)
+  let #(cache, done) = cache.fetch_module_completed(cache, b_cid, Ok(b))
+  assert [] == done
+  let assert Ok(cache.DependsOn(dep:, ..)) =
+    dict.get(cache.fetching_modules, b_cid)
+  assert cache.Content(a_cid) == dep
+
+  // The wait is terminal: no action remains to queue, and neither module is
+  // available. Nothing here recurses - the bookkeeping stops.
+  assert #(cache, []) == cache.flush(cache)
+  assert cache.Unknown == cache.module(cache, a_cid)
+  assert cache.Unknown == cache.module(cache, b_cid)
+}
+
 pub fn already_invalid_reference_cascades_to_parent_test() {
   let child =
     ir.call(ir.perform("Zing"), [ir.unit()])

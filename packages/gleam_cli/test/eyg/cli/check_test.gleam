@@ -163,6 +163,28 @@ pub fn check_pulls_absolute_deps_test() {
   assert ["String"] == sandbox.stdout
 }
 
+// The checker's import walk carries a visited path: a cyclic import is
+// refused, not followed. The cycle is reported as a missing reference - the
+// type the cycle needs cannot be computed - and the command exits 1. The
+// run-time loop has no such walk; spec/pkg_format.md, "Cycles".
+pub fn check_refuses_a_cyclic_import_test() {
+  let files = [
+    #("/main.eyg", "import \"/a.eyg\""),
+    #("/a.eyg", "import \"/b.eyg\""),
+    #("/b.eyg", "import \"/a.eyg\""),
+  ]
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_files(files)
+  let input = source.File("/main.eyg")
+  let assert #(sandbox.Returned(output), sandbox) =
+    check.execute(input, helpers.config, report.Text, False)
+    |> sandbox.run(sandbox)
+  assert Ok(1) == output
+  let assert [message] = sandbox.stderr
+  assert string.contains(message, "missing reference")
+}
+
 // TODO pull from CWD
 // The batch is one write: the checker's errors arrive in the order it found
 // them, each naming the file it came from.
