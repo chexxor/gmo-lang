@@ -13,7 +13,7 @@ import gleam/int
 import gleam/io
 import gleam/json
 import gleam/list
-import gleam/option.{Some}
+import gleam/option.{type Option, None, Some}
 import gleam/string
 
 const clean_program = "let x = 5\nx"
@@ -688,6 +688,142 @@ pub fn transform_requests_refuse_and_say_why_test() {
     )
   let _ = state
   assert string.contains(response, "\"code\":-32603")
+}
+
+// Weave M3 (W3.2-W3.4): clear, insertSibling and the kind picker's input.
+// Same discipline as the W2.2 pair: cross-checked against the pure
+// transform module, refusals say why.
+
+pub fn clear_request_replaces_the_selection_test() {
+  let uri = "file:///tmp/w32_clear.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, clean_program))
+  let assert Ok(parsed) = cst.parse(clean_program)
+  let assert Some(path) = selection.select_at(parsed, 8)
+  let #(_, response) =
+    wire_request(state, uri, 120, "eyg/clear", "\"path\":" <> path_json(path))
+  let text = result_unwrap_or(response_text(response), "")
+  let assert Ok(expected) = eyg_transform.clear(clean_program, path)
+  assert text == expected
+  assert text == "let x = todo\nx"
+}
+
+pub fn insert_sibling_request_holes_above_test() {
+  let uri = "file:///tmp/w34_sibling.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, clean_program))
+  let assert Ok(parsed) = cst.parse(clean_program)
+  let assert Some(path) = selection.select_at(parsed, 8)
+  let #(_, response) =
+    wire_request(
+      state,
+      uri,
+      121,
+      "eyg/insertSibling",
+      "\"path\":" <> path_json(path),
+    )
+  let text = result_unwrap_or(response_text(response), "")
+  let assert Ok(expected) = eyg_transform.insert_sibling(clean_program, path)
+  assert text == expected
+  assert text == "let _ = todo\nlet x = 5\nx"
+}
+
+pub fn wrap_kinds_request_lists_every_kind_test() {
+  let uri = "file:///tmp/w33_kinds.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, clean_program))
+  let assert Ok(parsed) = cst.parse(clean_program)
+  let assert Some(path) = selection.select_at(parsed, 8)
+  let #(_, response) =
+    wire_request(
+      state,
+      uri,
+      122,
+      "eyg/wrapKinds",
+      "\"path\":" <> path_json(path),
+    )
+  // The structural answers cross-checked against the pure module: every
+  // kind, its applicability and its reason agree.
+  let assert Ok(entries) = eyg_transform.wrap_applicability(clean_program, path)
+  let assert Ok(kinds) = json.parse(response, kinds_decoder())
+  assert list.length(kinds) == list.length(entries)
+  list.each(entries, fn(entry) {
+    let assert Ok(wire) = list.find(kinds, fn(kind) { kind.0 == entry.name })
+    assert wire.1 == entry.applicable
+    assert wire.2 == entry.reason
+    // A refusal never carries a type-check answer.
+    case entry.applicable {
+      False -> {
+        assert wire.3 == None
+        Nil
+      }
+      True -> Nil
+    }
+  })
+  // The ordering rule: the classes 0,1,2,3 never decrease along the list.
+  let classes = list.map(kinds, class_of)
+  assert list.sort(classes, fn(a, b) { int.compare(a, b) }) == classes
+}
+
+pub fn m3_requests_refuse_and_say_why_test() {
+  let uri = "file:///tmp/w32_refuse.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, clean_program))
+  // A path that does not exist.
+  let #(state, response) =
+    wire_request(state, uri, 123, "eyg/clear", "\"path\":[99]")
+  assert string.contains(response, "\"code\":-32602")
+  assert string.contains(response, "the path does not exist in the document")
+  == True
+  // wrapKinds without a path.
+  let #(state, response) =
+    wire_request(state, uri, 124, "eyg/wrapKinds", "\"label\":\"p\"")
+  assert string.contains(response, "\"code\":-32602")
+  assert string.contains(response, "wrapKinds takes a path") == True
+  // insertSibling on an unparseable document: no CST (-32603).
+  let #(state, _, _) = lsp.handle(state, did_open_escaped(uri, broken_program))
+  let #(state, response) =
+    wire_request(
+      state,
+      uri,
+      125,
+      "eyg/insertSibling",
+      "\"path\":[0]",
+    )
+  assert string.contains(response, "\"code\":-32603")
+  let _ = state
+}
+
+/// The picker class of one wire entry, recomputed here: the rule the server
+/// orders by (applicable-and-type-checking, applicable-no-question,
+/// applicable-hole-fails, refused).
+fn class_of(kind: #(String, Bool, String, Option(Bool))) -> Int {
+  case kind.1 {
+    False -> 3
+    True ->
+      case kind.3 {
+        Some(True) -> 0
+        None -> 1
+        Some(False) -> 2
+      }
+  }
+}
+
+fn kinds_decoder() -> decode.Decoder(List(#(String, Bool, String, Option(Bool)))) {
+  decode.at(["result", "kinds"], decode.list(kind_decoder()))
+}
+
+fn kind_decoder() -> decode.Decoder(#(String, Bool, String, Option(Bool))) {
+  decode.then(decode.at(["name"], decode.string), fn(name) {
+    decode.then(decode.at(["applicable"], decode.bool), fn(applicable) {
+      decode.then(decode.at(["reason"], decode.string), fn(reason) {
+        decode.map(
+          decode.at(["type_checks"], decode.optional(decode.bool)),
+          fn(type_checks) { #(name, applicable, reason, type_checks) },
+        )
+      })
+    })
+  })
 }
 
 fn response_text(response: String) -> Result(String, json.DecodeError) {

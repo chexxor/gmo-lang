@@ -26,6 +26,7 @@
 import eyg/analysis/inference/levels_j/contextual as infer
 import eyg/analysis/type_/binding.{type Mono}
 import eyg/analysis/type_/binding/debug as type_debug
+import eyg/analysis/type_/binding/error
 import eyg/cli/check
 import eyg/cli/diagnostics
 import eyg/ir/tree as ir
@@ -207,6 +208,13 @@ fn dispatch(state: State, message: Message) -> #(State, List(String), Bool) {
     // result against the M0 contract before it leaves the module.
     "eyg/wrap" -> transform_request(state, message, wrap_compute)
     "eyg/abstract" -> transform_request(state, message, abstract_compute)
+    // Weave M3 (W3.2-W3.4): the command floor - clear, insertSibling, and
+    // the kind picker's input. Same request shape and error discipline as
+    // the W2.2 pair.
+    "eyg/clear" -> transform_request(state, message, clear_compute)
+    "eyg/insertSibling" ->
+      transform_request(state, message, insert_sibling_compute)
+    "eyg/wrapKinds" -> transform_request(state, message, wrap_kinds_compute)
     _ -> #(
       state,
       [
@@ -521,7 +529,16 @@ fn wrap_compute(
   {
     Ok(path), Ok(kind), Ok(label) ->
       case decode_wrap_kind(kind) {
-        None -> Error("wrap kind must be \"lambda\", \"list\" or \"record\"")
+        None ->
+          Error(
+            "wrap kind must be "
+            <> string.join(
+              list.map(transform.all_wrap_kinds(), fn(kind) {
+                "\"" <> transform.wrap_kind_name(kind) <> "\""
+              }),
+              with: ", ",
+            ),
+          )
         Some(wrap_kind) ->
           case transform.wrap(text, path, wrap_kind, label) {
             Ok(result) -> Ok(json.object([#("text", json.string(result))]))
@@ -530,6 +547,201 @@ fn wrap_compute(
       }
     _, _, _ -> Error("wrap takes a path, a kind and a label")
   }
+}
+
+/// Clear (W3.2): replace the selected node with a hole (`todo`). The
+/// response carries the whole transformed document.
+fn clear_compute(
+  text: String,
+  _parsed: Cst,
+  params: Dynamic,
+) -> Result(Json, String) {
+  case int_list_field(params, "path") {
+    Ok(path) ->
+      case transform.clear(text, path) {
+        Ok(result) -> Ok(json.object([#("text", json.string(result))]))
+        Error(reason) -> Error(reason)
+      }
+    Error(_) -> Error("clear takes a path")
+  }
+}
+
+/// Insert a sibling hole (W3.4): `let _ = todo` above the selected line.
+/// The response carries the whole transformed document.
+fn insert_sibling_compute(
+  text: String,
+  _parsed: Cst,
+  params: Dynamic,
+) -> Result(Json, String) {
+  case int_list_field(params, "path") {
+    Ok(path) ->
+      case transform.insert_sibling(text, path) {
+        Ok(result) -> Ok(json.object([#("text", json.string(result))]))
+        Error(reason) -> Error(reason)
+      }
+    Error(_) -> Error("insertSibling takes a path")
+  }
+}
+
+/// The kind picker's input (W3.3): every wrap kind, whether it is applicable
+/// at the path, and - for the kinds that leave a hole - whether the hole
+/// type-checks: the wrapped document's only checker report is the hole's own
+/// Todo. The ordering rule, recorded: applicable-and-type-checking first,
+/// then applicable kinds with no type-check question (no hole, or the
+/// Lookup boundary), then applicable kinds the hole fails to type-check in,
+/// then refusals - each class in picker order. The type-check run is the
+/// same checker the diagnostics run (effects and extern declarations in the
+/// context); a document whose imports stop at `Lookup` carries no
+/// type_checks - the W1.2 boundary again.
+fn wrap_kinds_compute(
+  text: String,
+  _parsed: Cst,
+  params: Dynamic,
+) -> Result(Json, String) {
+  case int_list_field(params, "path") {
+    Error(_) -> Error("wrapKinds takes a path")
+    Ok(path) ->
+      case transform.wrap_applicability(text, path) {
+        Error(reason) -> Error(reason)
+        Ok(entries) -> {
+          let enriched =
+            list.map(entries, fn(entry) {
+              let type_checks = wrap_kind_type_checks(text, path, entry)
+              #(wrap_class(entry, type_checks), entry, type_checks)
+            })
+          let ordered =
+            list.append(
+              list.append(
+                list.append(
+                  class_entries(enriched, 0),
+                  class_entries(enriched, 1),
+                ),
+                class_entries(enriched, 2),
+              ),
+              class_entries(enriched, 3),
+            )
+          Ok(
+            json.object([
+              #(
+                "kinds",
+                json.preprocessed_array(
+                  list.map(ordered, fn(triple) {
+                    let #(entry, type_checks) = #(triple.1, triple.2)
+                    wrap_kind_json(entry, type_checks)
+                  }),
+                ),
+              ),
+            ]),
+          )
+        }
+      }
+  }
+}
+
+/// The picker class of one entry: 0 applicable-and-type-checking, 1
+/// applicable with no question, 2 applicable but the hole fails, 3 refused.
+fn wrap_class(
+  entry: transform.WrapApplicability,
+  type_checks: Option(Bool),
+) -> Int {
+  case entry.applicable {
+    False -> 3
+    True ->
+      case type_checks {
+        Some(True) -> 0
+        None -> 1
+        Some(False) -> 2
+      }
+  }
+}
+
+fn class_entries(
+  enriched: List(#(Int, transform.WrapApplicability, Option(Bool))),
+  class: Int,
+) -> List(#(Int, transform.WrapApplicability, Option(Bool))) {
+  list.filter(enriched, fn(triple) { triple.0 == class })
+}
+
+/// The type-check question for one kind: only the hole-leaving kinds carry
+/// it (lambda/list/record leave no hole), and only when the surgery is
+/// applicable.
+fn wrap_kind_type_checks(
+  text: String,
+  path: selection.Path,
+  entry: transform.WrapApplicability,
+) -> Option(Bool) {
+  case entry.applicable {
+    False -> None
+    True ->
+      case decode_wrap_kind(entry.name) {
+        None -> None
+        Some(kind) ->
+          case hole_kind(kind) {
+            False -> None
+            True ->
+              case transform.wrap(text, path, kind, "p") {
+                Error(_) -> None
+                Ok(wrapped) -> wrapped_type_checks(wrapped)
+              }
+          }
+      }
+  }
+}
+
+/// The kinds that leave a hole behind: the type-check question applies to
+/// them and only to them.
+fn hole_kind(kind: transform.WrapKind) -> Bool {
+  case kind {
+    transform.WrapLambda | transform.WrapList | transform.WrapRecord -> False
+    transform.WrapLet
+    | transform.WrapApplyFun
+    | transform.WrapApplyArg
+    | transform.WrapMatch -> True
+  }
+}
+
+/// Whether the hole type-checks: the wrapped document's only checker report
+/// is the hole's own Todo. `None` at the boundaries: the document does not
+/// parse (the M0 contract validated it, so this should not happen), or the
+/// analysis stops at a `Lookup` - an import the pure context cannot resolve,
+/// the W1.2 boundary.
+fn wrapped_type_checks(wrapped: String) -> Option(Bool) {
+  case source.parse_diagnostic(wrapped, source.Code(wrapped), "") {
+    Error(_) -> None
+    Ok(parsed) -> {
+      let context =
+        infer.pure()
+        |> infer.with_effects(interface.types(computer.effects()))
+        |> infer.with_declarations(check.extern_declarations(wrapped))
+      case infer.check(context, parsed) {
+        infer.Done(analysis) ->
+          Some(
+            list.all(infer.all_reports(analysis), fn(report) {
+              case report.reason {
+                error.Todo -> True
+                _ -> False
+              }
+            }),
+          )
+        infer.Lookup(reference: _, resume: _) -> None
+      }
+    }
+  }
+}
+
+fn wrap_kind_json(
+  entry: transform.WrapApplicability,
+  type_checks: Option(Bool),
+) -> Json {
+  json.object([
+    #("name", json.string(entry.name)),
+    #("applicable", json.bool(entry.applicable)),
+    #("reason", json.string(entry.reason)),
+    #("type_checks", case type_checks {
+      Some(checks) -> json.bool(checks)
+      None -> json.null()
+    }),
+  ])
 }
 
 /// Extract let (commands.md `abstract`): bind the selected node to `name`.
@@ -554,6 +766,11 @@ fn decode_wrap_kind(kind: String) -> Option(transform.WrapKind) {
     "lambda" -> Some(transform.WrapLambda)
     "list" -> Some(transform.WrapList)
     "record" -> Some(transform.WrapRecord)
+    // The M3 floor kinds (W3.3); the names live in transform.wrap_kind_name.
+    "let" -> Some(transform.WrapLet)
+    "apply_fun" -> Some(transform.WrapApplyFun)
+    "apply_arg" -> Some(transform.WrapApplyArg)
+    "match" -> Some(transform.WrapMatch)
     _ -> None
   }
 }
