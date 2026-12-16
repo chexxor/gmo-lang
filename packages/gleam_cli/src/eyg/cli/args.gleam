@@ -43,6 +43,7 @@ pub type Args {
   Add(file: String, name: Option(String))
   Lock(input: source.Input, verify: Bool)
   LockMerge(base: String, ours: String, theirs: String)
+  Upgrade(input: source.Input, name: Option(String), iface: Option(String))
   SignatoryInitial(name: String)
   SignatoryList
   SignatoryShow(alias: String)
@@ -215,8 +216,8 @@ pub fn parse(arguments: List(String)) -> #(Args, Format) {
 /// The commands, so a flag straight after one is a flag on the tool.
 const commands = [
   "shell", "tui", "run", "eval", "script", "check", "compile", "parse",
-  "elaborate", "share", "cid", "fetch", "pack", "add", "lock", "publish",
-  "signatory", "overlay", "help", "version",
+  "elaborate", "share", "cid", "fetch", "pack", "add", "lock", "upgrade",
+  "publish", "signatory", "overlay", "help", "version",
 ]
 
 const flag_usage =
@@ -369,6 +370,7 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["pack", ..rest] -> pack_args(rest, classes)
     ["add", ..rest] -> add_args(rest)
     ["lock", ..rest] -> lock_args(rest)
+    ["upgrade", ..rest] -> upgrade_args(rest)
     ["publish", package, file] -> Publish(package:, file:)
     ["record", ..rest] -> record_args(rest)
     ["trust", ..rest] -> trust_args(rest)
@@ -497,6 +499,12 @@ commands:
                          the git merge driver: the union of ours and theirs by
                          name, written to <ours>; a same-name-different-CID
                          conflict is named and exits non-zero
+  upgrade <name> <src>   move one pinned name to the newest release whose
+  upgrade <src>          accepts carries the pin's interface: re-resolve the
+  upgrade --iface <cid>  record through the trust locator, prove the program
+                         against the new pin, and write the lockfile - a type
+                         error refuses the write, the lockfile stays unchanged
+                         (see `eyg trust`: a name with no pin does not resolve)
   publish <pkg> <file>   publish a module under a package name (the hub is a
                         legacy name tier, never an authority)
   record init <name>     sign the genesis record for <name> and place it at
@@ -1029,6 +1037,59 @@ fn trust_add_go(words: List(String), flags: TrustFlags) -> Args {
 const lock_usage = "usage: eyg lock <file> | -c <code> | - [--verify]"
 
 const lock_merge_usage = "usage: eyg lock --merge <base> <ours> <theirs>"
+
+const upgrade_usage =
+  "usage: eyg upgrade <name> <src>   upgrade one pinned name\n"
+  <> "       eyg upgrade <src>          upgrade every lockfile pin\n"
+  <> "       eyg upgrade --iface <cid>  supply the interface identity a pin\n"
+  <> "                                 does not carry (single-name form)"
+
+fn upgrade_args(rest: List(String)) -> Args {
+  case take_upgrade_flags(rest, None, []) {
+    Error(message) -> InvalidArguments(message)
+    Ok(#(iface, positional)) ->
+      case positional {
+        [] -> InvalidArguments(upgrade_usage)
+        // A bare `@name` names a package but no program: the upgrade proves
+        // against the program, so the source is not optional.
+        ["@" <> _] ->
+          InvalidArguments(
+            "@<name> names a package but no program: the upgrade proves "
+            <> "against the program - pass its source:\n"
+            <> upgrade_usage,
+          )
+        ["-"] | ["--stdin"] -> Upgrade(input: source.Stdin, name: None, iface:)
+        [word] -> Upgrade(input: source.File(word), name: None, iface:)
+        [word, ..source_words] ->
+          case upgrade_source(source_words) {
+            Error(message) -> InvalidArguments(message)
+            Ok(input) -> Upgrade(input:, name: Some(word), iface:)
+          }
+      }
+  }
+}
+
+fn take_upgrade_flags(
+  words: List(String),
+  iface: Option(String),
+  keep: List(String),
+) -> Result(#(Option(String), List(String)), String) {
+  case words {
+    [] -> Ok(#(iface, list.reverse(keep)))
+    ["--iface", cid, ..rest] -> take_upgrade_flags(rest, Some(cid), keep)
+    ["--iface"] -> Error("--iface needs a CID: --iface <cid>")
+    [word, ..rest] -> take_upgrade_flags(rest, iface, [word, ..keep])
+  }
+}
+
+fn upgrade_source(words: List(String)) -> Result(source.Input, String) {
+  case words {
+    ["-c", code] | ["--code", code] -> Ok(source.Code(code))
+    ["-"] | ["--stdin"] -> Ok(source.Stdin)
+    [file] -> Ok(source.File(file))
+    [] | [_, ..] -> Error(upgrade_usage)
+  }
+}
 
 fn lock_args(rest: List(String)) -> Args {
   case rest {

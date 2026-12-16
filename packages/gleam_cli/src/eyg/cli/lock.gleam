@@ -279,7 +279,12 @@ fn resolve_loop(
             registry,
             config,
             [
-              lock.Entry(name: name, cid: record.module, record: "local"),
+              lock.Entry(
+                name: name,
+                cid: record.module,
+                record: "local",
+                iface: None,
+              ),
               ..entries
             ],
             failures,
@@ -306,7 +311,10 @@ fn resolve_loop(
                 rest,
                 registry,
                 config,
-                [lock.Entry(name: name, cid: cid, record: "hub"), ..entries],
+                [
+                  lock.Entry(name: name, cid: cid, record: "hub", iface: None),
+                  ..entries
+                ],
                 failures,
               )
             Error(reason) ->

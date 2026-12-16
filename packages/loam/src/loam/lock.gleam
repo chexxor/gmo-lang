@@ -9,6 +9,17 @@
 //// authority; the field exists from v1 so the format does not change when
 //// that lands.
 ////
+//// Each entry also carries an OPTIONAL `iface` field: the CID of the
+//// interface block the pin's program was elaborated against. `eyg upgrade`
+//// reads it - a release is an upgrade candidate only when its `accepts`
+//// carries that CID - and writes it on a successful upgrade; the type
+//// serializer that would compute it from a program has not landed, so
+//// `eyg upgrade --iface` supplies it the first time. The field is an
+//// additive extension under `eyg/lock/1`, the way the record format's
+//// extension rule works: a v1 reader that knows nothing of `iface` parses
+//// a lockfile carrying it, ignoring the field. A pin without the field is
+//// not broken - it simply carries no interface identity yet.
+////
 //// Entries are sorted by name in the file (the merge driver relies on
 //// sorted arrays + CID equality: conflicts are then nearly always two
 //// independent additions). The format is JSON - the ecosystem's format;
@@ -26,8 +37,10 @@ import multiformats/cid/v1
 pub const spec = "eyg/lock/1"
 
 /// One pinned name. `record` is the provenance string: `"local"` or `"hub"`.
+/// `iface` is the optional interface-block CID the pin's program was
+/// elaborated against - the identity `eyg upgrade` filters releases by.
 pub type Entry {
-  Entry(name: String, cid: v1.Cid, record: String)
+  Entry(name: String, cid: v1.Cid, record: String, iface: Option(v1.Cid))
 }
 
 pub type Lockfile {
@@ -64,7 +77,11 @@ fn validate_entries(raw: List(RawEntry)) -> Result(Lockfile, String) {
         record_of(entry.record),
         parse_cid(entry.cid)
       {
-        None, Ok(record), Ok(cid) -> Ok(Entry(entry.name, cid, record))
+        None, Ok(record), Ok(cid) ->
+          case iface_of(entry.iface) {
+            Ok(iface) -> Ok(Entry(entry.name, cid, record, iface: iface))
+            Error(reason) -> Error(reason)
+          }
         Some(reason), _, _ -> Error(reason)
         _, Error(reason), _ -> Error(reason)
         _, _, Error(reason) -> Error(reason)
@@ -126,6 +143,20 @@ fn parse_cid(text: String) -> Result(v1.Cid, String) {
   }
 }
 
+/// The optional `iface` field: absent is the ordinary pin without an
+/// interface identity; a value that is not a CID is a typo, refused the way
+/// the pin's own CID is refused.
+fn iface_of(text: String) -> Result(Option(v1.Cid), String) {
+  case text {
+    "" -> Ok(None)
+    _ ->
+      case parse_cid(text) {
+        Ok(cid) -> Ok(Some(cid))
+        Error(reason) -> Error(reason)
+      }
+  }
+}
+
 /// The CID a name is pinned to, or `None` when the lockfile does not pin it.
 pub fn get(lock: Lockfile, name: String) -> Option(v1.Cid) {
   case dict.get(lock.entries, name) {
@@ -143,10 +174,15 @@ pub fn encode(lock: Lockfile) -> String {
     |> list.sort(fn(a, b) { string.compare(a.0, b.0) })
     |> list.map(fn(pair) {
       let entry = pair.1
+      let iface_field = case entry.iface {
+        Some(iface) -> [#("iface", json.string(v1.to_string(iface)))]
+        None -> []
+      }
       json.object([
         #("name", json.string(entry.name)),
         #("cid", json.string(v1.to_string(entry.cid))),
         #("record", json.string(entry.record)),
+        ..iface_field
       ])
     })
   json.to_string(
@@ -206,7 +242,7 @@ fn conflict_tail(rest: List(String)) -> String {
 }
 
 type RawEntry {
-  RawEntry(name: String, cid: String, record: String)
+  RawEntry(name: String, cid: String, record: String, iface: String)
 }
 
 fn file_decoder() {
@@ -219,5 +255,8 @@ fn entry_decoder() {
   use name <- decode.field("name", decode.string)
   use cid <- decode.field("cid", decode.string)
   use record <- decode.field("record", decode.string)
-  decode.success(RawEntry(name:, cid:, record:))
+  // The optional `iface` field: an additive extension under eyg/lock/1, so
+  // a lockfile written by `eyg upgrade` still parses for a v1 reader.
+  use iface <- decode.optional_field("iface", "", decode.string)
+  decode.success(RawEntry(name:, cid:, record:, iface:))
 }

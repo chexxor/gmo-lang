@@ -57,7 +57,7 @@ fn locked_state(locked: option.Option(lock.Lockfile)) -> execute.State {
 fn pin(name: String, cid: v1.Cid) -> lock.Lockfile {
   lock.Lockfile(
     entries: dict.from_list([
-      #(name, lock.Entry(name: name, cid: cid, record: "local")),
+      #(name, lock.Entry(name: name, cid: cid, record: "local", iface: None)),
     ]),
   )
 }

@@ -27,7 +27,7 @@ fn lock_with(entries: List(#(String, v1.Cid, String))) -> lock.Lockfile {
   lock.Lockfile(
     entries: dict.from_list(
       list.map(entries, fn(entry) {
-        #(entry.0, lock.Entry(entry.0, entry.1, entry.2))
+        #(entry.0, lock.Entry(entry.0, entry.1, entry.2, iface: None))
       }),
     ),
   )
@@ -176,4 +176,72 @@ pub fn merge_conflict_lists_every_name_test() {
     }
     Ok(_) -> panic as "two disagreeing pins must conflict"
   }
+}
+
+fn entry_json_with_iface(
+  name: String,
+  cid: String,
+  record: String,
+  iface: String,
+) -> String {
+  "{ \"name\": \""
+  <> name
+  <> "\", \"cid\": \""
+  <> cid
+  <> "\", \"record\": \""
+  <> record
+  <> "\", \"iface\": \""
+  <> iface
+  <> "\" }"
+}
+
+pub fn the_iface_field_round_trips_test() {
+  // A pin carrying its interface identity: encode writes the field, parse
+  // reads it back, and the entry keeps the CID the interface names. This is
+  // also the v1-reader guarantee in the other direction: a lockfile carrying
+  // `iface` is a valid eyg/lock/1 document.
+  let entry =
+    lock.Entry(
+      name: "hello",
+      cid: test_cid(cid_a),
+      record: "local",
+      iface: Some(test_cid(cid_b)),
+    )
+  let file = lock.Lockfile(entries: dict.from_list([#("hello", entry)]))
+  let text = lock.encode(file)
+  string.contains(text, "\"iface\"") |> should.be_true()
+  case lock.parse(text) {
+    Error(reason) -> panic as { "the iface field must parse: " <> reason }
+    Ok(parsed) ->
+      case dict.get(parsed.entries, "hello") {
+        Ok(locked_entry) ->
+          locked_entry.iface |> should.equal(Some(test_cid(cid_b)))
+        Error(Nil) -> panic as "the pin must survive"
+      }
+  }
+}
+
+pub fn a_pin_without_the_iface_field_carries_none_test() {
+  // The v1 shape: no iface field at all. It parses, the entry carries None,
+  // and encoding it writes no iface field - the extension is additive.
+  let file = lock_json([entry_json("hello", cid_a, "local")])
+  case lock.parse(file) {
+    Error(reason) -> panic as { "the v1 shape must parse: " <> reason }
+    Ok(parsed) -> {
+      case dict.get(parsed.entries, "hello") {
+        Ok(entry) -> entry.iface |> should.equal(None)
+        Error(Nil) -> panic as "the pin must survive"
+      }
+      string.contains(lock.encode(parsed), "\"iface\"")
+      |> should.be_false()
+    }
+  }
+}
+
+pub fn parse_rejects_a_bad_iface_cid_test() {
+  // A typo in the interface identity is refused the way a typo in the pin's
+  // own CID is refused - it must not silently drop the identity.
+  lock_json([entry_json_with_iface("hello", cid_a, "local", "notacid")])
+  |> lock.parse()
+  |> should.be_error()
 }

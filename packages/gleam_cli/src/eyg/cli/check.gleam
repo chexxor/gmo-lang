@@ -111,6 +111,69 @@ fn checked(
   })
 }
 
+/// The prove half of `eyg upgrade` (W1): check the program with the lock the
+/// upgrade is about to write, on the same path `eyg check` runs - the lock
+/// tier resolves the pinned name through the new CID, the store and the hub
+/// answer. The diagnostics go on the diagnostic channel exactly as a check's
+/// do; the return value is the upgrade's: `Ok(Nil)` is the proof, `Error` the
+/// named refusal the upgrade prints under them. Nothing is written here - the
+/// caller writes the lockfile only on `Ok`.
+pub fn prove(
+  code: String,
+  program: ir.Node(source.Location),
+  cwd: String,
+  config: config.Config,
+  format: report.Format,
+  locked: lock.Lockfile,
+) -> system.Effect(Result(Nil, String)) {
+  use outcome <- system.then(
+    opt_in.with_classes(program, cwd, config, fn(p) {
+      use grant <- system.then(contract.declare(config))
+      use #(grant, _foreign) <- system.try(grant)
+      let context =
+        infer.pure()
+        |> infer.with_effects(interface.types(computer.effects()))
+        |> infer.with_declarations(extern_declarations(code))
+        |> infer.with_builtins(grant)
+      let state =
+        execute.State(
+          config.client.origin,
+          cache.empty(),
+          store: Some(store.open(config.dirs)),
+          records: Some(records.open(config.dirs)),
+          // The proof is not an offline check: the hub is allowed to answer a
+          // miss. The upgrade's own fetch step has already refused when the
+          // block was unreachable.
+          offline: False,
+          lock: Some(locked),
+        )
+
+      use #(_poly, _type_, errors, _) <- system.then(check_from(
+        p,
+        cwd,
+        context,
+        state,
+      ))
+      case errors {
+        [] -> system.Done(Ok(0))
+        _ -> {
+          use Nil <- report.write(
+            report.diagnostics(diagnostics.from_analysis(errors, cwd)),
+            format,
+          )
+          system.Done(Error(
+            "type-error: the program does not typecheck against the new pin",
+          ))
+        }
+      }
+    }),
+  )
+  case outcome {
+    Ok(_) -> system.Done(Ok(Nil))
+    Error(reason) -> system.Done(Error(reason))
+  }
+}
+
 /// The module's extern declaration table as checker types: each ascription
 /// parsed to the closed type it declares. A declaration whose ascription the
 /// checker cannot read is left out, and keeps the ordinary Vacant verdict -

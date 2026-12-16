@@ -23,6 +23,7 @@ import eyg/cli/shell
 import eyg/cli/signatory
 import eyg/cli/trust
 import eyg/cli/tui
+import eyg/cli/upgrade
 import eyg/cli/version
 import gleam/javascript/promise
 import gleam/javascript/promisex
@@ -151,6 +152,9 @@ fn with_config(
       lock.verify(input, config, format) |> system.run()
     args.LockMerge(base:, ours:, theirs:) ->
       lock.merge(base, ours, theirs) |> system.run()
+    args.Upgrade(input:, name:, iface:) ->
+      upgrade.execute(upgrade.Request(input:, name:, iface:), config, format)
+      |> system.run()
     args.Fetch(cid:) -> fetch.execute(cid, config) |> system.run()
     args.Publish(package:, file:) ->
       publish.execute(package, file, config) |> system.run()
