@@ -18,6 +18,10 @@
 // - the M3 floor (W3.2-W3.4): wrapKinds reads the server's picker input,
 //   clear and insertSibling replace the document like wrap does, and all
 //   three say "select first" without a selection.
+// - the chain tier (W3.5, W3.6): insertMember, removeMember, moveUp and
+//   moveDown carry the remembered path (insertMember also the label),
+//   replace the document like wrap does, report a refusal with its reason
+//   instead of applying it, and say "select first" without a selection.
 //
 // Run: node --test test/  (from packages/vscode-eyg)
 
@@ -451,5 +455,104 @@ test("transformations: without a selection, the floor commands say so", async ()
   assert.equal(client.state.requests.length, 0);
   assert.equal(editor.state.replacements.length, 0);
   assert.equal(editor.state.errors.length, 3);
+  assert.match(editor.state.errors[0], /Select Node first/);
+});
+
+// The chain tier (W3.5, W3.6): insertMember, removeMember, moveUp and
+// moveDown over the same remembered path and the same discipline.
+
+test("chain: insertMember carries path and label, then replaces", async () => {
+  const inserted = `${text}\nlet z = todo`;
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "eyg/selectNode": { path: [3], span: [4, 9] },
+    "eyg/insertMember": { text: inserted },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.insertMember("z");
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [3],
+    label: "z",
+  });
+  assert.deepEqual(editor.state.replacements, [inserted]);
+  assert.equal(editor.state.doc.text, inserted);
+  assert.equal(controller.paths.has(doc.uri), false);
+});
+
+test("chain: removeMember replaces the document and clears the path", async () => {
+  const removed = text.replace("let y = ", "");
+  const editor = fakeEditor({ doc, cursor: { line: 1, character: 4 } });
+  const client = fakeClient({
+    "eyg/selectNode": { path: [5], span: [10, 20] },
+    "eyg/removeMember": { text: removed },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.removeMember();
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [5],
+  });
+  assert.deepEqual(editor.state.replacements, [removed]);
+  assert.equal(editor.state.doc.text, removed);
+  assert.equal(controller.paths.has(doc.uri), false);
+});
+
+test("chain: moveUp and moveDown carry only the path", async () => {
+  const moved = `let y = "a\u{1F331}b"\nlet x = 5\ny`;
+  const editor = fakeEditor({ doc, cursor: { line: 1, character: 4 } });
+  const client = fakeClient({
+    "eyg/selectNode": { path: [5], span: [10, 20] },
+    "eyg/moveUp": { text: moved },
+    "eyg/moveDown": { text: moved },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.moveUp();
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [5],
+  });
+  assert.deepEqual(editor.state.replacements, [moved]);
+  // The move replaced the document: the path is stale, so select again.
+  await controller.selectNode();
+  await controller.moveDown();
+  assert.deepEqual(client.state.requests[3].params, {
+    textDocument: { uri: doc.uri },
+    path: [5],
+  });
+  assert.equal(editor.state.replacements.length, 2);
+});
+
+test("chain: a removal refusal is reported, not applied", async () => {
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "eyg/selectNode": { path: [3, 0], span: [8, 9] },
+    "eyg/removeMember": new Error(
+      "removeMember: removing the only argument of a call would leave `f()` - unexpected `)`",
+    ),
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.removeMember();
+  assert.equal(editor.state.replacements.length, 0);
+  assert.match(editor.state.errors.at(-1), /unexpected `\)`/);
+  // The refusal left the selection alone: the path is still usable.
+  assert.deepEqual(controller.paths.get(doc.uri), [3, 0]);
+});
+
+test("chain: without a selection, the chain commands say so", async () => {
+  const editor = fakeEditor({ doc });
+  const client = fakeClient({});
+  const controller = new SelectionController({ client, editor });
+  await controller.insertMember("z");
+  await controller.removeMember();
+  await controller.moveUp();
+  await controller.moveDown();
+  assert.equal(client.state.requests.length, 0);
+  assert.equal(editor.state.replacements.length, 0);
+  assert.equal(editor.state.errors.length, 4);
   assert.match(editor.state.errors[0], /Select Node first/);
 });

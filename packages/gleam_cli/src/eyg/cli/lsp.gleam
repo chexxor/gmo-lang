@@ -221,6 +221,16 @@ fn dispatch(state: State, message: Message) -> #(State, List(String), Bool) {
     "eyg/insertSibling" ->
       transform_request(state, message, insert_sibling_compute)
     "eyg/wrapKinds" -> transform_request(state, message, wrap_kinds_compute)
+    // Weave M3 (W3.5, W3.6): the chain tier - insertMember, removeMember,
+    // moveUp, moveDown. Same request shape and error discipline: the
+    // response carries the transformed document text, a refusal (-32602)
+    // names the reason, nothing malformed is ever returned.
+    "eyg/insertMember" ->
+      transform_request(state, message, insert_member_compute)
+    "eyg/removeMember" ->
+      transform_request(state, message, remove_member_compute)
+    "eyg/moveUp" -> transform_request(state, message, move_up_compute)
+    "eyg/moveDown" -> transform_request(state, message, move_down_compute)
     _ -> #(
       state,
       [
@@ -649,6 +659,79 @@ fn insert_sibling_compute(
         Error(reason) -> Error(reason)
       }
     Error(_) -> Error("insertSibling takes a path")
+  }
+}
+
+/// Insert a chain member after the selected one (W3.5): `path` and `label`
+/// - the record's field name or the match's tag name. Cons and apply
+/// members insert a bare hole and ignore the label; the adapter sends "".
+/// The response carries the whole transformed document.
+fn insert_member_compute(
+  text: String,
+  _parsed: Cst,
+  params: Dynamic,
+) -> Result(Json, String) {
+  case int_list_field(params, "path"), string_field(params, "label") {
+    Ok(path), Ok(label) ->
+      case transform.insert_member(text, path, label) {
+        Ok(result) -> Ok(json.object([#("text", json.string(result))]))
+        Error(reason) -> Error(reason)
+      }
+    _, _ -> Error("insertMember takes a path and a label")
+  }
+}
+
+/// Remove the selected chain member (W3.5): the member's text and exactly
+/// one separator comma. The response carries the whole transformed
+/// document.
+fn remove_member_compute(
+  text: String,
+  _parsed: Cst,
+  params: Dynamic,
+) -> Result(Json, String) {
+  case int_list_field(params, "path") {
+    Ok(path) ->
+      case transform.remove_member(text, path) {
+        Ok(result) -> Ok(json.object([#("text", json.string(result))]))
+        Error(reason) -> Error(reason)
+      }
+    Error(_) -> Error("removeMember takes a path")
+  }
+}
+
+/// Move the selected binding above the previous one (W3.6): allowed only
+/// when the mover does not reference the binding it jumps over. The
+/// response carries the whole transformed document.
+fn move_up_compute(
+  text: String,
+  _parsed: Cst,
+  params: Dynamic,
+) -> Result(Json, String) {
+  case int_list_field(params, "path") {
+    Ok(path) ->
+      case transform.move_up(text, path) {
+        Ok(result) -> Ok(json.object([#("text", json.string(result))]))
+        Error(reason) -> Error(reason)
+      }
+    Error(_) -> Error("moveUp takes a path")
+  }
+}
+
+/// Move the selected binding below the next one (W3.6): the mirror of
+/// moveUp - allowed only when the next binding does not reference the
+/// mover. The response carries the whole transformed document.
+fn move_down_compute(
+  text: String,
+  _parsed: Cst,
+  params: Dynamic,
+) -> Result(Json, String) {
+  case int_list_field(params, "path") {
+    Ok(path) ->
+      case transform.move_down(text, path) {
+        Ok(result) -> Ok(json.object([#("text", json.string(result))]))
+        Error(reason) -> Error(reason)
+      }
+    Error(_) -> Error("moveDown takes a path")
   }
 }
 

@@ -25,12 +25,14 @@
 //// served here; an editor that needs it composes extend+delete or morph
 //// gains a real implementation.
 
+import eyg/ir/tree as ir
 import eyg/parser.{format_error}
 import eyg/parser/cst
 import eyg/parser/selection
+import eyg/parser/token as t
 import gleam/bit_array
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, None, Some}
 import gleam/result
 
 /// The wrap kinds of commands.md, as grown by the M3 floor (weave W3.3):
@@ -361,5 +363,733 @@ fn line_start_walk(bits: BitArray, pos: Int) -> Int {
           }
         Error(Nil) -> line_start_walk(bits, pos - 1)
       }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Weave M3 chain tier (W3.5 + W3.6): insertMember / removeMember dispatching
+// on the innermost chain around the selection, and the dependency-aware
+// binding move. The command table's rule: a sequence is a chain of members,
+// and "add a field / element / arm / argument" is one command pair dispatching
+// on the chain kind - cons (list), extend (record), case (match arm), apply
+// (call argument) - plus the empty match, whose first arm is the insert.
+//
+// The CST shapes the dispatch reads (probed against the corpus, 2026-12-16):
+// a cons/extend member is an `Apply` whose first expression child is the
+// `Cons`/`Extend` branch and whose second is the member's value; a match arm
+// is an `Apply` whose first expression child is a `Case` branch. Spans
+// degrade where the IR nest does (the M0 finding): an arm whose rest is a
+// sibling carries only its own bytes, and the surgery reads the CST shape,
+// never the IR nest. Every result passes the same M0 contract as the W2.2
+// pair: refuse rather than guess.
+// ---------------------------------------------------------------------------
+
+/// The chain kinds insertMember/removeMember dispatch on. `ChainNoCases` is
+/// the empty match: it has no members, and the insert adds its first arm.
+pub type ChainKind {
+  ChainCons
+  ChainExtend
+  ChainCase
+  ChainApply
+  ChainNoCases
+}
+
+/// The wire name of a kind - recorded for the coverage measurement and any
+/// future picker; the dispatch itself never presents a name to the user.
+pub fn chain_kind_name(kind: ChainKind) -> String {
+  case kind {
+    ChainCons -> "cons"
+    ChainExtend -> "extend"
+    ChainCase -> "case"
+    ChainApply -> "apply"
+    ChainNoCases -> "no_cases"
+  }
+}
+
+/// The surgery target the dispatch found: the kind, the byte span the
+/// surgery acts on (the member's value, the arm, or the empty match's `}`),
+/// and - for extend only - where the member's text starts (the label leaf,
+/// not the value: removing a record member takes the label with it).
+type ChainTarget {
+  ChainTarget(
+    kind: ChainKind,
+    target_span: #(Int, Int),
+    label_start: Option(Int),
+  )
+}
+
+/// The innermost chain around the selected node - the dispatch alone, for
+/// the W3.5 coverage measurement and any host that wants to show the kind
+/// before committing. Refuses when no chain encloses the selection.
+pub fn chain_at(
+  text: String,
+  path: selection.Path,
+) -> Result(ChainKind, String) {
+  use parsed <- result.try(try_parse(text))
+  use _ <- result.try(try_node_span(parsed, path))
+  use target <- result.try(find_chain(parsed, path))
+  Ok(target.kind)
+}
+
+/// Insert a chain member after the selected one (W3.5). The label is the
+/// record field name (extend) or the tag name (case); cons and apply insert
+/// a bare `todo` and ignore it. The new member is a hole - the floor's
+/// pattern (insertSibling's `let _ = todo`) - and the M0 contract decides
+/// every result: an arm whose tag arity does not match refuses with the
+/// parser's reason rather than guessing.
+pub fn insert_member(
+  text: String,
+  path: selection.Path,
+  label: String,
+) -> Result(String, String) {
+  use parsed <- result.try(try_parse(text))
+  use _ <- result.try(try_node_span(parsed, path))
+  use target <- result.try(find_chain(parsed, path))
+  use insertion <- result.try(member_insertion(target.kind, label))
+  let offset = case target.kind {
+    // The empty match's first arm goes before the `}`; every other kind
+    // goes after the selected member's value (the arm, for case).
+    ChainNoCases -> target.target_span.0
+    _ -> target.target_span.1
+  }
+  validate(insert_at(text, offset, insertion))
+}
+
+/// Remove the selected chain member (W3.5, the repair half). The member's
+/// text goes with exactly one separator comma: the one after it when there
+/// is one - the comma before it then stays as the separator of the members
+/// that remain - and the one before it when there is not (a last or single
+/// member). An arm has no comma - whitespace separates arms - and the scan
+/// simply finds none. The empty match refuses: there is no member to remove.
+pub fn remove_member(
+  text: String,
+  path: selection.Path,
+) -> Result(String, String) {
+  use parsed <- result.try(try_parse(text))
+  use _ <- result.try(try_node_span(parsed, path))
+  use target <- result.try(find_chain(parsed, path))
+  case target.kind {
+    ChainNoCases -> Error("the match has no arms to remove")
+    _ -> {
+      let member_start = case target.label_start {
+        Some(start) -> start
+        None -> target.target_span.0
+      }
+      let member_end = target.target_span.1
+      let after = comma_after(text, member_end)
+      let deletion = case after > member_end {
+        True -> replace_span(text, #(member_start, after), "")
+        False ->
+          replace_span(
+            text,
+            #(comma_before(text, member_start), member_end),
+            "",
+          )
+      }
+      validate(deletion)
+    }
+  }
+}
+
+/// Move the selected binding above the previous one (W3.6): the statement
+/// swap is allowed only when the moved binding does not reference the one it
+/// jumps over - after the swap the mover sits above the jumped binding, so
+/// a reference would dangle. The dependency test is the IR's own free
+/// variables over the mover's value; a name the mover's subtree binds
+/// itself is not a reference, and a name bound above both is irrelevant.
+pub fn move_up(text: String, path: selection.Path) -> Result(String, String) {
+  use parsed <- result.try(try_parse(text))
+  use selection_span <- result.try(try_node_span(parsed, path))
+  use #(let_node, let_path) <- result.try(find_let(parsed, path))
+  use _value <- result.try(let_value(let_node, selection_span))
+  use above <- result.try(case span_of(let_node) {
+    Some(let_span) -> let_above(parsed, let_path, let_span)
+    None -> Error("the binding has no span")
+  })
+  let label = let_label(above)
+  use _ <- result.try(independent(let_node, label, "the binding"))
+  case swap_statements(text, above, let_node) {
+    Ok(swapped) -> validate(swapped)
+    Error(reason) -> Error(reason)
+  }
+}
+
+/// Move the selected binding below the next one (W3.6): the mirror of
+/// move_up - the next binding now sits above the mover, so the check is
+/// that the NEXT binding does not reference the mover.
+pub fn move_down(text: String, path: selection.Path) -> Result(String, String) {
+  use parsed <- result.try(try_parse(text))
+  use selection_span <- result.try(try_node_span(parsed, path))
+  use #(let_node, _let_path) <- result.try(find_let(parsed, path))
+  use _value <- result.try(let_value(let_node, selection_span))
+  use below <- result.try(let_below(let_node))
+  let label = let_label(let_node)
+  use _ <- result.try(independent(below, label, "the next binding"))
+  case swap_statements(text, let_node, below) {
+    Ok(swapped) -> validate(swapped)
+    Error(reason) -> Error(reason)
+  }
+}
+
+/// The insertion text per kind: cons and apply insert a bare hole; extend
+/// and case take the label (field name / tag name); the empty match inserts
+/// its first arm.
+fn member_insertion(kind: ChainKind, label: String) -> Result(String, String) {
+  case kind {
+    ChainCons | ChainApply -> Ok(", todo")
+    ChainExtend ->
+      case try_member_label("field", label) {
+        Ok(name) -> Ok(", " <> name <> ": todo")
+        Error(reason) -> Error(reason)
+      }
+    ChainCase ->
+      case try_member_label("tag", label) {
+        Ok(name) -> Ok(" " <> name <> "(_) -> { todo }")
+        Error(reason) -> Error(reason)
+      }
+    ChainNoCases ->
+      case try_member_label("tag", label) {
+        Ok(name) -> Ok(name <> "(_) -> { todo } ")
+        Error(reason) -> Error(reason)
+      }
+  }
+}
+
+/// The label check insertMember shares with wrap's: non-empty, not
+/// reserved. The kind names the slot in the refusal (field vs tag).
+fn try_member_label(slot: String, label: String) -> Result(String, String) {
+  case label {
+    "" -> Error("insertMember needs a label (the " <> slot <> " name)")
+    _ ->
+      case reserved(label) {
+        True -> Error(reserved_word_message(label))
+        False -> Ok(label)
+      }
+  }
+}
+
+/// The dispatch: walk up from the selected node; the innermost chain wins.
+/// The walk is bounded - a chain walk that does not converge is a refusal,
+/// not a hang (the W1.4 chain_cap precedent).
+fn find_chain(
+  parsed: cst.Cst,
+  path: selection.Path,
+) -> Result(ChainTarget, String) {
+  find_chain_walk(parsed, path, 0)
+}
+
+fn find_chain_walk(
+  parsed: cst.Cst,
+  path: selection.Path,
+  depth: Int,
+) -> Result(ChainTarget, String) {
+  case depth > 256 {
+    True -> Error("no chain around the selection")
+    False ->
+      case selection.node_at(parsed, path) {
+        Some(cst.Branch(node: #(expression, span), children:)) ->
+          case classify_chain(expression, span, children) {
+            Some(target) -> Ok(target)
+            None -> next_chain_step(parsed, path, depth)
+          }
+        Some(cst.Leaf(span: _, token: _)) ->
+          next_chain_step(parsed, path, depth)
+        None -> Error("the path does not exist in the document")
+      }
+  }
+}
+
+fn next_chain_step(
+  parsed: cst.Cst,
+  path: selection.Path,
+  depth: Int,
+) -> Result(ChainTarget, String) {
+  case path {
+    // The selection sits at the root: nothing is above it. A root-level
+    // node's parent IS the empty path - the root - so `expand` returning
+    // [] one step up means "continue at the root", not "exhausted".
+    [] -> Error("no chain around the selection")
+    _ ->
+      case selection.expand(path) {
+        parent -> find_chain_walk(parsed, parent, depth + 1)
+      }
+  }
+}
+
+/// Classify one branch: the chain kinds, in the order the dispatch reads
+/// them. `None` means "not a chain node here" - the walk continues up, and
+/// a match with arms that the selection is not inside simply is not the
+/// innermost chain.
+fn classify_chain(
+  expression: ir.Expression(#(Int, Int)),
+  span: #(Int, Int),
+  children: List(cst.Node),
+) -> Option(ChainTarget) {
+  case expression {
+    ir.Apply(func: _, argument: _) -> classify_apply(span, children)
+    _ -> None
+  }
+}
+
+fn classify_apply(
+  span: #(Int, Int),
+  children: List(cst.Node),
+) -> Option(ChainTarget) {
+  let exprs = expression_children(children)
+  case exprs {
+    // A cons member: Apply(Cons, value).
+    [cst.Branch(node: #(ir.Cons, _), children: _), ..] ->
+      member_target(ChainCons, exprs)
+    // An extend member: Apply(Extend(label), value). The member's text
+    // starts at the label leaf, not at the value: removing a record member
+    // takes its label with it.
+    [cst.Branch(node: #(ir.Extend(label: _), _), children: extend_children), ..] ->
+      case member_target(ChainExtend, exprs) {
+        Some(target) ->
+          case label_leaf_start(extend_children) {
+            Some(start) ->
+              Some(ChainTarget(
+                kind: ChainExtend,
+                target_span: target.target_span,
+                label_start: Some(start),
+              ))
+            None -> None
+          }
+        None -> None
+      }
+    // A match arm: Apply(Case(label), branch). The surgery acts on the arm
+    // - this Apply branch - so the target span is the branch's own.
+    [cst.Branch(node: #(ir.Case(label: _), _), children: _), ..] ->
+      Some(ChainTarget(kind: ChainCase, target_span: span, label_start: None))
+    // Not a member head. The match itself carries the `match` keyword: an
+    // empty match is the no_cases chain (its first arm is the insert); a
+    // match with arms is not a chain node here - the selection is either
+    // inside an arm (classified before this) or outside any chain, and the
+    // walk keeps going up.
+    _ ->
+      case has_match_keyword(children) {
+        True -> empty_match_target(children)
+        False ->
+          case has_paren_leaf(children) {
+            // A call spine carries `(` on its innermost apply and `)` on
+            // the outer ones. An Apply without either is not a call: field
+            // access `x.y` parses as Apply(x, select(y)), and the list and
+            // record grouping wrappers carry their brackets inside the
+            // member and tail nodes. Neither is an argument to insert into
+            // - the walk keeps going up to the member that encloses it.
+            True -> apply_argument_target(exprs)
+            False -> None
+          }
+      }
+  }
+}
+
+/// The member target for cons/extend: the second expression child is the
+/// member's value.
+fn member_target(
+  kind: ChainKind,
+  exprs: List(cst.Node),
+) -> Option(ChainTarget) {
+  case exprs {
+    [_, value, ..] ->
+      case span_of(value) {
+        Some(span) ->
+          Some(ChainTarget(kind: kind, target_span: span, label_start: None))
+        None -> None
+      }
+    _ -> None
+  }
+}
+
+/// The apply-spine target: the last expression child is the argument the
+/// surgery acts on. `f(3, 4)`'s outer Apply argues 4; its inner Apply
+/// argues 3 - both are members of the same spine.
+fn apply_argument_target(exprs: List(cst.Node)) -> Option(ChainTarget) {
+  case list.reverse(exprs) {
+    [value, ..] ->
+      case span_of(value) {
+        Some(span) ->
+          Some(ChainTarget(
+            kind: ChainApply,
+            target_span: span,
+            label_start: None,
+          ))
+        None -> None
+      }
+    [] -> None
+  }
+}
+
+/// The empty match: the `}` leaf inside the NoCases branch is the insert
+/// point - the first arm goes before it. The NoCases branch spans the whole
+/// `{}`, so its own start is the `{`, not the `}`.
+fn empty_match_target(children: List(cst.Node)) -> Option(ChainTarget) {
+  case find_no_cases_span(children) {
+    Some(span) ->
+      Some(ChainTarget(kind: ChainNoCases, target_span: span, label_start: None))
+    None -> None
+  }
+}
+
+fn find_no_cases_span(children: List(cst.Node)) -> Option(#(Int, Int)) {
+  case children {
+    [cst.Branch(node: #(ir.NoCases, _), children: no_cases_children), ..] ->
+      case list.reverse(no_cases_children) {
+        [last, ..] -> span_of(last)
+        [] -> None
+      }
+    [_, ..rest] -> find_no_cases_span(rest)
+    [] -> None
+  }
+}
+
+fn has_match_keyword(children: List(cst.Node)) -> Bool {
+  list.any(children, fn(child) {
+    case child {
+      cst.Leaf(span: _, token: t.Match) -> True
+      _ -> False
+    }
+  })
+}
+
+/// A call's spines carry `(` on the innermost apply and `)` on the outer
+/// ones, both as direct children; field access and the grouping wrappers
+/// carry neither.
+fn has_paren_leaf(children: List(cst.Node)) -> Bool {
+  list.any(children, fn(child) {
+    case child {
+      cst.Leaf(span: _, token: t.LeftParen) -> True
+      cst.Leaf(span: _, token: t.RightParen) -> True
+      _ -> False
+    }
+  })
+}
+
+/// The start of the member's label leaf: the first `Name` token inside the
+/// Extend branch (which carries `{`, the label and the `:`).
+fn label_leaf_start(children: List(cst.Node)) -> Option(Int) {
+  case find_name_start(children) {
+    Some(start) -> Some(start)
+    None -> None
+  }
+}
+
+fn find_name_start(children: List(cst.Node)) -> Option(Int) {
+  case children {
+    [cst.Leaf(span: span, token: t.Name(_)), ..] -> Some(span.0)
+    [_, ..rest] -> find_name_start(rest)
+    [] -> None
+  }
+}
+
+fn expression_children(children: List(cst.Node)) -> List(cst.Node) {
+  list.filter(children, fn(child) {
+    case child {
+      cst.Leaf(span: _, token: _) -> False
+      cst.Branch(node: _, children: _) -> True
+    }
+  })
+}
+
+fn span_of(node: cst.Node) -> Option(#(Int, Int)) {
+  case node {
+    cst.Leaf(span:, token: _) -> Some(span)
+    cst.Branch(node: #(_expr, span), children: _) -> Some(span)
+  }
+}
+
+/// Scan back from `pos - 1` over whitespace: the position of the comma that
+/// separates this member from the one before, or `pos` itself when there is
+/// none (a head member).
+fn comma_before(text: String, pos: Int) -> Int {
+  comma_before_walk(bit_array.from_string(text), pos)
+}
+
+fn comma_before_walk(bits: BitArray, pos: Int) -> Int {
+  case pos {
+    0 -> 0
+    _ ->
+      case byte_at(bits, pos - 1) {
+        Ok(",") -> pos - 1
+        Ok(" ") | Ok("\t") | Ok("\n") -> comma_before_walk(bits, pos - 1)
+        _ -> pos
+      }
+  }
+}
+
+/// Scan forward from `pos` over whitespace: the byte just past the comma
+/// that separates this member from the one after, or `pos` itself when
+/// there is none - the scan stopping point is not a result, so whitespace
+/// without a comma reads as "no comma" (a head or single member's removal
+/// takes the value AND its comma, a last member's takes the comma before).
+fn comma_after(text: String, pos: Int) -> Int {
+  let bits = bit_array.from_string(text)
+  let size = bit_array.byte_size(bits)
+  comma_after_walk(bits, pos, pos, size)
+}
+
+fn comma_after_walk(bits: BitArray, start: Int, pos: Int, size: Int) -> Int {
+  case pos >= size {
+    True -> start
+    False ->
+      case byte_at(bits, pos) {
+        Ok(",") -> pos + 1
+        Ok(" ") | Ok("\t") | Ok("\n") ->
+          comma_after_walk(bits, start, pos + 1, size)
+        _ -> start
+      }
+  }
+}
+
+fn byte_at(bits: BitArray, pos: Int) -> Result(String, Nil) {
+  case bit_array.slice(bits, pos, 1) {
+    Ok(one) -> bit_array.to_string(one)
+    Error(Nil) -> Error(Nil)
+  }
+}
+
+// --- the binding move (W3.6) -----------------------------------------------
+
+/// The first `Let` branch at or above the selected node, with the path it
+/// was found at: the binding whose value the selection sits in, and the
+/// path the walk up continues from.
+fn find_let(
+  parsed: cst.Cst,
+  path: selection.Path,
+) -> Result(#(cst.Node, selection.Path), String) {
+  find_let_walk(parsed, path, 0)
+}
+
+fn find_let_walk(
+  parsed: cst.Cst,
+  path: selection.Path,
+  depth: Int,
+) -> Result(#(cst.Node, selection.Path), String) {
+  case depth > 256 {
+    True -> Error("no binding around the selection")
+    False ->
+      case selection.node_at(parsed, path) {
+        Some(node) ->
+          case node {
+            cst.Branch(
+              node: #(ir.Let(label: _, definition: _, body: _), _),
+              children: _,
+            ) -> Ok(#(node, path))
+            _ ->
+              case path {
+                [] -> Error("no binding around the selection")
+                _ ->
+                  case selection.expand(path) {
+                    parent -> find_let_walk(parsed, parent, depth + 1)
+                  }
+              }
+          }
+        None -> Error("the path does not exist in the document")
+      }
+  }
+}
+
+/// The binding's value: its first expression child, and the selection must
+/// sit inside it - the tail of a block is not a binding's value, and moving
+/// "the last statement" is not a move this command offers.
+fn let_value(
+  let_node: cst.Node,
+  selection_span: #(Int, Int),
+) -> Result(cst.Node, String) {
+  case let_node {
+    cst.Branch(node: #(_expr, _span), children:) ->
+      case expression_children(children) {
+        [value, ..] ->
+          case span_of(value) {
+            Some(value_span) ->
+              case
+                selection_span.0 >= value_span.0
+                && selection_span.1 <= value_span.1
+              {
+                True -> Ok(value)
+                False ->
+                  Error("the selection is not inside the binding's value")
+              }
+            None -> Error("the binding's value has no span")
+          }
+        [] -> Error("the binding has no value")
+      }
+    _ -> Error("the selection is not inside a binding")
+  }
+}
+
+/// The binding above: the nearest `Let` ancestor whose body IS the given
+/// binding - the adjacency the swap needs. Without one there is nothing to
+/// move past.
+fn let_above(
+  parsed: cst.Cst,
+  path: selection.Path,
+  let_span: #(Int, Int),
+) -> Result(cst.Node, String) {
+  let_above_walk(parsed, path, let_span, 0)
+}
+
+fn let_above_walk(
+  parsed: cst.Cst,
+  path: selection.Path,
+  let_span: #(Int, Int),
+  depth: Int,
+) -> Result(cst.Node, String) {
+  case depth > 256 {
+    True -> Error("no binding above to move past")
+    False ->
+      case path {
+        // The mover sits at the root: nothing is above it. A root-level
+        // node's parent IS the empty path - the root - so `expand`
+        // returning [] one step up means "continue at the root".
+        [] -> Error("no binding above to move past")
+        _ ->
+          case selection.expand(path) {
+            parent ->
+              case selection.node_at(parsed, parent) {
+                Some(parent_node) ->
+                  case is_adjacent_let(parent_node, let_span) {
+                    True -> Ok(parent_node)
+                    False -> let_above_walk(parsed, parent, let_span, depth + 1)
+                  }
+                None -> let_above_walk(parsed, parent, let_span, depth + 1)
+              }
+          }
+      }
+  }
+}
+
+/// The adjacency test: the binding above IS a `let` whose body is the mover
+/// - the mover is the parent's last child, so the two bindings are adjacent
+/// statements and the swap is well-defined.
+fn is_adjacent_let(node: cst.Node, mover_span: #(Int, Int)) -> Bool {
+  case node {
+    cst.Branch(
+      node: #(ir.Let(label: _, definition: _, body: _), _),
+      children: children,
+    ) ->
+      case list.reverse(children) {
+        [last, ..] ->
+          case span_of(last) {
+            Some(last_span) -> last_span == mover_span
+            None -> False
+          }
+        [] -> False
+      }
+    _ -> False
+  }
+}
+
+/// The binding below: the body of the given binding, when the body is
+/// itself a binding - the next statement of the block.
+fn let_below(let_node: cst.Node) -> Result(cst.Node, String) {
+  case let_node {
+    cst.Branch(node: #(_expr, _span), children:) ->
+      case list.reverse(children) {
+        [last, ..] ->
+          case last {
+            cst.Branch(
+              node: #(ir.Let(label: _, definition: _, body: _), _),
+              children: _,
+            ) -> Ok(last)
+            _ -> Error("no binding below to move past")
+          }
+        [] -> Error("no binding below to move past")
+      }
+    _ -> Error("the binding has no children")
+  }
+}
+
+fn let_label(node: cst.Node) -> String {
+  case node {
+    cst.Branch(node: #(ir.Let(label:, definition: _, body: _), _), children: _) ->
+      label
+    _ -> ""
+  }
+}
+
+/// The dependency test: the mover's value must not reference the binding it
+/// jumps over - after the swap, that binding sits below the mover, and the
+/// reference would dangle. The IR's own free variables answer it: a name the
+/// mover's subtree binds itself is not a reference. The subject names which
+/// binding references what, for the refusal.
+fn independent(
+  mover: cst.Node,
+  other_label: String,
+  subject: String,
+) -> Result(Nil, String) {
+  case mover {
+    cst.Branch(
+      node: #(ir.Let(label: _, definition: value, body: _), _),
+      children: _,
+    ) ->
+      case value {
+        #(definition_expr, definition_span) ->
+          case
+            list.contains(
+              ir.free_variables(#(definition_expr, definition_span), []),
+              other_label,
+            )
+          {
+            True ->
+              Error(
+                "cannot move: "
+                <> subject
+                <> " references <"
+                <> other_label
+                <> ">, which the move would place below it",
+              )
+            False -> Ok(Nil)
+          }
+      }
+    _ -> Ok(Nil)
+  }
+}
+
+/// Swap the two bindings' statements: the bytes of each `let name = value`
+/// exchange places; every other byte - the trivia between and around them -
+/// stays where it is. The first node must be the one above: the ranges do
+/// not overlap (the lower binding starts after the upper one's value ends).
+fn swap_statements(
+  text: String,
+  above: cst.Node,
+  below: cst.Node,
+) -> Result(String, String) {
+  case span_of(above), span_of(below), value_end(above), value_end(below) {
+    Some(#(above_start, _)),
+      Some(#(below_start, _)),
+      Some(above_end),
+      Some(below_end)
+    ->
+      case above_start < below_start {
+        True -> {
+          let size = bit_array.byte_size(bit_array.from_string(text))
+          Ok(
+            slice_or_empty(text, 0, above_start)
+            <> slice_or_empty(text, below_start, below_end)
+            <> slice_or_empty(text, above_end, below_start)
+            <> slice_or_empty(text, above_start, above_end)
+            <> slice_or_empty(text, below_end, size),
+          )
+        }
+        False -> Error("the two bindings are not in source order")
+      }
+    _, _, _, _ -> Error("a binding's value has no span")
+  }
+}
+
+/// The end of a binding's value: the value child's span end.
+fn value_end(node: cst.Node) -> Option(Int) {
+  case node {
+    cst.Branch(node: #(_expr, _span), children:) ->
+      case expression_children(children) {
+        [value, ..] ->
+          case span_of(value) {
+            Some(#(_start, end)) -> Some(end)
+            None -> None
+          }
+        [] -> None
+      }
+    _ -> None
   }
 }

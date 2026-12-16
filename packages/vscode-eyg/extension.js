@@ -75,6 +75,21 @@ function activate(context) {
     vscode.commands.registerCommand("eyg.abstract", () =>
       prompt_abstract(),
     ),
+    // Weave M3 chain tier (W3.5, W3.6): insertMember asks for the label -
+    // list and argument inserts take an empty one - while removeMember,
+    // moveUp and moveDown need nothing but the remembered path.
+    vscode.commands.registerCommand("eyg.insertMember", () =>
+      prompt_insert_member(),
+    ),
+    vscode.commands.registerCommand("eyg.removeMember", () =>
+      controller.removeMember(),
+    ),
+    vscode.commands.registerCommand("eyg.moveUp", () =>
+      controller.moveUp(),
+    ),
+    vscode.commands.registerCommand("eyg.moveDown", () =>
+      controller.moveDown(),
+    ),
     // Documents already open when the extension activates: the server
     // starts empty, so every open .eyg document is announced once.
     ...vscode.workspace.textDocuments.map((document) => {
@@ -275,6 +290,22 @@ async function prompt_abstract() {
   });
   if (name === undefined) return;
   await controller.abstract(name);
+}
+
+// The chain tier's one prompt (weave W3.5, W3.6): insertMember names the
+// new binding or field. The prompt always appears - the server decides
+// which chain kinds use the label - and an empty answer is allowed: list
+// and argument inserts take a hole and ignore the label. Cancel means no
+// request; the server's refusal (a call's only argument, say) is reported
+// by the controller with its reason, never applied.
+async function prompt_insert_member() {
+  const label = await vscode.window.showInputBox({
+    title: "Insert chain member",
+    prompt:
+      "Name for the new binding or field (leave empty for list/argument inserts)",
+  });
+  if (label === undefined) return;
+  await controller.insertMember(label);
 }
 
 function to_vscode_hint(hint) {

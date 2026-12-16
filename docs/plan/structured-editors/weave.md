@@ -1040,3 +1040,88 @@ starts (PLAN.md §5).
   W3.5-W3.9 remain: the chain tier (insertMember/removeMember with
   chain-kind dispatch, W3.5), dependency-aware move (W3.6), the HUD/effects
   and imports tiers (W3.7-W3.9).
+- 2026-12-16, delegate (M3 chain tier, task `weave-chain` under goal
+  mxpodepb-7reg7t, O5 ruled): **W3.5 + W3.6 implemented.**
+
+  **What landed.** (1) `gleam_parser/transform.gleam`: the chain tier -
+  `ChainKind` (cons/extend/case/apply/no_cases) + `chain_kind_name`,
+  `chain_at` (the dispatch alone, for a host that wants to show the kind),
+  `insert_member` (a hole member after the selected one; the label is the
+  field name (extend) or the tag name (case); cons and apply ignore it),
+  `remove_member` (the member goes with exactly one separator comma),
+  `move_up`/`move_down` (the binding swap allowed only when the mover does
+  not reference the binding it jumps over - the dependency test is the IR's
+  own `free_variables` over the mover's value). Every result passes the M0
+  contract (`render(parse(r)) == r` + IR conversion); a refusal says why.
+  (2) `transform_chain_test.gleam`: 43 hermetic tests - every kind inserts
+  and removes with the exact expected text, every refusal names its reason,
+  the moves swap independent bindings in both directions and refuse dangling
+  ones in both directions. (3) `corpus_chain_test.gleam`: the W3.5 coverage
+  measurement, recorded like the W1.4 suite. (4) `gleam_cli`: `eyg/insertMember`,
+  `eyg/removeMember`, `eyg/moveUp`, `eyg/moveDown` over the transform_request
+  discipline - same wire shape as wrap, refusals -32602 with the reason. 6
+  wire tests. (5) Adapter: the four commands (`ctrl+alt+m`,
+  `ctrl+alt+backspace`, `ctrl+alt+shift+up`, `ctrl+alt+shift+down` - the plan
+  fixed no keys; judgment recorded: m for member, backspace for removal,
+  shift+arrows for direction because ctrl+alt+up/down belong to
+  selectParent/Child; no conflict with s/up/down/w/k/i). insertMember always
+  asks for the label via showInputBox - empty allowed ("leave empty for
+  list/argument inserts"); the server decides which kinds use the label, so
+  the adapter never guesses; cancel means no request. 5 adapter tests.
+  (6) `demo/lsp_chain_demo.cjs`: 32/32 PASS over four corpus programs.
+
+  **W3.5 measurement (the contract's learn-or-kill signal: does one dispatch
+  rule cover every chain shape in the corpus?).** YES - 32 programs, 169
+  chain members found by the independent CST scan, 169 resolved by `chain_at`
+  (cons 6, extend 54, case 9, apply 100, no_cases 0 - the corpus has no empty
+  match); insertMember ok/refused 169/0; removeMember ok/refused 140/29.
+  Every one of the 29 remove refusals was verified INHERENT: removing a call's
+  only argument leaves `f()`, which EYG refuses - every reason contains
+  "unexpected `)`". The dispatch covers every shape the corpus has; the refusals
+  are the language's, not the surgery's.
+
+  **Findings recorded.** (1) *Arm spans degrade where the IR nest does* (the
+  M0 finding, now measured at the chain tier): an arm whose rest is a sibling
+  carries only its own bytes, so the surgery reads the CST shape, never the
+  IR nest. (2) *The comma rule*: a member takes the comma AFTER it when there
+  is one (the comma before then stays as the separator of the members that
+  remain) and the one before when there is not; the double space that leaves
+  (`[1, 2,  3]`) still parses - M0 decides, as the hermetic test records.
+  (3) *The paren dispatch rule*: only Apply nodes with a DIRECT `(` or `)`
+  leaf are apply chains. Field access `x.y` parses as `Apply(x, select(y))`
+  and was initially misclassified as an innermost apply chain; the rule
+  excludes it - flipping the rule flipped 5 insert refusals to Ok. Grouping
+  wrappers are excluded the same way. (4) *The root-path expand bug*:
+  `expand([only]) == []`, the same spelling as the root path; three walks
+  treated the landing's parent as "exhausted" and refused root-level
+  surgery. Fixed by checking `path == []` before expanding. The corpus
+  measurement's independent scan is exactly what caught this class.
+  (5) *Move conservatism*: the dependency test is free_variables of the
+  mover's value against the jumped binding's label - a name the mover's
+  subtree binds itself is not a reference, a name bound above both is
+  irrelevant, and anything else refuses. A conservative refusal is the
+  honest answer (the deferral the notes made for copy/paste is the same
+  analysis; W3.6 ships the conservative half). (6) *Position in chain
+  (head/middle/last) is NOT measured*: the dispatch exposes no member index
+  and deriving it would duplicate the walk; the kind counts are the evidence,
+  the gap is recorded here, not hidden. (7) *The inherent `f()` refusal
+  class*: surgery cannot produce a valid program when removing a call's only
+  argument; the M0 refusal is the honest answer, and the demo shows one
+  (`!list_pop(items)`). (8) *Two arms on one line parse*: the inserted arm
+  follows the selected arm on the same line; the server's checker confirms
+  the document still parses (the demo asserts no parse diagnostic).
+
+  **Chain-tier gate evidence.** `bin/agent/gate.sh gleam_parser gleam_cli`
+  PASS - gleam_parser 288 passed on beam + javascript, gleam_cli 271 passed
+  on javascript (the format check caught the unformatted wire tests; fixed
+  in the same pass, gate re-run clean); headless adapter 27/27
+  (`node --test "test/*.test.js"`); `node demo/lsp_chain_demo.cjs` 32/32:
+  apply insert/remove round trip (`!int_add(x, 3, todo)` -> `!int_add(x, 3)`
+  byte-exact), both move refusals named with their references, the independent
+  swap byte-exact with the hole surviving the move, cons insert/remove
+  (`[1, 2, todo, 3]` -> `[1, 2,  3]`), the case arm append, and the inherent
+  `!list_pop()` refusal reported, not applied. Every transformation is
+  announced by didChange before the next request (floor finding 6, honoured).
+
+  W3.7-W3.9 remain: the HUD (W3.7), the effects semantic command + two
+  diagnostics (W3.8) and the imports file tier (W3.9).

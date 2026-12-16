@@ -851,6 +851,152 @@ pub fn m3_requests_refuse_and_say_why_test() {
   let _ = state
 }
 
+// Weave M3 (W3.5, W3.6): the chain tier - insertMember, removeMember,
+// moveUp, moveDown. Same discipline as the floor: the wire and the pure
+// transform module cannot disagree without a test failing, and a refusal
+// names the reason.
+
+const chain_list_program = "let xs = [1, 2]\nxs"
+
+const chain_list3_program = "let xs = [1, 2, 3]\nxs"
+
+const chain_record_program = "let r = {a: 1}\nr"
+
+const chain_move_program = "let a = 1\nlet b = 2\nb"
+
+const chain_dependent_program = "let a = 1\nlet b = a\nb"
+
+pub fn insert_member_request_inserts_a_hole_test() {
+  let uri = "file:///tmp/w35_insert.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, chain_list_program))
+  // Offset 10 is the `1` member; cons ignores the label.
+  let assert Ok(parsed) = cst.parse(chain_list_program)
+  let assert Some(path) = selection.select_at(parsed, 10)
+  let #(_, response) =
+    wire_request(
+      state,
+      uri,
+      126,
+      "eyg/insertMember",
+      "\"path\":" <> path_json(path) <> ",\"label\":\"\"",
+    )
+  let text = result_unwrap_or(response_text(response), "")
+  let assert Ok(expected) =
+    eyg_transform.insert_member(chain_list_program, path, "")
+  assert text == expected
+  assert text == "let xs = [1, todo, 2]\nxs"
+}
+
+pub fn insert_member_request_takes_a_label_test() {
+  let uri = "file:///tmp/w35_insert_label.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, chain_record_program))
+  // Offset 12 is the `1` of the record member; the label is the field name.
+  let assert Ok(parsed) = cst.parse(chain_record_program)
+  let assert Some(path) = selection.select_at(parsed, 12)
+  let #(_, response) =
+    wire_request(
+      state,
+      uri,
+      127,
+      "eyg/insertMember",
+      "\"path\":" <> path_json(path) <> ",\"label\":\"b\"",
+    )
+  let text = result_unwrap_or(response_text(response), "")
+  let assert Ok(expected) =
+    eyg_transform.insert_member(chain_record_program, path, "b")
+  assert text == expected
+  assert text == "let r = {a: 1, b: todo}\nr"
+}
+
+pub fn remove_member_request_removes_the_member_test() {
+  let uri = "file:///tmp/w35_remove.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, chain_list3_program))
+  // Offset 10 is the head member; it takes the comma after it.
+  let assert Ok(parsed) = cst.parse(chain_list3_program)
+  let assert Some(path) = selection.select_at(parsed, 10)
+  let #(_, response) =
+    wire_request(
+      state,
+      uri,
+      128,
+      "eyg/removeMember",
+      "\"path\":" <> path_json(path),
+    )
+  let text = result_unwrap_or(response_text(response), "")
+  let assert Ok(expected) =
+    eyg_transform.remove_member(chain_list3_program, path)
+  assert text == expected
+  assert text == "let xs = [ 2, 3]\nxs"
+}
+
+pub fn move_up_request_swaps_independent_bindings_test() {
+  let uri = "file:///tmp/w36_move_up.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, chain_move_program))
+  // Offset 18 is the `2` of the second binding.
+  let assert Ok(parsed) = cst.parse(chain_move_program)
+  let assert Some(path) = selection.select_at(parsed, 18)
+  let #(_, response) =
+    wire_request(state, uri, 129, "eyg/moveUp", "\"path\":" <> path_json(path))
+  let text = result_unwrap_or(response_text(response), "")
+  let assert Ok(expected) = eyg_transform.move_up(chain_move_program, path)
+  assert text == expected
+  assert text == "let b = 2\nlet a = 1\nb"
+}
+
+pub fn move_down_request_swaps_independent_bindings_test() {
+  let uri = "file:///tmp/w36_move_down.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, chain_move_program))
+  // Offset 8 is the `1` of the first binding.
+  let assert Ok(parsed) = cst.parse(chain_move_program)
+  let assert Some(path) = selection.select_at(parsed, 8)
+  let #(_, response) =
+    wire_request(
+      state,
+      uri,
+      130,
+      "eyg/moveDown",
+      "\"path\":" <> path_json(path),
+    )
+  let text = result_unwrap_or(response_text(response), "")
+  let assert Ok(expected) = eyg_transform.move_down(chain_move_program, path)
+  assert text == expected
+  assert text == "let b = 2\nlet a = 1\nb"
+}
+
+pub fn chain_requests_refuse_and_say_why_test() {
+  let uri = "file:///tmp/w35_refuse.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, chain_list_program))
+  // insertMember without a label.
+  let #(state, response) =
+    wire_request(state, uri, 131, "eyg/insertMember", "\"path\":[6]")
+  assert string.contains(response, "\"code\":-32602")
+  assert string.contains(response, "insertMember takes a path and a label")
+    == True
+  // removeMember on a path that does not exist.
+  let #(state, response) =
+    wire_request(state, uri, 132, "eyg/removeMember", "\"path\":[99]")
+  assert string.contains(response, "\"code\":-32602")
+  assert string.contains(response, "the path does not exist in the document")
+    == True
+  // moveUp of a binding that references the one it would jump over.
+  let #(state, _, _) =
+    lsp.handle(state, did_open_escaped(uri, chain_dependent_program))
+  let assert Ok(parsed) = cst.parse(chain_dependent_program)
+  let assert Some(path) = selection.select_at(parsed, 18)
+  let #(state, response) =
+    wire_request(state, uri, 133, "eyg/moveUp", "\"path\":" <> path_json(path))
+  assert string.contains(response, "\"code\":-32602")
+  assert string.contains(response, "cannot move: the binding references <a>")
+    == True
+  let _ = state
+}
+
 /// The picker class of one wire entry, recomputed here: the rule the server
 /// orders by (applicable-and-type-checking, applicable-no-question,
 /// applicable-hole-fails, refused).

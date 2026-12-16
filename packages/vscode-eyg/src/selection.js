@@ -228,6 +228,100 @@ class SelectionController {
     this.transform(doc, result);
   }
 
+  // The chain tier (weave M3, W3.5/W3.6): the selected node is a member of
+  // a chain - a let block, a list, a call's argument spine, a match or a
+  // case - and the server does the dispatch (chain_kind decides which chain
+  // the path lands in). Same wire shape and discipline as wrap: the path is
+  // remembered, the answer replaces the document, the path is cleared, and
+  // a refusal (-32602) is reported with its reason, never applied.
+
+  /**
+   * Insert a new member after the selected one (W3.5). `label` names the
+   * new binding or field; list and argument inserts ignore it and send an
+   * empty string. The server answers with the whole transformed document.
+   */
+  async insertMember(label) {
+    const doc = this.editor.activeDocument();
+    if (!doc) return;
+    const path = this.paths.get(doc.uri);
+    if (!path) {
+      this.editor.reportError(
+        "no structural selection yet - run EYG: Select Node first",
+      );
+      return;
+    }
+    const result = await this.request("eyg/insertMember", {
+      textDocument: { uri: doc.uri },
+      path,
+      label,
+    });
+    this.transform(doc, result);
+  }
+
+  /**
+   * Remove the selected chain member together with exactly one separator
+   * comma (W3.5). Same wire shape and discipline as wrap.
+   */
+  async removeMember() {
+    const doc = this.editor.activeDocument();
+    if (!doc) return;
+    const path = this.paths.get(doc.uri);
+    if (!path) {
+      this.editor.reportError(
+        "no structural selection yet - run EYG: Select Node first",
+      );
+      return;
+    }
+    const result = await this.request("eyg/removeMember", {
+      textDocument: { uri: doc.uri },
+      path,
+    });
+    this.transform(doc, result);
+  }
+
+  /**
+   * Move the selected binding one position up (W3.6): the server allows it
+   * only when the mover does not reference the binding it jumps over. Same
+   * wire shape and discipline as wrap.
+   */
+  async moveUp() {
+    const doc = this.editor.activeDocument();
+    if (!doc) return;
+    const path = this.paths.get(doc.uri);
+    if (!path) {
+      this.editor.reportError(
+        "no structural selection yet - run EYG: Select Node first",
+      );
+      return;
+    }
+    const result = await this.request("eyg/moveUp", {
+      textDocument: { uri: doc.uri },
+      path,
+    });
+    this.transform(doc, result);
+  }
+
+  /**
+   * Move the selected binding one position down (W3.6): the mirror of
+   * moveUp, checked the same way. Same wire shape and discipline as wrap.
+   */
+  async moveDown() {
+    const doc = this.editor.activeDocument();
+    if (!doc) return;
+    const path = this.paths.get(doc.uri);
+    if (!path) {
+      this.editor.reportError(
+        "no structural selection yet - run EYG: Select Node first",
+      );
+      return;
+    }
+    const result = await this.request("eyg/moveDown", {
+      textDocument: { uri: doc.uri },
+      path,
+    });
+    this.transform(doc, result);
+  }
+
   async request(method, params) {
     try {
       return await this.client.sendRequest(method, params);

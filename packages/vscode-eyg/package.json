@@ -26,7 +26,11 @@
       { "command": "eyg.wrap", "title": "Wrap Selection...", "category": "EYG" },
       { "command": "eyg.clear", "title": "Clear Selection", "category": "EYG" },
       { "command": "eyg.insertSibling", "title": "Insert Sibling Hole", "category": "EYG" },
-      { "command": "eyg.abstract", "title": "Abstract Selection to Let", "category": "EYG" }
+      { "command": "eyg.abstract", "title": "Abstract Selection to Let", "category": "EYG" },
+      { "command": "eyg.insertMember", "title": "Insert Chain Member", "category": "EYG" },
+      { "command": "eyg.removeMember", "title": "Remove Chain Member", "category": "EYG" },
+      { "command": "eyg.moveUp", "title": "Move Binding Up", "category": "EYG" },
+      { "command": "eyg.moveDown", "title": "Move Binding Down", "category": "EYG" }
     ],
     "keybindings": [
       { "command": "eyg.selectNode", "key": "ctrl+alt+s", "when": "editorLangId == eyg" },
@@ -34,7 +38,11 @@
       { "command": "eyg.selectChild", "key": "ctrl+alt+down", "when": "editorLangId == eyg" },
       { "command": "eyg.wrap", "key": "ctrl+alt+w", "when": "editorLangId == eyg" },
       { "command": "eyg.clear", "key": "ctrl+alt+k", "when": "editorLangId == eyg" },
-      { "command": "eyg.insertSibling", "key": "ctrl+alt+i", "when": "editorLangId == eyg" }
+      { "command": "eyg.insertSibling", "key": "ctrl+alt+i", "when": "editorLangId == eyg" },
+      { "command": "eyg.insertMember", "key": "ctrl+alt+m", "when": "editorLangId == eyg" },
+      { "command": "eyg.removeMember", "key": "ctrl+alt+backspace", "when": "editorLangId == eyg" },
+      { "command": "eyg.moveUp", "key": "ctrl+alt+shift+up", "when": "editorLangId == eyg" },
+      { "command": "eyg.moveDown", "key": "ctrl+alt+shift+down", "when": "editorLangId == eyg" }
     ],
     "configuration": {
       "title": "EYG",
