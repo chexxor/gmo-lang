@@ -84,22 +84,17 @@ pub fn previous_undoes_next_test() {
 
 // move_up/move_down operate at statement granularity: a round trip can come
 // back at AssignStatement where the walk started at AssignPattern (finding
-// F2 in navigation-spec.md). Demote statement focus to pattern focus before
-// comparing; everything else (value, pre/post, tail, zoom) must be identical.
+// F2 in navigation-spec.md), and a destructuring assignment's fields round
+// trip at AssignField/AssignBind granularity where the walk also has the
+// whole-pattern position (finding F5 in lattice.md). Demote any assignment
+// focus to the pattern focus it came from before comparing; everything else
+// (value, pre/post, tail, zoom) must be identical. Field granularities stay
+// covered by I1 at every position.
 fn at_statement_granularity(proj) {
   case proj {
-    #(
+    #(projection.Assign(detail, value, pre, post, then), zoom) -> #(
       projection.Assign(
-        projection.AssignStatement(pattern),
-        value,
-        pre,
-        post,
-        then,
-      ),
-      zoom,
-    ) -> #(
-      projection.Assign(
-        projection.AssignPattern(pattern),
+        projection.AssignPattern(projection.assigned_pattern(detail)),
         value,
         pre,
         post,

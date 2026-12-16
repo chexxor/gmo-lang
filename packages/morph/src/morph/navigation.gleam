@@ -110,17 +110,21 @@ fn pattern_next(pattern) {
   }
 }
 
+// Walk back one step inside a destructuring assignment. The whole pattern
+// has no in-statement predecessor: both callers of this function fall back
+// to their own boundary logic on Error (block tail for assignments,
+// previous parameter or function head for parameters). Finding F5
+// (docs/plan/structured-editors/lattice.md): the old version sent the whole
+// pattern back to its LAST field, but that field is where the walk ENTERS
+// the pattern, not where it came from. A first field's predecessor is
+// decided at the assignment call site, where the statement's pre list says
+// whether this is the block's first statement.
 fn pattern_previous(pattern) {
   case pattern {
     p.AssignBind(field, var, pre, post) ->
       Ok(p.AssignField(field, var, pre, post))
     p.AssignField(field, var, [next, ..pre], post) ->
       Ok(p.AssignBind(next.0, next.1, pre, [#(field, var), ..post]))
-    p.AssignPattern(e.Destructure(parts))
-    | p.AssignStatement(e.Destructure(parts)) -> {
-      let NonEmptyList(#(field, var), pre) = non_empty_list.reverse(parts)
-      Ok(p.AssignField(field, var, pre, []))
-    }
     _ -> Error(Nil)
   }
 }
@@ -413,22 +417,43 @@ pub fn previous(projection) {
             }
           }
         #(p.Assign(focus, value, pre, post, then), zoom) ->
-          case pattern_previous(focus) {
-            Ok(focus) -> #(p.Assign(focus, value, pre, post, then), zoom)
-            Error(Nil) -> {
-              let post = [#(p.assigned_pattern(focus), value), ..post]
-              case pre {
-                [#(pattern, value), ..pre] -> {
-                  let break = p.BlockValue(pattern, pre, post, then)
-                  let zoom = [break, ..zoom]
-                  do_last(#(p.Exp(value), zoom))
-                }
-                [] -> {
-                  let exp = e.Block(post, then, True)
-                  zoom_previous(exp, zoom)
+          case focus {
+            // A destructuring assignment's first field walks back to the
+            // whole pattern when the statement is its block's first: that
+            // pattern position is the walk's entry and cycle target there.
+            // Mid-walk the first field follows the previous statement's
+            // last leaf, which is what the Error fallback below computes
+            // (finding F5).
+            p.AssignField(field, var, [], field_post) if pre == [] -> #(
+              p.Assign(
+                p.AssignPattern(
+                  e.Destructure(NonEmptyList(#(field, var), field_post)),
+                ),
+                value,
+                pre,
+                post,
+                then,
+              ),
+              zoom,
+            )
+            _ ->
+              case pattern_previous(focus) {
+                Ok(focus) -> #(p.Assign(focus, value, pre, post, then), zoom)
+                Error(Nil) -> {
+                  let post = [#(p.assigned_pattern(focus), value), ..post]
+                  case pre {
+                    [#(pattern, value), ..pre] -> {
+                      let break = p.BlockValue(pattern, pre, post, then)
+                      let zoom = [break, ..zoom]
+                      do_last(#(p.Exp(value), zoom))
+                    }
+                    [] -> {
+                      let exp = e.Block(post, then, True)
+                      zoom_previous(exp, zoom)
+                    }
+                  }
                 }
               }
-            }
           }
         #(p.Label(label, value, [next, ..pre], post, for), zoom) -> {
           let post = [#(label, value), ..post]

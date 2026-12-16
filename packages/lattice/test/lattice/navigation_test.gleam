@@ -1,5 +1,4 @@
 import gleam/list
-import gleam/option.{None, Some}
 import gleam/string
 import gleeunit/should
 import lattice/corpus_ir_snapshot.{programs}
@@ -14,44 +13,24 @@ import morph/projection
 // navigation property suite (packages/morph/test/morph/) from the eight mirror
 // programs to the whole 32-program benchmark corpus.
 //
-// Kill gate: do all navigation invariants hold (up/down inverse, no dead
-// ends)? Measured on the corpus (2026-12-15, this suite):
+// Kill gate: all navigation invariants hold (up/down inverse, no dead ends).
+// Measured on the corpus (2026-12-16, this suite): I1 (previous undoes next),
+// I2 (path round trip), I3 (up/down inverse), I4 (unique paths), I5
+// (move_left/right no panic) and walk termination hold at EVERY position of
+// EVERY program.
 //
-//   - I2 (path round trip), I4 (unique paths), I5 (move_left/right no panic)
-//     and walk termination hold at EVERY position of EVERY program.
-//   - I1 (previous undoes next) and I3 (up/down inverse) hold on the 25
-//     programs without a destructuring pattern.
-//   - They fail on the 7 programs listed in destructuring_programs below:
-//     all 7 fail I3 (400 positions on large/02_record alone), and 5 of the 7
-//     (04_record, large/02_record, realistic/01-03) also fail I1 at Exp
-//     positions. This is finding F5 in lattice.md: a PRE-EXISTING morph bug,
-//     reproduced through the trunk's own parser (parser.all_from_string, no
-//     dag_json), where morph derives a Destructure pattern from a field-access
-//     let (editable.gleam gather_destructure / is_free) and the navigation
-//     reverse direction has no matching case for it.
-//
-// The carve-out below is a documented exception, not a silent skip: the
-// affected set is pinned (destructuring_programs_drift_test), so a corpus
-// change or a morph behaviour change alters this suite's behaviour. When the
-// operator rules on F5: if morph is fixed, delete the carve-out and the pin
-// and let I1/I3 run everywhere; if the finding stands, the carve-out stays.
+// The 7 destructuring programs that used to fail I1/I3 were finding F5 in
+// lattice.md: a pre-existing morph navigation bug, reproduced through the
+// trunk's own parser, where morph derives a Destructure pattern from a
+// field-access let (editable.gleam gather_destructure / is_free) and the
+// navigation reverse direction had no matching case. Fixed in morph
+// (navigation.gleam pattern_previous, LR9, 2026-12-16): the whole-pattern
+// position now walks back to the block tail (assignments) or the parameter
+// boundary (parameters), and a destructuring assignment's first field walks
+// back to the whole pattern. The carve-out and the drift pin that used to
+// live here are deleted; I1/I3 run everywhere.
 
 const walk_budget = 5000
-
-// The corpus programs whose editable tree carries a destructuring pattern
-// (real `let {a} = b`, or derived by morph's gather_destructure from a
-// field-access let - small/04_record has none in its source). Measured by
-// probe run 2026-12-15: exactly these 7 have has_destructure = True, and
-// exactly these 7 fail I3 (5 of them also fail I1).
-const destructuring_programs = [
-  "small/04_record",
-  "small/10_destructure",
-  "medium/03_record_pipeline",
-  "large/02_record",
-  "realistic/01_team_report",
-  "realistic/02_log_analyzer",
-  "realistic/03_task_tracker",
-]
 
 fn for_each_program(then: fn(String, e.Expression) -> Nil) {
   list.each(programs, fn(entry) {
@@ -63,79 +42,6 @@ fn for_each_program(then: fn(String, e.Expression) -> Nil) {
   })
 }
 
-// Does this program's editable tree carry a destructuring pattern anywhere
-// (in a block assignment or a function parameter)?
-fn has_destructure(exp: e.Expression) -> Bool {
-  case exp {
-    e.Block(assigns, then, _) ->
-      list.any(assigns, fn(assign) {
-        let #(pattern, value) = assign
-        case pattern {
-          e.Destructure(_) -> True
-          e.Bind(_) -> has_destructure(value)
-        }
-      })
-      || has_destructure(then)
-    e.Call(func, args) ->
-      has_destructure(func) || list.any(args, has_destructure)
-    e.Function(patterns, body) ->
-      list.any(patterns, fn(pattern) {
-        case pattern {
-          e.Destructure(_) -> True
-          e.Bind(_) -> False
-        }
-      })
-      || has_destructure(body)
-    e.List(items, tail) ->
-      list.any(items, has_destructure)
-      || case tail {
-        Some(t) -> has_destructure(t)
-        None -> False
-      }
-    e.Record(fields, tail) ->
-      list.any(fields, fn(field) {
-        let #(_, value) = field
-        has_destructure(value)
-      })
-      || case tail {
-        Some(t) -> has_destructure(t)
-        None -> False
-      }
-    e.Select(top, _) -> has_destructure(top)
-    e.Case(top, matches, otherwise) ->
-      has_destructure(top)
-      || list.any(matches, fn(match) {
-        let #(_, value) = match
-        has_destructure(value)
-      })
-      || case otherwise {
-        Some(o) -> has_destructure(o)
-        None -> False
-      }
-    _ -> False
-  }
-}
-
-// The pin: the set of programs with a destructuring pattern is exactly the
-// set carved out of I1/I3 below. If this fails, either the corpus changed or
-// morph's destructure derivation changed - re-probe and re-scope the
-// carve-out (finding F5).
-pub fn destructuring_programs_drift_test() {
-  let affected =
-    list.filter(programs, fn(entry) {
-      let #(_, text) = entry
-      case document.open(text) {
-        Ok(node) -> has_destructure(navigate.projection_source(node))
-        Error(Nil) -> True
-      }
-    })
-    |> list.map(fn(entry) {
-      let #(id, _) = entry
-      id
-    })
-  should.equal(affected, destructuring_programs)
-}
-
 // I1 + I2 + I5 at every screen-order position of every corpus program.
 pub fn screen_order_round_trips_test() {
   for_each_program(fn(id, exp) {
@@ -145,9 +51,6 @@ pub fn screen_order_round_trips_test() {
     // closes on every corpus program, morph is NOT changed, so O2 does not
     // fire.
     should.be_false(capped)
-    // Finding F5 carve-out: destructuring programs are excluded from I1
-    // until the operator rules (see the header and lattice.md).
-    let carved_out = list.contains(destructuring_programs, id)
     list.each(positions, fn(proj) {
       // I5: move_left/move_right never panic (a panic fails the run).
       should.be_ok(navigate.move_left(proj))
@@ -155,31 +58,20 @@ pub fn screen_order_round_trips_test() {
       // I2: the path round trip reconstructs the position.
       should.equal(proj, projection.focus_at(exp, projection.path(proj)))
       // I1: previous undoes next.
-      case carved_out {
-        True -> Nil
-        False -> should.equal(proj, navigate.previous(navigate.next(proj)))
-      }
+      should.equal(proj, navigate.previous(navigate.next(proj)))
     })
   })
 }
 
-// Demote a statement focus to the pattern focus it came from, so an up/down
+// Demote an assignment focus to the pattern focus it came from, so an up/down
 // round trip that comes back at AssignStatement compares equal to one that
-// started at AssignPattern (finding F2a, navigation-spec.md).
+// started at AssignPattern, and a destructuring assignment's fields compare
+// equal to the whole-pattern position (findings F2a and F5, see the header).
 fn at_statement_granularity(proj) {
   case proj {
-    #(
+    #(projection.Assign(detail, value, pre, post, then), zoom) -> #(
       projection.Assign(
-        projection.AssignStatement(pattern),
-        value,
-        pre,
-        post,
-        then,
-      ),
-      zoom,
-    ) -> #(
-      projection.Assign(
-        projection.AssignPattern(pattern),
+        projection.AssignPattern(projection.assigned_pattern(detail)),
         value,
         pre,
         post,
@@ -218,8 +110,7 @@ fn check_statement_inverse(proj) -> Nil {
 }
 
 // I3 + I4: statement-granularity up/down inverses at top-level Assign focuses,
-// and the screen-order walk visits each path at most once. I3 carves out the
-// destructuring programs (finding F5, see the header).
+// and the screen-order walk visits each path at most once.
 pub fn statement_navigation_test() {
   for_each_program(fn(id, exp) {
     let #(positions, capped) = navigate.walk_leaves(exp, walk_budget)
@@ -228,11 +119,7 @@ pub fn statement_navigation_test() {
     let paths = list.map(positions, projection.path)
     should.equal(list.length(paths), list.length(list.unique(paths)))
     // I3: up/down inverses at top-level Assign focuses.
-    let carved_out = list.contains(destructuring_programs, id)
-    case carved_out {
-      True -> Nil
-      False -> list.each(positions, check_statement_inverse)
-    }
+    list.each(positions, check_statement_inverse)
   })
 }
 

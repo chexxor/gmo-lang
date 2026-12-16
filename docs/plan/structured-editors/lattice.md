@@ -776,6 +776,9 @@ the M0 evidence.
     decides whether to fix morph or proceed with the finding recorded.
     L1.1 (sugar editors) and L1.3 (buffer) do not depend on this and may
     proceed.
+  - **Resolved 2026-12-16**: the operator ratified LR9 (goal mxpodepb-7reg7t)
+    and path A was taken - morph fixed, carve-out and pin deleted. See the
+    Review entry for the fix, the measurement that shaped it, and the evidence.
 
 - 2026-12-15, delegate (task `lattice-m1`, L1.1 sugar editors): **six sugar
   editors over the Editable projection, on the M0 Cell/Lens vocabulary, no
@@ -1185,3 +1188,67 @@ the M0 evidence.
   134 s wall, after `gleam format`). M2 notations untouched: the text-view ==
   sugar equivalence still passes because both paths render through the same
   `to_text`.
+- 2026-12-16, delegate (task `morph-nav-fix` under goal mxpodepb-7reg7t,
+  O6 ratified LR9 - the F5 trigger firing, path A): **LR9 implemented - the
+  destructuring-navigation gap is fixed in morph, F5 is closed, and the
+  carve-out and the pin are deleted.** I1 and I3 now run at every position of
+  every corpus program.
+
+  **The measured failure set (probe run, 2026-12-16).** I1 failed at exactly
+  two positions on the 5 programs that also failed it in the L1.2 probe
+  (04_record, large/02_record, realistic/01-03), and at zero positions on
+  10_destructure/record_pipeline; I3 failed at every Field/Bind focus of all
+  7 (2/4/6/400/2/2/2 positions). Both I1 failures were one broken link seen
+  twice on 04_record's walk: `previous(AssignField(first))` returned the tail
+  leaf, and `previous(AssignPattern(Destructure))` returned the first field.
+
+  **The fix, in two parts.** (1) `pattern_previous` (navigation.gleam) loses
+  the `AssignPattern/AssignStatement(Destructure) -> AssignField(last)` arm:
+  that arm sent the whole pattern back to its LAST field, but the last field
+  is where the walk ENTERS the pattern (`pattern_first`/`pattern_next`), not
+  where it came from. The whole pattern now returns Error and both callers
+  fall back to their own boundary logic - block tail for assignments,
+  previous parameter or function head for parameters. The FnParam context is
+  behaviourally unchanged: `AssignPattern(Destructure)` is never a FnParam
+  walk position (parameters are entered at `pattern_first`), and the
+  destructuring-parameter mirror program in morph's suite passes. (2) The
+  first field of a destructuring assignment: the probe REFUTED the naive
+  `AssignField(empty-pre) -> AssignPattern` (the plan's own wording). morph's
+  `property_test` destructuring program carries the counterexample: a LATER
+  destructuring statement is entered at `AssignField(first)` by `zoom_next`'s
+  `BlockValue` arm, and its walk predecessor is the previous statement's last
+  leaf (`Exp(z)` in `many`'s body), not the whole pattern. The predecessor
+  depends on the statement's place in the walk, which the Assign focus's
+  `pre` list says: `pre == []` (the block's first statement - the walk entry
+  and cycle target) walks back to the whole pattern; mid-walk it walks back
+  to the previous statement's last leaf, which the existing Error fallback
+  already computed. Implemented as a guarded arm at the assignment call site;
+  `pattern_previous` stays context-free.
+
+  **The I3 granularity pair, resolved as planned.** Up/down are
+  statement-granularity operations (the F2 precedent), so the
+  AssignField/AssignPattern pair is resolved suite-side, not in navigation:
+  `at_statement_granularity` in both suites (morph's
+  navigation_properties_test.gleam, lattice's navigation_test.gleam) now
+  demotes any assignment focus to `AssignPattern(assigned_pattern(detail))`.
+  `move_down` already routes detail through `assigned_pattern`; `move_up` and
+  `move_down` are unchanged. Field granularities stay fully covered by I1 at
+  every position.
+
+  **F5 closed.** Deleted from lattice's navigation_test.gleam: the
+  `destructuring_programs` carve-out const, the `carved_out` filters in
+  screen_order_round_trips_test and statement_navigation_test, and
+  `destructuring_programs_drift_test` (with `has_destructure`). The pin's
+  subject - the set of programs with a destructuring pattern - is no longer
+  carved out anywhere, so the pin has nothing to pin.
+
+  **Evidence.** morph: 34 passed, 0 failures (baseline held - including the
+  destructuring mirror program that refuted the naive fix). lattice: 90
+  passed, 0 failures (91 minus the deleted pin), with I1/I3 unconditional
+  over all 32 programs. `bin/agent/gate.sh morph lattice` PASS (pass=3
+  fail=0 unverified=0 uncovered=0, 136 s wall, including the root EYG suite
+  158/0). Consumers build with `--warnings-as-errors`: gleam_cli (the TUI),
+  website, lever (which recompiles morph as a dependency, confirming the
+  propagation). The pre-existing `io.println`/`echo` debug in
+  move_left/move_right (navigation.gleam:669/742) still pollutes test output;
+  left alone, not this task's surface.
