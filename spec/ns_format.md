@@ -222,6 +222,69 @@ bytes re-derived from a decoded record. Unknown fields therefore stay
 verifiable, and tampering with any field, known or unknown, refuses the
 record.
 
+## Migration: what happens when the record schema changes
+
+Record schemas evolve, and this section states what survives a change and
+what does not. Every rule below is a consequence of a decision already
+frozen above - the spec check, raw-field signatures, the append-only token
+map, the chain rules - not new policy.
+
+### Unknown fields resolve; unknown specs do not
+
+A record carrying fields a reader does not know decodes successfully and
+ignores them (the extension rule above), and because the signature covers
+the received bytes, the record resolves exactly as it did before - for old
+and new readers alike. What resolves: the name, the chain, the releases -
+everything the record was evidence for.
+
+A record stating a spec other than `eyg/ns/1` is refused before any other
+rule runs. A new schema (`eyg/ns/2`, ...) is therefore a new spec string,
+not a set of new fields: old readers refuse the whole record. Migration to
+a new spec is a **dual-reader period** - readers that know both specs
+accept both, old readers keep resolving only `eyg/ns/1`, and the anchors
+publish whatever spec their records carry.
+
+### Nothing migrates in place; everything new is signed
+
+Signatures are over the canonical record bytes (the envelope minus `sigs`).
+Any schema change - a new field with a value, a new spec string, a changed
+encoding - changes the canonical bytes, and so demands a new signature.
+There is no re-signing of old records: a record whose bytes change is a
+different record. Reusing the predecessor's `seq` with different bytes is a
+fork (chain rule 2); advancing `seq` makes it a successor - either way the
+old record stays as history and never moves. A schema migration therefore
+never rewrites history; it writes new records:
+
+- The new schema's first record for a name chains onto the old schema's
+  last record through `prev` (the predecessor's canonical bytes). The chain
+  survives the schema change only for readers that know both specs.
+- Old records stay resolvable for readers that know their spec: their CIDs,
+  their signatures and their tokens never change.
+- Pins are unaffected in either direction: a lockfile and the block store
+  pin module bytes by CID, and expiry gates names, never bytes.
+
+### What needs re-signing, stated plainly
+
+| change | old readers | re-signing |
+| --- | --- | --- |
+| a new field with a value | resolves: the field is ignored, the signature covers it | yes - new bytes, new signature, new record; the old record stays valid as history |
+| a new spec string | refuses the record | yes - and only dual readers resolve the new records |
+| a token's surface form (`@name:1` toward non-integer tokens) | unchanged: tokens are strings on the wire | no - the record format does not change (M3.5) |
+| a key rotation | unchanged | no new schema: old and new keys sign at `seq+1` (the signing state above) |
+
+### The serializer cutover (M5)
+
+The type serializer that fills the interface block's `exports` slot - with
+the definition blocks, manifest v2 and dual reader that ride with it - is a
+schema-adjacent change, and this section's rules are the ones it inherits:
+new bytes are new signatures, the chain carries the cutover through `prev`,
+and pins never move. Its own story - old-module-CID stability, the
+dual-reader period, the manifest-v2 cutover - has a placeholder in
+`.ai-work/package-manager/M5.5-design.md` section 8. Until the serializer
+exists, `exports` stays empty and no record depends on it, so the cutover
+cannot fork a chain: there is no consumer whose behaviour a filled slot
+could change.
+
 ## What this spec does not freeze
 
 - **The anchor transports.** The pointer format is frozen; git-protocol vs raw
