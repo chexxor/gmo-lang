@@ -22,7 +22,10 @@ while the namespace evolves, and anchoring is fully independent of storage.
 ## The record schema
 
 A record carries the spec `eyg/ns/1`. A record carrying any other spec is
-refused before any other rule runs.
+refused before any other rule runs. The `eyg/ns/2` spec - the gateway and
+domain extension - is specified in "The `eyg/ns/2` extension" below; it
+lands only with operator sign-off, and until then `eyg/ns/1` is the only
+accepted spec.
 
 | field | type | meaning |
 | --- | --- | --- |
@@ -42,6 +45,84 @@ that lands - `@name:1` today and any token form later encode to the same
 string-keyed map.
 
 Releases are **append-only per token**: a token's CID may never change, and its `accepts` list may grow but never shrink (order-insensitive superset). Old tokens may be pruned but never rewritten - a pruned token is the roadmap's allowance, not a fork; a rewritten one is. A token that lost accepts entries is also a fork.
+
+## The `eyg/ns/2` extension: gateways and domain
+
+**Sign-off status: drafted on the branch 2026-12-16 (goal
+`mxqo8w4m-t3rqqt`, task `ns2-spec-draft`); this section lands only with
+the operator's sign-off at the merge.** Decisions behind it: resolutions
+11a and 12a (`NS-AUDIT-escalations.md`, operator 2026-12-16) - one bump
+carries both fields, `domain` optional until the domain tier exists,
+gateway churn stays in-record.
+
+`eyg/ns/2` is a new spec string, not a set of new fields on `eyg/ns/1`:
+the migration rules above apply in full - a dual-reader period, the first
+`ns/2` record for a name chains onto the last `ns/1` record through
+`prev`, nothing migrates in place, and old readers keep resolving only
+`eyg/ns/1`. Everything frozen above is unchanged by this extension: the
+chain rules, the append-only token map, the signing state, the expiry
+gates, the raw-field signatures. The extension adds two fields:
+
+| field | type | meaning |
+| --- | --- | --- |
+| `gateways` | ordered list of URL strings | The carriage ladder (below). Required in `eyg/ns/2`; may be empty. |
+| `domain` | string or absent | The domain this record binds to (below). Optional until the domain tier exists. |
+
+### `gateways`: the carriage ladder, never a discovery input
+
+An ordered list of gateway URLs - any origin serving CID-verified bytes.
+The resolver reads the list as a **phase-2 carriage ladder**: it tries the
+entries in order and verifies the CID on arrival at each; a gateway that
+serves bytes whose CID does not match is skipped, not trusted. The list is
+never a discovery input: what a name resolves to comes from the anchors and
+the signed record (roadmap resolution 7 - "a locator is never an
+authority").
+
+- The hub is gateway zero by convention: the publisher names the hub first
+  (`eyg record publish` defaults the list to the hub plus the publisher's
+  own origin and signs it). The hub's disappearance must be a non-event -
+  remove it from the list and the same build passes; the test suite pins
+  exactly this.
+- A gateway entry may be any origin serving CID-verified bytes. GHCR/OCI
+  registries are the strongest fit (digest-addressed blob store); IPFS
+  pinning is flaky carriage. The record CID is CIDv1/DAG-CBOR/SHA-256
+  while OCI digests are bare `sha256:<hex>` strings: the gateway client
+  derives the OCI digest from the CID's multihash - a derivation function,
+  never a schema field. Storing it would be a redundant second spelling of
+  the same hash.
+- The list is mutable across records, not within them: every gateway change
+  is a new signed record (`seq+1`), one signature per change (decision
+  12a). Gateways participate in chain verification like every other field.
+- Publish-time URL validation mitigates the typo cost: `eyg record
+  publish` validates every entry - a syntactic HTTPS check plus one probe
+  fetch - before signing, so a bad edit does not land. Revisit trigger
+  (named, per the deferral rule): the first automated mirror rotation, or
+  gateway changes exceeding one per release.
+
+Anchor precedence places the list last: DNS TXT > `.well-known` > the
+record's own gateway list, and two kinds disagreeing is a refusal, not a
+tie to break (roadmap resolution 10). The list is carriage, not evidence.
+
+### `domain`: the signed half of a bidirectional binding
+
+Optional until the domain tier exists (decision 11a): schema ships,
+enforcement follows the M1.5 grammar merge. When present, the record names
+the domain whose DNS binding speaks for its key. The rule is the
+bidirectional one the fediverse insists on (AT Proto's handle rule): DNS
+names the key, **and the signed record names the domain** - a record
+claiming a domain it cannot be found at is not a valid record. One
+direction is a claim anyone can make; two directions is a proof.
+
+Until enforcement lands, the field is evidence like any other: signed,
+chain-verified, never trusted alone. A `domain` change is a record change
+under the churn rule above.
+
+### What `eyg/ns/2` does not add
+
+No new effect, no new artifact class, no change to the interface block or
+the anchor pointer format. The anchor-kind-on-the-pin work (`{dns-txt |
+well-known | git}` on the trust pin and the lockfile v1.1 reservation)
+rides the lockfile spec (`spec/lock_format.md`), not this one.
 
 ## The name rules
 
