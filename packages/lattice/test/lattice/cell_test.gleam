@@ -1,4 +1,6 @@
 import eyg/ir/tree as ir
+import gleam/dict
+import gleam/int
 import gleam/io
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -106,8 +108,21 @@ pub fn grammar_cell_renders_other_leaves_as_constants_test() {
   // Builtins and the remaining leaves are Constants (no lens): the grammar
   // editor is one function, and only the three literal kinds are editable.
   cell.to_text(cell.editor(ir.builtin("int_add"))) |> should.equal("!int_add")
-  cell.to_text(cell.editor(ir.vacant())) |> should.equal("vacant")
   cell.to_text(cell.editor(ir.empty())) |> should.equal("{}")
+}
+
+pub fn vacant_cell_is_its_own_role_test() {
+  // LR2: the hole is a role, not a Constant wearing the name "vacant" - the
+  // text a Variable could also wear, which is the injectivity break the
+  // critic verified. It renders `?` and carries the path a fill replaces.
+  case cell.editor(ir.vacant()) {
+    cell.Vacant([]) -> Nil
+    _ -> should.equal("Vacant", "expected the Vacant role at the empty path")
+  }
+  cell.to_text(cell.editor(ir.vacant())) |> should.equal("?")
+  // A hole is not an editable leaf: filling it is LR4's Edit.Replace, not a
+  // lens parse, so it contributes no lens.
+  cell.lenses(cell.editor(ir.vacant())) |> should.equal([])
 }
 
 // --- path threading ----------------------------------------------------------
@@ -235,5 +250,84 @@ fn child_at(children: List(ir.Node(Nil)), index: Int) -> Option(ir.Node(Nil)) {
         0 -> Some(child)
         _ -> child_at(rest, index - 1)
       }
+  }
+}
+
+// --- LR2: to_text injectivity --------------------------------------------------
+
+pub fn to_text_is_injective_over_the_corpus_test() {
+  // No two structurally distinct IR nodes of the corpus render alike (LR2).
+  // The break the critic verified: ir.Vacant rendered the text "vacant",
+  // which ir.Variable("vacant") also rendered - a hole and a name were the
+  // same characters. The Vacant role renders "?"; this property is the gate
+  // that says no other pair hides in the corpus.
+  let collisions =
+    list.flat_map(programs, fn(entry) {
+      let #(id, document) = entry
+      case coverage.classify(document) {
+        Ok(coverage.Representable) -> {
+          let assert Ok(tree) = coverage.decode(document)
+          collisions_for(id, tree)
+        }
+        _ -> []
+      }
+    })
+  collisions |> should.equal([])
+}
+
+// The collisions inside one program: every rendered text must be held by at
+// most one distinct node. The same node appearing twice in one program is
+// not a collision - it is one node rendered once per occurrence.
+fn collisions_for(id: String, tree: ir.Node(Nil)) -> List(String) {
+  let #(_, collisions) =
+    list.fold(all_nodes(tree), #(dict.new(), []), fn(acc, node) {
+      let #(seen, found) = acc
+      let rendered = cell.to_text(cell.editor(node))
+      case dict.get(seen, rendered) {
+        Error(Nil) -> #(dict.insert(seen, rendered, node), found)
+        Ok(previous) if previous == node -> #(seen, found)
+        Ok(previous) -> #(seen, [
+          describe(previous)
+            <> " and "
+            <> describe(node)
+            <> " render alike: "
+            <> string.inspect(rendered),
+          ..found
+        ])
+      }
+    })
+  list.map(collisions, fn(collision) { id <> ": " <> collision })
+}
+
+// The node and every descendant, pre-order.
+fn all_nodes(node: ir.Node(Nil)) -> List(ir.Node(Nil)) {
+  [node, ..list.flat_map(ir.children(node), all_nodes)]
+}
+
+// Name a node's constructor for the collision report. Total over the
+// grammar: a collision must say what collided.
+fn describe(node: ir.Node(Nil)) -> String {
+  case node {
+    #(ir.Variable(label), _) -> "Variable(" <> label <> ")"
+    #(ir.Lambda(label, _), _) -> "Lambda(" <> label <> ")"
+    #(ir.Apply(_, _), _) -> "Apply"
+    #(ir.Let(label, _, _), _) -> "Let(" <> label <> ")"
+    #(ir.Binary(_), _) -> "Binary"
+    #(ir.Integer(value), _) -> "Integer(" <> int.to_string(value) <> ")"
+    #(ir.String(value), _) -> "String(" <> string.inspect(value) <> ")"
+    #(ir.Tail, _) -> "Tail"
+    #(ir.Cons, _) -> "Cons"
+    #(ir.Vacant, _) -> "Vacant"
+    #(ir.Empty, _) -> "Empty"
+    #(ir.Extend(label), _) -> "Extend(" <> label <> ")"
+    #(ir.Select(label), _) -> "Select(" <> label <> ")"
+    #(ir.Overwrite(label), _) -> "Overwrite(" <> label <> ")"
+    #(ir.Tag(label), _) -> "Tag(" <> label <> ")"
+    #(ir.Case(label), _) -> "Case(" <> label <> ")"
+    #(ir.NoCases, _) -> "NoCases"
+    #(ir.Perform(label), _) -> "Perform(" <> label <> ")"
+    #(ir.Handle(label), _) -> "Handle(" <> label <> ")"
+    #(ir.Builtin(identifier), _) -> "Builtin(" <> identifier <> ")"
+    #(ir.Reference(_), _) -> "Reference"
   }
 }

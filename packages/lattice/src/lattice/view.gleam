@@ -122,6 +122,14 @@ fn render_cell(cell: cell.Cell) -> Element(Msg) {
         ],
         [text(lens.current)],
       )
+    // The hole renders as `?` and says what completing it is (LR2). The fill
+    // action itself is LR4; until then the role makes the hole visible and
+    // selectable rather than a Constant wearing the name `vacant`.
+    cell.Vacant(_) ->
+      h.span(
+        [a.class("vacant"), a.title("a hole - fill it to complete the program")],
+        [text("?")],
+      )
     cell.Collection(children) ->
       h.span([a.class("collection")], list.map(children, render_cell))
     cell.Child(child) -> render_cell(child)

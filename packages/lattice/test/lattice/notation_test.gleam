@@ -91,9 +91,11 @@ pub fn first_match_wins_test() {
   notation.render(registry, [], integer)
   |> cell.to_text
   |> should.equal("[9]")
+  // The structural default renders a string Property quoted (LR2
+  // injectivity); the notation itself is unchanged.
   notation.render(registry, [], string)
   |> cell.to_text
-  |> should.equal("s")
+  |> should.equal("\"s\"")
 }
 
 pub fn extend_gives_higher_priority_to_the_last_added_test() {

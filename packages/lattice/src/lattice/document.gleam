@@ -15,10 +15,22 @@
 //// lens's child-index path. Everything is pure: no interpreter, no effects,
 //// no source text.
 ////
+//// Since LR1 the channel is an `Edit` value, and `update` is the `SetLeaf`
+//// case of it: leaf-text edits parse a literal and `Replace` at the lens's
+//// path, so `SetLeaf == Replace` is a property, not a hope. `Replace` is the
+//// structural channel - any node at any path, no parsing - and per LR8 (the
+//// ratified authoring-channel decision) it is the ONLY channel structural
+//// edits may use: `sugar.commit` stays pinned away from destructuring
+//// constructs (F1), and nothing here routes through it.
+////
 //// The path convention is the one `cell.gleam` builds: a chain of child
 //// indices from the root in `ir.children` order. `replace_at` walks that path
 //// back down with the same steps and rebuilds each ancestor, so an edit never
 //// touches anything the path does not name.
+////
+//// `encode` mirrors `open`: the tree back out as the dag_json document other
+//// tools read, which is what makes `open(encode(x)) == x` a property (LR6) -
+//// and unblocks write-back to `.eyg.json`, layout persistence and diff.
 
 import eyg/ir/dag_json
 import eyg/ir/tree as ir
@@ -48,17 +60,53 @@ pub fn open(document: String) -> Result(ir.Node(Nil), Nil) {
   |> result.map_error(fn(_) { Nil })
 }
 
-/// Apply one edit: replace the leaf at `lens.path` with `new_text` parsed as
-/// `lens.kind`. This is the ONE update function - every edit in the workbench
-/// goes through here, then the caller re-renders with `cell.editor`.
+/// Encode the tree back into the dag_json document `open` reads (LR6). One
+/// function mirroring `open`, so the round trip `open(encode(x)) == x` is a
+/// property over the corpus and a `.eyg.json` written from a lattice session
+/// is a document the rest of the toolchain reads.
+pub fn encode(node: ir.Node(Nil)) -> String {
+  dag_json.to_string(node)
+}
+
+/// One edit, in the vocabulary LR1 fixed and LR8 ratified:
+/// - `SetLeaf` is the leaf-text edit the editor has always taken: a lens and
+///   the replacement text, parsed as the lens's literal kind. Every `SetLeaf`
+///   IS a `Replace` at the lens's path (the property in the tests).
+/// - `Replace` is the structural channel: any node at any path, no parsing, no
+///   sugar. The commands (`fill`, `clear`, `wrap`, `insertMember` - LR4) are
+///   `Replace` values, and per LR8 this is the only authoring path for
+///   structural edits.
+pub type Edit {
+  SetLeaf(lens: cell.Lens, new_text: String)
+  Replace(path: List(Int), with: ir.Node(Nil))
+}
+
+/// Apply one edit through the one channel: `SetLeaf` parses the text and
+/// replaces at the lens's path; `Replace` replaces at its own path. The caller
+/// re-renders with `cell.editor`.
+pub fn apply_edit(
+  node: ir.Node(Nil),
+  edit: Edit,
+) -> Result(ir.Node(Nil), EditError) {
+  case edit {
+    SetLeaf(lens, new_text) -> {
+      use replacement <- result.try(parse_leaf(lens.kind, new_text))
+      replace_at(node, lens.path, replacement)
+    }
+    Replace(path, with) -> replace_at(node, path, with)
+  }
+}
+
+/// Apply one leaf edit: replace the leaf at `lens.path` with `new_text`
+/// parsed as `lens.kind`. This is the ONE update function for leaf edits -
+/// every edit in the workbench goes through here (as `Edit.SetLeaf`), then the
+/// caller re-renders with `cell.editor`.
 pub fn update(
   node: ir.Node(Nil),
   lens: cell.Lens,
   new_text: String,
 ) -> Result(ir.Node(Nil), EditError) {
-  use replacement <- result.try(parse_leaf(lens.kind, new_text))
-  use patched <- result.try(replace_at(node, lens.path, replacement))
-  Ok(patched)
+  apply_edit(node, SetLeaf(lens: lens, new_text: new_text))
 }
 
 /// Parse the replacement text for a leaf kind. An integer must parse; a string

@@ -50,7 +50,9 @@ pub fn update_replaces_a_string_leaf_at_the_root_test() {
   let node = ir.string("hello")
   let lens = cell.Lens(path: [], kind: cell.StrKind, current: "hello")
   let assert Ok(updated) = document.update(node, lens, "world")
-  cell.to_text(cell.editor(updated)) |> should.equal("world")
+  // The string renders quoted (LR2 injectivity): the raw characters could be
+  // a variable name or a field label.
+  cell.to_text(cell.editor(updated)) |> should.equal("\"world\"")
 }
 
 pub fn update_refuses_a_non_integer_test() {
@@ -229,4 +231,96 @@ fn negates(value: Bool) -> Bool {
 
 fn path_to_string(path: List(Int)) -> String {
   "[" <> string.join(list.map(path, int.to_string), ", ") <> "]"
+}
+
+// --- LR6: encode mirrors open --------------------------------------------------
+
+pub fn encode_round_trips_every_corpus_program_test() {
+  // open(encode(x)) == x over all 32 programs: the document a lattice session
+  // writes back is the document the rest of the toolchain reads, and the tree
+  // it round-trips through is structurally the tree it started from. Until
+  // this existed, replace_at's correctness was checked only by re-rendering
+  // cells, not against the format other tools read.
+  let failures =
+    list.filter_map(programs, fn(entry) {
+      let #(id, text) = entry
+      case document.open(text) {
+        Error(Nil) -> Ok(id <> ": document did not decode")
+        Ok(tree) ->
+          case document.open(document.encode(tree)) {
+            Error(Nil) -> Ok(id <> ": encode did not decode back")
+            Ok(decoded) ->
+              case decoded == tree {
+                True -> Error(Nil)
+                False -> Ok(id <> ": decoded tree differs from the original")
+              }
+          }
+      }
+    })
+  failures |> should.equal([])
+}
+
+pub fn encode_of_a_hand_built_tree_round_trips_test() {
+  // The same property on a tree that never came from the corpus.
+  let tree = ir.let_("x", ir.integer(5), ir.variable("x"))
+  case document.open(document.encode(tree)) {
+    Error(Nil) -> should.equal("Ok", "expected encode to decode")
+    Ok(decoded) -> should.be_true(decoded == tree)
+  }
+}
+
+// --- LR1: SetLeaf is exactly Replace at the lens's path -----------------------
+
+pub fn set_leaf_equals_replace_over_the_corpus_test() {
+  // Every leaf edit is a Replace at the lens's path with the node the lens
+  // holds: re-applying a lens's own current text must succeed through both
+  // channels and produce the same tree. If SetLeaf drifted from Replace (a
+  // path convention, a parse rule), the two answers would differ.
+  let failures =
+    list.flat_map(programs, fn(entry) {
+      let #(id, text) = entry
+      case document.open(text) {
+        Error(Nil) -> []
+        Ok(tree) ->
+          list.filter_map(cell.lenses(cell.editor(tree)), fn(lens) {
+            let at_path = node_at(tree, lens.path)
+            case document.update(tree, lens, lens.current) {
+              Error(_) ->
+                Ok(
+                  id
+                  <> " @"
+                  <> path_to_string(lens.path)
+                  <> ": leaf edit refused",
+                )
+              Ok(leaf_edited) ->
+                case
+                  document.apply_edit(
+                    tree,
+                    document.Replace(path: lens.path, with: at_path),
+                  )
+                {
+                  Error(_) ->
+                    Ok(
+                      id
+                      <> " @"
+                      <> path_to_string(lens.path)
+                      <> ": replace refused",
+                    )
+                  Ok(replaced) ->
+                    case leaf_edited == replaced {
+                      True -> Error(Nil)
+                      False ->
+                        Ok(
+                          id
+                          <> " @"
+                          <> path_to_string(lens.path)
+                          <> ": SetLeaf and Replace differ",
+                        )
+                    }
+                }
+            }
+          })
+      }
+    })
+  failures |> should.equal([])
 }

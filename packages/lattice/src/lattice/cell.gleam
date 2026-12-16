@@ -12,6 +12,11 @@
 //// - `Property(lens)`  - an editable value. The lens carries the IR path the
 ////   edit patches, the literal kind so a replacement parses the same shape,
 ////   and the current value as text to prefill the editor.
+//// - `Vacant(path)`    - a hole (LR2). Renders as `?`; the path is what a
+////   fill replaces (LR4). The interpreter treats evaluating a `Vacant` as a
+////   runtime stop (`break.Reason.Vacant`) - a hole is not a value, and the
+////   role is how the editor says so instead of rendering it as the name
+////   `vacant` a variable could wear (the injectivity break LR2 fixes).
 //// - `Collection(cells)` - an ordered group of cells (a block, an argument
 ////   list, a definition chain).
 //// - `Child(cell)`     - a single nested cell (a lambda body, an apply
@@ -44,6 +49,9 @@ pub type Cell {
   Constant(text: String)
   /// An editable value, focused into the IR by a lens.
   Property(lens: Lens)
+  /// A hole: renders `?`, carries the path a fill replaces (LR2/LR4). Not a
+  /// lens - filling is a structural `Edit.Replace`, not a leaf parse.
+  Vacant(path: List(Int))
   /// An ordered group of cells.
   Collection(children: List(Cell))
   /// A single nested cell.
@@ -149,11 +157,18 @@ fn grammar_cell(path: List(Int), node: ir.Node(Nil)) -> Cell {
     // Each is a one-line Constant - none is a hand-written editor.
     ir.Builtin(identifier) -> Constant("!" <> identifier)
     ir.Binary(_) -> Constant("<binary>")
-    ir.Vacant -> Constant("vacant")
+    // The hole gets its own role (LR2): `?`, never the text `vacant` a
+    // variable could also wear. The path is what LR4's fill replaces.
+    ir.Vacant -> Vacant(path)
     ir.Tail -> Constant("tail")
     ir.Cons -> Constant("cons")
     ir.Empty -> Constant("{}")
-    ir.Extend(label) -> Constant(label)
+    // A field label gets a keyword prefix, never the bare label: the bare
+    // label is what a Variable of the same name renders, and to_text must be
+    // injective (LR2 - the collision list measured ~250 Extend/Variable pairs
+    // in the corpus). The prefix style is this editor's own (Overwrite,
+    // Perform, Handle).
+    ir.Extend(label) -> Constant("extend " <> label)
     ir.Select(label) -> Constant("." <> label)
     ir.Overwrite(label) -> Constant("overwrite " <> label)
     ir.Tag(label) -> Constant(label)
@@ -174,22 +189,35 @@ fn grammar_cell(path: List(Int), node: ir.Node(Nil)) -> Cell {
 
 /// Render a cell tree as flat text, for headless corpus evidence and tests.
 /// A Property contributes its current value; structure contributes nothing but
-/// the text the editors chose (keywords, punctuation, newlines).
+/// the text the editors chose (keywords, punctuation, newlines). A string
+/// Property renders quoted: the raw characters could be a variable name or a
+/// field label, and to_text must be injective (LR2 - measured: String("core")
+/// vs Variable(core) in realistic/01, String("open")/String("done") vs
+/// Extend(open/done) in realistic/03). The editor prefills the RAW value
+/// (lens.current); quoting is a rendering choice, not an edit one.
 pub fn to_text(cell: Cell) -> String {
   case cell {
     Constant(text) -> text
-    Property(lens) -> lens.current
+    Property(lens) ->
+      case lens.kind {
+        StrKind -> string.inspect(lens.current)
+        _ -> lens.current
+      }
+    Vacant(_) -> "?"
     Collection(children) -> string.join(list.map(children, to_text), "")
     Child(child) -> to_text(child)
   }
 }
 
 /// Every editable lens in the tree, in pre-order. The edit surface of a
-/// projection: the app and the update layer both navigate by these.
+/// projection: the app and the update layer both navigate by these. A `Vacant`
+/// cell is not a lens - it has no literal to parse; filling it is an
+/// `Edit.Replace` at its path (LR4).
 pub fn lenses(cell: Cell) -> List(Lens) {
   case cell {
     Constant(_) -> []
     Property(lens) -> [lens]
+    Vacant(_) -> []
     Collection(children) -> list.flat_map(children, lenses)
     Child(child) -> lenses(child)
   }

@@ -1121,3 +1121,67 @@ the M0 evidence.
 
   The review-response section is the plan's record for this digest; the items
   start only on the operator's review of O6 (PLAN.md §8.1).
+- 2026-12-16, delegate (task `lattice-foundation` under goal mxpodepb-7reg7t,
+  O6 ratified LR8): **LR6 + LR1 + LR2 implemented** - the foundation under the
+  rest of the review-response series.
+
+  **LR6, `document.encode`.** One function mirroring `open`
+  (`dag_json.to_string`), so `open(encode(x)) == x` is a property over the
+  corpus (`encode_round_trips_every_corpus_program_test`, all 32 programs, plus
+  a hand-built tree). Until it existed, `replace_at`'s correctness was checked
+  only by re-rendering cells, not against the format other tools read; it also
+  unblocks write-back to `.eyg.json`, layout persistence and diff (later work).
+
+  **LR1, the `Edit` channel.** `document.gleam` gains
+  `Edit { SetLeaf(lens, new_text) | Replace(path, with) }` and `apply_edit`;
+  `update` is now exactly the `SetLeaf` case of the channel. The property
+  `set_leaf_equals_replace_over_the_corpus_test` re-applies every lens's own
+  current text through BOTH channels over every representable program and
+  requires the same tree: a leaf edit is precisely a `Replace` at the lens's
+  path with the node the lens holds. Per the ratified LR8, `Replace` is the
+  ONLY authoring channel for structural edits (LR4's commands will be `Replace`
+  values) and `sugar.commit` stays pinned away from destructuring constructs -
+  nothing in this change routes through it.
+
+  **LR2, `Vacant` becomes a target.** `Cell` gains the `Vacant(path)` role: it
+  renders `?`, carries the path a fill will replace, and contributes no lens
+  (filling is an `Edit.Replace`, not a leaf parse - the hole has no literal to
+  parse). The interpreter already treats evaluating a `Vacant` as a runtime
+  stop; the role is how the editor says so instead of rendering the hole as the
+  text `vacant` a variable could wear. `view.gleam` renders the role with a
+  title ("a hole - fill it to complete the program"); the fill action itself is
+  LR4.
+
+  **The injectivity property, measured.** `to_text_is_injective_over_the_corpus_test`
+  maps every node of every corpus program to its rendering and requires no text
+  held by two distinct nodes. The first run IS the fix list (the plan's own
+  reading): the break the critic verified (`Vacant` vs `Variable("vacant")`) is
+  gone with the role, and two more collision classes were measured -
+  `Extend(label)` vs `Variable(label)` (~250 pairs, nearly every program: a
+  record field label and a variable of the same name rendered the same
+  characters) and `String` vs `Variable`/`Extend` (3: `String("core")` vs
+  `Variable(core)` in realistic/01, `String("open")`/`String("done")` vs
+  `Extend(open/done)` in realistic/03). The fixes: `Extend` renders with a
+  keyword prefix (`"extend " <> label`, this editor's own style - Overwrite,
+  Perform, Handle), and a string Property renders quoted (`string.inspect`) -
+  the editor prefills the RAW value (`lens.current` unchanged); quoting is a
+  rendering choice, not an edit one. Eight assertions moved with the renderings
+  (document_test 1, sugar_test 3, notations_test 3, notation_test 1); the lens
+  values in every test are unchanged, which is the evidence that the edit path
+  did not move. The property passes over the corpus.
+
+  **Preserved and rejected.** The no-op-edit identity (L0.3) still holds over
+  every lens of every program (`noop_edit_is_the_identity_over_the_corpus_test`).
+  Rejected, recorded: (a) scoping the property to lenses only - the plan's
+  sentence is about IR nodes, and the measurement earned the wider scope;
+  (b) prefixing `Tag`/`Tail`/`Cons` too - no corpus collision measured (the
+  property is corpus-scoped per the plan); a corpus change that introduces, say,
+  `Variable("tail")` trips the property, which is the gate working. LR10 note:
+  quoted strings and prefixed field labels shrink its exception list.
+
+  **Evidence.** 91 lattice tests pass (was 86; +5: the Vacant role, the
+  injectivity property, the encode round trip x2, SetLeaf == Replace);
+  `bin/agent/gate.sh lattice` PASS (pass=2 fail=0 unverified=0 uncovered=0,
+  134 s wall, after `gleam format`). M2 notations untouched: the text-view ==
+  sugar equivalence still passes because both paths render through the same
+  `to_text`.

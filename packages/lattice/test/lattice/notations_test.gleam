@@ -98,11 +98,11 @@ pub fn table_view_renders_a_nested_record_as_rows_test() {
   let rendered = notation.render(notations.table_view(), [], node)
   let text = cell.to_text(rendered)
   // Row layout present...
-  text |> string.contains("{\n  name: Alice") |> should.be_true
+  text |> string.contains("{\n  name: \"Alice\"") |> should.be_true
   text |> string.contains("  age: 30") |> should.be_true
   text |> string.contains("\n}") |> should.be_true
   // ...and the inline gathered form is NOT what renders.
-  text |> string.contains("{name: Alice") |> should.be_false
+  text |> string.contains("{name: \"Alice\"") |> should.be_false
 }
 
 pub fn table_row_order_is_the_fields_order_test() {
@@ -114,7 +114,7 @@ pub fn table_row_order_is_the_fields_order_test() {
     find_first(node, [], is_plain_record)
   let rendered = notation.render(notations.table_view(), record_path, record)
   cell.to_text(rendered)
-  |> should.equal("{\n  name: Alice\n  age: 30\n}")
+  |> should.equal("{\n  name: \"Alice\"\n  age: 30\n}")
 }
 
 pub fn table_view_renders_a_list_as_rows_test() {

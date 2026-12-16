@@ -129,7 +129,9 @@ pub fn destructure_block_cell_test() {
     )
   let node = ir.let_("person", record, field_let)
   let tree = sugar.editor(node, [])
-  should.equal(cell.to_text(tree), "let {name} = {name: Alice}\nname")
+  // The field value renders quoted (LR2 injectivity); the lens still prefills
+  // the raw value (pinned below).
+  should.equal(cell.to_text(tree), "let {name} = {name: \"Alice\"}\nname")
   let ls = cell.lenses(tree)
   // The record's field value, then the tail.
   should.equal(list.map(ls, fn(lens) { lens.path }), [[0, 0, 1], [1, 1]])
@@ -180,7 +182,7 @@ pub fn destructured_leaf_edit_keeps_binder_test() {
   let tree = sugar.editor(doc, [])
   should.equal(
     cell.to_text(tree),
-    "let {name} = {name: Alice, age: 30}\n{name: name}",
+    "let {name} = {name: \"Alice\", age: 30}\n{name: name}",
   )
   let name_lens = lens_at(tree, [0, 0, 1])
   should.equal(name_lens.current, "Alice")
@@ -194,7 +196,7 @@ pub fn destructured_leaf_edit_keeps_binder_test() {
   let tree2 = sugar.editor(updated, [])
   should.equal(
     cell.to_text(tree2),
-    "let {name} = {name: Bob, age: 30}\n{name: name}",
+    "let {name} = {name: \"Bob\", age: 30}\n{name: name}",
   )
 }
 
