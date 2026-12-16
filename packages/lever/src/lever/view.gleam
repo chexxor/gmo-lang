@@ -9,7 +9,7 @@ import lever/model.{
   type Model, type Msg, CancelEdit, CommitEdit, ConfirmEdit, SelectProgram,
   StartEdit, UndoEdit, UpdateEditField,
 }
-import lever/run
+import lever/patch.{type Tree}
 import lever/value.{type Widget}
 import lustre/attribute as a
 import lustre/element.{type Element, text}
@@ -208,23 +208,25 @@ fn preview_panel(model: Model) -> Element(Msg) {
 }
 
 fn code_view(model: Model) -> Element(Msg) {
-  case model.source {
-    Some(source) -> h.div([a.class("source")], code_elements(source))
-    None -> h.pre([], [text("no program selected")])
+  case model.node, model.source {
+    Some(node), _ -> h.div([a.class("source")], code_elements_tree(node))
+    None, Some(source) ->
+      h.div([a.class("source")], [h.pre([], [text(source)])])
+    None, None -> h.pre([], [text("no program selected")])
   }
 }
 
-/// The code pane proper: morph's rendering of the parsed program. Falls
-/// back to the raw source when the program does not parse.
-pub fn code_elements(source: String) -> List(Element(msg)) {
-  case run.source_to_node(source) {
-    Ok(node) -> {
-      let edit = node |> editable.from_annotated |> editable.open_all
-      let no_errors: List(#(List(Int), Nil)) = []
-      lustre.top(edit, no_errors)
-    }
-    Error(_) -> [h.pre([], [text(source)])]
-  }
+/// The code pane proper (LR-L3, ratified (a)): morph's rendering of the
+/// CURRENT IR tree. After an edit the pane shows the patched program, not the
+/// pre-edit source - the old text-driven path re-parsed `model.source` on
+/// every render and silently went stale after a patch (it showed the
+/// PRE-edit program, which looks right and is wrong). A program that failed
+/// to parse has no tree; the pane falls back to its raw source (the failure
+/// itself is reported by the failure line, not invented here).
+pub fn code_elements_tree(node: Tree) -> List(Element(msg)) {
+  let edit = node |> editable.from_annotated |> editable.open_all
+  let no_errors: List(#(List(Int), Nil)) = []
+  lustre.top(edit, no_errors)
 }
 
 fn widget_element(widget: Widget) -> Element(Msg) {

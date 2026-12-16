@@ -1,4 +1,5 @@
 import eyg/interpreter/expression
+import eyg/interpreter/simple_debug
 import eyg/interpreter/state
 import eyg/ir/tree as ir
 import eyg/parser
@@ -10,8 +11,8 @@ import gleam/result
 pub type PipelineError {
   /// The source did not parse.
   ParseFailure(String)
-  /// The source parsed but evaluation failed. M0 reports that evaluation
-  /// failed; naming the failing construct is M1+ work.
+  /// The source parsed but evaluation failed; the message names the failing
+  /// construct (LR-L2, critic review 2026-12-16).
   EvalFailure(String)
 }
 
@@ -45,8 +46,20 @@ pub fn evaluate_node(
 ) -> Result(state.Value(#(Int, Int)), PipelineError) {
   case expression.execute(node, []) {
     Ok(value) -> Ok(value)
-    Error(_) -> Error(EvalFailure("evaluation failed"))
+    Error(debug) -> Error(EvalFailure(describe_debug(debug)))
   }
+}
+
+/// Name the construct that stopped the program (LR-L2). The interpreter's
+/// debug carries the reason; `simple_debug.describe` renders it in the
+/// vocabulary the CLI's reports use - "variable undefined: x", "record ... has
+/// no field: name", "tried to run a todo". An output-directed editor whose
+/// failure cannot teach the user anything has lost its feedback loop; before
+/// LR-L2 every failure read "evaluation failed" and the corpus sweep could
+/// not tell an undefined variable from a missing field.
+fn describe_debug(debug: state.Debug(#(Int, Int))) -> String {
+  let #(reason, _, _, _) = debug
+  simple_debug.describe(reason)
 }
 
 /// A one-line description of a parse failure. The parser's reason types are

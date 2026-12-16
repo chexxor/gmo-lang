@@ -4,7 +4,9 @@
 // gesture on a pure corpus program: select it, click an editable leaf, type a
 // replacement, confirm the preview, apply, then undo. Prints an evidence table
 // and exits non-zero if any step of the discipline (preview before apply, one
-// undo) did not hold.
+// undo) did not hold. Since LR-L3 (critic review 2026-12-16) it also checks
+// the code pane: after the edit the pane renders the CURRENT tree, so it shows
+// the patched program (the replacement), not the pre-edit source.
 //
 // Run (from packages/lever, with the app built and served):
 //   gleam build --target javascript
@@ -80,17 +82,34 @@ async function main() {
   await page.waitForTimeout(300);
   const afterApply = await page.$eval(".canvas", (el) => el.textContent.trim());
   log("applied", "canvas=" + JSON.stringify(afterApply));
+  // LR-L3: the code pane renders the CURRENT tree - after the edit it shows
+  // the patched program, not the pre-edit source.
+  const codePaneAfterApply = await page
+    .$eval(".source", (el) => el.textContent.trim())
+    .catch(() => "(no .source pane)");
+  log(
+    "code-pane-after-apply",
+    JSON.stringify(codePaneAfterApply.slice(0, 100)),
+  );
   const undoVisible = (await page.$(".undo")) !== null;
   log("undo-visible", String(undoVisible));
 
-  // Undo: the previous tree is restored.
+  // Undo: the previous tree is restored - canvas AND code pane.
   let afterUndo = "(no undo button)";
+  let codePaneAfterUndo = "(no undo button)";
   if (undoVisible) {
     await page.click(".undo");
     await page.waitForTimeout(300);
     afterUndo = await page.$eval(".canvas", (el) => el.textContent.trim());
+    codePaneAfterUndo = await page
+      .$eval(".source", (el) => el.textContent.trim())
+      .catch(() => "(no .source pane)");
   }
   log("undone", "canvas=" + JSON.stringify(afterUndo));
+  log(
+    "code-pane-after-undo",
+    JSON.stringify(codePaneAfterUndo.slice(0, 100)),
+  );
 
   console.log(
     "\nconsole errors: " + (errors.length ? errors.join(" | ") : "none"),
@@ -100,12 +119,17 @@ async function main() {
 
   // The discipline held iff: the program started on the original value, the
   // preview named both values, apply changed the canvas to the replacement,
-  // an undo affordance appeared, and undo restored the original.
+  // the code pane showed the PATCHED program after apply (LR-L3) and the
+  // original again after undo, an undo affordance appeared, and undo restored
+  // the original.
   const ok =
     initial.includes(original) &&
     preview.includes(original) &&
     preview.includes(replacement) &&
     afterApply.includes(replacement) &&
+    codePaneAfterApply.includes(replacement) &&
+    !codePaneAfterApply.includes(original) &&
+    (!undoVisible || codePaneAfterUndo.includes(original)) &&
     undoVisible &&
     afterUndo.includes(original) &&
     errors.length === 0;

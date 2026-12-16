@@ -561,3 +561,53 @@ scope expansion and completes first).
 
   The review-response section is the plan's record for this digest; the items
   start only on the operator's review of O6 (PLAN.md §8.1).
+- 2026-12-16, delegate (goal mxpodepb-7reg7t, task `lever-usability`): **LR-L2
+  and LR-L3 done, gate PASSED.** The operator approved the review-response
+  items via the goal contract (full scope; LR-L3 ratified as (a)), so the items
+  started.
+
+  **LR-L2 — evaluation failures name the construct.** `run.gleam`
+  `evaluate_node` now binds the interpreter's `state.Debug` and renders its
+  `break.Reason` through `simple_debug.describe` — the CLI's own renderer
+  (`gleam_cli` uses the same module), so no new dependency and no second
+  vocabulary. The `EvalFailure` doc comment's "naming the failing construct is
+  M1+ work" is now done. Tests: 3 new in `test/lever/run_test.gleam`
+  (hermetic programs per the trunk convention): undefined variable ->
+  `variable undefined: foo`; missing field -> `record {name: "a"} has no field:
+  naem`; todo -> `tried to run a todo`. Suite 48 passed (was 45), 0 failed.
+
+  **Evidence, the corpus sweep (`demo/sweep.cjs`, all 32 programs, zero console
+  errors):** the five non-rendering programs now carry DISTINCT messages:
+  `09_hole` and `10_extern` -> `evaluate: tried to run a todo`; the realistic
+  trio -> `evaluate: relative location undefined: ../../../eyg_packages/...`.
+  That last line is the operator's `03_task_tracker` question answered in the
+  UI: the import cannot resolve in the browser scope, and now the page says so
+  instead of "evaluation failed". (The no-package-resolution finding itself is
+  the M0 close-out above; unchanged.)
+
+  **LR-L3 — the code pane renders the current tree (ratified (a)).**
+  `view.gleam` `code_view` prefers `model.node` (the tree that edits patch) via
+  a new `code_elements_tree` — the same morph primitive the old path used
+  (`editable.from_annotated |> open_all |> lustre.top`), so the change is the
+  tree's SOURCE: current tree instead of re-parsed `model.source`. Unparseable
+  programs (no tree) fall back to raw source text; nothing selected keeps
+  "no program selected". The text-driven `code_elements` and the then-unused
+  `lever/run` import are deleted. Demo evidence (`demo/edit.cjs`, extended):
+  `code-pane-after-apply` shows the patched program
+  (`{name: "Bob", age: 30}`, no "Alice") and `code-pane-after-undo` shows the
+  original — EDIT DISCIPLINE: PASS; `shared_edit.cjs` re-run: PASS (no
+  regression on the shared-scope gesture).
+
+  **Boundary recorded, not hidden:** the pane shows morph's tree rendering, and
+  for destructured/shorthand forms that differs from the surface text
+  (`04_record` renders as `let {name: name} = {name: "Bob", age: 30}...`). That
+  is the pre-existing morph rendering boundary (the F1 family — the old path
+  rendered the same primitive over the re-parsed tree); it is not a lever
+  regression, and the ratification deferred the ir->text printer (half (b))
+  with write-back.
+
+  **Gates.** `bin/agent/gate.sh lever` PASS (pass=2 fail=0 unverified=0
+  uncovered=0, 22 s wall — the M0-close figure, unchanged); `gleam build
+  --warnings-as-errors` clean on the javascript target; `gleam test --target
+  javascript --runtime bun` 48 passed. LR-L1 needs no code (the design note is
+  recorded above); LR-L4 (harness) is a separate task.
