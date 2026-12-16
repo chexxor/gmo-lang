@@ -22,6 +22,10 @@ fn edited_text(kind) -> String {
     cell.IntKind -> "42"
     cell.StrKind -> "demo-edited"
     cell.VarKind -> "demo_edited"
+    // The first lens of every corpus program is a binder label since LR7
+    // (every program opens with a let or a lambda); renaming it is the M1
+    // cycle's edit on those programs.
+    cell.LabelKind -> "demo_label"
   }
 }
 

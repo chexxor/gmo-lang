@@ -32,6 +32,7 @@ import eyg/ir/tree as ir
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/result
 import lattice/document
 
 /// Why a command could not be built. Each variant carries what the refusal
@@ -703,18 +704,45 @@ fn is_prefix(prefix: List(Int), of: List(Int)) -> Bool {
 /// The node a path names, walking `ir.children` order down from the root.
 /// Public since LR4: the read-side counterpart of `document.replace_at` -
 /// hosts show what the selection is, the property tests verify a command's
-/// result position by position.
+/// result position by position. Since LR7 this is `document.at` with the
+/// error mapped to `Nil` - one walk, two surfaces.
 pub fn node_at(
   node: ir.Node(Nil),
   path: List(Int),
 ) -> Result(ir.Node(Nil), Nil) {
-  case path {
-    [] -> Ok(node)
-    [first, ..rest] ->
-      case descend_one(node, first) {
-        Error(_) -> Error(Nil)
-        Ok(child) -> node_at(child, rest)
+  result.map_error(document.at(node, path), fn(_) { Nil })
+}
+
+/// The number of `Variable(name)` nodes in the tree (LR7's binder-rename
+/// check): a binder renamed away from `name` leaves every other occurrence
+/// of `name` dangling, so the app refuses the rename when the candidate
+/// document still holds this count. Conservative by design - a shadowed
+/// occurrence also refuses, and the refusal REPORTS the count instead of
+/// breaking the program (the LR7 gate); shadow-aware renaming is a recorded
+/// boundary, not a silent one.
+pub fn count_occurrences(node: ir.Node(Nil), name: String) -> Int {
+  let #(exp, _meta) = node
+  let self = case exp {
+    ir.Variable(label) ->
+      case label == name {
+        True -> 1
+        False -> 0
       }
+    _ -> 0
+  }
+  self
+  + list.fold(child_nodes(node), 0, fn(total, child) {
+    total + count_occurrences(child, name)
+  })
+}
+
+fn child_nodes(node: ir.Node(Nil)) -> List(ir.Node(Nil)) {
+  let #(exp, _meta) = node
+  case exp {
+    ir.Lambda(_label, body) -> [body]
+    ir.Apply(func, argument) -> [func, argument]
+    ir.Let(_label, definition, body) -> [definition, body]
+    _ -> []
   }
 }
 

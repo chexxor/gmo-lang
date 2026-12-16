@@ -41,13 +41,22 @@ pub fn record_cell_test() {
   let tree = sugar.editor(node, [])
   should.equal(cell.to_text(tree), "{x: 3, y: 4}")
   let ls = cell.lenses(tree)
-  should.equal(list.length(ls), 2)
-  should.equal(list.map(ls, fn(lens) { lens.path }), [[0, 1], [1, 0, 1]])
+  // Each field contributes two lenses (LR7): the field label (a LabelKind
+  // lens the rename rebuilds) then the field value.
+  should.equal(list.length(ls), 4)
+  should.equal(list.map(ls, fn(lens) { lens.path }), [
+    [0, 0],
+    [0, 1],
+    [1, 0, 0],
+    [1, 0, 1],
+  ])
   should.equal(list.map(ls, fn(lens) { lens.kind }), [
+    cell.LabelKind,
     cell.IntKind,
+    cell.LabelKind,
     cell.IntKind,
   ])
-  should.equal(list.map(ls, fn(lens) { lens.current }), ["3", "4"])
+  should.equal(list.map(ls, fn(lens) { lens.current }), ["x", "3", "y", "4"])
 }
 
 pub fn list_cell_test() {
@@ -82,7 +91,15 @@ pub fn block_cell_test() {
   let tree = sugar.editor(node, [])
   should.equal(cell.to_text(tree), "let x = 1\nlet y = 2\nz")
   let ls = cell.lenses(tree)
-  should.equal(list.map(ls, fn(lens) { lens.path }), [[0], [1, 0], [1, 1]])
+  // Each let binder is a LabelKind lens at the let node's own path (LR7),
+  // then the definition, then the next binder; the block tail is last.
+  should.equal(list.map(ls, fn(lens) { lens.path }), [
+    [],
+    [0],
+    [1],
+    [1, 0],
+    [1, 1],
+  ])
 }
 
 pub fn function_cell_test() {
@@ -91,9 +108,9 @@ pub fn function_cell_test() {
   let tree = sugar.editor(node, [])
   should.equal(cell.to_text(tree), "fn(x, y) -> z")
   let ls = cell.lenses(tree)
-  // The parameter names are Constants (the M0 boundary); the body is the
-  // only editable leaf.
-  should.equal(list.map(ls, fn(lens) { lens.path }), [[0, 0]])
+  // Each parameter is a LabelKind lens at the lambda node carrying it (LR7);
+  // the body is the remaining editable leaf.
+  should.equal(list.map(ls, fn(lens) { lens.path }), [[], [0], [0, 0]])
 }
 
 pub fn case_cell_test() {
@@ -107,10 +124,13 @@ pub fn case_cell_test() {
   let tree = sugar.editor(node, [])
   should.equal(cell.to_text(tree), "match top { True -> a; False -> b }")
   let ls = cell.lenses(tree)
-  // Scrutinee first, then the branches in source order.
+  // Scrutinee first, then each branch in source order as a tag LabelKind lens
+  // (LR7) followed by the branch value.
   should.equal(list.map(ls, fn(lens) { lens.path }), [
     [1],
+    [0, 0, 0],
     [0, 0, 1],
+    [0, 1, 0, 0],
     [0, 1, 0, 1],
   ])
 }
@@ -133,9 +153,16 @@ pub fn destructure_block_cell_test() {
   // the raw value (pinned below).
   should.equal(cell.to_text(tree), "let {name} = {name: \"Alice\"}\nname")
   let ls = cell.lenses(tree)
-  // The record's field value, then the tail.
-  should.equal(list.map(ls, fn(lens) { lens.path }), [[0, 0, 1], [1, 1]])
+  // The record's field label (LR7) and field value, then the tail. The
+  // destructuring binder itself renders as pattern text (a Constant), so it
+  // carries no lens.
+  should.equal(list.map(ls, fn(lens) { lens.path }), [
+    [0, 0, 0],
+    [0, 0, 1],
+    [1, 1],
+  ])
   should.equal(list.map(ls, fn(lens) { lens.kind }), [
+    cell.LabelKind,
     cell.StrKind,
     cell.VarKind,
   ])
@@ -223,6 +250,22 @@ pub fn corpus_sugar_lenses_are_noops_test() {
           }
           cell.StrKind -> ir.string(lens.current)
           cell.VarKind -> ir.variable(lens.current)
+          // A label lens is a no-op when it re-applies the holder node with
+          // the label the holder already carries (LR7): the lens path names
+          // the holder, so a wrong path or a wrong label fails the equality.
+          cell.LabelKind -> {
+            let assert Ok(#(exp, meta)) = document.at(doc, lens.path)
+            case exp {
+              ir.Lambda(_label, body) -> #(ir.Lambda(lens.current, body), meta)
+              ir.Let(_label, definition, body) -> #(
+                ir.Let(lens.current, definition, body),
+                meta,
+              )
+              ir.Extend(_) -> #(ir.Extend(lens.current), meta)
+              ir.Case(_) -> #(ir.Case(lens.current), meta)
+              other -> #(other, meta)
+            }
+          }
         }
         let assert Ok(reapplied) =
           document.replace_at(doc, lens.path, replacement)

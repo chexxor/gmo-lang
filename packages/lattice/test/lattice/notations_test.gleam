@@ -200,6 +200,25 @@ pub fn lens_noop_identity_in_every_view_test() {
             }
             cell.StrKind -> ir.string(lens.current)
             cell.VarKind -> ir.variable(lens.current)
+            // A label lens is a no-op when it re-applies the holder node with
+            // the label the holder already carries (LR7): the lens path names
+            // the holder, so a wrong path or a wrong label fails the equality.
+            cell.LabelKind -> {
+              let assert Ok(#(exp, meta)) = document.at(doc, lens.path)
+              case exp {
+                ir.Lambda(_label, body) -> #(
+                  ir.Lambda(lens.current, body),
+                  meta,
+                )
+                ir.Let(_label, definition, body) -> #(
+                  ir.Let(lens.current, definition, body),
+                  meta,
+                )
+                ir.Extend(_) -> #(ir.Extend(lens.current), meta)
+                ir.Case(_) -> #(ir.Case(lens.current), meta)
+                other -> #(other, meta)
+              }
+            }
           }
           let assert Ok(reapplied) =
             document.replace_at(doc, lens.path, replacement)

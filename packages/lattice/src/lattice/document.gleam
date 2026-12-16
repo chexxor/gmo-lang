@@ -68,6 +68,15 @@ pub fn encode(node: ir.Node(Nil)) -> String {
   dag_json.to_string(node)
 }
 
+/// The seed document (LR3): a single `Vacant` root - the lattice document
+/// that did not come from the corpus. It opens, renders as `?`, and its root
+/// is fillable through the LR4 `fill` command; the result re-renders from IR.
+/// The L0.3 storage rule is unchanged: IR-only, no text round trip is
+/// introduced here (that is LR6/LR10).
+pub fn new() -> ir.Node(Nil) {
+  #(ir.Vacant, Nil)
+}
+
 /// One edit, in the vocabulary LR1 fixed and LR8 ratified:
 /// - `SetLeaf` is the leaf-text edit the editor has always taken: a lens and
 ///   the replacement text, parsed as the lens's literal kind. Every `SetLeaf`
@@ -89,11 +98,66 @@ pub fn apply_edit(
   edit: Edit,
 ) -> Result(ir.Node(Nil), EditError) {
   case edit {
-    SetLeaf(lens, new_text) -> {
-      use replacement <- result.try(parse_leaf(lens.kind, new_text))
-      replace_at(node, lens.path, replacement)
-    }
+    // A label rename is not a leaf parse: the lens path names the HOLDER
+    // node (lambda / let / Extend / Case) and the replacement rebuilds it
+    // with the new label (LR7). Every other kind parses a literal and
+    // replaces at the path.
+    SetLeaf(lens, new_text) ->
+      case lens.kind {
+        cell.LabelKind -> rename_label(node, lens.path, new_text)
+        _ -> {
+          use replacement <- result.try(parse_leaf(lens.kind, new_text))
+          replace_at(node, lens.path, replacement)
+        }
+      }
     Replace(path, with) -> replace_at(node, path, with)
+  }
+}
+
+/// LR7: rename a label cell. The path names the holder node; the replacement
+/// is the same constructor carrying the new label, so nothing but the label
+/// moves. A binder rename is a dependency edition - the app checks for free
+/// occurrences before applying (LR7: reports instead of breaking); this
+/// channel applies whatever it is handed.
+fn rename_label(
+  node: ir.Node(Nil),
+  path: List(Int),
+  new_label: String,
+) -> Result(ir.Node(Nil), EditError) {
+  case string.is_empty(new_label) {
+    True -> Error(InvalidValue("a label may not be empty"))
+    False ->
+      case at(node, path) {
+        Error(error) -> Error(error)
+        Ok(#(ir.Lambda(_old, body), _meta)) ->
+          replace_at(node, path, #(ir.Lambda(new_label, body), Nil))
+        Ok(#(ir.Let(_old, definition, body), _meta)) ->
+          replace_at(node, path, #(ir.Let(new_label, definition, body), Nil))
+        Ok(#(ir.Extend(_old), _meta)) ->
+          replace_at(node, path, #(ir.Extend(new_label), Nil))
+        Ok(#(ir.Case(_old), _meta)) ->
+          replace_at(node, path, #(ir.Case(new_label), Nil))
+        Ok(#(other, _meta)) ->
+          Error(InvalidValue(
+            "this position has no renameable label - the node here is "
+            <> describe_leaf(other),
+          ))
+      }
+  }
+}
+
+/// A short name for an expression that is not a label holder, for the refusal
+/// message (the same job `commands.describe` does for fill's refusals).
+fn describe_leaf(exp: ir.Expression(Nil)) -> String {
+  case exp {
+    ir.Variable(l) -> "variable " <> l
+    ir.Apply(_, _) -> "an application"
+    ir.Lambda(_, _) -> "a lambda"
+    ir.Let(_, _, _) -> "a let"
+    ir.Integer(_) -> "an integer"
+    ir.String(_) -> "a string"
+    ir.Vacant -> "a hole"
+    _ -> "another node"
   }
 }
 
@@ -109,9 +173,11 @@ pub fn update(
   apply_edit(node, SetLeaf(lens: lens, new_text: new_text))
 }
 
-/// Parse the replacement text for a leaf kind. An integer must parse; a string
-/// and a variable name are taken as written (a variable name may not be empty -
-/// a degenerate binder the document should not hold).
+/// Parse the replacement text for a VALUE leaf kind. An integer must parse; a
+/// string and a variable name are taken as written (a variable name may not be
+/// empty - a degenerate binder the document should not hold). `LabelKind` is
+/// not a leaf parse - `rename_label` owns it - so the caller splits on the kind
+/// before reaching here.
 fn parse_leaf(kind: Kind, text: String) -> Result(ir.Node(Nil), EditError) {
   case kind {
     cell.IntKind ->
@@ -126,6 +192,39 @@ fn parse_leaf(kind: Kind, text: String) -> Result(ir.Node(Nil), EditError) {
         True -> Error(InvalidValue("a variable name may not be empty"))
         False -> Ok(ir.variable(text))
       }
+    cell.LabelKind ->
+      Error(InvalidValue("a label rename does not parse as a leaf"))
+  }
+}
+
+/// The node a path names, walking `ir.children` order down from the root -
+/// the read-side walk `replace_at`'s steps mirror. `Err` when the path runs
+/// off the tree. Public since LR7: the app's binder-rename check reads the
+/// holder a label lens points at, and `commands.node_at` is this walk with
+/// the error mapped to `Nil`.
+pub fn at(
+  node: ir.Node(Nil),
+  path: List(Int),
+) -> Result(ir.Node(Nil), EditError) {
+  case path {
+    [] -> Ok(node)
+    [first, ..rest] -> descend_at(node, first, rest)
+  }
+}
+
+fn descend_at(
+  node: ir.Node(Nil),
+  step: Int,
+  rest: List(Int),
+) -> Result(ir.Node(Nil), EditError) {
+  let #(exp, _meta) = node
+  case step, exp {
+    0, ir.Lambda(_label, body) -> at(body, rest)
+    0, ir.Apply(func, _argument) -> at(func, rest)
+    0, ir.Let(_label, definition, _body) -> at(definition, rest)
+    1, ir.Apply(_func, argument) -> at(argument, rest)
+    1, ir.Let(_label, _definition, body) -> at(body, rest)
+    _, _ -> Error(path_mismatch(step, "a node with no child"))
   }
 }
 

@@ -6,7 +6,8 @@ import lattice/app
 import lattice/cell
 import lattice/corpus
 import lattice/model.{
-  CancelEdit, CommitEdit, SelectProgram, StartEdit, UndoEdit, UpdateEditField,
+  type Model, CancelEdit, CommitEdit, SelectProgram, StartEdit, UndoEdit,
+  UpdateEditField,
 }
 
 // L0.4 (docs/plan/structured-editors/lattice.md): the Lustre app shell, driven
@@ -15,13 +16,44 @@ import lattice/model.{
 // navigate to a leaf, edit it, watch the projection re-render, undo. Mouse and
 // key both arrive at the one `update` (source principle 6) - there is no
 // separate path to test.
+//
+// LR5: the state under test IS the buffer. The document is read through
+// `document_of` (the buffer's `doc`) and the history through `undo_entries`
+// (the buffer's undo stack) - the same state the property suite covers.
+
+// --- helpers -----------------------------------------------------------------
+
+// The open document, through the buffer. `None` before a document is opened.
+fn document_of(m: Model) {
+  case m.buffer {
+    Some(buf) -> Some(buf.doc)
+    None -> None
+  }
+}
+
+// How many undo entries the buffer holds (one edit = one entry).
+fn undo_entries(m: Model) -> Int {
+  case m.buffer {
+    Some(buf) -> list.length(buf.undo)
+    None -> 0
+  }
+}
+
+// Negation spelled with a case: `gleam format` splits a leading `not` onto its
+// own line and the parser reads it as an unknown variable (L0.2 trap).
+fn negates(value: Bool) -> Bool {
+  case value {
+    True -> False
+    False -> True
+  }
+}
 
 // --- init and program selection ---------------------------------------------
 
 pub fn init_selects_the_first_program_test() {
   let #(model, _effect) = app.init()
   model.selected |> should.equal(Some("small/01_arith"))
-  case model.node {
+  case document_of(model) {
     Some(_) -> should.be_true(True)
     None -> should.equal("Some", "expected init to decode the first program")
   }
@@ -33,7 +65,7 @@ pub fn every_demo_program_opens_to_a_nonempty_projection_test() {
   // of the kill gate, over the programs that exercise the 3 core editors.
   list.each(corpus.programs, fn(program) {
     let #(model, _) = app.update(model.empty(), SelectProgram(program.id))
-    case model.node {
+    case document_of(model) {
       Some(node) ->
         should.be_true(
           string.is_empty(cell.to_text(cell.editor(node)))
@@ -71,7 +103,7 @@ pub fn the_three_core_nodes_project_test() {
 pub fn edit_a_leaf_rerenders_and_undoes_test() {
   // 01_arith: the first leaf is the `5` at [0]. Open the editor, type 9, apply.
   let #(model, _) = app.update(model.empty(), SelectProgram("small/01_arith"))
-  let assert Some(node) = model.node
+  let assert Some(node) = document_of(model)
   let before = cell.to_text(cell.editor(node))
   let assert Ok(lens) = list.first(cell.lenses(cell.editor(node)))
   lens.path |> should.equal([0])
@@ -87,19 +119,19 @@ pub fn edit_a_leaf_rerenders_and_undoes_test() {
   // Type, then apply.
   let #(model, _) = app.update(model, UpdateEditField("9"))
   let #(model, _) = app.update(model, CommitEdit)
-  let assert Some(updated) = model.node
+  let assert Some(updated) = document_of(model)
   let after = cell.to_text(cell.editor(updated))
   should.be_true(string.contains(after, "let x = 9"))
   // The edit changed the projection and nothing else moved unexpectedly.
   should.be_true(negates(before == after))
   // One undo entry records the tree it replaces.
-  list.length(model.undo) |> should.equal(1)
+  undo_entries(model) |> should.equal(1)
 
   // Undo restores the previous tree exactly.
   let #(model, _) = app.update(model, UndoEdit)
-  let assert Some(restored) = model.node
+  let assert Some(restored) = document_of(model)
   cell.to_text(cell.editor(restored)) |> should.equal(before)
-  list.length(model.undo) |> should.equal(0)
+  undo_entries(model) |> should.equal(0)
 }
 
 pub fn edit_a_lambda_program_leaf_test() {
@@ -107,7 +139,7 @@ pub fn edit_a_lambda_program_leaf_test() {
   // and an apply, the two other core editors.
   let #(model, _) =
     app.update(model.empty(), SelectProgram("small/03_identity"))
-  let assert Some(node) = model.node
+  let assert Some(node) = document_of(model)
   let lens =
     cell.lenses(cell.editor(node))
     |> list.find(fn(lens) { lens.current == "42" })
@@ -116,7 +148,7 @@ pub fn edit_a_lambda_program_leaf_test() {
     app.update(model, StartEdit(lens.path, lens.kind, lens.current))
   let #(model, _) = app.update(model, UpdateEditField("7"))
   let #(model, _) = app.update(model, CommitEdit)
-  let assert Some(updated) = model.node
+  let assert Some(updated) = document_of(model)
   should.be_true(string.contains(
     cell.to_text(cell.editor(updated)),
     "identity(7)",
@@ -127,7 +159,7 @@ pub fn an_invalid_edit_is_refused_and_changes_nothing_test() {
   // A non-integer replacement is refused with a reason; the document is
   // untouched (the editor stays open, no undo entry).
   let #(model, _) = app.update(model.empty(), SelectProgram("small/01_arith"))
-  let assert Some(node) = model.node
+  let assert Some(node) = document_of(model)
   let assert Ok(lens) = list.first(cell.lenses(cell.editor(node)))
   let #(model, _) =
     app.update(model, StartEdit(lens.path, lens.kind, lens.current))
@@ -138,17 +170,17 @@ pub fn an_invalid_edit_is_refused_and_changes_nothing_test() {
     None -> should.equal("Some", "expected the refusal to be reported")
   }
   // The node is unchanged.
-  let assert Some(unchanged) = model.node
+  let assert Some(unchanged) = document_of(model)
   should.equal(
     cell.to_text(cell.editor(unchanged)),
     cell.to_text(cell.editor(node)),
   )
-  list.length(model.undo) |> should.equal(0)
+  undo_entries(model) |> should.equal(0)
 }
 
 pub fn cancel_closes_the_editor_without_editing_test() {
   let #(model, _) = app.update(model.empty(), SelectProgram("small/01_arith"))
-  let assert Some(node) = model.node
+  let assert Some(node) = document_of(model)
   let assert Ok(lens) = list.first(cell.lenses(cell.editor(node)))
   let #(model, _) =
     app.update(model, StartEdit(lens.path, lens.kind, lens.current))
@@ -158,7 +190,7 @@ pub fn cancel_closes_the_editor_without_editing_test() {
     None -> should.be_true(True)
     Some(_) -> should.equal("None", "expected cancel to close the editor")
   }
-  let assert Some(unchanged) = model.node
+  let assert Some(unchanged) = document_of(model)
   should.equal(
     cell.to_text(cell.editor(unchanged)),
     cell.to_text(cell.editor(node)),
@@ -169,15 +201,6 @@ pub fn cancel_closes_the_editor_without_editing_test() {
 
 fn projection_of(id: String) -> String {
   let #(model, _) = app.update(model.empty(), SelectProgram(id))
-  let assert Some(node) = model.node
+  let assert Some(node) = document_of(model)
   cell.to_text(cell.editor(node))
-}
-
-// Negation spelled with a case: `gleam format` splits a leading `not` onto its
-// own line and the parser reads it as an unknown variable (L0.2 trap).
-fn negates(value: Bool) -> Bool {
-  case value {
-    True -> False
-    False -> True
-  }
 }

@@ -123,23 +123,24 @@ pub fn commit(
 
 /// A record chain in display order (lattice.md, canonical-inverse rule):
 /// fields in `Record.fields` order (source order - `gather_extends` peels
-/// outside-in and reverses), each with its value node and IR path. The first
-/// field is the OUTERMOST layer of the IR chain (`to_annotated`'s fold_right
-/// shape). Error for anything but a plain record chain - a spread base is a
-/// recorded fallback boundary.
+/// outside-in and reverses), each with its Extend marker path (the node the
+/// label lens renames, LR7), value node and IR value path. The first field is
+/// the OUTERMOST layer of the IR chain (`to_annotated`'s fold_right shape).
+/// Error for anything but a plain record chain - a spread base is a recorded
+/// fallback boundary.
 pub fn record_chain(
   path: List(Int),
   node: ir.Node(Nil),
-) -> Result(List(#(String, ir.Node(Nil), List(Int))), Nil) {
+) -> Result(List(#(String, List(Int), ir.Node(Nil), List(Int))), Nil) {
   case editable_of(node) {
     e.Record(fields, None) -> {
       case peel_record(path, node, fields, []) {
-        Ok(#(value_nodes, _tail_node)) -> {
+        Ok(#(value_entries, _tail_node)) -> {
           Ok(
-            list.map2(fields, value_nodes, fn(field, value) {
+            list.map2(fields, value_entries, fn(field, value) {
               let #(label, _value) = field
-              let #(value_path, value_node) = value
-              #(label, value_node, value_path)
+              let #(value_path, marker_path, value_node) = value
+              #(label, marker_path, value_node, value_path)
             }),
           )
         }
@@ -180,7 +181,8 @@ pub fn list_chain(
 }
 
 /// A case chain: the scrutinee node and path, the branches in display order
-/// (label, node, path), and the optional otherwise (node, path). Error for
+/// (label, Case marker path - the node the tag lens renames, LR7 -, branch
+/// node, branch path), and the optional otherwise (node, path). Error for
 /// anything but a plain case chain.
 pub fn case_chain(
   path: List(Int),
@@ -189,7 +191,7 @@ pub fn case_chain(
   #(
     ir.Node(Nil),
     List(Int),
-    List(#(String, ir.Node(Nil), List(Int))),
+    List(#(String, List(Int), ir.Node(Nil), List(Int))),
     Option(#(ir.Node(Nil), List(Int))),
   ),
   Nil,
@@ -236,12 +238,12 @@ pub fn case_chain(
 
 fn branches(
   matches: List(#(String, e.Expression)),
-  branch_nodes: List(#(List(Int), ir.Node(Nil))),
-) -> List(#(String, ir.Node(Nil), List(Int))) {
+  branch_nodes: List(#(List(Int), List(Int), ir.Node(Nil))),
+) -> List(#(String, List(Int), ir.Node(Nil), List(Int))) {
   list.map2(matches, branch_nodes, fn(match, branch) {
     let #(label, _value) = match
-    let #(branch_path, branch_node) = branch
-    #(label, branch_node, branch_path)
+    let #(branch_path, marker_path, branch_node) = branch
+    #(label, marker_path, branch_node, branch_path)
   })
 }
 
@@ -358,7 +360,17 @@ fn consume_assign(
                 1,
                 assign_row(
                   render,
-                  [const_cell("let "), const_cell(name), const_cell(" = ")],
+                  [
+                    const_cell("let "),
+                    // The binder is a label cell (LR7): the lens path is the
+                    // let node itself, and the rename rebuilds it.
+                    cell.Property(cell.Lens(
+                      path: path,
+                      kind: cell.LabelKind,
+                      current: name,
+                    )),
+                    const_cell(" = "),
+                  ],
                   path,
                   definition,
                 ),
@@ -463,13 +475,20 @@ fn function_editor(
   case list.all(patterns, is_bind) {
     False -> Error(Nil)
     True ->
-      case peel_lambdas(path, node, patterns) {
-        Ok(final_node) -> {
+      case peel_lambdas(path, node, patterns, []) {
+        Ok(#(param_paths, final_node)) -> {
           let k = list.length(patterns)
           let param_cells =
-            list.map(patterns, fn(pattern) {
+            list.map2(patterns, param_paths, fn(pattern, param_path) {
               case pattern {
-                e.Bind(name) -> const_cell(name)
+                e.Bind(name) ->
+                  // The parameter is a label cell (LR7): the lens path is the
+                  // lambda node carrying it, and the rename rebuilds it.
+                  cell.Property(cell.Lens(
+                    path: param_path,
+                    kind: cell.LabelKind,
+                    current: name,
+                  ))
                 e.Destructure(_) -> const_cell("?")
               }
             })
@@ -501,16 +520,17 @@ fn peel_lambdas(
   path: List(Int),
   node: ir.Node(Nil),
   patterns: List(e.Pattern),
-) -> Result(ir.Node(Nil), Nil) {
+  acc: List(List(Int)),
+) -> Result(#(List(List(Int)), ir.Node(Nil)), Nil) {
   case patterns {
-    [] -> Ok(node)
+    [] -> Ok(#(list.reverse(acc), node))
     [e.Bind(name), ..rest] -> {
       let #(exp, _meta) = node
       case exp {
         ir.Lambda(label, body) ->
           case name == label {
             False -> Error(Nil)
-            True -> peel_lambdas(descend(path, 0), body, rest)
+            True -> peel_lambdas(descend(path, 0), body, rest, [path, ..acc])
           }
         _ -> Error(Nil)
       }
@@ -601,13 +621,21 @@ fn record_editor(
     Some(_) -> Error(Nil)
     None ->
       case peel_record(path, node, fields, []) {
-        Ok(#(value_nodes, _tail_node)) -> {
+        Ok(#(value_entries, _tail_node)) -> {
           let row_cells =
-            list.map2(fields, value_nodes, fn(field, value) {
+            list.map2(fields, value_entries, fn(field, value) {
               let #(label, _value) = field
-              let #(value_path, value_node) = value
+              let #(value_path, marker_path, value_node) = value
               cell.Collection([
-                const_cell(label <> ": "),
+                // The field label is a label cell (LR7): the lens path is the
+                // Extend marker the rename rebuilds, and the rendering text
+                // (`label: `) is unchanged - the label renders as written.
+                cell.Property(cell.Lens(
+                  path: marker_path,
+                  kind: cell.LabelKind,
+                  current: label,
+                )),
+                const_cell(": "),
                 render(value_path, value_node),
               ])
             })
@@ -624,14 +652,15 @@ fn record_editor(
 }
 
 // Peel the Extend chain: each layer is Apply(Apply(Extend(label), value),
-// acc). The value of field i sits at C_i_path + [0, 1]; the chain descends
-// with [1]. The final node is the record's empty base (rest = None).
+// acc). The value of field i sits at C_i_path + [0, 1] and the Extend marker
+// - the node a label rename rebuilds (LR7) - at C_i_path + [0, 0]; the chain
+// descends with [1]. The final node is the record's empty base (rest = None).
 fn peel_record(
   path: List(Int),
   node: ir.Node(Nil),
   fields: List(#(String, e.Expression)),
-  acc: List(#(List(Int), ir.Node(Nil))),
-) -> Result(#(List(#(List(Int), ir.Node(Nil))), ir.Node(Nil)), Nil) {
+  acc: List(#(List(Int), List(Int), ir.Node(Nil))),
+) -> Result(#(List(#(List(Int), List(Int), ir.Node(Nil))), ir.Node(Nil)), Nil) {
   case fields {
     [] -> Ok(#(list.reverse(acc), node))
     [first, ..rest] -> {
@@ -645,7 +674,11 @@ fn peel_record(
                 False -> Error(Nil)
                 True ->
                   peel_record(steps(path, 1), argument, rest, [
-                    #(list.append(descend(path, 0), [1]), value),
+                    #(
+                      list.append(descend(path, 0), [1]),
+                      list.append(descend(path, 0), [0]),
+                      value,
+                    ),
                     ..acc
                   ])
               }
@@ -765,15 +798,22 @@ fn build_case(
   path: List(Int),
   top_node: ir.Node(Nil),
   matches: List(#(String, e.Expression)),
-  branch_nodes: List(#(List(Int), ir.Node(Nil))),
+  branch_nodes: List(#(List(Int), List(Int), ir.Node(Nil))),
   otherwise_cells: List(Cell),
 ) -> Result(Cell, Nil) {
   let row_cells =
     list.map2(matches, branch_nodes, fn(match, branch) {
       let #(label, _value) = match
-      let #(branch_path, branch_node) = branch
+      let #(branch_path, marker_path, branch_node) = branch
       cell.Collection([
-        const_cell(label <> " -> "),
+        // The tag is a label cell (LR7): the lens path is the Case marker the
+        // rename rebuilds, and the rendering text (`label -> `) is unchanged.
+        cell.Property(cell.Lens(
+          path: marker_path,
+          kind: cell.LabelKind,
+          current: label,
+        )),
+        const_cell(" -> "),
         render(branch_path, branch_node),
       ])
     })
@@ -793,14 +833,18 @@ fn build_case(
 }
 
 // Peel the match chain: each layer is Apply(Apply(Case(label), branch), acc).
-// The branch of match i sits at C_i_path + [0, 1]; the chain descends with
-// [1]. The final node is the otherwise value (or the bare NoCases node).
+// The branch of match i sits at C_i_path + [0, 1] and the Case marker - the
+// node a tag rename rebuilds (LR7) - at C_i_path + [0, 0]; the chain descends
+// with [1]. The final node is the otherwise value (or the bare NoCases node).
 fn peel_case(
   path: List(Int),
   node: ir.Node(Nil),
   matches: List(#(String, e.Expression)),
-  acc: List(#(List(Int), ir.Node(Nil))),
-) -> Result(#(List(#(List(Int), ir.Node(Nil))), ir.Node(Nil), List(Int)), Nil) {
+  acc: List(#(List(Int), List(Int), ir.Node(Nil))),
+) -> Result(
+  #(List(#(List(Int), List(Int), ir.Node(Nil))), ir.Node(Nil), List(Int)),
+  Nil,
+) {
   case matches {
     [] -> Ok(#(list.reverse(acc), node, path))
     [first, ..rest] -> {
@@ -814,7 +858,11 @@ fn peel_case(
                 False -> Error(Nil)
                 True ->
                   peel_case(steps(path, 1), argument, rest, [
-                    #(list.append(descend(path, 0), [1]), branch),
+                    #(
+                      list.append(descend(path, 0), [1]),
+                      list.append(descend(path, 0), [0]),
+                      branch,
+                    ),
                     ..acc
                   ])
               }

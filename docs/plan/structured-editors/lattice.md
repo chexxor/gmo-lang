@@ -1363,3 +1363,73 @@ the M0 evidence.
   is pre-existing). Suite runtime 5m55s wall before the demo file, measured
   with the two heap fixes in; the first full-suite run OOM'd at 4GB on
   large/04_big_list and is the measurement the ChainRef split replaced.
+- 2026-12-16, delegate (task `lattice-app` under goal mxpodepb-7reg7t,
+  LR5+LR3+LR7): **the app became a program-writing surface** - the Model holds
+  the LR1 buffer (`buffer: Option(Buffer)`, replacing the old `node` + `undo`
+  fields), navigation runs through it, the analysis rule lives in it, and the
+  seed document opens the language's starting state.
+
+  **LR5 - Buffer + navigate into the Model.** `Model{selected, buffer, failure,
+  editing, filling, layout}` with accessors `doc / is_checked / error_count /
+  can_undo / can_redo` reading through the buffer the way the view does.
+  `MoveNext / MovePrevious / MoveUp / MoveDown` walk screen order through
+  `navigate` (the same walk the L1.2 property suite covers); the navigate
+  suite's rule re-runs against app-driven state (`lr_app_test`): the analysis
+  SURVIVES every move, only an edit invalidates it, and the side pane reads
+  `error_count` (unchecked -> 0, checked -> the analysis; 01_arith pins 0).
+  Up/down at the boundaries are no-ops, not errors. `NewDocument` opens the
+  LR3 seed: root `Vacant` (`document.new()`), renders as a hole (`?`), the
+  fill panel (shape buttons + input) drives `StartFill / FillShape /
+  CommitFill` through the LR4 `fill` command - one undo entry - and the result
+  re-renders from IR.
+
+  **LR7 - LabelKind renames.** `cell.Kind` gains `LabelKind`: the lens path is
+  the HOLDER node (let / lambda / Extend / Case) and `document.update`'s
+  LabelKind branch (`rename_label`) rebuilds the holder with the new label; an
+  empty label is refused, a non-holder refused. Label lenses are emitted by
+  the sugar layer (let binders, fn params, record fields, case tags) and the
+  table/diagram row renderers - the CORE cell editor keeps labels as
+  Constants, so the M2 lens-set equality and the LR2 injectivity property hold
+  unchanged and the rendered text stays byte-identical. A field or tag rename
+  is local and applies directly. A BINDER rename carries the dependency check:
+  `commands.count_occurrences` counts the OLD name in the candidate; a non-zero
+  count with a different new name is REFUSED - the app reports the count
+  ("rename refused: N uses of <old> would dangle") and the document is
+  untouched. Reports instead of breaking. A rename to the SAME name is a
+  no-op and is accepted (the uses still resolve). The count is conservative: a
+  shadowed occurrence also refuses (recorded boundary, not silent).
+
+  **The two bugs this session found and fixed (both LR7's working surface).**
+  (1) `rename_binder` first counted the NEW name - after `UpdateEditField`,
+  `target.current` is the typed text - so the dangling check always found zero
+  and accepted everything; fixed to read the OLD label from the document
+  (`binder_label(document.at(...))`) and count the old name in the candidate.
+  (2) The same fix made `m2_signal_test.switch_preserves_undo_test` fail, and
+  the failure is the LR7 check working as designed: that test edited the sugar
+  view's FIRST lens - the binder `x` of `let x = 5; ...` - and every binder in
+  01_arith has a free occurrence, so the edit is now correctly refused (no
+  undo entry); the test now edits an integer leaf instead (the undo/switch
+  property is unchanged; only the leaf differs). Both are pinned by
+  `lr_app_test`'s refusal/accept pair (06_let_block's binder `f` is used in
+  the tail -> refusal reported, document unchanged; `let x = 5; 7` -> count 0,
+  accepted).
+
+  **Boundaries recorded.** The app corpus (`src/lattice/corpus.gleam`,
+  GENERATED) is a curated four-program demo subset (01_arith, 03_identity,
+  06_let_block, 07_two_arg) with no record program, so the record-field rename
+  is pinned at the channel level: `let point = {x: 3, y: 4}; point`
+  hand-built, renamed through the SAME `document.update` LabelKind path the
+  app's commit uses for a local rename, asserting the sugared tree AND the
+  table row show the new name. Destructure patterns stay Constants (the
+  boundary F1 draws). The morph echo debug (navigation.gleam, ~2359 dumps,
+  suite ~6 min wall) is pre-existing and left alone (the LR9 note records it).
+
+  **Evidence.** 109 lattice tests pass, no failures (103 at LR4 close: +6
+  `lr_app_test` contract tests - navigate-preserves-analysis, error_count,
+  seed document, record-field rename, binder refusal, binder accept;
+  `app_test` + `m2_signal_test` rewritten for the buffer Model;
+  `m1_demo_test` / `notations_test` / `sugar_test` gain the LabelKind arms and
+  the updated lens assertions). `bin/agent/gate.sh lattice` PASS (pass=2
+  fail=0 unverified=0 uncovered=0, 541 s wall, javascript target; the root EYG
+  suite 158/0 inside it; the `catfact`/`spotless` unreferenced-package warn is
+  pre-existing).

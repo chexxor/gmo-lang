@@ -68,11 +68,14 @@ pub type Lens {
 
 /// The literal kind of an editable leaf. Capped at the M0 set (lever's
 /// precedent): an integer, a string, a variable name. There is no general lens
-/// library here.
+/// library here. `LabelKind` (LR7) renames a label cell: the lens path is the
+/// HOLDER node (lambda / let / Extend / Case) and the replacement rebuilds it
+/// with the new label - `document.update`'s `LabelKind` case.
 pub type Kind {
   IntKind
   StrKind
   VarKind
+  LabelKind
 }
 
 /// Build the cell tree for an IR node: the top-level entry. The document root
@@ -201,6 +204,12 @@ pub fn to_text(cell: Cell) -> String {
     Property(lens) ->
       case lens.kind {
         StrKind -> string.inspect(lens.current)
+        // A label renders as written (LR7): the binder/field/tag text is the
+        // label itself. The core editor's Extend/Case Constants keep their
+        // keyword prefix - the injectivity property (LR2) runs on this
+        // function, and the prefix is what keeps a field label from rendering
+        // as the variable of the same name.
+        LabelKind -> lens.current
         _ -> lens.current
       }
     Vacant(_) -> "?"

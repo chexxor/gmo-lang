@@ -9,8 +9,8 @@ import lattice/corpus_ir_snapshot.{programs}
 import lattice/document
 import lattice/layout
 import lattice/model.{
-  CommitEdit, SelectProgram, StartEdit, SwitchView, UndoEdit, UpdateEditField,
-  empty,
+  type Model, CommitEdit, SelectProgram, StartEdit, SwitchView, UndoEdit,
+  UpdateEditField, empty,
 }
 import lattice/notation
 import lattice/notations
@@ -28,6 +28,23 @@ import lattice/notations
 //   test edits, switches, and undoes: the history is the history.
 // - The demo: one corpus program (05_list_pop - a list AND a case) shown in
 //   all three notations, the switch driven through the app's ONE update.
+//
+// LR5: the document and the undo history are read through the buffer (the
+// state the property suite covers), not app-local fields.
+
+fn document_of(m: Model) {
+  case m.buffer {
+    Some(buf) -> Some(buf.doc)
+    None -> None
+  }
+}
+
+fn undo_entries(m: Model) -> Int {
+  case m.buffer {
+    Some(buf) -> list.length(buf.undo)
+    None -> 0
+  }
+}
 
 fn lens_signature(tree: cell.Cell) -> List(#(List(Int), String)) {
   list.map(cell.lenses(tree), fn(lens) { #(lens.path, lens.current) })
@@ -64,7 +81,7 @@ pub fn switch_preserves_selection_through_the_app_test() {
   // view, and the selection survives - same path, same text - the document
   // is untouched, and the selected leaf is still editable in the new view.
   let #(model, _) = app.update(empty(), SelectProgram("small/01_arith"))
-  let assert Some(node) = model.node
+  let assert Some(node) = document_of(model)
   let assert Ok(first_lens) =
     list.first(cell.lenses(notation.render(notations.text_view(), [], node)))
 
@@ -85,7 +102,7 @@ pub fn switch_preserves_selection_through_the_app_test() {
         should.equal("Some", "expected the selection to survive the switch")
     }
     // ...the document is untouched...
-    model.node |> should.equal(Some(node))
+    document_of(model) |> should.equal(Some(node))
     // ...and the selected leaf is still editable in the new view.
     let new_view = layout.registry(model.layout)
     let paths =
@@ -101,26 +118,29 @@ pub fn switch_preserves_undo_test() {
   // never touches the history - one edit is still one entry, and undo still
   // restores the previous tree exactly.
   let #(model, _) = app.update(empty(), SelectProgram("small/01_arith"))
-  let assert Some(node) = model.node
-  let assert Ok(first_lens) =
-    list.first(cell.lenses(notation.render(notations.text_view(), [], node)))
+  let assert Some(node) = document_of(model)
+  // The sugar view's FIRST lens is the binder `x` (a LabelKind): editing it
+  // is the LR7 rename, and every binder in 01_arith has a free occurrence
+  // (the tail uses them), so that edit is REFUSED - reported, not applied.
+  // This test is about the notation switch and the undo history, so it edits
+  // an integer leaf instead.
+  let lenses = cell.lenses(notation.render(notations.text_view(), [], node))
+  let assert Ok(int_lens) =
+    list.find(lenses, fn(lens) { lens.kind == cell.IntKind })
   let #(model, _) =
-    app.update(
-      model,
-      StartEdit(first_lens.path, first_lens.kind, first_lens.current),
-    )
+    app.update(model, StartEdit(int_lens.path, int_lens.kind, int_lens.current))
   let #(model, _) = app.update(model, UpdateEditField("9"))
   let #(model, _) = app.update(model, CommitEdit)
   let #(model, _) = app.update(model, SwitchView("table"))
   // The switch changed neither the undo stack nor the document.
-  list.length(model.undo) |> should.equal(1)
-  let assert Some(edited) = model.node
+  undo_entries(model) |> should.equal(1)
+  let assert Some(edited) = document_of(model)
   should.be_false(edited == node)
   // Undo restores the tree the edit replaced, exactly.
   let #(model, _) = app.update(model, UndoEdit)
-  let assert Some(restored) = model.node
+  let assert Some(restored) = document_of(model)
   restored |> should.equal(node)
-  list.length(model.undo) |> should.equal(0)
+  undo_entries(model) |> should.equal(0)
 }
 
 pub fn m2_demo_one_program_in_three_notations_test() {

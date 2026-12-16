@@ -124,16 +124,25 @@ fn table_render(
 
 fn record_rows(
   child: fn(List(Int), ir.Node(Nil)) -> Cell,
-  fields: List(#(String, ir.Node(Nil), List(Int))),
+  fields: List(#(String, List(Int), ir.Node(Nil), List(Int))),
 ) -> Cell {
   case fields {
     [] -> cell.Constant("{}")
     _ -> {
       let rows =
         list.map(fields, fn(field) {
-          let #(label, value_node, value_path) = field
+          let #(label, marker_path, value_node, value_path) = field
           cell.Collection([
-            cell.Constant("  " <> label <> ": "),
+            // The row's label is a label cell (LR7) - the same lens the text
+            // notation's record editor exposes (same path, same text), which
+            // is what keeps the lens sets of the views equal (the M2 signal).
+            cell.Constant("  "),
+            cell.Property(cell.Lens(
+              path: marker_path,
+              kind: cell.LabelKind,
+              current: label,
+            )),
+            cell.Constant(": "),
             child(value_path, value_node),
           ])
         })
@@ -181,9 +190,17 @@ fn diagram_render(
     Ok(#(top_node, top_path, branches, otherwise)) -> {
       let rows =
         list.map(branches, fn(branch) {
-          let #(label, branch_node, branch_path) = branch
+          let #(label, marker_path, branch_node, branch_path) = branch
           cell.Collection([
-            cell.Constant("  " <> label <> " -> "),
+            // The branch's tag is a label cell (LR7), the same lens the text
+            // notation's case editor exposes.
+            cell.Constant("  "),
+            cell.Property(cell.Lens(
+              path: marker_path,
+              kind: cell.LabelKind,
+              current: label,
+            )),
+            cell.Constant(" -> "),
             child(branch_path, branch_node),
           ])
         })
