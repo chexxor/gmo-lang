@@ -26,12 +26,12 @@ import gleam/dict.{type Dict}
 import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
-import loam/records
-import loam/store
 import gleam/string
 import loam/execute
 import loam/platform/computer
+import loam/records
 import loam/source as source_io
+import loam/store
 import loam/system
 import multiformats/cid/v1
 import touch_grass/interface

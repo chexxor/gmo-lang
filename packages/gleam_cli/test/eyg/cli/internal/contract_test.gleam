@@ -46,29 +46,29 @@ fn run_resolve(
   override: Option(String),
   files: List(#(String, BitArray)),
 ) -> Result(contract.Resolution, String) {
-  let sandbox = list.fold(
-    files,
-    sandbox.sandbox(),
-    fn(sandbox, file) { sandbox |> sandbox.with_file_bits(file.0, file.1) },
-  )
+  let sandbox =
+    list.fold(files, sandbox.sandbox(), fn(sandbox, file) {
+      sandbox |> sandbox.with_file_bits(file.0, file.1)
+    })
   let workflow = {
-    use resolved <- system.then(
-      contract.resolve("/home/test", override, test_store()),
-    )
+    use resolved <- system.then(contract.resolve(
+      "/home/test",
+      override,
+      test_store(),
+    ))
     system.Done(resolved)
   }
-  let assert #(sandbox.Returned(resolved), _) =
-    workflow |> sandbox.run(sandbox)
+  let assert #(sandbox.Returned(resolved), _) = workflow |> sandbox.run(sandbox)
   resolved
 }
 
 pub fn a_cid_override_resolves_from_the_store_test() {
   let bytes = contract_bytes()
   let address = cid_of(bytes)
-  let resolved = run_resolve(
-    Some(v1.to_string(address)),
-    [ #(store.path_for(test_store(), address), bytes) ],
-  )
+  let resolved =
+    run_resolve(Some(v1.to_string(address)), [
+      #(store.path_for(test_store(), address), bytes),
+    ])
   let assert Ok(contract.Resolution(contract: found, cid: named)) = resolved
   should.equal(v1.to_string(named), v1.to_string(address))
   // The CID form's path IS its address.
@@ -97,15 +97,13 @@ pub fn a_corrupt_store_block_is_a_refusal_test() {
   // The block under the CID carries different bytes: the store's read-back
   // rule refuses it before the contract decoder ever sees it.
   let address = cid_of(contract_bytes())
-  let resolved = run_resolve(
-    Some(v1.to_string(address)),
-    [
+  let resolved =
+    run_resolve(Some(v1.to_string(address)), [
       #(
         store.path_for(test_store(), address),
         bit_array.from_string("wrong bytes"),
       ),
-    ],
-  )
+    ])
   let assert Error(reason) = resolved
   should.be_true(string.contains(reason, "corrupt"))
 }
@@ -115,10 +113,10 @@ pub fn a_store_block_that_is_not_a_contract_is_a_refusal_test() {
   // not a contract: the decoder's refusal, named with the address.
   let bytes = bit_array.from_string("{\"not\": \"a contract\"}")
   let address = cid_of(bytes)
-  let resolved = run_resolve(
-    Some(v1.to_string(address)),
-    [ #(store.path_for(test_store(), address), bytes) ],
-  )
+  let resolved =
+    run_resolve(Some(v1.to_string(address)), [
+      #(store.path_for(test_store(), address), bytes),
+    ])
   let assert Error(reason) = resolved
   should.be_true(string.contains(reason, v1.to_string(address)))
   should.be_true(string.contains(reason, "not shaped like spec/builtins.json"))

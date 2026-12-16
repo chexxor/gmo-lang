@@ -45,17 +45,17 @@ pub fn names_are_deduplicated_and_sorted_test() {
   // states each name once, in a stable order.
   let equal = block(1, ir.builtin("equal"))
   let int_add = block(2, ir.builtin("int_add"))
-  let #(reqs, _) =
-    requirements.of_blocks([equal, int_add, equal])
+  let #(reqs, _) = requirements.of_blocks([equal, int_add, equal])
   should.equal(reqs.builtins, ["equal", "int_add"])
 }
 
 pub fn a_block_that_is_not_ir_is_a_gap_test() {
   // The walk reads what it can and names what it cannot: the bytes are not
   // an IR module, so their CID comes back with the requirements.
-  let #(reqs, gaps) = requirements.of_blocks([
-    #(cid(9), bit_array.from_string("not an IR module")),
-  ])
+  let #(reqs, gaps) =
+    requirements.of_blocks([
+      #(cid(9), bit_array.from_string("not an IR module")),
+    ])
   should.equal(reqs.builtins, [])
   should.equal(reqs.effects, [])
   should.equal(gaps, [cid(9)])

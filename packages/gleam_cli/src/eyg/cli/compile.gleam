@@ -111,23 +111,26 @@ pub fn execute(
     // The contract's own address, for the compile cache key (M5.5). declare
     // derives the grant from the contract, so the same CID yields the same
     // grant; resolving again here keeps the shared API untouched.
-    use resolution <- system.then(
-      contract.resolve(cwd, config.opt_in.contract, store.open(config.dirs)),
-    )
+    use resolution <- system.then(contract.resolve(
+      cwd,
+      config.opt_in.contract,
+      store.open(config.dirs),
+    ))
     use resolution <- system.try(resolution)
     let contract_cid = case resolution {
       contract.Resolution(_, cid) -> Some(cid)
       contract.Default -> None
     }
     let cache = compile_cache.open(config.dirs)
-    let key = compile_cache.Key(
-      program: program_cid(program),
-      compiler: version.version,
-      target: version.target,
-      contract: contract_cid,
-      foreign: foreign_digest(foreign),
-      backend: version.backend_version,
-    )
+    let key =
+      compile_cache.Key(
+        program: program_cid(program),
+        compiler: version.version,
+        target: version.target,
+        contract: contract_cid,
+        foreign: foreign_digest(foreign),
+        backend: version.backend_version,
+      )
     use hit <- system.then(compile_cache.fetch(cache, key))
     case hit {
       Ok(cached) -> {
@@ -161,10 +164,9 @@ pub fn execute(
 /// emitted JavaScript, so they are not part of the key; every inlined
 /// dependency and relative import is covered by content.
 fn program_cid(program) -> v1.Cid {
-  cid.from_tree(
-    ir.clear_annotation(program),
-    fn(bytes) { return(crypto.hash(crypto.Sha256, bytes)) },
-  )(fn(calculated) { calculated })
+  cid.from_tree(ir.clear_annotation(program), fn(bytes) {
+    return(crypto.hash(crypto.Sha256, bytes))
+  })(fn(calculated) { calculated })
 }
 
 /// The canonical digest of the foreign set: sorted by name, one entry per

@@ -130,10 +130,10 @@ fn report_body(
       list.map(contract.entries, fn(entry) { entry.name })
     contract.Default -> contract.default_names()
   }
-  let #(in_contract, host_needed) = list.partition(
-    requirements.builtins,
-    fn(name) { list.contains(contract_names, name) },
-  )
+  let #(in_contract, host_needed) =
+    list.partition(requirements.builtins, fn(name) {
+      list.contains(contract_names, name)
+    })
   let contract_line = case resolution {
     contract.Resolution(contract, cid) ->
       case v1.to_string(cid) == contract.path {
@@ -152,10 +152,7 @@ fn report_body(
       <> int.to_string(list.length(gaps))
       <> plural(list.length(gaps), " block")
       <> " are not IR modules ("
-      <> string.join(
-        list.map(gaps, fn(cid) { v1.to_string(cid) }),
-        ", ",
-      )
+      <> string.join(list.map(gaps, fn(cid) { v1.to_string(cid) }), ", ")
       <> "); their requirements are unknown"
   }
   // The effect row is NOT nested under the derivation header: the derivation
@@ -167,9 +164,9 @@ fn report_body(
     list.filter(
       [
         "requires (derived from "
-        <> int.to_string(block_count)
-        <> plural(block_count, " block")
-        <> "):",
+          <> int.to_string(block_count)
+          <> plural(block_count, " block")
+          <> "):",
         "  builtins: " <> named_list(in_contract),
         "  host grants needed: " <> named_list(host_needed),
         contract_line,

@@ -352,16 +352,14 @@ fn cache_entries(sandbox: sandbox.Sandbox(Nil)) -> List(String) {
 /// The CID the emitted bytes hash to, through the same path the cache's own
 /// frame checksum uses.
 fn cached_cid(js: String) -> v1.Cid {
-  cid.from_block(
-    bit_array.from_string(js),
-    fn(data) { return(crypto.hash(crypto.Sha256, data)) },
-  )(fn(calculated) { calculated })
+  cid.from_block(bit_array.from_string(js), fn(data) {
+    return(crypto.hash(crypto.Sha256, data))
+  })(fn(calculated) { calculated })
 }
 
 pub fn compile_cache_hit_and_corruption_test() {
   let config = test_config()
-  let sandbox =
-    sandbox.sandbox() |> sandbox.with_file("/main.eyg", "\"three\"")
+  let sandbox = sandbox.sandbox() |> sandbox.with_file("/main.eyg", "\"three\"")
   let assert #(sandbox.Returned(output), sandbox) =
     compile.execute(source.File("/main.eyg"), config, report.Text, None, False)
     |> sandbox.run(sandbox)
@@ -392,10 +390,11 @@ pub fn compile_cache_hit_and_corruption_test() {
   // stored bytes, and the recompute overwrites the entry with a valid frame.
   let sandbox =
     sandbox
-    |> sandbox.with_file_bits(
-      cache_directory() <> "/" <> name,
-      <<255, 254, 253>>,
-    )
+    |> sandbox.with_file_bits(cache_directory() <> "/" <> name, <<
+      255,
+      254,
+      253,
+    >>)
   let assert #(sandbox.Returned(output), sandbox) =
     compile.execute(source.File("/main.eyg"), config, report.Text, None, False)
     |> sandbox.run(sandbox)
