@@ -29,11 +29,13 @@ import eyg/parser.{format_error}
 import eyg/parser/cst
 import eyg/parser/selection
 import gleam/bit_array
+import gleam/list
 import gleam/option.{None, Some}
 import gleam/result
 
-/// The wrap kinds of commands.md. The label is the lambda parameter or the
-/// record field name; `WrapList` ignores it.
+/// The wrap kinds of commands.md, as grown by the M3 floor (weave W3.3):
+/// one request, a kind quick-pick. The label is the lambda parameter or the
+/// record field name; the other kinds ignore it.
 pub type WrapKind {
   /// `(label) -> { node }`
   WrapLambda
@@ -41,6 +43,49 @@ pub type WrapKind {
   WrapList
   /// `{label: node}`
   WrapRecord
+  /// `let _ = todo` above the node - a hole one statement up (W3.3). The
+  /// kind is only valid where the node's line takes a statement; elsewhere
+  /// the M0 contract refuses, and says why.
+  WrapLet
+  /// `node(todo)` - the selection becomes a function, the argument is a
+  /// hole.
+  WrapApplyFun
+  /// `todo(node)` - the selection becomes an argument, the callee is a hole.
+  WrapApplyArg
+  /// `match node { }` - the selection is the scrutinee, the arms are what
+  /// the user adds. A `Case` is a leaf in the IR, so this is an insert-into-
+  /// the-selection shape, not a new branch shape.
+  WrapMatch
+}
+
+/// The wire name of a kind - the `eyg/wrap` kind argument and the quick-pick
+/// label. The decode side lives in gleam_cli's lsp.gleam; the two must stay
+/// in step.
+pub fn wrap_kind_name(kind: WrapKind) -> String {
+  case kind {
+    WrapLambda -> "lambda"
+    WrapList -> "list"
+    WrapRecord -> "record"
+    WrapLet -> "let"
+    WrapApplyFun -> "apply_fun"
+    WrapApplyArg -> "apply_arg"
+    WrapMatch -> "match"
+  }
+}
+
+/// Every kind, in picker order: the three shipped kinds first, then the M3
+/// floor kinds. The CLI layers the type-shadow ordering on top of this list
+/// before presenting it (W3.3).
+pub fn all_wrap_kinds() -> List(WrapKind) {
+  [
+    WrapLambda,
+    WrapList,
+    WrapRecord,
+    WrapLet,
+    WrapApplyFun,
+    WrapApplyArg,
+    WrapMatch,
+  ]
 }
 
 /// Wrap the selected node in a commands.md shape. The node's span is
@@ -86,11 +131,48 @@ pub fn abstract(
   validate(inserted)
 }
 
+/// Clear (W3.2): replace the selected node with `todo`, the surface form of
+/// Vacant. The repair half - the shipped commands are all monotonic.
+/// Vacant is a legal expression in any slot, so clear is never refused for
+/// shape reasons; the M0 contract still decides every result, and a
+/// position that does not take an expression (a binder slot, say) refuses
+/// with the reason. The apply rule from the command table is why this
+/// replaces the node's OWN span and never descends: clearing an apply to
+/// its function would silently drop an argument, change arity, and move the
+/// type error somewhere confusing.
+pub fn clear(text: String, path: selection.Path) -> Result(String, String) {
+  use parsed <- result.try(try_parse(text))
+  use span <- result.try(try_node_span(parsed, path))
+  validate(replace_span(text, span, "todo"))
+}
+
+/// Insert a sibling (W3.4): insert `let _ = todo` as a statement ABOVE the
+/// selected node's line. The screen-order rule (the command table's one
+/// rule to property-test): a block is nested `let`s, and the editor shows
+/// statements top to bottom, so the new statement belongs above the one the
+/// user is looking at - not wherever the tree's child order would put it.
+/// The insertion point is the byte offset the node's line starts at; the M0
+/// contract decides whether the position takes a statement (inside a record
+/// literal it does not, and says why).
+pub fn insert_sibling(
+  text: String,
+  path: selection.Path,
+) -> Result(String, String) {
+  use parsed <- result.try(try_parse(text))
+  use span <- result.try(try_node_span(parsed, path))
+  let line_start = line_start_of(text, span.0)
+  validate(insert_at(text, line_start, "let _ = todo\n"))
+}
+
 fn wrap_text(kind: WrapKind, label: String, node: String) -> String {
   case kind {
     WrapLambda -> "(" <> label <> ") -> { " <> node <> " }"
     WrapList -> "[" <> node <> "]"
     WrapRecord -> "{" <> label <> ": " <> node <> "}"
+    WrapLet -> "let _ = todo\n" <> node
+    WrapApplyFun -> node <> "(todo)"
+    WrapApplyArg -> "todo(" <> node <> ")"
+    WrapMatch -> "match " <> node <> " { }"
   }
 }
 
@@ -117,15 +199,58 @@ fn try_node_span(
 }
 
 fn try_label(kind: WrapKind, label: String) -> Result(Nil, String) {
-  case kind, label {
-    WrapList, _ -> Ok(Nil)
-    _, "" -> Error("wrap needs a label (the parameter or field name)")
-    _, label ->
-      case reserved(label) {
-        True -> Error(reserved_word_message(label))
-        False -> Ok(Nil)
+  case kind {
+    // Only the lambda parameter and the record field name need a label;
+    // the M3 kinds carry no user vocabulary of their own.
+    WrapLambda | WrapRecord ->
+      case label {
+        "" -> Error("wrap needs a label (the parameter or field name)")
+        _ ->
+          case reserved(label) {
+            True -> Error(reserved_word_message(label))
+            False -> Ok(Nil)
+          }
       }
+    WrapList | WrapLet | WrapApplyFun | WrapApplyArg | WrapMatch -> Ok(Nil)
   }
+}
+
+/// What each wrap kind would do at a position - the input to the W3.3 kind
+/// picker. The structural question only: whether the surgery parses here and
+/// survives the M0 contract. Label validity (lambda/record) is checked at
+/// execution - the picker evaluates the shapes with a placeholder label -
+/// and the CLI layers the type shadow on top of this list for the prefill
+/// ordering (W3.3).
+pub type WrapApplicability {
+  WrapApplicability(name: String, applicable: Bool, reason: String)
+}
+
+pub fn wrap_applicability(
+  text: String,
+  path: selection.Path,
+) -> Result(List(WrapApplicability), String) {
+  use parsed <- result.try(try_parse(text))
+  use span <- result.try(try_node_span(parsed, path))
+  use node_text <- result.try(slice(text, span))
+  Ok(
+    list.map(all_wrap_kinds(), fn(kind) {
+      let replaced = replace_span(text, span, wrap_text(kind, "p", node_text))
+      case validate(replaced) {
+        Ok(_) ->
+          WrapApplicability(
+            name: wrap_kind_name(kind),
+            applicable: True,
+            reason: "",
+          )
+        Error(reason) ->
+          WrapApplicability(
+            name: wrap_kind_name(kind),
+            applicable: False,
+            reason: reason,
+          )
+      }
+    }),
+  )
 }
 
 fn try_name(name: String) -> Result(Nil, String) {

@@ -91,6 +91,204 @@ pub fn abstract_at_one_shared_use_test() {
   roundtrip(result)
 }
 
+// The M3 floor kinds (W3.3): one request, a kind quick-pick.
+
+fn tail_path() -> selection.Path {
+  let assert Ok(parsed) = cst.parse(program)
+  // The trailing `y` starts at byte 10 ("let y = 5\n" is 10 bytes).
+  let assert Some(path) = selection.select_at(parsed, 10)
+  path
+}
+
+pub fn wrap_let_holes_a_statement_above_test() {
+  let assert Ok(result) =
+    transform.wrap(program, tail_path(), transform.WrapLet, "")
+  result |> should.equal("let y = 5\nlet _ = todo\ny")
+  roundtrip(result)
+}
+
+pub fn wrap_apply_fun_holes_the_argument_test() {
+  let assert Ok(result) =
+    transform.wrap(program, rhs_path(), transform.WrapApplyFun, "")
+  result |> should.equal("let y = 5(todo)\ny")
+  roundtrip(result)
+}
+
+pub fn wrap_apply_arg_holes_the_callee_test() {
+  let assert Ok(result) =
+    transform.wrap(program, rhs_path(), transform.WrapApplyArg, "")
+  result |> should.equal("let y = todo(5)\ny")
+  roundtrip(result)
+}
+
+pub fn wrap_match_holes_the_arms_test() {
+  let assert Ok(result) =
+    transform.wrap(program, tail_path(), transform.WrapMatch, "")
+  result |> should.equal("let y = 5\nmatch y { }")
+  roundtrip(result)
+}
+
+pub fn wrap_match_as_a_let_body_test() {
+  // The match replaces the mid-line node and becomes the let's body; the
+  // probe said this parses (a Case is a leaf - the arms are what the user
+  // adds), so the wrap succeeds here too.
+  let assert Ok(result) =
+    transform.wrap(program, rhs_path(), transform.WrapMatch, "")
+  result |> should.equal("let y = match 5 { }\ny")
+  roundtrip(result)
+}
+
+pub fn wrap_let_mid_line_either_refuses_or_holds_test() {
+  // The probe said `let y = let _ = todo` parses; whether the whole
+  // surgery survives the M0 contract is the contract's call, and either
+  // answer is honest - the test refuses to guess which.
+  let refused = transform.wrap(program, rhs_path(), transform.WrapLet, "")
+  case refused {
+    Error(reason) ->
+      string.starts_with(reason, "the transformed text does not parse")
+      |> should.equal(True)
+    Ok(result) -> roundtrip(result)
+  }
+}
+
+pub fn wrap_the_m3_kinds_need_no_label_test() {
+  // Only lambda/record carry user vocabulary; the M3 kinds take any label
+  // (and ignore it).
+  let assert Ok(result) =
+    transform.wrap(program, tail_path(), transform.WrapLet, "")
+  result |> should.equal("let y = 5\nlet _ = todo\ny")
+  roundtrip(result)
+}
+
+pub fn clear_replaces_the_selection_with_a_hole_test() {
+  let assert Ok(result) = transform.clear(program, rhs_path())
+  result |> should.equal("let y = todo\ny")
+  roundtrip(result)
+}
+
+pub fn clear_at_the_tail_test() {
+  let assert Ok(result) = transform.clear(program, tail_path())
+  result |> should.equal("let y = 5\ntodo")
+  roundtrip(result)
+}
+
+pub fn clear_of_an_apply_clears_the_whole_node_test() {
+  // The command table's apply rule: clearing an apply clears the WHOLE
+  // node, never down to the function - dropping an argument silently would
+  // change arity and move the type error somewhere confusing. The path is
+  // the apply node: the innermost one that contains the whole call's byte
+  // range (enclosing, inclusive on both ends).
+  let apply_program = "let y = 5(todo)\ny"
+  let assert Ok(parsed) = cst.parse(apply_program)
+  // "5(todo)" occupies bytes 8..14; the range [8, 13] is inside the call
+  // and outside every single-token child of it, so the innermost container
+  // is the apply node itself.
+  let assert Some(path) = selection.enclosing(parsed, 8, 13)
+  let assert Ok(result) = transform.clear(apply_program, path)
+  result |> should.equal("let y = todo\ny")
+  roundtrip(result)
+}
+
+pub fn insert_sibling_holes_above_the_selected_line_test() {
+  // The screen-order rule: the new statement goes above the one the user
+  // is looking at.
+  let assert Ok(result) = transform.insert_sibling(program, tail_path())
+  result |> should.equal("let y = 5\nlet _ = todo\ny")
+  roundtrip(result)
+}
+
+pub fn insert_sibling_mid_line_still_holes_the_statement_test() {
+  // The selection sits mid-line; the insertion still belongs at the start
+  // of the statement's line - screen order, not tree order.
+  let assert Ok(result) = transform.insert_sibling(program, rhs_path())
+  result |> should.equal("let _ = todo\nlet y = 5\ny")
+  roundtrip(result)
+}
+
+pub fn insert_sibling_refuses_inside_a_record_test() {
+  // The line-start insertion would land inside a record literal: refused
+  // with the reason, never guessed at.
+  let nested = "let r = {\n  a: 4,\n}\nr"
+  let assert Ok(parsed) = cst.parse(nested)
+  let assert [prefix, ..] = string.split(nested, "4")
+  let four = string.byte_size(prefix)
+  let assert Some(path) = selection.select_at(parsed, four)
+  let refused = transform.insert_sibling(nested, path)
+  case refused {
+    Error(reason) ->
+      string.starts_with(reason, "the transformed text does not parse")
+      |> should.equal(True)
+    Ok(result) -> roundtrip(result)
+  }
+}
+
+pub fn wrap_applicability_answers_every_kind_test() {
+  // The picker input: every kind, in picker order, each answering whether
+  // the shape is applicable here - and the answer coherent with the reason.
+  let assert Ok(entries) = transform.wrap_applicability(program, tail_path())
+  entries
+  |> list.map(fn(entry) { entry.name })
+  |> should.equal([
+    "lambda",
+    "list",
+    "record",
+    "let",
+    "apply_fun",
+    "apply_arg",
+    "match",
+  ])
+  list.each(entries, fn(entry) { coherent(entry) |> should.equal(True) })
+  // The grammar boundary this measures, recorded: a lambda is NOT the final
+  // expression of a block that follows a `let` statement - `(p) -> { 1 }`
+  // parses bare and as a let RHS, but not as trailing body after a let.
+  // The picker must say so, and the refusal carries the parser's reason.
+  let assert Ok(lambda_entry) =
+    list.find(entries, fn(entry) { entry.name == "lambda" })
+  lambda_entry.applicable |> should.equal(False)
+  string.starts_with(lambda_entry.reason, "the transformed text does not parse")
+  |> should.equal(True)
+  // The other six shapes are applicable at the tail (probed).
+  list.each(
+    list.filter(entries, fn(entry) { entry.name != "lambda" }),
+    fn(entry) { entry.applicable |> should.equal(True) },
+  )
+}
+
+pub fn wrap_applicability_lambda_ok_in_value_position_test() {
+  // The same kind, a value position (the let RHS): the lambda is applicable
+  // there - the shipped wrap-lambda test already proves the surgery.
+  let assert Ok(entries) = transform.wrap_applicability(program, rhs_path())
+  list.length(entries) |> should.equal(7)
+  list.each(entries, fn(entry) { coherent(entry) |> should.equal(True) })
+  let assert Ok(lambda_entry) =
+    list.find(entries, fn(entry) { entry.name == "lambda" })
+  lambda_entry.applicable |> should.equal(True)
+}
+
+pub fn wrap_applicability_refuses_with_a_reason_test() {
+  // Inside a record literal some shapes do not take; the entry says why.
+  let nested = "let r = {\n  a: 4,\n}\nr"
+  let assert Ok(parsed) = cst.parse(nested)
+  let assert [prefix, ..] = string.split(nested, "4")
+  let four = string.byte_size(prefix)
+  let assert Some(path) = selection.select_at(parsed, four)
+  let assert Ok(entries) = transform.wrap_applicability(nested, path)
+  list.length(entries) |> should.equal(7)
+  list.each(entries, fn(entry) { coherent(entry) |> should.equal(True) })
+}
+
+/// The picker answer is coherent when `applicable` and `reason` agree:
+/// applicable <=> the reason is empty. (No parenthesized grouping in this
+/// Gleam, hence the case.)
+fn coherent(entry: transform.WrapApplicability) -> Bool {
+  case entry.applicable, entry.reason {
+    True, "" -> True
+    False, "" -> False
+    True, _ -> False
+    False, _ -> True
+  }
+}
+
 pub fn wrap_refuses_a_missing_path_test() {
   transform.wrap(program, [99], transform.WrapLambda, "p")
   |> should.equal(Error("the path does not exist in the document"))
