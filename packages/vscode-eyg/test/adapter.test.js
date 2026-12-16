@@ -22,6 +22,11 @@
 //   moveDown carry the remembered path (insertMember also the label),
 //   replace the document like wrap does, report a refusal with its reason
 //   instead of applying it, and say "select first" without a selection.
+// - the W3.7 HUD: the three renderers' pure halves over one table - the
+//   code action mapping, the affordance strip (a subset of it) and the
+//   keybinding mirror, checked against the REAL package.json in both
+//   directions; plus pathAt, the silent node-remembering the lightbulb
+//   uses.
 //
 // Run: node --test test/  (from packages/vscode-eyg)
 
@@ -35,6 +40,12 @@ const { encodeMessage, createParser } = require("../src/framing");
 const { offsetAt, positionAt } = require("../src/offsets");
 const { LspClient } = require("../src/client");
 const { SelectionController } = require("../src/selection");
+const {
+  codeActions,
+  affordanceStrip,
+  keybindingMismatches,
+} = require("../src/codeactions");
+const adapter_package = require("../package.json");
 
 test("framing: a message round-trips through encode and parse", () => {
   const body = { jsonrpc: "2.0", id: 1, method: "eyg/selectNode", params: {} };
@@ -555,4 +566,116 @@ test("chain: without a selection, the chain commands say so", async () => {
   assert.equal(editor.state.replacements.length, 0);
   assert.equal(editor.state.errors.length, 4);
   assert.match(editor.state.errors[0], /Select Node first/);
+});
+
+// The W3.7 HUD: one table, three renderers. The table's shape comes from
+// the server (eyg/applicable); the renderers' pure halves are proven here,
+// and the keybinding renderer is proven against the REAL package.json -
+// the mirror must hold in both directions, or a command is undiscoverable
+// or unaccelerated (the bug the plan names).
+
+// The fixture table: the eleven rows, with the presentation the server's
+// applicable_presentation carries (title + keybinding per command).
+const fixture_table = [
+  { id: "selectNode", title: "Select Node", keybinding: "ctrl+alt+s", enabled: true, reason: "" },
+  { id: "selectParent", title: "Select Parent", keybinding: "ctrl+alt+up", enabled: true, reason: "" },
+  { id: "selectChild", title: "Select Child", keybinding: "ctrl+alt+down", enabled: true, reason: "" },
+  { id: "wrap", title: "Wrap Selection...", keybinding: "ctrl+alt+w", enabled: true, reason: "" },
+  { id: "abstract", title: "Abstract Selection to Let", keybinding: null, enabled: false, reason: "no binding around the selection" },
+  { id: "clear", title: "Clear Selection", keybinding: "ctrl+alt+k", enabled: true, reason: "" },
+  { id: "insertSibling", title: "Insert Sibling Hole", keybinding: "ctrl+alt+i", enabled: false, reason: "inside a record literal" },
+  { id: "insertMember", title: "Insert Chain Member", keybinding: "ctrl+alt+m", enabled: true, reason: "" },
+  { id: "removeMember", title: "Remove Chain Member", keybinding: "ctrl+alt+backspace", enabled: true, reason: "" },
+  { id: "moveUp", title: "Move Binding Up", keybinding: "ctrl+alt+shift+up", enabled: false, reason: "no binding above to move past" },
+  { id: "moveDown", title: "Move Binding Down", keybinding: "ctrl+alt+shift+down", enabled: true, reason: "" },
+];
+
+test("hud: the code action renderer maps every row one-to-one", () => {
+  const rendered = codeActions(fixture_table);
+  assert.deepEqual(
+    rendered.map((action) => action.id),
+    fixture_table.map((row) => row.id),
+  );
+  assert.deepEqual(rendered[0], {
+    id: "selectNode",
+    title: "Select Node",
+    keybinding: "ctrl+alt+s",
+    enabled: true,
+    reason: "",
+  });
+  // A refused row keeps its reason; a null keybinding stays null.
+  assert.equal(rendered[4].enabled, false);
+  assert.equal(rendered[4].reason, "no binding around the selection");
+  assert.equal(rendered[4].keybinding, null);
+  // An empty table renders empty, not an error.
+  assert.deepEqual(codeActions(null), []);
+});
+
+test("hud: the affordance strip is the top enabled rows, a subset", () => {
+  const strip = affordanceStrip(fixture_table, 3);
+  assert.deepEqual(
+    strip.map((action) => action.id),
+    ["selectNode", "selectParent", "selectChild"],
+  );
+  // A subset of the code action set - never a different set.
+  const rendered = codeActions(fixture_table);
+  for (const action of strip) {
+    assert.ok(rendered.some((row) => row.id === action.id));
+  }
+  // Every strip row is enabled.
+  assert.ok(strip.every((action) => action.enabled));
+  // Fewer enabled rows than asked for: what there is.
+  const one_enabled = [{ id: "selectNode", title: "Select Node", keybinding: "ctrl+alt+s", enabled: true, reason: "" }];
+  assert.equal(affordanceStrip(one_enabled, 3).length, 1);
+});
+
+test("hud: the keybinding mirror holds against the real package.json", () => {
+  // The mirror, in both directions: every table row with a keybinding is
+  // bound in package.json, every bound eyg. command has a table row, and
+  // the two agree on the key.
+  const mismatches = keybindingMismatches(
+    fixture_table,
+    adapter_package.contributes.keybindings,
+  );
+  assert.deepEqual(mismatches, []);
+});
+
+test("hud: the mirror check catches drift in both directions", () => {
+  // A table row whose key is not bound.
+  const drifted = fixture_table.map((row) =>
+    row.id === "clear" ? { ...row, keybinding: "ctrl+alt+x" } : row,
+  );
+  const mismatches = keybindingMismatches(
+    drifted,
+    adapter_package.contributes.keybindings,
+  );
+  assert.equal(mismatches.length, 1);
+  assert.match(mismatches[0], /eyg\.clear: keybinding drift/);
+  // A bound command with no table row.
+  const orphan = [
+    { command: "eyg.selectNode", key: "ctrl+alt+s" },
+    { command: "eyg.orphanCommand", key: "ctrl+alt+z" },
+  ];
+  const rows = [{ id: "selectNode", title: "Select Node", keybinding: "ctrl+alt+s" }];
+  const mismatches2 = keybindingMismatches(rows, orphan);
+  assert.equal(mismatches2.length, 1);
+  assert.match(mismatches2[0], /eyg\.orphanCommand: bound in package\.json but no table row/);
+});
+
+test("hud: pathAt remembers the node without moving the selection", async () => {
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "eyg/selectNode": { path: [3, 0], span: [8, 9] },
+  });
+  const controller = new SelectionController({ client, editor });
+  const path = await controller.pathAt(8);
+  assert.deepEqual(path, [3, 0]);
+  assert.deepEqual(controller.paths.get(doc.uri), [3, 0]);
+  // No selection was set: the lightbulb's position is not the editor's
+  // selection.
+  assert.deepEqual(editor.state.set_selections, []);
+  // A position with no node answers null, silently.
+  const client2 = fakeClient({ "eyg/selectNode": new Error("outside the document") });
+  const controller2 = new SelectionController({ client: client2, editor: fakeEditor({ doc }) });
+  assert.equal(await controller2.pathAt(9999), null);
 });

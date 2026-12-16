@@ -1093,3 +1093,84 @@ fn value_end(node: cst.Node) -> Option(Int) {
     _ -> None
   }
 }
+
+// ---------------------------------------------------------------------------
+// Weave M3 (W3.7): the transform table - one answer to "what can I do here"
+// ---------------------------------------------------------------------------
+
+/// One row of the table: the command id (the shared vocabulary the host
+/// renders - code actions, keybindings, the inlay affordance strip), whether
+/// the command is enabled at the selection, and the reason when it is not.
+/// Titles and keybindings are presentation and live in the host layer; the
+/// ids and the enabled/reason answers are the table's own.
+pub type Applicable {
+  Applicable(id: String, enabled: Bool, reason: String)
+}
+
+/// The table, in command order: the selection commands (always enabled - the
+/// baseline the lightbulb never disappears without), then the transformation
+/// family. `enabled` comes from a dry run of the command's OWN function, so
+/// the table cannot drift from what the commands do, and a refusal's reason
+/// is the surgery's own reason. The dry run has no side effect - the
+/// document is not changed - and the real command runs the same function for
+/// real. The placeholder label "p" stands in for the label the host asks for
+/// at run time (non-empty and unreserved, so label validity is what the dry
+/// run measures; a reserved name typed later is the command's own refusal
+/// then).
+pub fn applicable(text: String, path: selection.Path) -> List(Applicable) {
+  [
+    Applicable(id: "selectNode", enabled: True, reason: ""),
+    Applicable(id: "selectParent", enabled: True, reason: ""),
+    Applicable(id: "selectChild", enabled: True, reason: ""),
+    // Wrap is one command with the kind picker; enabled when any kind
+    // applies at the selection.
+    case wrap_applicability(text, path) {
+      Error(reason) -> Applicable(id: "wrap", enabled: False, reason: reason)
+      Ok(entries) ->
+        case list.filter(entries, fn(entry) { entry.applicable }) {
+          [] ->
+            Applicable(
+              id: "wrap",
+              enabled: False,
+              reason: "no kind applies here",
+            )
+          _ -> Applicable(id: "wrap", enabled: True, reason: "")
+        }
+    },
+    applicable_dry(text, path, abstract_probe, "abstract"),
+    applicable_dry(text, path, clear, "clear"),
+    applicable_dry(text, path, insert_sibling, "insertSibling"),
+    applicable_dry(text, path, insert_member_probe, "insertMember"),
+    applicable_dry(text, path, remove_member, "removeMember"),
+    applicable_dry(text, path, move_up, "moveUp"),
+    applicable_dry(text, path, move_down, "moveDown"),
+  ]
+}
+
+fn applicable_dry(
+  text: String,
+  path: selection.Path,
+  command: fn(String, selection.Path) -> Result(String, String),
+  id: String,
+) -> Applicable {
+  case command(text, path) {
+    Ok(_) -> Applicable(id: id, enabled: True, reason: "")
+    Error(reason) -> Applicable(id: id, enabled: False, reason: reason)
+  }
+}
+
+/// The two commands whose wire shape carries an extra argument stand in
+/// with the placeholder label the host would ask for.
+fn abstract_probe(
+  text: String,
+  path: selection.Path,
+) -> Result(String, String) {
+  abstract(text, path, "p")
+}
+
+fn insert_member_probe(
+  text: String,
+  path: selection.Path,
+) -> Result(String, String) {
+  insert_member(text, path, "p")
+}

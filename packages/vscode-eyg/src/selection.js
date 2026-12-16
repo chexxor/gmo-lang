@@ -115,6 +115,32 @@ class SelectionController {
   }
 
   /**
+   * Remember the node at `offset` as the selection WITHOUT moving the
+   * editor's selection (weave W3.7): the code action provider asks what is
+   * applicable at the lightbulb's position, and the commands then act on
+   * that node. No selection change, no report - a null answer means the
+   * position has no node, and the caller simply offers nothing.
+   */
+  async pathAt(offset) {
+    const doc = this.editor.activeDocument();
+    if (!doc) return null;
+    // Silent on purpose: the code action provider asks this on every
+    // Ctrl+., and a broken document must not answer with a warning box.
+    let result = null;
+    try {
+      result = await this.client.sendRequest("eyg/selectNode", {
+        textDocument: { uri: doc.uri },
+        offset,
+      });
+    } catch {
+      result = null;
+    }
+    if (!result || !result.path) return null;
+    this.paths.set(doc.uri, result.path);
+    return result.path;
+  }
+
+  /**
    * Wrap the selected node in a commands.md shape (weave W2.3). `kind` is
    * "lambda", "list" or "record"; `label` is the parameter or field name
    * (unused for "list"). The server answers with the whole transformed

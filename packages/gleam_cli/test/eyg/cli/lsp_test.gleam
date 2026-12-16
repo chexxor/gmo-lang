@@ -997,6 +997,175 @@ pub fn chain_requests_refuse_and_say_why_test() {
   let _ = state
 }
 
+// Weave W3.7: the transform table over the wire, and the node-mode flag.
+
+pub fn applicable_request_table_test() {
+  let uri = "file:///tmp/w37_table.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, chain_list3_program))
+  let assert Ok(parsed) = cst.parse(chain_list3_program)
+  let assert Some(path) = selection.select_at(parsed, 10)
+  let #(state, response) =
+    wire_request(
+      state,
+      uri,
+      140,
+      "eyg/applicable",
+      "\"path\":" <> path_json(path),
+    )
+  let actions = result_unwrap_or(json.parse(response, applicable_decoder()), [])
+  // The command ids, in table order - the shared vocabulary.
+  assert list.map(actions, fn(action) { action.0 })
+    == [
+      "selectNode",
+      "selectParent",
+      "selectChild",
+      "wrap",
+      "abstract",
+      "clear",
+      "insertSibling",
+      "insertMember",
+      "removeMember",
+      "moveUp",
+      "moveDown",
+    ]
+  // The baseline is enabled, and so is the chain surgery at a member.
+  let assert Ok(parent) = action_by_id(actions, "selectParent")
+  assert parent.3 == True
+  let assert Ok(insert) = action_by_id(actions, "insertMember")
+  assert insert.3 == True
+  let assert Ok(remove) = action_by_id(actions, "removeMember")
+  assert remove.3 == True
+  // The presentation rides the table: title and keybinding.
+  let assert Ok(wrap) = action_by_id(actions, "wrap")
+  assert wrap.1 == "Wrap Selection..."
+  assert wrap.2 == Some("ctrl+alt+w")
+  // A single-let program: both moves refuse, each with its reason.
+  let assert Ok(move_up) = action_by_id(actions, "moveUp")
+  assert move_up.3 == False
+  assert string.is_empty(move_up.4) == False
+  let assert Ok(move_down) = action_by_id(actions, "moveDown")
+  assert move_down.3 == False
+  let _ = state
+}
+
+pub fn applicable_request_move_test() {
+  // Independent bindings: moveUp at the second is enabled.
+  let uri = "file:///tmp/w37_move.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, chain_move_program))
+  let assert Ok(parsed) = cst.parse(chain_move_program)
+  let assert Some(path_b) = selection.select_at(parsed, 18)
+  let #(state, response) =
+    wire_request(
+      state,
+      uri,
+      141,
+      "eyg/applicable",
+      "\"path\":" <> path_json(path_b),
+    )
+  let actions = result_unwrap_or(json.parse(response, applicable_decoder()), [])
+  let assert Ok(move_up) = action_by_id(actions, "moveUp")
+  assert move_up.3 == True
+  // Dependent bindings: moveUp at the mover refuses, and the table carries
+  // the surgery's own reason.
+  let #(state, _, _) =
+    lsp.handle(state, did_open_escaped(uri, chain_dependent_program))
+  let assert Ok(parsed_dep) = cst.parse(chain_dependent_program)
+  let assert Some(path_dep) = selection.select_at(parsed_dep, 18)
+  let #(state, response) =
+    wire_request(
+      state,
+      uri,
+      142,
+      "eyg/applicable",
+      "\"path\":" <> path_json(path_dep),
+    )
+  let actions = result_unwrap_or(json.parse(response, applicable_decoder()), [])
+  let assert Ok(move_up) = action_by_id(actions, "moveUp")
+  assert move_up.3 == False
+  assert string.contains(move_up.4, "references <a>") == True
+  let _ = state
+}
+
+pub fn node_mode_request_test() {
+  let uri = "file:///tmp/w37_node_mode.eyg"
+  let program = "let x = 5\nx"
+  let #(state, _, _) = lsp.handle(lsp.initial(), did_open_escaped(uri, program))
+  let assert Ok(parsed) = cst.parse(program)
+  let assert Some(path) = selection.select_at(parsed, 8)
+  let assert Some(#(start, end)) = selection.span_at(parsed, path)
+  // The exact node span: node mode.
+  let #(state, response) =
+    wire_request(
+      state,
+      uri,
+      143,
+      "eyg/nodeMode",
+      "\"start\":" <> int.to_string(start) <> ",\"end\":" <> int.to_string(end),
+    )
+  assert json.parse(response, decode.at(["result", "node"], decode.bool))
+    == Ok(True)
+  // An empty range (the cursor) is never a node.
+  let #(state, response) =
+    wire_request(
+      state,
+      uri,
+      144,
+      "eyg/nodeMode",
+      "\"start\":"
+        <> int.to_string(start)
+        <> ",\"end\":"
+        <> int.to_string(start),
+    )
+  assert json.parse(response, decode.at(["result", "node"], decode.bool))
+    == Ok(False)
+  // A range larger than the node: not a match.
+  let #(state, response) =
+    wire_request(
+      state,
+      uri,
+      145,
+      "eyg/nodeMode",
+      "\"start\":4,\"end\":" <> int.to_string(end),
+    )
+  assert json.parse(response, decode.at(["result", "node"], decode.bool))
+    == Ok(False)
+  let _ = state
+}
+
+fn applicable_decoder() -> decode.Decoder(
+  List(#(String, String, Option(String), Bool, String)),
+) {
+  decode.at(["result", "actions"], decode.list(applicable_entry_decoder()))
+}
+
+fn action_by_id(
+  actions: List(#(String, String, Option(String), Bool, String)),
+  id: String,
+) -> Result(#(String, String, Option(String), Bool, String), Nil) {
+  list.find(actions, fn(action) { action.0 == id })
+}
+
+fn applicable_entry_decoder() -> decode.Decoder(
+  #(String, String, Option(String), Bool, String),
+) {
+  decode.then(decode.at(["id"], decode.string), fn(id) {
+    decode.then(decode.at(["title"], decode.string), fn(title) {
+      decode.then(
+        decode.at(["keybinding"], decode.optional(decode.string)),
+        fn(keybinding) {
+          decode.then(decode.at(["enabled"], decode.bool), fn(enabled) {
+            decode.map(decode.at(["reason"], decode.string), fn(reason) {
+              #(id, title, keybinding, enabled, reason)
+            })
+          })
+        },
+      )
+    })
+  })
+}
+
 /// The picker class of one wire entry, recomputed here: the rule the server
 /// orders by (applicable-and-type-checking, applicable-no-question,
 /// applicable-hole-fails, refused).

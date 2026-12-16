@@ -14,6 +14,10 @@ const { spawn } = require("child_process");
 const { LspClient } = require("./src/client");
 const { SelectionController } = require("./src/selection");
 const { offsetAt, positionAt } = require("./src/offsets");
+const {
+  codeActions,
+  affordanceStrip,
+} = require("./src/codeactions");
 
 /** @type {LspClient | null} */
 let client = null;
@@ -152,6 +156,25 @@ function activate(context) {
           provide_selection_ranges(document, positions),
       },
     ),
+    // Weave W3.7: the HUD's canonical renderer - the lightbulb. One table
+    // (eyg/applicable at the lightbulb's node), rendered as Refactor code
+    // actions; refusals show their reason and stay unselectable. The
+    // baseline is always offered: the table's selection rows are enabled
+    // everywhere, so the lightbulb never disappears.
+    vscode.languages.registerCodeActionsProvider(
+      { language: "eyg" },
+      {
+        provideCodeActions: (document, range) =>
+          provide_code_actions(document, range),
+      },
+      { providedCodeActionKinds: [vscode.CodeActionKind.Refactor] },
+    ),
+    // Weave W3.7: the node-mode flag. The selection-change listener is
+    // debounced 100 ms, so a drag answers with nothing until it pauses -
+    // a HUD that flashes on every mouse-up is worse than none.
+    vscode.workspace.onDidChangeTextEditorSelection((event) => {
+      schedule_node_mode(event);
+    }),
     diagnostics,
     { dispose: () => stop_server() },
   );
@@ -168,16 +191,155 @@ function deactivate() {
 
 async function request_hints(document) {
   if (!client) return [];
+  let hints = [];
   try {
-    const hints = await client.sendRequest("textDocument/inlayHint", {
+    const server_hints = await client.sendRequest("textDocument/inlayHint", {
       textDocument: { uri: document.uri.toString() },
     });
-    return (hints || []).map(to_vscode_hint);
+    hints = (server_hints || []).map(to_vscode_hint);
   } catch {
     // An unparseable document answers with no hints, not an error; a dead
     // server answers with nothing. Either way: no hints.
     return [];
   }
+  // Weave W3.7: the affordance strip - the top enabled actions at the
+  // selected node, at the END of the node's span (the plan's collision rule:
+  // never stack the HUD on the type shadows' line). Empty unless the
+  // selection is exactly a node and the table has enabled rows.
+  const strip = await affordance_hints(document);
+  return hints.concat(strip);
+}
+
+// Weave W3.7: the node-mode flag, debounced. A selection change schedules
+// one request; a drag that keeps moving keeps pushing the request back, so
+// nothing fires until the drag pauses. The context key gates the structural
+// keybindings and the affordance strip; the lightbulb is never gated (the
+// baseline never disappears).
+let node_mode_timer = null;
+function schedule_node_mode(event) {
+  if (node_mode_timer) clearTimeout(node_mode_timer);
+  node_mode_timer = setTimeout(() => publish_node_mode(event), 100);
+}
+
+async function publish_node_mode(event) {
+  if (!client) return;
+  const document = event.textEditor.document;
+  if (document.languageId !== "eyg") return;
+  const selection = event.textEditor.selection;
+  if (selection.isEmpty) {
+    // The cursor is not a node: the flag goes off.
+    vscode.commands.executeCommand("setContext", "eyg.nodeMode", false);
+    return;
+  }
+  const text = document.getText();
+  const start = offsetAt(
+    text,
+    selection.start.line,
+    selection.start.character,
+  );
+  // VS Code's range end is exclusive; the server's is inclusive.
+  const end =
+    selection.end.line > selection.start.line ||
+    selection.end.character > selection.start.character
+      ? offsetAt(text, selection.end.line, selection.end.character) - 1
+      : start;
+  let result = null;
+  try {
+    result = await client.sendRequest("eyg/nodeMode", {
+      textDocument: { uri: document.uri.toString() },
+      start,
+      end,
+    });
+  } catch {
+    result = null;
+  }
+  vscode.commands.executeCommand(
+    "setContext",
+    "eyg.nodeMode",
+    Boolean(result && result.node),
+  );
+}
+
+// Weave W3.7: the lightbulb. The table comes from the server at the
+// lightbulb's position (the range start's node - asking it also remembers
+// it as the selection, so the commands the code action runs have a path).
+// Every row becomes a Refactor code action; a refused row is disabled with
+// the surgery's own reason.
+async function provide_code_actions(document, range) {
+  if (!client || !controller) return [];
+  const uri = document.uri.toString();
+  const text = document.getText();
+  const offset = offsetAt(text, range.start.line, range.start.character);
+  const path = await controller.pathAt(offset);
+  if (!path) return [];
+  let result = null;
+  try {
+    result = await client.sendRequest("eyg/applicable", {
+      textDocument: { uri },
+      path,
+    });
+  } catch {
+    return [];
+  }
+  if (!result || !Array.isArray(result.actions)) return [];
+  return codeActions(result.actions).map((action) => {
+    const code_action = new vscode.CodeAction(
+      action.title,
+      vscode.CodeActionKind.Refactor,
+    );
+    code_action.command = new vscode.Command(action.title, `eyg.${action.id}`);
+    if (!action.enabled) {
+      code_action.disabled = action.reason || "not applicable here";
+    }
+    return code_action;
+  });
+}
+
+// The affordance strip as inlay hints: the top three enabled actions at the
+// selected node, trailing the selection's end, each carrying the command it
+// runs. The strip is a subset of the code action set - one table, two
+// renderers.
+async function affordance_hints(document) {
+  if (!client || !controller) return [];
+  const editor = vscode.window.activeTextEditor;
+  if (!editor || editor.document.uri.toString() !== document.uri.toString()) {
+    return [];
+  }
+  const selection = editor.selection;
+  if (selection.isEmpty) return [];
+  const text = document.getText();
+  const start = offsetAt(
+    text,
+    selection.start.line,
+    selection.start.character,
+  );
+  const end =
+    selection.end.line > selection.start.line ||
+    selection.end.character > selection.start.character
+      ? offsetAt(text, selection.end.line, selection.end.character) - 1
+      : start;
+  const path = await controller.pathAt(start);
+  if (!path) return [];
+  let result = null;
+  try {
+    result = await client.sendRequest("eyg/applicable", {
+      textDocument: { uri: document.uri.toString() },
+      path,
+    });
+  } catch {
+    return [];
+  }
+  if (!result || !Array.isArray(result.actions)) return [];
+  const position = positionAt(text, end);
+  return affordanceStrip(result.actions, 3).map((action) => {
+    const hint = new vscode.InlayHint(
+      new vscode.Position(position.line, position.character),
+      ` ${action.title}`,
+      false,
+    );
+    hint.command = new vscode.Command(action.title, `eyg.${action.id}`);
+    return hint;
+  });
 }
 
 // Weave W3.1: VS Code's expand-selection (smart-select) asks for the

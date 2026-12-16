@@ -231,6 +231,14 @@ fn dispatch(state: State, message: Message) -> #(State, List(String), Bool) {
       transform_request(state, message, remove_member_compute)
     "eyg/moveUp" -> transform_request(state, message, move_up_compute)
     "eyg/moveDown" -> transform_request(state, message, move_down_compute)
+    // Weave M3 (W3.7): the transform table - the one answer to "what can I
+    // do here", rendered three ways by the host (code actions, keybindings,
+    // the inlay affordance strip). Same request discipline as the transform
+    // family; the response is the table, not transformed text.
+    "eyg/applicable" -> transform_request(state, message, applicable_compute)
+    // Weave M3 (W3.7): the node-mode flag - is the byte range exactly a
+    // node's span? The adapter gates the structural HUD on it.
+    "eyg/nodeMode" -> structural_request(state, message, node_mode_compute)
     _ -> #(
       state,
       [
@@ -732,6 +740,91 @@ fn move_down_compute(
         Error(reason) -> Error(reason)
       }
     Error(_) -> Error("moveDown takes a path")
+  }
+}
+
+/// Weave W3.7: the transform table - one answer to "what can I do here".
+/// The table core (ids, enabled, reasons) is `transform.applicable`'s - the
+/// dry run of the commands' own functions - and this layer adds the
+/// presentation: the title and the keybinding per command. The three
+/// renderers (code actions, keybindings, the inlay affordance strip) consume
+/// one table; a command that appears in only one renderer is a bug the
+/// headless gate checks for.
+fn applicable_compute(
+  text: String,
+  _parsed: Cst,
+  params: Dynamic,
+) -> Result(Json, String) {
+  case int_list_field(params, "path") {
+    Error(_) -> Error("applicable takes a path")
+    Ok(path) ->
+      Ok(
+        json.object([
+          #("path", json.preprocessed_array(list.map(path, json.int))),
+          #(
+            "actions",
+            json.preprocessed_array(
+              list.map(transform.applicable(text, path), fn(row) {
+                let #(title, keybinding) = applicable_presentation(row.id)
+                json.object([
+                  #("id", json.string(row.id)),
+                  #("title", json.string(title)),
+                  #("keybinding", case keybinding {
+                    Some(key) -> json.string(key)
+                    None -> json.null()
+                  }),
+                  #("enabled", json.bool(row.enabled)),
+                  #("reason", json.string(row.reason)),
+                ])
+              }),
+            ),
+          ),
+        ]),
+      )
+  }
+}
+
+/// The presentation per command id: the title the host shows and the
+/// keybinding the adapter's package.json binds (None for the prompt-driven
+/// commands). The mirror test checks this table against package.json in
+/// both directions.
+fn applicable_presentation(id: String) -> #(String, Option(String)) {
+  case id {
+    "selectNode" -> #("Select Node", Some("ctrl+alt+s"))
+    "selectParent" -> #("Select Parent", Some("ctrl+alt+up"))
+    "selectChild" -> #("Select Child", Some("ctrl+alt+down"))
+    "wrap" -> #("Wrap Selection...", Some("ctrl+alt+w"))
+    "abstract" -> #("Abstract Selection to Let", None)
+    "clear" -> #("Clear Selection", Some("ctrl+alt+k"))
+    "insertSibling" -> #("Insert Sibling Hole", Some("ctrl+alt+i"))
+    "insertMember" -> #("Insert Chain Member", Some("ctrl+alt+m"))
+    "removeMember" -> #("Remove Chain Member", Some("ctrl+alt+backspace"))
+    "moveUp" -> #("Move Binding Up", Some("ctrl+alt+shift+up"))
+    "moveDown" -> #("Move Binding Down", Some("ctrl+alt+shift+down"))
+    _ -> #(id, None)
+  }
+}
+
+/// Weave W3.7: the node-mode flag. `true` when the byte range is exactly
+/// the span of the node the server finds at its start - the selection-
+/// exactly-matches-a-node-span predicate the adapter's `eyg.nodeMode`
+/// context key is built from. An empty range (the cursor) is never a node:
+/// no node has a zero-width span, so the comparison fails on its own.
+fn node_mode_compute(parsed: Cst, params: Dynamic) -> Result(Json, String) {
+  case int_field(params, "start"), int_field(params, "end") {
+    Ok(start), Ok(end) -> {
+      let node = case selection.select_at(parsed, start) {
+        Some(path) ->
+          case selection.span_at(parsed, path) {
+            Some(#(span_start, span_end)) ->
+              span_start == start && span_end == end
+            None -> False
+          }
+        None -> False
+      }
+      Ok(json.object([#("node", json.bool(node))]))
+    }
+    _, _ -> Error("nodeMode takes a start and an end")
   }
 }
 
