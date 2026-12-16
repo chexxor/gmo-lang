@@ -4,6 +4,7 @@ import eyg/cli/args
 import eyg/cli/check
 import eyg/cli/cid
 import eyg/cli/compile
+import eyg/cli/diff
 import eyg/cli/elaborate
 import eyg/cli/eval
 import eyg/cli/fetch
@@ -156,6 +157,10 @@ fn with_config(
       upgrade.execute(upgrade.Request(input:, name:, iface:), config, format)
       |> system.run()
     args.Fetch(cid:) -> fetch.execute(cid, config) |> system.run()
+    args.Diff(before:, after:, consumer:) ->
+      diff.diff(diff.Request(before:, after:, consumer:), config)
+      |> system.run()
+    args.Show(cid:) -> diff.show(diff.ShowRequest(cid:), config) |> system.run()
     args.Publish(package:, file:) ->
       publish.execute(package, file, config) |> system.run()
     args.RecordInit(name:, key:, anchor:, token_env:, releases:, latest:) ->

@@ -39,6 +39,8 @@ pub type Args {
   Share(input: source.Input)
   Cid(input: source.Input)
   Fetch(cid: String)
+  Diff(before: String, after: String, consumer: Option(source.Input))
+  Show(cid: String)
   Pack(entry: source.Input, out: String, classes: Option(source.Input))
   Add(file: String, name: Option(String))
   Lock(input: source.Input, verify: Bool)
@@ -216,8 +218,8 @@ pub fn parse(arguments: List(String)) -> #(Args, Format) {
 /// The commands, so a flag straight after one is a flag on the tool.
 const commands = [
   "shell", "tui", "run", "eval", "script", "check", "compile", "parse",
-  "elaborate", "share", "cid", "fetch", "pack", "add", "lock", "upgrade",
-  "publish", "signatory", "overlay", "help", "version",
+  "elaborate", "share", "cid", "fetch", "diff", "show", "pack", "add", "lock",
+  "upgrade", "publish", "signatory", "overlay", "help", "version",
 ]
 
 const flag_usage =
@@ -367,6 +369,9 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["cid", "-"] | ["cid", "--stdin"] -> Cid(source.Stdin)
     ["cid", file] -> Cid(source.File(file))
     ["fetch", cid] -> Fetch(cid:)
+    ["diff", ..rest] -> diff_args(rest)
+    ["show", cid] -> Show(cid:)
+    ["show", ..] -> InvalidArguments("usage: eyg show <cid>")
     ["pack", ..rest] -> pack_args(rest, classes)
     ["add", ..rest] -> add_args(rest)
     ["lock", ..rest] -> lock_args(rest)
@@ -482,6 +487,13 @@ commands:
   cid -, --stdin         print the root CID of EYG source read from stdin
   cid -c, --code <code>  print the root CID of inline EYG source
   fetch <cid>            fetch a module by content id
+  diff <cid> <cid>       the two CIDs of one module pair: the edits between
+                         them by node path, the interface delta (exports,
+                         arity, effect rows), and what in --consumer's closure
+                         reaches each change
+  diff --consumer <src>  trace the consumer's selection sites; <src> is a
+                         file, -c <code> or -
+  show <cid>             print a block's IR and the record that binds it
   pack --entry <ref> --out <file> [--classes <table>]
                          pack a module and its local imports into a .eygpkg bundle;
                          --classes runs the class-dictionary pass before hashing, so
@@ -1088,6 +1100,55 @@ fn upgrade_source(words: List(String)) -> Result(source.Input, String) {
     ["-"] | ["--stdin"] -> Ok(source.Stdin)
     [file] -> Ok(source.File(file))
     [] | [_, ..] -> Error(upgrade_usage)
+  }
+}
+
+// `eyg diff <cid> <cid> [--consumer <src>]`: the review tooling. The two
+// positional words are CIDs - content addresses, not sources - and the
+// consumer is the one optional source the reach trace reads.
+const diff_usage =
+  "usage: eyg diff <cid> <cid> [--consumer <file> | -c <code> | -]"
+
+fn diff_args(rest: List(String)) -> Args {
+  case take_diff_flags(rest, None, []) {
+    Error(message) -> InvalidArguments(message)
+    Ok(#(consumer, positional)) ->
+      case positional {
+        [before, after] -> Diff(before:, after:, consumer:)
+        _ -> InvalidArguments(diff_usage)
+      }
+  }
+}
+
+fn take_diff_flags(
+  words: List(String),
+  consumer: Option(source.Input),
+  keep: List(String),
+) -> Result(#(Option(source.Input), List(String)), String) {
+  case words {
+    [] -> Ok(#(consumer, list.reverse(keep)))
+    ["--consumer", "-c", code, ..rest]
+    | ["--consumer", "--code", code, ..rest] ->
+      diff_consumer(consumer, rest, Some(source.Code(code)), keep)
+    ["--consumer", "-", ..rest] ->
+      diff_consumer(consumer, rest, Some(source.Stdin), keep)
+    ["--consumer", file, ..rest] ->
+      diff_consumer(consumer, rest, Some(source.File(file)), keep)
+    ["--consumer"] ->
+      Error("--consumer needs a source: --consumer <file> | -c <code> | -")
+    [word, ..rest] -> take_diff_flags(rest, consumer, [word, ..keep])
+  }
+}
+
+fn diff_consumer(
+  seen: Option(source.Input),
+  rest: List(String),
+  supplied: Option(source.Input),
+  keep: List(String),
+) -> Result(#(Option(source.Input), List(String)), String) {
+  case seen {
+    Some(_) -> Error("a second --consumer; one consumer per diff")
+    None -> take_diff_flags(rest, supplied, keep)
   }
 }
 
