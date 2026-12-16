@@ -188,6 +188,7 @@ fn with_config(
       )
       |> system.run()
     args.RecordShow(name:) -> record.show(name, config) |> system.run()
+    args.Blame(name:) -> record.blame(name, config) |> system.run()
     args.TrustAdd(name:, public_key:, from:, force:) ->
       trust.add(
         trust.Request(name:, public_key_text: public_key, from:, force:),

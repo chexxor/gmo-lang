@@ -545,6 +545,121 @@ pub fn show(
   }
 }
 
+// ---------------------------------------------------------------------------
+// blame
+// ---------------------------------------------------------------------------
+
+/// `eyg blame <name>`: the attribution report for a name's supersession
+/// chain. The chain is the records' own: each record names its predecessor
+/// (`prev`, a CID - the supersedes link) and the key that signed it
+/// (`keys.active`), and blame walks that chain and renders, per record, the
+/// authorship it names.
+///
+/// The limits are stated, not hidden:
+///
+/// - Attribution is per record. A record names its signer; blocks carry no
+///   authorship field, and per-line or per-block authorship is unavailable -
+///   content is addressed by CID, so there is no line to blame.
+/// - Authorship metadata is a hint, not a signature. The record's signature
+///   proves the named key signed the record; whether that key belongs to the
+///   author the chain names is not verified here, and no listing upgrades it.
+/// - Attribution lives outside the content hash: the chain is record bytes,
+///   never block bytes. Landing attribution changes no block.
+///
+/// Exit: 0 when the chain is structurally sound; 1 when it is broken (a fork,
+/// a regression, a changed mapping) or a record's signature is refused - an
+/// attribution whose signature contradicts its author named is a broken
+/// attribution. A record whose key has no local signatory still blames: the
+/// chain's claim stands, rendered as unverifiable.
+pub fn blame(
+  name: String,
+  config: config.Config,
+) -> system.Effect(Result(Int, String)) {
+  let config.Config(dirs:, ..) = config
+  case ns.name_problem(name) {
+    Some(reason) -> system.Done(Error(reason))
+    None -> {
+      use chain <- system.then(read_chain(names_dir(dirs, name)))
+      use chain <- system.try(chain)
+      use Nil <- system.try(case chain {
+        [] ->
+          Error(
+            "no local record for " <> name <> ": run `eyg record init` first",
+          )
+        _ -> Ok(Nil)
+      })
+      use signatories <- system.then(store.all_signatories(dirs))
+      use signatories <- system.try(signatories)
+      use Nil <- system.then(
+        system.stdout(render_attribution(name, chain, signatories)),
+      )
+      let refused =
+        list.any(chain, fn(stored) {
+          case sig_status(stored, signatories) {
+            Refused(_) -> True
+            Unverifiable | Verified -> False
+          }
+        })
+      system.Done(
+        Ok(case verify_chain(chain), refused {
+          Error(_), _ -> 1
+          Ok(Nil), True -> 1
+          Ok(Nil), False -> 0
+        }),
+      )
+    }
+  }
+}
+
+fn render_attribution(
+  name: String,
+  chain: List(Stored),
+  signatories: List(store.Signatory),
+) -> String {
+  let chain_line = case verify_chain(chain) {
+    Ok(Nil) ->
+      "chain: " <> int.to_string(list.length(chain)) <> " record(s), verified"
+    Error(problem) -> "chain: BROKEN - " <> problem
+  }
+  let records =
+    list.map(chain, fn(stored) {
+      "  seq "
+      <> int.to_string(stored.record.seq)
+      <> "  "
+      <> v1.to_string(stored.cid)
+      <> "  issued "
+      <> int.to_string(stored.record.issued)
+      <> "  author: "
+      <> stored.record.keys.active
+      <> "  signature: "
+      <> sig_text(sig_status(stored, signatories))
+    })
+  string.join(
+    [
+      "attribution for " <> name,
+      chain_line,
+      "scope: per record - each record names its signer. Blocks carry no",
+      "  authorship: content is addressed by CID, and per-line or per-block",
+      "  authorship is unavailable.",
+      "note: authorship metadata is a hint, not a signature - the signature",
+      "  proves the named key signed the record; the key's identity is not",
+      "  verified here.",
+      "",
+    ]
+      |> list.append(records)
+      |> list.append([""]),
+    "\n",
+  )
+}
+
+fn sig_text(status: SigStatus) -> String {
+  case status {
+    Verified -> "verifies"
+    Unverifiable -> "unverifiable (no local signatory)"
+    Refused(reason:) -> "REFUSED: " <> reason
+  }
+}
+
 type SigStatus {
   Verified
   Unverifiable

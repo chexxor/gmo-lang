@@ -72,6 +72,7 @@ pub type Args {
     latest: Option(String),
   )
   RecordShow(name: String)
+  Blame(name: String)
   TrustAdd(name: String, public_key: String, from: String, force: Bool)
   TrustList
   TrustExport(file: String)
@@ -385,6 +386,8 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["upgrade", ..rest] -> upgrade_args(rest)
     ["publish", package, file] -> Publish(package:, file:)
     ["record", ..rest] -> record_args(rest)
+    ["blame", name] -> Blame(name:)
+    ["blame", ..] -> InvalidArguments("usage: eyg blame <name>")
     ["trust", ..rest] -> trust_args(rest)
     ["signatory", "initial", name] -> SignatoryInitial(name:)
     ["signatory", "list"] -> SignatoryList
@@ -560,6 +563,10 @@ commands:
                         placed at --anchor as above
   record show <name>     render the local record chain, re-verifying every
                         link and every signature against the local store
+  blame <name>           attribute a name's supersession chain: every record
+                        that superseded the last, each naming its signer -
+                        authorship metadata is a hint, not a signature; blocks
+                        carry no authorship
   trust <name> <pubkey>  pin the key a name's records must be signed by -
                         the known_hosts of the record tier: <pubkey> is PEM
                         or the hex of the raw ed25519 public key bytes,

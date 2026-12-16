@@ -106,6 +106,32 @@ number of signatures a record must carry; `keys.next` is the pre-commitment
 of the successor. A key rotation is signed by the old **and** the new keys at
 `seq+1` (the signature rules are chunk a2). No delegation tree in v1.
 
+## Attribution: what `eyg blame` walks, and what it cannot
+
+Attribution is a chain of CID-keyed links the records already carry: `prev`
+(the supersedes link) and `keys.active` (the signer). `eyg blame <name>`
+walks that chain - `record.blame` in
+[packages/gleam_cli/src/eyg/cli/record.gleam](../packages/gleam_cli/src/eyg/cli/record.gleam)
+- and renders, per record, the authorship the chain names. Three statements,
+stated plainly because the shape forces them:
+
+- **Blocks carry no authorship.** Attribution lives outside the content hash:
+  the chain is record bytes, never block bytes, and landing attribution
+  changes no block (`blame` is pinned to leave the bundle byte-identical).
+- **Authorship is per record.** A record names its signer; per-line or
+  per-block authorship is unavailable - content is addressed by CID, so
+  there is no line to blame. `git blame` on fetched code is meaningless at
+  this granularity, and no listing here pretends otherwise.
+- **Authorship metadata is a hint, not a signature.** The record's signature
+  proves the named key signed the record; whether that key belongs to the
+  author the chain names is not verified by the listing, and no rendering
+  upgrades it. Whether an author counts is the trust policy's answer (the
+  signatory store, the record tier's pins), never the chain's.
+
+A chain that does not hold (a fork, a regression, a changed mapping) does not
+blame: `eyg blame` names the problem and exits 1. A record whose key has no
+local signatory still blames: the claim stands, rendered unverifiable.
+
 ## The encoding (chunk a2, pending the gbor pick)
 
 - **Canonical record bytes**: DAG-CBOR, keys sorted by their encoded bytes -
