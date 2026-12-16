@@ -1,12 +1,14 @@
 // Structural selection and transformation commands over the EYG LSP
-// (weave W1.5 + W2.3, docs/plan/structured-editors/weave.md).
+// (weave W1.5 + W2.3 + W3, docs/plan/structured-editors/weave.md).
 //
 // The adapter consumes the server's selection and transformation requests -
 // it does not reimplement them (weave pitfall 3). State: the current
 // selection's path per document uri, so selectParent/selectChild can grow
 // and shrink what the last request returned. A transformation
-// (wrap/abstract) replaces the whole document, so the path it named is
-// stale afterwards and is cleared.
+// (wrap/abstract/clear/insertSibling) replaces the whole document, so the
+// path it named is stale afterwards and is cleared. The kind picker
+// (wrapKinds) reads the server's applicability answers and never decides
+// them here.
 //
 // The client and the editor are injected: the headless adapter test drives
 // this controller with a fake client and a fake editor, no vscode involved.
@@ -155,6 +157,73 @@ class SelectionController {
       textDocument: { uri: doc.uri },
       path,
       name,
+    });
+    this.transform(doc, result);
+  }
+
+  /**
+   * The kind picker's input (weave W3.3): every wrap kind with its
+   * applicability, its reason and - for the kinds that leave a hole -
+   * whether the hole type-checks, in the server's order. Returns the
+   * result for the command to pick from; a refusal is reported by
+   * request() and answers null here.
+   */
+  async wrapKinds() {
+    const doc = this.editor.activeDocument();
+    if (!doc) return null;
+    const path = this.paths.get(doc.uri);
+    if (!path) {
+      this.editor.reportError(
+        "no structural selection yet - run EYG: Select Node first",
+      );
+      return null;
+    }
+    return this.request("eyg/wrapKinds", {
+      textDocument: { uri: doc.uri },
+      path,
+    });
+  }
+
+  /**
+   * Clear the selected node (weave W3.2): the server replaces it with a
+   * hole. Same wire shape and discipline as wrap; a refusal (a name slot,
+   * say) names why and is reported, never guessed.
+   */
+  async clear() {
+    const doc = this.editor.activeDocument();
+    if (!doc) return;
+    const path = this.paths.get(doc.uri);
+    if (!path) {
+      this.editor.reportError(
+        "no structural selection yet - run EYG: Select Node first",
+      );
+      return;
+    }
+    const result = await this.request("eyg/clear", {
+      textDocument: { uri: doc.uri },
+      path,
+    });
+    this.transform(doc, result);
+  }
+
+  /**
+   * Insert a sibling hole above the selected node (weave W3.4): a
+   * `let _ = todo` on the selected node's line. Same wire shape and
+   * discipline as wrap.
+   */
+  async insertSibling() {
+    const doc = this.editor.activeDocument();
+    if (!doc) return;
+    const path = this.paths.get(doc.uri);
+    if (!path) {
+      this.editor.reportError(
+        "no structural selection yet - run EYG: Select Node first",
+      );
+      return;
+    }
+    const result = await this.request("eyg/insertSibling", {
+      textDocument: { uri: doc.uri },
+      path,
     });
     this.transform(doc, result);
   }

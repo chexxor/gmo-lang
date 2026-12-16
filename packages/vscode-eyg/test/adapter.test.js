@@ -15,6 +15,9 @@
 //   eyg/abstract with the remembered path, replace the document with the
 //   returned text, and clear the stale path; without a selection they say
 //   so instead of guessing.
+// - the M3 floor (W3.2-W3.4): wrapKinds reads the server's picker input,
+//   clear and insertSibling replace the document like wrap does, and all
+//   three say "select first" without a selection.
 //
 // Run: node --test test/  (from packages/vscode-eyg)
 
@@ -367,4 +370,86 @@ test("transformations: a server refusal is reported, not applied", async () => {
   assert.match(editor.state.errors.at(-1), /reserved/);
   // The refusal left the selection alone: the path is still usable.
   assert.deepEqual(controller.paths.get(doc.uri), [3]);
+});
+
+// The M3 floor (W3.2-W3.4): the kind picker's input and the two hole
+// commands, over the same remembered path and the same discipline.
+
+test("transformations: wrapKinds carries the path and returns the picker", async () => {
+  const kinds = {
+    kinds: [
+      { name: "lambda", applicable: true, reason: "", type_checks: null },
+      { name: "let", applicable: true, reason: "", type_checks: true },
+      { name: "match", applicable: false, reason: "not a statement", type_checks: null },
+    ],
+  };
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "eyg/selectNode": { path: [3], span: [4, 9] },
+    "eyg/wrapKinds": kinds,
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  const result = await controller.wrapKinds();
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [3],
+  });
+  // The picker's input comes back for the command to show; the document
+  // and the path are untouched.
+  assert.deepEqual(result, kinds);
+  assert.deepEqual(editor.state.replacements, []);
+  assert.deepEqual(controller.paths.get(doc.uri), [3]);
+});
+
+test("transformations: clear replaces the document and clears the path", async () => {
+  const cleared = text.replace("5", "todo");
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "eyg/selectNode": { path: [3, 0], span: [8, 9] },
+    "eyg/clear": { text: cleared },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.clear();
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [3, 0],
+  });
+  assert.deepEqual(editor.state.replacements, [cleared]);
+  assert.equal(editor.state.doc.text, cleared);
+  assert.equal(controller.paths.has(doc.uri), false);
+});
+
+test("transformations: insertSibling replaces the document and clears the path", async () => {
+  const sibling = `let _ = todo\n${text}`;
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "eyg/selectNode": { path: [3], span: [4, 9] },
+    "eyg/insertSibling": { text: sibling },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.insertSibling();
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [3],
+  });
+  assert.deepEqual(editor.state.replacements, [sibling]);
+  assert.equal(editor.state.doc.text, sibling);
+  assert.equal(controller.paths.has(doc.uri), false);
+});
+
+test("transformations: without a selection, the floor commands say so", async () => {
+  const editor = fakeEditor({ doc });
+  const client = fakeClient({});
+  const controller = new SelectionController({ client, editor });
+  const kinds = await controller.wrapKinds();
+  assert.equal(kinds, null);
+  await controller.clear();
+  await controller.insertSibling();
+  assert.equal(client.state.requests.length, 0);
+  assert.equal(editor.state.replacements.length, 0);
+  assert.equal(editor.state.errors.length, 3);
+  assert.match(editor.state.errors[0], /Select Node first/);
 });

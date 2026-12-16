@@ -960,3 +960,83 @@ starts (PLAN.md §5).
   only on the operator's review of O5 (PLAN.md §8.1). `commands.md` gained the
   matching "planned expansion" section; PLAN.md gained O5 and a status-board
   note.
+- 2026-12-16, delegate (M3 floor, task `weave-floor` under goal
+  mxpodepb-7reg7t, O5 ruled): **W3.1-W3.4 implemented.** Five chunks, four
+  commits before this entry's, one for the adapter + demo + this record.
+
+  **What landed.** (1) `gleam_parser/transform.gleam` (5ba58087): the four
+  new wrap kinds (let, apply_fun, apply_arg, match - each leaves a hole or
+  wraps the node; `wrap_text` records every surgery), `clear` (the selected
+  span becomes `todo`; never descends), `insert_sibling` (`let _ = todo\n`
+  at the selected node's line start - the screen-order rule),
+  `wrap_applicability` (every kind, applicable-or-not with the parser's
+  reason), `all_wrap_kinds` in picker order. Label required only for
+  lambda/record. 16 unit tests. (2) `corpus_m3_test.gleam` (9ae59bd1): the
+  W3.4 four invariants over all 32 corpus programs - I1+I2 pure algebra
+  over all 50154 nodes (anchored round trip, chain agreement, prefix-drop,
+  parent containment, capped full walks), I3+I4 command results (clear-then-
+  select; every command's result parses and the anchor stays in exactly one
+  node). 32/32 both, recorded like the W1.4 suite. (3) `gleam_cli` wiring
+  (96ad9aa4 + this entry's commit): `eyg/clear`, `eyg/insertSibling`,
+  `eyg/wrapKinds` over the transform_request discipline, and - new this
+  chunk - `eyg/selectionChain`: the landing's path and every ancestor to the
+  root, innermost first, each entry the `{path, span}` shape. The kind
+  picker's `type_checks` run the same checker the diagnostics run over the
+  wrapped document (only-Todo-reports => true; `Lookup` => None - the W1.2
+  boundary); the ordering rule is classes 0/1/2/3, each in picker order.
+  (4) Adapter (this chunk): W3.1 honoured - `eyg.expandSelection` command
+  and its `ctrl+alt+right` keybinding are gone from `package.json` (the
+  server keeps the request, `selection.js` keeps its method for headless
+  hosts); `registerSelectionRangeProvider` now feeds VS Code's built-in
+  expand/shrink from `eyg/selectionChain`, linked innermost-to-outermost -
+  the adapter walks no tree (pitfall 3). The three wrap commands become one
+  `eyg.wrap` quick-pick over the server's kinds (server order; refusals
+  shown with their reason and reported, not applied; lambda/record then ask
+  for the name). `eyg.clear` and `eyg.insertSibling` join as commands
+  (`ctrl+alt+k`, `ctrl+alt+i`; `eyg.wrap` takes `ctrl+alt+w` - judgment,
+  recorded: `k` not STATE's suggested `c`, the copy-adjacent key stays
+  clear). (5) `demo/lsp_floor_demo.cjs`: the W2.3-pattern stdio demo for
+  the new family - 24/24 PASS on `small/14_numeric_record.eyg`.
+
+  **M3 floor gate evidence.** `gate.sh gleam_parser` PASS (244 passed on
+  beam + javascript); `gate.sh gleam_cli` PASS (265 passed - 263 + the two
+  selectionChain wire tests, cross-checked against the pure module);
+  headless adapter 22/22 (`node --test "test/*.test.js"` - the four new
+  tests cover wrapKinds/clear/insertSibling params, the document
+  replacement and the stale-path clear); `node demo/lsp_floor_demo.cjs`
+  24/24: chain shape (landing-first, root-last, nesting outward), picker
+  shape (7 kinds once each, classes non-decreasing, list applicable), wrap
+  -> `{x: [3], y: 4}`, clear -> `{x: [todo], y: 4}` with the checker
+  reporting the hole ("not yet implemented"), insertSibling -> one
+  `let _ = todo` above the hole's line and exactly once. Every transformation
+  in the demo is announced by didChange before the next request - the
+  server's document store is what every request reads (see finding 6).
+
+  **Findings recorded.** (1) *Lambda-tail grammar boundary*: a lambda is not
+  the final expression of a block that follows a `let`; applicability says
+  not-applicable there with the parser's reason (test records it). (2)
+  *Root exception*: the root branch's span is the top IR node's span, so
+  trivia outside the program region lies outside it - 61 such steps counted,
+  not failed (disjointness check in the corpus test). (3) *Hole classes are
+  measured, not asserted* (the W1.4 precedent): 246 todo-leaf / 21
+  trivia-swallowed / 110 merged / 5 branch-stop clears; what is asserted is
+  no gap and no parse failure. (4) *Clear refusals are NAME slots*: binder,
+  record-label, destructure-pattern and match-pattern refuse `todo`
+  (Vacant's surface form is a keyword); "Vacant fits any slot" holds for
+  expression slots only - the plan's W3.2 wording is corrected here, not
+  silently. (5) *selectionChain is innermost-first with paths*, not the
+  root-first span list the session plan sketched: the provider needs the
+  landing's path for the next request and VS Code's chain is built outward,
+  so the wire shape the consumer wants is this one. (6) *The server's
+  document store is the single source of truth for every request*: a demo
+  that transforms twice without announcing the first result gets the second
+  surgery against the first text - and the M0 contract refuses the unparseable
+  result with the reason. The safety net worked exactly as designed; the
+  lesson is for the next host adapter (the extension's didChange listener is
+  what makes this invisible in real use). (7) *`dist/eyg` is untracked*: the
+  demos run `build/dev/javascript` (regenerated by `gleam build`), so no
+  prebuilt-binary rebuild is part of this floor's loop.
+
+  W3.5-W3.9 remain: the chain tier (insertMember/removeMember with
+  chain-kind dispatch, W3.5), dependency-aware move (W3.6), the HUD/effects
+  and imports tiers (W3.7-W3.9).

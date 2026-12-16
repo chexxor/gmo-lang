@@ -13,6 +13,7 @@ const vscode = require("vscode");
 const { spawn } = require("child_process");
 const { LspClient } = require("./src/client");
 const { SelectionController } = require("./src/selection");
+const { offsetAt, positionAt } = require("./src/offsets");
 
 /** @type {LspClient | null} */
 let client = null;
@@ -59,17 +60,17 @@ function activate(context) {
     vscode.commands.registerCommand("eyg.selectChild", () =>
       controller.selectChild(),
     ),
-    vscode.commands.registerCommand("eyg.expandSelection", () =>
-      controller.expandSelection(),
+    // Weave W3.1: the duplicate expand command is gone - VS Code's own
+    // smart-select uses the selectionRange provider below, which is built
+    // from the server's chain, not from a custom command.
+    // Weave W3.3: one wrap command with the server's kind picker replaces
+    // the three per-kind commands.
+    vscode.commands.registerCommand("eyg.wrap", () => prompt_wrap()),
+    vscode.commands.registerCommand("eyg.clear", () =>
+      controller.clear(),
     ),
-    vscode.commands.registerCommand("eyg.wrapLambda", () =>
-      prompt_wrap("lambda", "Wrap in lambda", "Parameter name"),
-    ),
-    vscode.commands.registerCommand("eyg.wrapList", () =>
-      controller.wrap("list", ""),
-    ),
-    vscode.commands.registerCommand("eyg.wrapRecord", () =>
-      prompt_wrap("record", "Wrap in record field", "Field name"),
+    vscode.commands.registerCommand("eyg.insertSibling", () =>
+      controller.insertSibling(),
     ),
     vscode.commands.registerCommand("eyg.abstract", () =>
       prompt_abstract(),
@@ -126,6 +127,16 @@ function activate(context) {
         provideInlayHints: (document) => request_hints(document),
       },
     ),
+    // Weave W3.1: expand-selection is VS Code's built-in smart-select, fed
+    // by the server's selection chain - the adapter never walks the tree
+    // itself (weave pitfall 3).
+    vscode.languages.registerSelectionRangeProvider(
+      { language: "eyg" },
+      {
+        provideSelectionRanges: (document, positions) =>
+          provide_selection_ranges(document, positions),
+      },
+    ),
     diagnostics,
     { dispose: () => stop_server() },
   );
@@ -154,9 +165,97 @@ async function request_hints(document) {
   }
 }
 
-// The label prompt the wrap and abstract commands share (weave W2.3):
+// Weave W3.1: VS Code's expand-selection (smart-select) asks for the
+// selection ranges at each cursor position; the chain they grow through is
+// the server's eyg/selectionChain answer, linked innermost-to-outermost:
+// each range's parent is the range one step out. A position the server cannot
+// answer (broken document, dead server) gets the position itself - the
+// fixed point, no dead end.
+async function provide_selection_ranges(document, positions) {
+  if (!client) return [];
+  const uri = document.uri.toString();
+  const text = document.getText();
+  const ranges = [];
+  for (const position of positions) {
+    const offset = offsetAt(text, position.line, position.character);
+    let result = null;
+    try {
+      result = await client.sendRequest("eyg/selectionChain", {
+        textDocument: { uri },
+        offset,
+      });
+    } catch {
+      result = null;
+    }
+    if (!result || !Array.isArray(result.chain) || result.chain.length === 0) {
+      ranges.push(
+        new vscode.SelectionRange(
+          new vscode.Range(position, position),
+        ),
+      );
+      continue;
+    }
+    // The server's list is innermost first; VS Code's chain is built by
+    // giving each range the range above it as its parent, so the ranges are
+    // created first and linked innermost-to-outermost afterwards. VS Code's
+    // range end is exclusive; the server's is inclusive.
+    const built = result.chain.map((entry) => {
+      const start = positionAt(text, entry.span[0]);
+      const end = positionAt(text, entry.span[1] + 1);
+      return new vscode.SelectionRange(new vscode.Range(start, end));
+    });
+    for (let i = 0; i + 1 < built.length; i++) {
+      built[i].parent = built[i + 1];
+    }
+    ranges.push(built[0]);
+  }
+  return ranges;
+}
+
+// The wrap kind picker (weave W3.3): one command instead of three. The
+// server answers which kinds are applicable at the selection and whether
+// the hole they leave type-checks; the quick pick shows them in the
+// server's order - refusals last, with their reason - and only the lambda
+// and record kinds ask for a name afterwards.
+async function prompt_wrap() {
+  const result = await controller.wrapKinds();
+  if (!result || !Array.isArray(result.kinds) || result.kinds.length === 0) {
+    // The request reported its own error (no selection, dead server).
+    return;
+  }
+  const picks = result.kinds.map((kind) => ({
+    label: kind.name,
+    description:
+      kind.type_checks === true ? "hole type-checks" : "", // the hole kinds only
+    detail: kind.applicable ? "" : `not applicable: ${kind.reason}`,
+    kind,
+  }));
+  const picked = await vscode.window.showQuickPick(picks, {
+    title: "Wrap selection in",
+    placeHolder: "the kinds the server accepts, in its order",
+  });
+  if (!picked) return;
+  if (!picked.kind.applicable) {
+    vscode.window.showWarningMessage(
+      `${picked.kind.name} is not applicable here: ${picked.kind.reason}`,
+    );
+    return;
+  }
+  switch (picked.kind.name) {
+    case "lambda":
+      return prompt_wrap_label("lambda", "Wrap in lambda", "Parameter name");
+    case "record":
+      return prompt_wrap_label("record", "Wrap in record field", "Field name");
+    default:
+      // The kinds that leave a hole (let, apply_fun, apply_arg, match)
+      // need no name.
+      return controller.wrap(picked.kind.name, "");
+  }
+}
+
+// The label prompt the lambda and record wraps share (weave W2.3):
 // cancelled means no request; an empty answer never reaches the server.
-async function prompt_wrap(kind, title, prompt) {
+async function prompt_wrap_label(kind, title, prompt) {
   const label = await vscode.window.showInputBox({
     title,
     prompt,

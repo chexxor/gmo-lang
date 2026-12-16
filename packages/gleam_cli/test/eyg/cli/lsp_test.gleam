@@ -276,6 +276,69 @@ pub fn expand_selection_encloses_a_range_test() {
   assert string.contains(response, "\"path\":" <> path_json(enclosed))
 }
 
+// Weave M3 (W3.1): the selection chain the adapter's SelectionRange
+// provider builds VS Code's expand-selection from. Same cross-check
+// discipline as the W1.4 family: the chain is the landing plus its
+// ancestors, recomputed here with the pure module over the wire.
+
+pub fn selection_chain_returns_ancestors_innermost_first_test() {
+  let uri = "file:///tmp/chain.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, clean_program))
+  let assert Ok(parsed) = cst.parse(clean_program)
+  let message =
+    request(19, "eyg/selectionChain", doc_params(uri, "\"offset\":8"))
+  let #(_, responses, _) = lsp.handle(state, message)
+  let response = result_unwrap_or(list.first(responses), "")
+  let assert Ok(chain) = json.parse(response, chain_decoder())
+  // Recomputed with the pure module: the landing, then every ancestor, up
+  // to the root where expand is its own fixed point.
+  let assert Some(landing) = selection.select_at(parsed, 8)
+  let expected = chain_walk(landing)
+  assert list.map(chain, fn(entry) { entry.0 }) == expected
+  // Every entry's span is the module's span for that path.
+  list.each(list.zip(chain, expected), fn(pair) {
+    let #(entry, path) = pair
+    let assert Some(#(start, end)) = selection.span_at(parsed, path)
+    assert entry.1 == [start, end]
+  })
+  // The chain ends at the root, and the root is its own parent: no more.
+  let assert Ok(root_path) = list.last(expected)
+  assert root_path == []
+}
+
+pub fn selection_chain_rejects_a_bad_offset_test() {
+  let uri = "file:///tmp/chain_oor.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, clean_program))
+  let #(_, response) =
+    wire_request(state, uri, 20, "eyg/selectionChain", "\"offset\":9999")
+  assert string.contains(response, "\"code\":-32602")
+  assert string.contains(response, "outside the document") == True
+}
+
+/// The chain walk the test recomputes: the landing's path and every
+/// ancestor above it, innermost first, stopping where expand stops.
+fn chain_walk(path: selection.Path) -> List(selection.Path) {
+  let parent = selection.expand(path)
+  case parent == path {
+    True -> [path]
+    False -> [path, ..chain_walk(parent)]
+  }
+}
+
+fn chain_decoder() -> decode.Decoder(List(#(List(Int), List(Int)))) {
+  decode.at(["result", "chain"], decode.list(chain_entry_decoder()))
+}
+
+fn chain_entry_decoder() -> decode.Decoder(#(List(Int), List(Int))) {
+  decode.then(decode.at(["path"], decode.list(decode.int)), fn(path) {
+    decode.map(decode.at(["span"], decode.list(decode.int)), fn(span) {
+      #(path, span)
+    })
+  })
+}
+
 pub fn structural_requests_reject_bad_params_test() {
   // Unknown document.
   let message =
@@ -774,7 +837,7 @@ pub fn m3_requests_refuse_and_say_why_test() {
     wire_request(state, uri, 123, "eyg/clear", "\"path\":[99]")
   assert string.contains(response, "\"code\":-32602")
   assert string.contains(response, "the path does not exist in the document")
-  == True
+    == True
   // wrapKinds without a path.
   let #(state, response) =
     wire_request(state, uri, 124, "eyg/wrapKinds", "\"label\":\"p\"")
@@ -783,13 +846,7 @@ pub fn m3_requests_refuse_and_say_why_test() {
   // insertSibling on an unparseable document: no CST (-32603).
   let #(state, _, _) = lsp.handle(state, did_open_escaped(uri, broken_program))
   let #(state, response) =
-    wire_request(
-      state,
-      uri,
-      125,
-      "eyg/insertSibling",
-      "\"path\":[0]",
-    )
+    wire_request(state, uri, 125, "eyg/insertSibling", "\"path\":[0]")
   assert string.contains(response, "\"code\":-32603")
   let _ = state
 }
@@ -809,7 +866,9 @@ fn class_of(kind: #(String, Bool, String, Option(Bool))) -> Int {
   }
 }
 
-fn kinds_decoder() -> decode.Decoder(List(#(String, Bool, String, Option(Bool)))) {
+fn kinds_decoder() -> decode.Decoder(
+  List(#(String, Bool, String, Option(Bool))),
+) {
   decode.at(["result", "kinds"], decode.list(kind_decoder()))
 }
 

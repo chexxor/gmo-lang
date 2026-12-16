@@ -200,6 +200,12 @@ fn dispatch(state: State, message: Message) -> #(State, List(String), Bool) {
       structural_request(state, message, select_child_compute)
     "eyg/expandSelection" ->
       structural_request(state, message, expand_selection_compute)
+    // Weave M3 (W3.1): the selection chain - the landing's path and every
+    // ancestor up to the root, innermost first. The adapter's SelectionRange
+    // provider builds VS Code's expand-selection from this; the tree walk
+    // stays in the server (weave pitfall 3).
+    "eyg/selectionChain" ->
+      structural_request(state, message, selection_chain_compute)
     // Weave W2.2: the transformation surface - the trunk command vocabulary
     // subset (commands.md: wrap, abstract; split is a recorded gap) served
     // over the CST. The response carries the transformed document text; the
@@ -436,6 +442,69 @@ fn expand_selection_compute(
           }
       }
     _, _ -> Error("expandSelection takes a start and an end offset")
+  }
+}
+
+/// Weave M3 (W3.1): the selection chain under the cursor. Every entry is
+/// the same shape as the structural selections - the path the adapter holds
+/// for the next request and the inclusive byte span - and the list runs
+/// innermost first, ending at the root. The adapter assembles VS Code's
+/// SelectionRange parent chains from it without walking the tree itself.
+fn selection_chain_compute(
+  parsed: Cst,
+  params: Dynamic,
+) -> Result(Json, String) {
+  case int_field(params, "offset") {
+    Error(_) -> Error("selectionChain takes an offset")
+    Ok(offset) ->
+      case selection.select_at(parsed, offset) {
+        None ->
+          Error(
+            "offset " <> int.to_string(offset) <> " is outside the document",
+          )
+        Some(path) ->
+          Ok(
+            json.object([
+              #(
+                "chain",
+                json.preprocessed_array(
+                  list.filter_map(chain_paths(path), fn(entry) {
+                    case selection.span_at(parsed, entry) {
+                      Some(#(start, end)) ->
+                        Ok(
+                          json.object([
+                            #(
+                              "path",
+                              json.preprocessed_array(list.map(entry, json.int)),
+                            ),
+                            #(
+                              "span",
+                              json.preprocessed_array([
+                                json.int(start),
+                                json.int(end),
+                              ]),
+                            ),
+                          ]),
+                        )
+                      None -> Error(Nil)
+                    }
+                  }),
+                ),
+              ),
+            ]),
+          )
+      }
+  }
+}
+
+/// The landing's path and every ancestor above it, innermost first: the
+/// server's expand is the parent step, and the root is its own parent, so
+/// the walk stops where the chain does.
+fn chain_paths(path: selection.Path) -> List(selection.Path) {
+  let parent = selection.expand(path)
+  case parent == path {
+    True -> [path]
+    False -> [path, ..chain_paths(parent)]
   }
 }
 
