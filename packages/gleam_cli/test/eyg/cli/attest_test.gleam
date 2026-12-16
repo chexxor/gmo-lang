@@ -76,14 +76,15 @@ fn test_config() -> config.Config {
 }
 
 fn statement_bytes() -> BitArray {
-  let statement = attestation.repro_statement(
-    cid(1),
-    cid(2),
-    cid(1),
-    "1",
-    "javascript",
-    issued,
-  )
+  let statement =
+    attestation.repro_statement(
+      cid(1),
+      cid(2),
+      cid(1),
+      "1",
+      "javascript",
+      issued,
+    )
   let assert Ok(bytes) = attestation.canonical(statement)
   bytes
 }
@@ -109,9 +110,9 @@ fn signed() -> #(
   let assert Ok(envelope) = attestation_record.envelope(record, [signature])
   let assert Ok(signed) = attestation_record.signed_bytes(envelope)
   let statement_workflow = {
-    use statement_cid <- system.then(
-      cbor.cid_of_canonical_bytes(record.statement),
-    )
+    use statement_cid <- system.then(cbor.cid_of_canonical_bytes(
+      record.statement,
+    ))
     system.Done(statement_cid)
   }
   let assert #(sandbox.Returned(Ok(statement_cid)), _) =
@@ -442,13 +443,11 @@ pub fn attest_sign_writes_a_verifying_envelope_test() {
     |> sandbox.with_file_bits("/project/statement.cbor", statement_bytes())
     |> sandbox.with_file("/project/key.pem", pem)
   let assert #(sandbox.Returned(Ok(0)), sandbox) =
-    attest.sign(
-      attest.SignRequest(
-        statement: "/project/statement.cbor",
-        key: "/project/key.pem",
-        out: "/project/out/record.cbor",
-      ),
-    )
+    attest.sign(attest.SignRequest(
+      statement: "/project/statement.cbor",
+      key: "/project/key.pem",
+      out: "/project/out/record.cbor",
+    ))
     |> sandbox.run(sandbox)
   // The stdout answer is the record's CID - the address the store files it
   // under.
@@ -484,13 +483,11 @@ pub fn attest_sign_refuses_a_file_that_is_not_a_statement_test() {
     |> sandbox.with_cwd("/project")
     |> sandbox.with_file("/project/not-a-statement.cbor", "{a: 1}")
   let assert #(sandbox.Returned(Error(reason)), _) =
-    attest.sign(
-      attest.SignRequest(
-        statement: "/project/not-a-statement.cbor",
-        key: "/project/key.pem",
-        out: "/project/out/record.cbor",
-      ),
-    )
+    attest.sign(attest.SignRequest(
+      statement: "/project/not-a-statement.cbor",
+      key: "/project/key.pem",
+      out: "/project/out/record.cbor",
+    ))
     |> sandbox.run(sandbox)
   should_contains(reason, "the statement file")
 }
@@ -508,37 +505,41 @@ pub fn attest_arguments_parse_test() {
   let assert args.AttestShow(cid: "some-cid") = parsed
   let #(parsed, _) = args.parse(["attest", "verify", "some-cid"])
   let assert args.AttestVerify(cid: "some-cid", policy: None) = parsed
-  let #(parsed, _) = args.parse([
-    "attest",
-    "verify",
-    "some-cid",
-    "--policy",
-    "/p.json",
-  ])
-  let assert args.AttestVerify(cid: "some-cid", policy: Some("/p.json")) = parsed
+  let #(parsed, _) =
+    args.parse([
+      "attest",
+      "verify",
+      "some-cid",
+      "--policy",
+      "/p.json",
+    ])
+  let assert args.AttestVerify(cid: "some-cid", policy: Some("/p.json")) =
+    parsed
   let #(parsed, _) = args.parse(["attest", "add", "/f.eygattest"])
   let assert args.AttestAdd(file: "/f.eygattest") = parsed
-  let #(parsed, _) = args.parse([
-    "attest",
-    "sign",
-    "/stmt",
-    "--key",
-    "/k.pem",
-    "--out",
-    "/out",
-  ])
+  let #(parsed, _) =
+    args.parse([
+      "attest",
+      "sign",
+      "/stmt",
+      "--key",
+      "/k.pem",
+      "--out",
+      "/out",
+    ])
   let assert args.AttestSign(statement: "/stmt", key: "/k.pem", out: "/out") =
     parsed
   // The flags may sit in either order.
-  let #(parsed, _) = args.parse([
-    "attest",
-    "sign",
-    "/stmt",
-    "--out",
-    "/out",
-    "--key",
-    "/k.pem",
-  ])
+  let #(parsed, _) =
+    args.parse([
+      "attest",
+      "sign",
+      "/stmt",
+      "--out",
+      "/out",
+      "--key",
+      "/k.pem",
+    ])
   let assert args.AttestSign(statement: "/stmt", key: "/k.pem", out: "/out") =
     parsed
   // The refusals.
@@ -552,15 +553,16 @@ pub fn attest_arguments_parse_test() {
   let assert args.InvalidArguments(_) = parsed
   let #(parsed, _) = args.parse(["attest", "sign", "/stmt", "--key", "/k.pem"])
   let assert args.InvalidArguments(_) = parsed
-  let #(parsed, _) = args.parse([
-    "attest",
-    "sign",
-    "/stmt",
-    "--key",
-    "/k.pem",
-    "--out",
-    "/out",
-    "--extra",
-  ])
+  let #(parsed, _) =
+    args.parse([
+      "attest",
+      "sign",
+      "/stmt",
+      "--key",
+      "/k.pem",
+      "--out",
+      "/out",
+      "--extra",
+    ])
   let assert args.InvalidArguments(_) = parsed
 }

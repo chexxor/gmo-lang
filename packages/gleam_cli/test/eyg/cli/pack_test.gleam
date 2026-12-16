@@ -9,6 +9,7 @@ import gleam/option.{Some}
 import gleam/string
 import loam/sandbox
 import loam/sandbox/fs
+import loam/system
 import multiformats/cid/v1
 import touch_grass/source
 
@@ -134,4 +135,55 @@ pub fn pack_without_the_flag_still_carries_the_hole_test() {
   let assert Ok(block_text) = bit_array.to_string(root_bytes)
   // The hole is packed as written when no table was named.
   assert True == string.contains(block_text, "{\"0\":\"v\",\"l\":\"monoid\"}")
+}
+
+/// The whole path the dispatcher takes: load the config from the environment,
+/// then pack. Two sandboxes that run this get bundles a consumer cannot tell
+/// apart, whatever the machine's state was.
+fn load_config_and_pack(
+  entry: source.Input,
+  out: String,
+) -> system.Effect(Result(Int, String)) {
+  use loaded <- system.then(config.load())
+  use config <- system.try(loaded)
+  pack.execute(entry, out, config)
+}
+
+/// H4: determinism across machines. The same tree, packed in two sandboxes
+/// that differ in everything the bundle must not see - the working directory,
+/// `HOME`, and every absolute path on the way to the files - produces
+/// byte-identical bundles. The config goes through `config.load()`, so the
+/// directories derived from `HOME` differ between the two runs too.
+pub fn pack_is_byte_identical_across_sandboxes_test() {
+  let main = "import \"../lib/foo.eyg\""
+  let foo = "\"Hi\""
+  let sandbox_a =
+    sandbox.sandbox()
+    |> sandbox.with_files([
+      #("/machine-a/project/app/main.eyg", main),
+      #("/machine-a/project/lib/foo.eyg", foo),
+    ])
+    |> sandbox.with_cwd("/machine-a/project/app")
+    |> sandbox.with_env("HOME", "/home/alice")
+  let sandbox_b =
+    sandbox.sandbox()
+    |> sandbox.with_files([
+      #("/machine-b/work/app/main.eyg", main),
+      #("/machine-b/work/lib/foo.eyg", foo),
+    ])
+    |> sandbox.with_cwd("/machine-b/work/app")
+    |> sandbox.with_env("HOME", "/home/bob")
+  let assert #(sandbox.Returned(Ok(0)), written_a) =
+    load_config_and_pack(source.File("main.eyg"), "/out/hello.eygpkg")
+    |> sandbox.run(sandbox_a)
+  let assert #(sandbox.Returned(Ok(0)), written_b) =
+    load_config_and_pack(source.File("main.eyg"), "/out/hello.eygpkg")
+    |> sandbox.run(sandbox_b)
+  // The root CID is the same, and every byte of the bundle is the same.
+  assert written_a.stdout == written_b.stdout
+  let assert Ok(bytes_a) =
+    fs.read_bits(written_a.file_system, "/out/hello.eygpkg")
+  let assert Ok(bytes_b) =
+    fs.read_bits(written_b.file_system, "/out/hello.eygpkg")
+  assert bytes_a == bytes_b
 }
