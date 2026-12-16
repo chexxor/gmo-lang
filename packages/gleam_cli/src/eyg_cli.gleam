@@ -9,6 +9,7 @@ import eyg/cli/diff
 import eyg/cli/elaborate
 import eyg/cli/eval
 import eyg/cli/fetch
+import eyg/cli/gc
 import eyg/cli/internal/config
 import eyg/cli/lock
 import eyg/cli/overlay
@@ -189,6 +190,7 @@ fn with_config(
       |> system.run()
     args.RecordShow(name:) -> record.show(name, config) |> system.run()
     args.Blame(name:) -> record.blame(name, config) |> system.run()
+    args.Gc(sweep:) -> gc.execute(sweep, config) |> system.run()
     args.TrustAdd(name:, public_key:, from:, force:) ->
       trust.add(
         trust.Request(name:, public_key_text: public_key, from:, force:),

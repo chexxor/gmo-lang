@@ -73,6 +73,7 @@ pub type Args {
   )
   RecordShow(name: String)
   Blame(name: String)
+  Gc(sweep: Bool)
   TrustAdd(name: String, public_key: String, from: String, force: Bool)
   TrustList
   TrustExport(file: String)
@@ -388,6 +389,7 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["record", ..rest] -> record_args(rest)
     ["blame", name] -> Blame(name:)
     ["blame", ..] -> InvalidArguments("usage: eyg blame <name>")
+    ["gc", ..rest] -> gc_args(rest)
     ["trust", ..rest] -> trust_args(rest)
     ["signatory", "initial", name] -> SignatoryInitial(name:)
     ["signatory", "list"] -> SignatoryList
@@ -567,6 +569,9 @@ commands:
                         that superseded the last, each naming its signer -
                         authorship metadata is a hint, not a signature; blocks
                         carry no authorship
+  gc [--sweep]           collect the block store: mark from the lockfile, the
+                        record registry, the release CIDs name-records pin and
+                        kept attestations; dry-run (report only) unless --sweep
   trust <name> <pubkey>  pin the key a name's records must be signed by -
                         the known_hosts of the record tier: <pubkey> is PEM
                         or the hex of the raw ed25519 public key bytes,
@@ -894,6 +899,14 @@ type RecordFlags {
     releases: List(#(String, String)),
     latest: Option(String),
   )
+}
+
+fn gc_args(rest: List(String)) -> Args {
+  case rest {
+    [] -> Gc(sweep: False)
+    ["--sweep"] -> Gc(sweep: True)
+    _ -> InvalidArguments("usage: eyg gc [--sweep]")
+  }
 }
 
 fn record_args(rest: List(String)) -> Args {
