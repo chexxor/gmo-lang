@@ -94,6 +94,24 @@ function activate(context) {
     vscode.commands.registerCommand("eyg.moveDown", () =>
       controller.moveDown(),
     ),
+    // Weave M3 (W3.8): the effect surface - the two semantic surgeries.
+    // Both ask the server for the label first: the enclosing function's
+    // unhandled effects where it can say them, the harness inventory as
+    // the fallback. The pickers never decide the labels themselves
+    // (weave pitfall 3).
+    vscode.commands.registerCommand("eyg.installHandler", () =>
+      prompt_install_handler(),
+    ),
+    vscode.commands.registerCommand("eyg.performCall", () =>
+      prompt_perform_call(),
+    ),
+    // Weave M3 (W3.9): the file tier - add an import above the selected
+    // node. The path comes from the prompt; the server's refusal (a quote
+    // in the path, a position that cannot take a statement) is reported by
+    // the controller with its reason, never applied.
+    vscode.commands.registerCommand("eyg.addImport", () =>
+      prompt_add_import(),
+    ),
     // Documents already open when the extension activates: the server
     // starts empty, so every open .eyg document is announced once.
     ...vscode.workspace.textDocuments.map((document) => {
@@ -154,6 +172,17 @@ function activate(context) {
       {
         provideSelectionRanges: (document, positions) =>
           provide_selection_ranges(document, positions),
+      },
+    ),
+    // Weave W3.9: go to definition. The server resolves the reference
+    // under the cursor (the file tier asks the disk whether the target
+    // exists); a published reference or a missing target offers nothing
+    // rather than a guessed path.
+    vscode.languages.registerDefinitionProvider(
+      { language: "eyg" },
+      {
+        provideDefinition: (document, position) =>
+          provide_definition(document, position),
       },
     ),
     // Weave W3.7: the HUD's canonical renderer - the lightbulb. One table
@@ -237,12 +266,13 @@ async function publish_node_mode(event) {
     selection.start.line,
     selection.start.character,
   );
-  // VS Code's range end is exclusive; the server's is inclusive.
-  const end =
-    selection.end.line > selection.start.line ||
-    selection.end.character > selection.start.character
-      ? offsetAt(text, selection.end.line, selection.end.character) - 1
-      : start;
+  // The server's spans are half-open ([start, end): the M0 tiling's own
+  // convention), and VS Code's selection end is exclusive too - the two
+  // encodings agree, so the range rides through unchanged. An earlier
+  // revision carried a -1 conversion that treated the server's end as
+  // inclusive and made the flag never fire: the half-open span is the
+  // authority (weave.md Review, W3.7).
+  const end = offsetAt(text, selection.end.line, selection.end.character);
   let result = null;
   try {
     result = await client.sendRequest("eyg/nodeMode", {
@@ -313,11 +343,9 @@ async function affordance_hints(document) {
     selection.start.line,
     selection.start.character,
   );
-  const end =
-    selection.end.line > selection.start.line ||
-    selection.end.character > selection.start.character
-      ? offsetAt(text, selection.end.line, selection.end.character) - 1
-      : start;
+  // Half-open spans, exclusive selection ends: the same identity conversion
+  // the node-mode flag uses (weave.md Review, W3.7).
+  const end = offsetAt(text, selection.end.line, selection.end.character);
   const path = await controller.pathAt(start);
   if (!path) return [];
   let result = null;
@@ -374,11 +402,12 @@ async function provide_selection_ranges(document, positions) {
     }
     // The server's list is innermost first; VS Code's chain is built by
     // giving each range the range above it as its parent, so the ranges are
-    // created first and linked innermost-to-outermost afterwards. VS Code's
-    // range end is exclusive; the server's is inclusive.
+    // created first and linked innermost-to-outermost afterwards. The
+    // server's spans are half-open ([start, end)) and VS Code's range end
+    // is exclusive too, so each span's end IS the range's end - no +1.
     const built = result.chain.map((entry) => {
       const start = positionAt(text, entry.span[0]);
-      const end = positionAt(text, entry.span[1] + 1);
+      const end = positionAt(text, entry.span[1]);
       return new vscode.SelectionRange(new vscode.Range(start, end));
     });
     for (let i = 0; i + 1 < built.length; i++) {
@@ -468,6 +497,88 @@ async function prompt_insert_member() {
   });
   if (label === undefined) return;
   await controller.insertMember(label);
+}
+
+// The effect surface's two pickers (weave W3.8). The install-handler
+// picker asks the server for the enclosing function's unhandled effects
+// first - the labels the plan says the command sources them from - and
+// falls back to the harness inventory when the pure checker cannot answer
+// (an unresolvable import, the W1.2 boundary, or no enclosing function).
+// The perform picker is the inventory alone: a perform names any effect
+// the harness declares. Cancel means no request; the server's refusal is
+// reported by the controller with its reason, never applied.
+async function prompt_install_handler() {
+  let labels = null;
+  const unhandled = await controller.unhandledEffects();
+  if (unhandled && Array.isArray(unhandled.labels) && unhandled.labels.length > 0) {
+    labels = unhandled.labels;
+  }
+  if (!labels) {
+    const inventory = await controller.effectLabels();
+    if (!inventory || !Array.isArray(inventory.labels)) return;
+    labels = inventory.labels;
+  }
+  if (labels.length === 0) return;
+  const picked = await vscode.window.showQuickPick(labels, {
+    title: "Install handler for",
+    placeHolder: "the effect label the handler consumes",
+  });
+  if (picked === undefined) return;
+  await controller.installHandler(picked);
+}
+
+async function prompt_perform_call() {
+  const inventory = await controller.effectLabels();
+  if (!inventory || !Array.isArray(inventory.labels)) return;
+  if (inventory.labels.length === 0) return;
+  const picked = await vscode.window.showQuickPick(inventory.labels, {
+    title: "Wrap in perform",
+    placeHolder: "the effect label the perform raises",
+  });
+  if (picked === undefined) return;
+  await controller.performCall(picked);
+}
+
+// The file tier's one prompt (weave W3.9): the import path. Cancel means no
+// request; an empty answer never reaches the server - the command's own
+// rule ("the import needs a path") stays in the server, and this prompt
+// only refuses the empty string.
+async function prompt_add_import() {
+  const import_path = await vscode.window.showInputBox({
+    title: "Add Import",
+    prompt: "The module's location, relative to this document",
+    validateInput: (value) =>
+      value.trim() === "" ? "a path is required" : null,
+  });
+  if (import_path === undefined) return;
+  await controller.addImport(import_path);
+}
+
+// Go to definition (weave W3.9): the server resolves the reference under
+// the cursor and answers the target's uri. Anything else - a published
+// reference, a missing target, a node that names no module, a dead server -
+// offers nothing: a definition the disk cannot confirm is not a definition.
+async function provide_definition(document, position) {
+  if (!client) return null;
+  const uri = document.uri.toString();
+  const text = document.getText();
+  const offset = offsetAt(text, position.line, position.character);
+  let result = null;
+  try {
+    result = await client.sendRequest("eyg/definition", {
+      textDocument: { uri },
+      offset,
+    });
+  } catch {
+    return null;
+  }
+  if (!result || typeof result.target !== "string") return null;
+  return [
+    new vscode.Location(
+      vscode.Uri.parse(result.target),
+      new vscode.Range(position, position),
+    ),
+  ];
 }
 
 function to_vscode_hint(hint) {

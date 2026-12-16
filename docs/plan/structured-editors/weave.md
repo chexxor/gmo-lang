@@ -1125,3 +1125,136 @@ starts (PLAN.md §5).
 
   W3.7-W3.9 remain: the HUD (W3.7), the effects semantic command + two
   diagnostics (W3.8) and the imports file tier (W3.9).
+- 2026-12-16, delegate (M3 semantic + file tier + HUD, task `weave-semantic`
+  under goal mxpodepb-7reg7t, O5 ruled): **W3.7 + W3.8 + W3.9 implemented.**
+  The W3.7 chunk landed earlier the same day (commit 4472f791); this entry
+  closes the task and records all three.
+
+  **W3.7, the HUD** (commit 4472f791 + today's demo). One transform table -
+  `transform.applicable(text, path)` - answered by a DRY RUN of each command's
+  own function, so the table cannot drift from what the commands do and every
+  refusal carries the surgery's own reason; rendered three ways by the host
+  (lightbulb code actions, keybindings, the inlay affordance strip). Gate
+  judgment recorded: structural keybindings gate on `eyg.nodeMode`,
+  selectNode is ungated, the lightbulb is never gated (the baseline never
+  disappears). Today's stdio demo (`demo/lsp_hud_demo.cjs`) measures the
+  contract's own sentence - the three renderers offer the same set on sampled
+  nodes of every corpus program: 32 programs, 102 sampled nodes, 817 checks,
+  0 failures. Two findings the demo earned:
+
+  (1) *nodeMode answers an anchored contract, not a naive round trip*:
+  `eyg/nodeMode` is true exactly when `select_at(start)` answers the range's
+  own span. At a shadowed anchor - the M0 span-degradation finding, now
+  caught in the wild (small/10_destructure byte 113: the node's span starts
+  where a deeper sibling's token does) - the answer is the anchored one, and
+  the naive "selectNode's span round-trips through nodeMode" assumption is
+  false there. The demo cross-checks nodeMode against selectNode at the
+  wire, so the two requests cannot disagree without a test failing.
+  (2) *The adapter's span conversions were off by one, in the direction that
+  kills the feature*: the server's spans are half-open (`[start, end)` - the
+  M0 tiling's own convention, proven against `byte_in_span`), but the adapter
+  carried a `-1` on nodeMode's end ("VS Code's end is exclusive; the server's
+  is inclusive" - the premise was wrong), a `+1` on the SelectionRange ends,
+  and a `-1` on the affordance hint position. With `-1` on nodeMode the flag
+  could NEVER fire in a real editor - every structural keybinding and the
+  affordance strip would stay dark. All three are now identity conversions;
+  `expandSelection` keeps its `-1` because that server contract
+  (`selection.enclosing`) is inclusive by design - two different server
+  contracts, and the fix is per-contract, not blanket. The headless adapter
+  tests never caught it: extension.js's listeners are not loadable headless.
+  The operator's Codium verification of the HUD (already an open item) now
+  verifies the fix too.
+  (3) *The JS target's stack bound, recorded not fixed*: the CST build's
+  `claim` recursion overflows node's default stack on the corpus's deepest
+  program (large/01_chain, a 500-deep let chain) - the BEAM test runs never
+  see it, and no stdio demo had opened a large program before this one. The
+  demo spawns its server with `--stack-size=16000`; the fix that belongs in
+  the parser (an iterative claim/build) is a future work item, named here so
+  it is not lost. Every medium/realistic/large program passes didOpen under
+  that stack.
+
+  **W3.8, the effects surface.** (1) `transform.install_handler`: the
+  selection is wrapped in `handle <Label>(todo, (_) -> { node })` - the
+  install pattern of `eyg_packages/aok/source/expect.eyg`: the handler slot
+  is a hole, the continuation evaluates the selection. The gate item is
+  proven by a checker assertion (`test/eyg/cli/install_handler_test.gleam`):
+  the surgery shrinks the enclosing function's effect row (StandardOut
+  present before, absent after, via `infer.check` + `info_at` + the effect-row
+  walk); `perform_call` grows it. (2) `transform.perform_call`: `perform
+  <Label>(node)`. Both take the label from the host's picker - the uppercase
+  rule is the parser's `Uppername` in the command's own words. (3) The table
+  grew the two rows (placeholder label "P" - uppercase, like every effect
+  name the parser accepts); the table is now fourteen rows, addImport
+  included (W3.9). (4) `effect_diagnostics.gleam`: D1 (top-level perform:
+  modules are pure) and D2 (the handler that does not cover), both SYNTACTIC
+  - they fire where the pure checker stops at `Lookup`, which is exactly
+  where an editor reader needs them; D2 is per nearest-lambda scope, and the
+  boundary is recorded in the module header (a perform whose nearest function
+  carries no handler of the label is the checker's MissingEffect case; a
+  nested lambda is its own scope). (5) Wire: `eyg/installHandler`,
+  `eyg/performCall`, `eyg/unhandledEffects` (the enclosing function's effect
+  row - the picker's semantic source), `eyg/effectLabels` (the harness
+  inventory - the fallback). The adapter's install-handler picker tries
+  unhandledEffects first and falls back to the inventory. (6) Demo:
+  `demo/lsp_effects_demo.cjs` 8/8 PASS - both surgeries byte-exact, both
+  picker sources, both diagnostics firing as advisories. The effect-row
+  shrinkage is the Gleam checker assertion; the demo proves the wire.
+
+  **W3.9, the file tier.** (1) `eyg/definition` {uri, offset}: the innermost
+  `Reference` node whose span holds the selection; a `Relative` reference
+  resolves against the document's own directory and only a target the disk
+  says exists is a definition; a published reference (@pkg, @pkg:v, a pin, a
+  CID) refuses by naming the hub - never guesses a path. (2) `lsp_files.gleam`:
+  the file tier - pure uri/path helpers (file scheme, directory, `.`/`..`
+  normalization) and ONE effectful function, `file_exists` over simplifile.
+  The deviation from the pure protocol core is recorded in the module header
+  and here: an import resolves against the filesystem, and the disk is the
+  only authority on whether the target exists. (3) D3 diagnostics, merged
+  into didOpen/didChange: the missing-target case (the document is a file,
+  the candidate resolves, the disk says no) and the published-module case (a
+  relative import in a non-file document has no directory to resolve
+  against); both advisory (severity 2) - an import can be mid-edit, and the
+  load failure is the runner's report. The recorded Lookup-boundary test
+  (`imported_program_keeps_parse_diagnostics_test`) now expects the file
+  tier's advisory alongside it: the boundary is about type errors, and the
+  file tier's report is not one. (4) `eyg/addImport` + `transform.add_import`:
+  `let _ = import "<path>"` above the selected line - insertSibling's
+  screen-order rule; refusals for an empty path and a quote in the path (the
+  string ends at the first quote); the M0 contract decides the position.
+  The snippet is the simple form, recorded as a simplification of the
+  destructuring corpus shape (`let {list} = import ...`): the destructuring
+  form is what a published index import looks like, but the command's job is
+  the line, not the binding pattern. (5) Adapter: the DefinitionProvider
+  (F12; a refusal offers nothing rather than a guessed path) and the
+  addImport command (palette; prompt-driven, no keybinding - the same class
+  as abstract; the lightbulb offers it through the table). (6) Demo:
+  `demo/lsp_imports_demo.cjs` 9/9 PASS - the happy path against a fixture
+  file the demo writes and removes (no import diagnostic for a target on
+  disk, definition answers the target's uri), the missing-target advisory and
+  refusal, the published-module advisory and refusal. (7) Tests: 7 hermetic
+  parser tests + 9 wire tests; the applicable-table pins updated to fourteen
+  rows in all three places that carry them (parser test, wire test, adapter
+  fixture).
+
+  **Gate evidence.** `bin/agent/gate.sh gleam_parser gleam_cli` PASS
+  (pass=3 fail=0 unverified=0 uncovered=0, ~185 s wall); gleam_parser 309
+  passed (was 294 at the W3.7 commit; +15: the effect pair's 8 + addImport's
+  7), gleam_cli 299 passed (was 274; +25: effects' 16 +
+  file tier's 9), headless adapter 40/40 (was 36; +4: the file tier's);
+  three stdio demos PASS - effects 8/8, imports 9/9, HUD 817/817 over 32
+  programs. `eyg_packages/` untouched, so `entry.eyg` is not the changed
+  surface (the gate runs it anyway: 158 passed).
+
+  **Rejected, recorded.** (a) nodeMode reimplemented as "any node has this
+  exact span" (an all-paths walk): the anchored contract is the selection
+  algebra's own anchoring, and changing a committed request's semantics to
+  fit a demo assumption is the wrong direction - the demo's assumption was
+  the bug. (b) The parser's claim/build made iterative: real surgery on M0
+  code, outside this task; the stack-size bound is recorded with its trigger
+  (the first editor session on a 500-deep chain). (c) addImport in the
+  destructuring corpus form: the binding pattern is completion-shaped
+  (future work, the same class as the perform prefill); the line is the
+  command.
+
+  Task `weave-semantic` complete. The remaining goal tasks are the lattice
+  series (tasks 5-9), the harness (task 10) and the close-out (task 11).

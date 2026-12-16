@@ -33,7 +33,9 @@ import eyg/parser/token as t
 import gleam/bit_array
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/order
 import gleam/result
+import gleam/string
 
 /// The wrap kinds of commands.md, as grown by the M3 floor (weave W3.3):
 /// one request, a kind quick-pick. The label is the lambda parameter or the
@@ -164,6 +166,115 @@ pub fn insert_sibling(
   use span <- result.try(try_node_span(parsed, path))
   let line_start = line_start_of(text, span.0)
   validate(insert_at(text, line_start, "let _ = todo\n"))
+}
+
+/// Install a handler (W3.8): wrap the selected node in
+/// `handle <Label>(todo, (_) -> { node })` - the install pattern the
+/// standard library uses (eyg_packages/aok/source/expect.eyg): the handler
+/// slot is a hole the user fills with the real relay, and the continuation
+/// takes the lift value and evaluates the selection. `handle` consumes the
+/// label: the enclosing function's effect row shrinks by the handled label
+/// (the gleam_cli checker assertion proves it).
+///
+/// One `handle` installs one effect label; handling several effects is N
+/// nested wraps, and the nesting order matters when handlers share state -
+/// recorded, not hidden (weave.md W3.8).
+pub fn install_handler(
+  text: String,
+  path: selection.Path,
+  label: String,
+) -> Result(String, String) {
+  use parsed <- result.try(try_parse(text))
+  use span <- result.try(try_node_span(parsed, path))
+  use _ <- result.try(try_effect_label(label))
+  use node_text <- result.try(slice(text, span))
+  let wrapped = "handle " <> label <> "(todo, (_) -> { " <> node_text <> " })"
+  validate(replace_span(text, span, wrapped))
+}
+
+/// Wrap in perform (W3.8): wrap the selected node in
+/// `perform <Label>(node)` - the perform the effect picker fills. The
+/// label is an effect name: the parser requires an `Uppername` after
+/// `perform`, so a label that is not one never produces a program.
+pub fn perform_call(
+  text: String,
+  path: selection.Path,
+  label: String,
+) -> Result(String, String) {
+  use parsed <- result.try(try_parse(text))
+  use span <- result.try(try_node_span(parsed, path))
+  use _ <- result.try(try_effect_label(label))
+  use node_text <- result.try(slice(text, span))
+  let wrapped = "perform " <> label <> "(" <> node_text <> ")"
+  validate(replace_span(text, span, wrapped))
+}
+
+/// Add an import (W3.9): insert `let _ = import "<import_path>"` as a
+/// statement ABOVE the selected node's line - the same screen-order rule
+/// insertSibling follows (a block is nested lets, and the new statement
+/// belongs above the one the user is looking at). The import path is the
+/// module's location; the M0 contract decides whether the position takes a
+/// statement, as it does for every insert.
+pub fn add_import(
+  text: String,
+  path: selection.Path,
+  import_path: String,
+) -> Result(String, String) {
+  use parsed <- result.try(try_parse(text))
+  use span <- result.try(try_node_span(parsed, path))
+  use _ <- result.try(try_import_path(import_path))
+  let line_start = line_start_of(text, span.0)
+  let insertion = "let _ = import \"" <> import_path <> "\"\n"
+  validate(insert_at(text, line_start, insertion))
+}
+
+/// The import-path rule, said here so the refusal costs a sentence and not
+/// a parse error: non-empty, and free of the quote character - the string
+/// literal the path lands in ends at the first `"`, so a path carrying one
+/// never produces the module the user named.
+fn try_import_path(import_path: String) -> Result(Nil, String) {
+  case import_path {
+    "" -> Error("the import needs a path: the module's location")
+    _ ->
+      case string.contains(import_path, "\"") {
+        True ->
+          Error("the import path carries a quote: <" <> import_path <> ">")
+        False -> Ok(Nil)
+      }
+  }
+}
+
+/// The effect-label rule, said here so the refusal costs a sentence and not
+/// a parse error: non-empty, and starting with an uppercase ASCII letter -
+/// the parser's `Uppername` after `perform`/`handle` is the authority, this
+/// is the same rule in the command's own words.
+fn try_effect_label(label: String) -> Result(Nil, String) {
+  let bits = bit_array.from_string(label)
+  case bit_array.byte_size(bits) {
+    0 -> Error("the effect command needs a label: the effect name")
+    _ ->
+      case byte_at(bits, 0) {
+        Ok(first) ->
+          case string.compare(first, "A") {
+            order.Eq | order.Gt ->
+              case string.compare(first, "Z") {
+                order.Lt | order.Eq -> Ok(Nil)
+                order.Gt -> uppercase_refusal(label)
+              }
+            order.Lt -> uppercase_refusal(label)
+          }
+        Error(Nil) ->
+          Error(
+            "the effect label starts with a byte that is not a character: <"
+            <> label
+            <> ">",
+          )
+      }
+  }
+}
+
+fn uppercase_refusal(label: String) -> Result(Nil, String) {
+  Error("effect labels start with an uppercase letter: <" <> label <> ">")
 }
 
 fn wrap_text(kind: WrapKind, label: String, node: String) -> String {
@@ -1140,10 +1251,35 @@ pub fn applicable(text: String, path: selection.Path) -> List(Applicable) {
     applicable_dry(text, path, abstract_probe, "abstract"),
     applicable_dry(text, path, clear, "clear"),
     applicable_dry(text, path, insert_sibling, "insertSibling"),
+    // The file tier's authoring command (W3.9). The placeholder stands in
+    // for the import path the host prompts for: any path the M0 contract
+    // accepts measures the surgery, not the path.
+    applicable_dry(
+      text,
+      path,
+      fn(text, path) { add_import(text, path, "util.eyg") },
+      "addImport",
+    ),
     applicable_dry(text, path, insert_member_probe, "insertMember"),
     applicable_dry(text, path, remove_member, "removeMember"),
     applicable_dry(text, path, move_up, "moveUp"),
     applicable_dry(text, path, move_down, "moveDown"),
+    // The W3.8 effect pair. The placeholder stands in for the effect label
+    // the host picks: uppercase, like every effect name the parser accepts
+    // (`Uppername`), so the dry run measures the surgery and not the
+    // label's case.
+    applicable_dry(
+      text,
+      path,
+      fn(text, path) { install_handler(text, path, "P") },
+      "installHandler",
+    ),
+    applicable_dry(
+      text,
+      path,
+      fn(text, path) { perform_call(text, path, "P") },
+      "performCall",
+    ),
   ]
 }
 

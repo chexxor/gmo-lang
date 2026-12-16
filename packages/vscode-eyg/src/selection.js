@@ -348,6 +348,136 @@ class SelectionController {
     this.transform(doc, result);
   }
 
+  // The effect surface (weave M3, W3.8): the two semantic surgeries over
+  // the same remembered path and the same wire discipline as wrap - the
+  // answer replaces the document, the path is cleared, a refusal (-32602)
+  // is reported with its reason, never applied. The label comes from the
+  // picker: the enclosing function's unhandled effects first
+  // (unhandledEffects), the harness inventory as the fallback
+  // (effectLabels).
+
+  /**
+   * Install a handler for `label` around the selected node: the server
+   * wraps it in `handle <Label>(todo, (_) -> { node })`. The handler slot
+   * is a hole the user fills with the real relay.
+   */
+  async installHandler(label) {
+    const doc = this.editor.activeDocument();
+    if (!doc) return;
+    const path = this.paths.get(doc.uri);
+    if (!path) {
+      this.editor.reportError(
+        "no structural selection yet - run EYG: Select Node first",
+      );
+      return;
+    }
+    const result = await this.request("eyg/installHandler", {
+      textDocument: { uri: doc.uri },
+      path,
+      label,
+    });
+    this.transform(doc, result);
+  }
+
+  /**
+   * Wrap the selected node in `perform <Label>(node)` - the perform the
+   * effect picker fills. Same wire shape and discipline as wrap.
+   */
+  async performCall(label) {
+    const doc = this.editor.activeDocument();
+    if (!doc) return;
+    const path = this.paths.get(doc.uri);
+    if (!path) {
+      this.editor.reportError(
+        "no structural selection yet - run EYG: Select Node first",
+      );
+      return;
+    }
+    const result = await this.request("eyg/performCall", {
+      textDocument: { uri: doc.uri },
+      path,
+      label,
+    });
+    this.transform(doc, result);
+  }
+
+  /**
+   * The semantic source of the install-handler picker (W3.8): the effect
+   * labels in the enclosing function's inferred row - the labels an
+   * unhandled effect would name. Returns `{labels: [...]}` or null on a
+   * refusal (an unresolvable import, say - the caller falls back to the
+   * inventory).
+   */
+  async unhandledEffects() {
+    const doc = this.editor.activeDocument();
+    if (!doc) return null;
+    const path = this.paths.get(doc.uri);
+    if (!path) {
+      this.editor.reportError(
+        "no structural selection yet - run EYG: Select Node first",
+      );
+      return null;
+    }
+    return this.request("eyg/unhandledEffects", {
+      textDocument: { uri: doc.uri },
+      path,
+    });
+  }
+
+  /**
+   * The effect inventory (W3.8's fallback picker source): every label the
+   * computer harness declares. No selection needed - the request is the
+   * harness's own surface.
+   */
+  async effectLabels() {
+    return this.request("eyg/effectLabels", {});
+  }
+
+  // The file tier (weave M3, W3.9): go to definition and the add-import
+  // surgery. Definition is cursor-driven - the server resolves the
+  // reference under the offset and answers the target's uri; the
+  // DefinitionProvider in extension.js turns that into a Location, and a
+  // refusal (a published reference, a missing target) offers nothing rather
+  // than guessing a path. AddImport follows the transform family's
+  // discipline: the remembered path, the answer replaces the document, the
+  // path is cleared, a refusal is reported with its reason, never applied.
+
+  /**
+   * Resolve the reference under `offset` to its target uri. Returns
+   * `{target, kind}` or null on a refusal (reported by request()).
+   */
+  async definition(offset) {
+    const doc = this.editor.activeDocument();
+    if (!doc) return null;
+    return this.request("eyg/definition", {
+      textDocument: { uri: doc.uri },
+      offset,
+    });
+  }
+
+  /**
+   * Add an import above the selected node (W3.9): `importPath` is the
+   * module's location, from the prompt. The server answers the whole
+   * transformed document.
+   */
+  async addImport(importPath) {
+    const doc = this.editor.activeDocument();
+    if (!doc) return;
+    const path = this.paths.get(doc.uri);
+    if (!path) {
+      this.editor.reportError(
+        "no structural selection yet - run EYG: Select Node first",
+      );
+      return;
+    }
+    const result = await this.request("eyg/addImport", {
+      textDocument: { uri: doc.uri },
+      path,
+      importPath,
+    });
+    this.transform(doc, result);
+  }
+
   async request(method, params) {
     try {
       return await this.client.sendRequest(method, params);

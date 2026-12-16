@@ -36,10 +36,13 @@ const command_ids = [
   "abstract",
   "clear",
   "insertSibling",
+  "addImport",
   "insertMember",
   "removeMember",
   "moveUp",
   "moveDown",
+  "installHandler",
+  "performCall",
 ]
 
 const baseline_ids = ["selectNode", "selectParent", "selectChild"]
@@ -160,7 +163,7 @@ pub fn applicable_corpus_sampling_test() {
     <> " sampled nodes, "
     <> int.to_string(enabled)
     <> " enabled rows, "
-    <> int.to_string(sampled * 11 - enabled)
+    <> int.to_string(sampled * 14 - enabled)
     <> " disabled rows (each with its reason); the invariants hold",
   )
   // merge_counts keeps command_ids order, so no sort is needed.
@@ -338,7 +341,7 @@ fn path_label(path: selection.Path) -> String {
 
 fn tier_cap(path: String) -> Int {
   case path {
-    // Sampled everywhere - the table dry-runs eight surgeries per node.
+    // Sampled everywhere - the table dry-runs ten surgeries per node.
     "small/" <> _ -> 16
     "large/" <> _ -> 2
     _ -> 8

@@ -26,11 +26,14 @@
       { "command": "eyg.wrap", "title": "Wrap Selection...", "category": "EYG" },
       { "command": "eyg.clear", "title": "Clear Selection", "category": "EYG" },
       { "command": "eyg.insertSibling", "title": "Insert Sibling Hole", "category": "EYG" },
+      { "command": "eyg.addImport", "title": "Add Import...", "category": "EYG" },
       { "command": "eyg.abstract", "title": "Abstract Selection to Let", "category": "EYG" },
       { "command": "eyg.insertMember", "title": "Insert Chain Member", "category": "EYG" },
       { "command": "eyg.removeMember", "title": "Remove Chain Member", "category": "EYG" },
       { "command": "eyg.moveUp", "title": "Move Binding Up", "category": "EYG" },
-      { "command": "eyg.moveDown", "title": "Move Binding Down", "category": "EYG" }
+      { "command": "eyg.moveDown", "title": "Move Binding Down", "category": "EYG" },
+      { "command": "eyg.installHandler", "title": "Install Handler...", "category": "EYG" },
+      { "command": "eyg.performCall", "title": "Wrap in Perform...", "category": "EYG" }
     ],
     "keybindings": [
       { "command": "eyg.selectNode", "key": "ctrl+alt+s", "when": "editorLangId == eyg" },
@@ -42,7 +45,9 @@
       { "command": "eyg.insertMember", "key": "ctrl+alt+m", "when": "editorLangId == eyg && eyg.nodeMode" },
       { "command": "eyg.removeMember", "key": "ctrl+alt+backspace", "when": "editorLangId == eyg && eyg.nodeMode" },
       { "command": "eyg.moveUp", "key": "ctrl+alt+shift+up", "when": "editorLangId == eyg && eyg.nodeMode" },
-      { "command": "eyg.moveDown", "key": "ctrl+alt+shift+down", "when": "editorLangId == eyg && eyg.nodeMode" }
+      { "command": "eyg.moveDown", "key": "ctrl+alt+shift+down", "when": "editorLangId == eyg && eyg.nodeMode" },
+      { "command": "eyg.installHandler", "key": "ctrl+alt+h", "when": "editorLangId == eyg && eyg.nodeMode" },
+      { "command": "eyg.performCall", "key": "ctrl+alt+p", "when": "editorLangId == eyg && eyg.nodeMode" }
     ],
     "configuration": {
       "title": "EYG",

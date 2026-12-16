@@ -27,6 +27,14 @@
 //   keybinding mirror, checked against the REAL package.json in both
 //   directions; plus pathAt, the silent node-remembering the lightbulb
 //   uses.
+// - the W3.8 effect surface: installHandler and performCall carry the
+//   remembered path and the picked label, replace the document like wrap
+//   does, and say "select first" without a selection; the picker's two
+//   sources (unhandledEffects, effectLabels) relay the server's answers.
+// - the W3.9 file tier: addImport carries the remembered path and the
+//   prompted location and says "select first" without a selection;
+//   definition relays the server's target answer and reports a refusal
+//   instead of guessing a path.
 //
 // Run: node --test test/  (from packages/vscode-eyg)
 
@@ -568,13 +576,149 @@ test("chain: without a selection, the chain commands say so", async () => {
   assert.match(editor.state.errors[0], /Select Node first/);
 });
 
+// The W3.8 effect surface: the two semantic surgeries carry the remembered
+// path and the picked label; the pickers' two sources (the enclosing
+// function's unhandled effects, the harness inventory) are the server's
+// answers, relayed unmodified.
+
+test("effects: installHandler carries path and label, then replaces", async () => {
+  const handled = `let x = handle StandardOut(todo, (_) -> { 5 })\nx`;
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "eyg/selectNode": { path: [3], span: [4, 9] },
+    "eyg/installHandler": { text: handled },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.installHandler("StandardOut");
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [3],
+    label: "StandardOut",
+  });
+  assert.deepEqual(editor.state.replacements, [handled]);
+  assert.equal(editor.state.doc.text, handled);
+  assert.equal(controller.paths.has(doc.uri), false);
+});
+
+test("effects: performCall carries path and label, then replaces", async () => {
+  const performed = `let x = perform Log(5)\nx`;
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "eyg/selectNode": { path: [3], span: [4, 9] },
+    "eyg/performCall": { text: performed },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.performCall("Log");
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [3],
+    label: "Log",
+  });
+  assert.deepEqual(editor.state.replacements, [performed]);
+  assert.equal(controller.paths.has(doc.uri), false);
+});
+
+test("effects: the picker sources relay the server's answers", async () => {
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "eyg/selectNode": { path: [3], span: [4, 9] },
+    "eyg/unhandledEffects": { labels: ["StandardOut"] },
+    "eyg/effectLabels": { labels: ["StandardOut", "ReadFile", "WriteFile"] },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  const unhandled = await controller.unhandledEffects();
+  assert.deepEqual(unhandled, { labels: ["StandardOut"] });
+  const inventory = await controller.effectLabels();
+  assert.deepEqual(inventory.labels.length, 3);
+  // The inventory needs no selection - it is the harness's own surface.
+  const controller2 = new SelectionController({ client, editor: fakeEditor({ doc }) });
+  assert.ok((await controller2.effectLabels()).labels.length > 0);
+});
+
+test("effects: without a selection, the effect surgeries say so", async () => {
+  const editor = fakeEditor({ doc });
+  const client = fakeClient({});
+  const controller = new SelectionController({ client, editor });
+  await controller.installHandler("StandardOut");
+  await controller.performCall("Log");
+  await controller.unhandledEffects();
+  assert.equal(client.state.requests.length, 0);
+  assert.equal(editor.state.replacements.length, 0);
+  assert.equal(editor.state.errors.length, 3);
+  assert.match(editor.state.errors[0], /Select Node first/);
+});
+
+// The W3.9 file tier: addImport carries the remembered path and the
+// prompted location; definition is cursor-driven and relays the server's
+// target answer - a refusal is reported, never guessed into a path.
+
+test("file tier: addImport carries path and importPath, then replaces", async () => {
+  const imported = `let _ = import "util.eyg"\nlet x = 5\nx`;
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "eyg/selectNode": { path: [3], span: [4, 9] },
+    "eyg/addImport": { text: imported },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.addImport("util.eyg");
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [3],
+    importPath: "util.eyg",
+  });
+  assert.deepEqual(editor.state.replacements, [imported]);
+  assert.equal(editor.state.doc.text, imported);
+  assert.equal(controller.paths.has(doc.uri), false);
+});
+
+test("file tier: without a selection, addImport says so", async () => {
+  const editor = fakeEditor({ doc });
+  const client = fakeClient({});
+  const controller = new SelectionController({ client, editor });
+  await controller.addImport("util.eyg");
+  assert.equal(client.state.requests.length, 0);
+  assert.equal(editor.state.replacements.length, 0);
+  assert.match(editor.state.errors[0], /Select Node first/);
+});
+
+test("file tier: definition relays the server's target", async () => {
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "eyg/definition": { target: "file:///tmp/util.eyg", kind: "file" },
+  });
+  const controller = new SelectionController({ client, editor });
+  const answer = await controller.definition(8);
+  assert.deepEqual(answer, { target: "file:///tmp/util.eyg", kind: "file" });
+  assert.deepEqual(client.state.requests[0].params, {
+    textDocument: { uri: doc.uri },
+    offset: 8,
+  });
+});
+
+test("file tier: a definition refusal is reported, not applied", async () => {
+  const editor = fakeEditor({ doc });
+  const client = fakeClient({
+    "eyg/definition": new Error("the import target does not exist on disk"),
+  });
+  const controller = new SelectionController({ client, editor });
+  const answer = await controller.definition(8);
+  assert.equal(answer, null);
+  assert.match(editor.state.errors.at(-1), /does not exist on disk/);
+  // No document was touched: a refusal never replaces anything.
+  assert.equal(editor.state.replacements.length, 0);
+});
+
 // The W3.7 HUD: one table, three renderers. The table's shape comes from
 // the server (eyg/applicable); the renderers' pure halves are proven here,
 // and the keybinding renderer is proven against the REAL package.json -
 // the mirror must hold in both directions, or a command is undiscoverable
 // or unaccelerated (the bug the plan names).
 
-// The fixture table: the eleven rows, with the presentation the server's
+// The fixture table: the fourteen rows, with the presentation the server's
 // applicable_presentation carries (title + keybinding per command).
 const fixture_table = [
   { id: "selectNode", title: "Select Node", keybinding: "ctrl+alt+s", enabled: true, reason: "" },
@@ -584,10 +728,13 @@ const fixture_table = [
   { id: "abstract", title: "Abstract Selection to Let", keybinding: null, enabled: false, reason: "no binding around the selection" },
   { id: "clear", title: "Clear Selection", keybinding: "ctrl+alt+k", enabled: true, reason: "" },
   { id: "insertSibling", title: "Insert Sibling Hole", keybinding: "ctrl+alt+i", enabled: false, reason: "inside a record literal" },
+  { id: "addImport", title: "Add Import...", keybinding: null, enabled: true, reason: "" },
   { id: "insertMember", title: "Insert Chain Member", keybinding: "ctrl+alt+m", enabled: true, reason: "" },
   { id: "removeMember", title: "Remove Chain Member", keybinding: "ctrl+alt+backspace", enabled: true, reason: "" },
   { id: "moveUp", title: "Move Binding Up", keybinding: "ctrl+alt+shift+up", enabled: false, reason: "no binding above to move past" },
   { id: "moveDown", title: "Move Binding Down", keybinding: "ctrl+alt+shift+down", enabled: true, reason: "" },
+  { id: "installHandler", title: "Install Handler...", keybinding: "ctrl+alt+h", enabled: true, reason: "" },
+  { id: "performCall", title: "Wrap in Perform...", keybinding: "ctrl+alt+p", enabled: true, reason: "" },
 ];
 
 test("hud: the code action renderer maps every row one-to-one", () => {

@@ -15,6 +15,7 @@ import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
+import simplifile
 
 const clean_program = "let x = 5\nx"
 
@@ -193,12 +194,19 @@ pub fn did_open_type_error_test() {
 pub fn imported_program_keeps_parse_diagnostics_test() {
   // The recorded Lookup boundary: an import the pure context cannot resolve
   // stops the checker, and the document keeps parse diagnostics only - no
-  // type errors are invented, and the document is not refused.
+  // type errors are invented, and the document is not refused. The W3.9
+  // file tier adds its own advisory for the import - the target is not on
+  // disk where the document lives - which is the file tier's report, not
+  // the checker's: the boundary is about type errors.
   let uri = "file:///tmp/imported.eyg"
   let message = did_open_escaped(uri, imported_program)
   let #(_, responses, _) = lsp.handle(lsp.initial(), message)
   let response = list.first(responses) |> result_unwrap_or("")
-  assert string.contains(response, "\"diagnostics\":[]")
+  assert string.contains(response, "does not exist on disk")
+  assert string.contains(response, "\"severity\":2")
+  // The checker still stops at Lookup: no type failure is invented.
+  assert string.contains(response, "type mismatch") == False
+  assert string.contains(response, "\"severity\":1") == False
 }
 
 pub fn exit_stops_test() {
@@ -1024,10 +1032,13 @@ pub fn applicable_request_table_test() {
       "abstract",
       "clear",
       "insertSibling",
+      "addImport",
       "insertMember",
       "removeMember",
       "moveUp",
       "moveDown",
+      "installHandler",
+      "performCall",
     ]
   // The baseline is enabled, and so is the chain surgery at a member.
   let assert Ok(parent) = action_by_id(actions, "selectParent")
@@ -1132,6 +1143,247 @@ pub fn node_mode_request_test() {
   assert json.parse(response, decode.at(["result", "node"], decode.bool))
     == Ok(False)
   let _ = state
+}
+
+// Weave M3 (W3.8): the effect surface on the wire - the two semantic
+// surgeries, the label inventories the picker offers, and the two
+// diagnostics the compiler won't give you, published by didOpen.
+
+pub fn effect_labels_inventory_test() {
+  let message = request(150, "eyg/effectLabels", "{}")
+  let #(_, responses, _) = lsp.handle(lsp.initial(), message)
+  let response = result_unwrap_or(list.first(responses), "")
+  // The inventory is the computer harness's own surface: the labels the
+  // pure checker seeds its context from.
+  assert string.contains(response, "\"StandardOut\"") == True
+  assert string.contains(response, "\"ReadFile\"") == True
+  assert string.contains(response, "\"WriteFile\"") == True
+  assert string.contains(response, "\"Fetch\"") == True
+}
+
+pub fn install_handler_request_test() {
+  let uri = "file:///tmp/w38_install.eyg"
+  let program = "let x = 5\nx"
+  let #(state, _, _) = lsp.handle(lsp.initial(), did_open_escaped(uri, program))
+  let assert Ok(parsed) = cst.parse(program)
+  let assert Some(path) = selection.select_at(parsed, 8)
+  let #(_, response) =
+    wire_request(
+      state,
+      uri,
+      151,
+      "eyg/installHandler",
+      "\"path\":" <> path_json(path) <> ",\"label\":\"StandardOut\"",
+    )
+  let text = result_unwrap_or(response_text(response), "")
+  // The wire and the module agree.
+  let assert Ok(expected) =
+    eyg_transform.install_handler(program, path, "StandardOut")
+  assert text == expected
+  assert text == "let x = handle StandardOut(todo, (_) -> { 5 })\nx"
+  let assert Ok(reparsed) = cst.parse(text)
+  assert cst.render(reparsed) == text
+}
+
+pub fn perform_call_request_test() {
+  let uri = "file:///tmp/w38_perform.eyg"
+  let program = "let x = 5\nx"
+  let #(state, _, _) = lsp.handle(lsp.initial(), did_open_escaped(uri, program))
+  let assert Ok(parsed) = cst.parse(program)
+  let assert Some(path) = selection.select_at(parsed, 8)
+  let #(_, response) =
+    wire_request(
+      state,
+      uri,
+      152,
+      "eyg/performCall",
+      "\"path\":" <> path_json(path) <> ",\"label\":\"Log\"",
+    )
+  let text = result_unwrap_or(response_text(response), "")
+  let assert Ok(expected) = eyg_transform.perform_call(program, path, "Log")
+  assert text == expected
+  assert text == "let x = perform Log(5)\nx"
+  let assert Ok(reparsed) = cst.parse(text)
+  assert cst.render(reparsed) == text
+}
+
+pub fn unhandled_effects_request_test() {
+  let uri = "file:///tmp/w38_unhandled.eyg"
+  let program = "let f = (_) -> { perform StandardOut(\"x\") }\nf"
+  let #(state, _, _) = lsp.handle(lsp.initial(), did_open_escaped(uri, program))
+  let assert Ok(parsed) = cst.parse(program)
+  // The landing inside the perform: the enclosing function's row is the
+  // picker's source.
+  let assert Some(path) = selection.select_at(parsed, 17)
+  let #(_, response) =
+    wire_request(
+      state,
+      uri,
+      153,
+      "eyg/unhandledEffects",
+      "\"path\":" <> path_json(path),
+    )
+  assert string.contains(response, "\"StandardOut\"") == True
+}
+
+pub fn effect_diagnostics_publish_test() {
+  // D1: the top-level perform, published as an advisory (severity 2).
+  let uri = "file:///tmp/w38_d1.eyg"
+  let d1 = "let greeting = perform StandardOut(\"hi\")\ngreeting"
+  let #(_, responses, _) = lsp.handle(lsp.initial(), did_open_escaped(uri, d1))
+  let response = result_unwrap_or(list.first(responses), "")
+  assert string.contains(response, "\"severity\":2") == True
+  assert string.contains(response, "module's top level") == True
+  assert string.contains(response, "StandardOut") == True
+  // D2: the handler that does not cover.
+  let uri2 = "file:///tmp/w38_d2.eyg"
+  let d2 =
+    "let f = (_) -> {\n"
+    <> "  let covered = handle StandardOut(todo, (_) -> { 1 })\n"
+    <> "  let stray = perform StandardOut(\"y\")\n"
+    <> "  covered\n"
+    <> "}\nf"
+  let #(_, responses, _) = lsp.handle(lsp.initial(), did_open_escaped(uri2, d2))
+  let response = result_unwrap_or(list.first(responses), "")
+  assert string.contains(response, "\"severity\":2") == True
+  assert string.contains(response, "does not cover") == True
+}
+
+// Weave W3.9: the file tier - the definition request, the add-import
+// surgery, and the D3 import diagnostics. The definition tests own their
+// fixtures: a target file is written before the request and removed after,
+// so the disk answers the file tier's one question honestly.
+
+pub fn definition_resolves_a_relative_import_test() {
+  let target = "/tmp/eyg_w39_target.eyg"
+  let assert Ok(_) = simplifile.write(target, "0\n")
+  let uri = "file:///tmp/eyg_w39_main.eyg"
+  let program = "let _ = import \"eyg_w39_target.eyg\"\n0"
+  let #(state, _, _) = lsp.handle(lsp.initial(), did_open_escaped(uri, program))
+  // The offset lands inside the import's string: the innermost reference
+  // holding it is the import itself.
+  let #(_, response) =
+    wire_request(state, uri, 160, "eyg/definition", "\"offset\":17")
+  assert string.contains(
+      response,
+      "\"target\":\"file:///tmp/eyg_w39_target.eyg\"",
+    )
+    == True
+  assert string.contains(response, "\"kind\":\"file\"") == True
+  let _ = simplifile.delete(target)
+}
+
+pub fn definition_refuses_a_missing_target_test() {
+  let uri = "file:///tmp/w39_missing_target.eyg"
+  let program = "let _ = import \"eyg_w39_missing_xyz.eyg\"\n0"
+  let #(state, _, _) = lsp.handle(lsp.initial(), did_open_escaped(uri, program))
+  let #(_, response) =
+    wire_request(state, uri, 161, "eyg/definition", "\"offset\":17")
+  assert string.contains(response, "\"code\":-32602") == True
+  assert string.contains(response, "does not exist on disk") == True
+  assert string.contains(response, "eyg_w39_missing_xyz.eyg") == True
+}
+
+pub fn definition_refuses_a_non_file_document_test() {
+  // A published module's document: the relative import has no file tier.
+  let uri = "virtual://w39/published.eyg"
+  let program = "let _ = import \"util.eyg\"\n0"
+  let #(state, _, _) = lsp.handle(lsp.initial(), did_open_escaped(uri, program))
+  let #(_, response) =
+    wire_request(state, uri, 162, "eyg/definition", "\"offset\":17")
+  assert string.contains(response, "\"code\":-32602") == True
+  assert string.contains(response, "the document is not a file") == True
+}
+
+pub fn definition_refuses_a_node_naming_no_module_test() {
+  let uri = "file:///tmp/w39_no_module.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, clean_program))
+  let #(_, response) =
+    wire_request(state, uri, 163, "eyg/definition", "\"offset\":8")
+  assert string.contains(response, "\"code\":-32602") == True
+  assert string.contains(response, "names no module") == True
+}
+
+pub fn add_import_request_test() {
+  let uri = "file:///tmp/w39_import.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, clean_program))
+  let assert Ok(parsed) = cst.parse(clean_program)
+  let assert Some(path) = selection.select_at(parsed, 8)
+  let #(_, response) =
+    wire_request(
+      state,
+      uri,
+      164,
+      "eyg/addImport",
+      "\"path\":" <> path_json(path) <> ",\"importPath\":\"util.eyg\"",
+    )
+  let text = result_unwrap_or(response_text(response), "")
+  // The wire and the module agree.
+  let assert Ok(expected) =
+    eyg_transform.add_import(clean_program, path, "util.eyg")
+  assert text == expected
+  assert text == "let _ = import \"util.eyg\"\nlet x = 5\nx"
+  let assert Ok(reparsed) = cst.parse(text)
+  assert cst.render(reparsed) == text
+}
+
+pub fn add_import_refuses_an_empty_path_test() {
+  let uri = "file:///tmp/w39_import_empty.eyg"
+  let #(state, _, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, clean_program))
+  let assert Ok(parsed) = cst.parse(clean_program)
+  let assert Some(path) = selection.select_at(parsed, 8)
+  let #(_, response) =
+    wire_request(
+      state,
+      uri,
+      165,
+      "eyg/addImport",
+      "\"path\":" <> path_json(path) <> ",\"importPath\":\"\"",
+    )
+  assert string.contains(response, "\"code\":-32602") == True
+  assert string.contains(response, "needs a path") == True
+}
+
+pub fn import_missing_target_diagnostic_test() {
+  // D3's missing-target case: the document is a file, the candidate
+  // resolves, the disk says no - an advisory at the import expression.
+  let uri = "file:///tmp/w39_missing.eyg"
+  let program = "let _ = import \"eyg_w39_missing_xyz.eyg\"\n0"
+  let #(_, responses, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, program))
+  let response = result_unwrap_or(list.first(responses), "")
+  assert string.contains(response, "\"severity\":2") == True
+  assert string.contains(response, "does not exist on disk") == True
+  assert string.contains(response, "eyg_w39_missing_xyz.eyg") == True
+}
+
+pub fn import_published_module_diagnostic_test() {
+  // D3's published-module case: the document's uri is not a file, so the
+  // relative import has no directory to resolve against.
+  let uri = "virtual://w39/published.eyg"
+  let program = "let _ = import \"util.eyg\"\n0"
+  let #(_, responses, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, program))
+  let response = result_unwrap_or(list.first(responses), "")
+  assert string.contains(response, "\"severity\":2") == True
+  assert string.contains(response, "not a file") == True
+}
+
+pub fn import_on_disk_target_is_silent_test() {
+  // An import whose target is on disk carries no diagnostic - D3 fires on
+  // the failure, not on the import.
+  let target = "/tmp/eyg_w39_silent_target.eyg"
+  let assert Ok(_) = simplifile.write(target, "0\n")
+  let uri = "file:///tmp/w39_silent.eyg"
+  let program = "let _ = import \"eyg_w39_silent_target.eyg\"\n0"
+  let #(_, responses, _) =
+    lsp.handle(lsp.initial(), did_open_escaped(uri, program))
+  let response = result_unwrap_or(list.first(responses), "")
+  assert string.contains(response, "\"diagnostics\":[]") == True
+  let _ = simplifile.delete(target)
 }
 
 fn applicable_decoder() -> decode.Decoder(

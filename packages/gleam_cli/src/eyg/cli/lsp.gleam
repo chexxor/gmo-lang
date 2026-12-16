@@ -27,8 +27,11 @@ import eyg/analysis/inference/levels_j/contextual as infer
 import eyg/analysis/type_/binding.{type Mono}
 import eyg/analysis/type_/binding/debug as type_debug
 import eyg/analysis/type_/binding/error
+import eyg/analysis/type_/isomorphic as t
 import eyg/cli/check
 import eyg/cli/diagnostics
+import eyg/cli/effect_diagnostics
+import eyg/cli/lsp_files
 import eyg/ir/tree as ir
 import eyg/parser/cst.{type Cst}
 import eyg/parser/diagnostic as eyg_diagnostic
@@ -239,6 +242,26 @@ fn dispatch(state: State, message: Message) -> #(State, List(String), Bool) {
     // Weave M3 (W3.7): the node-mode flag - is the byte range exactly a
     // node's span? The adapter gates the structural HUD on it.
     "eyg/nodeMode" -> structural_request(state, message, node_mode_compute)
+    // Weave M3 (W3.8): the effect surface - the two semantic surgeries and
+    // the label inventories the picker offers. The inventory request takes
+    // no params; the other three follow the transform family's discipline.
+    "eyg/installHandler" ->
+      transform_request(state, message, install_handler_compute)
+    "eyg/performCall" -> transform_request(state, message, perform_call_compute)
+    "eyg/unhandledEffects" ->
+      transform_request(state, message, unhandled_effects_compute)
+    "eyg/effectLabels" -> #(
+      state,
+      [response_message(message.id, effect_labels_json())],
+      False,
+    )
+    // Weave M3 (W3.9): the file tier - go to definition on the reference
+    // under the cursor, and the add-import surgery. The definition request
+    // is the one place the server asks the disk a question (lsp_files, the
+    // recorded deviation); addImport follows the transform family's
+    // discipline.
+    "eyg/definition" -> definition_request(state, message)
+    "eyg/addImport" -> transform_request(state, message, add_import_compute)
     _ -> #(
       state,
       [
@@ -797,11 +820,438 @@ fn applicable_presentation(id: String) -> #(String, Option(String)) {
     "abstract" -> #("Abstract Selection to Let", None)
     "clear" -> #("Clear Selection", Some("ctrl+alt+k"))
     "insertSibling" -> #("Insert Sibling Hole", Some("ctrl+alt+i"))
+    "addImport" -> #("Add Import...", None)
     "insertMember" -> #("Insert Chain Member", Some("ctrl+alt+m"))
     "removeMember" -> #("Remove Chain Member", Some("ctrl+alt+backspace"))
     "moveUp" -> #("Move Binding Up", Some("ctrl+alt+shift+up"))
     "moveDown" -> #("Move Binding Down", Some("ctrl+alt+shift+down"))
+    "installHandler" -> #("Install Handler...", Some("ctrl+alt+h"))
+    "performCall" -> #("Wrap in Perform...", Some("ctrl+alt+p"))
     _ -> #(id, None)
+  }
+}
+
+/// Install a handler (W3.8): the semantic command of the effects surface.
+/// The label comes from the picker - the enclosing function's unhandled
+/// effects first, the inventory as the fallback. The response carries the
+/// whole transformed document; the M0 contract has already decided it inside
+/// the command.
+fn install_handler_compute(
+  text: String,
+  _parsed: Cst,
+  params: Dynamic,
+) -> Result(Json, String) {
+  case int_list_field(params, "path"), string_field(params, "label") {
+    Ok(path), Ok(label) ->
+      case transform.install_handler(text, path, label) {
+        Ok(result) -> Ok(json.object([#("text", json.string(result))]))
+        Error(reason) -> Error(reason)
+      }
+    _, _ -> Error("installHandler takes a path and a label")
+  }
+}
+
+/// Wrap in perform (W3.8): the selection becomes `perform <Label>(node)`,
+/// the label from the inventory picker. Same response discipline.
+fn perform_call_compute(
+  text: String,
+  _parsed: Cst,
+  params: Dynamic,
+) -> Result(Json, String) {
+  case int_list_field(params, "path"), string_field(params, "label") {
+    Ok(path), Ok(label) ->
+      case transform.perform_call(text, path, label) {
+        Ok(result) -> Ok(json.object([#("text", json.string(result))]))
+        Error(reason) -> Error(reason)
+      }
+    _, _ -> Error("performCall takes a path and a label")
+  }
+}
+
+/// Add an import (W3.9): `let _ = import "<importPath>"` above the selected
+/// node's line - the file tier's authoring command. The path comes from the
+/// prompt; same response discipline as the transform family.
+fn add_import_compute(
+  text: String,
+  _parsed: Cst,
+  params: Dynamic,
+) -> Result(Json, String) {
+  case int_list_field(params, "path"), string_field(params, "importPath") {
+    Ok(path), Ok(import_path) ->
+      case transform.add_import(text, path, import_path) {
+        Ok(result) -> Ok(json.object([#("text", json.string(result))]))
+        Error(reason) -> Error(reason)
+      }
+    _, _ -> Error("addImport takes a path and an importPath")
+  }
+}
+
+/// The semantic source of the install-handler picker (W3.8): the effect row
+/// of the enclosing function's inferred type - the labels an unhandled
+/// effect report would name. The innermost lambda whose span holds the
+/// selection; a selection at the module's top level reads the module's own
+/// row (the D1 position). The pure checker stops at an unresolvable import
+/// (the W1.2 boundary): the request says so, and the host falls back to the
+/// full inventory.
+fn unhandled_effects_compute(
+  text: String,
+  parsed: Cst,
+  params: Dynamic,
+) -> Result(Json, String) {
+  case int_list_field(params, "path") {
+    Error(_) -> Error("unhandledEffects takes a path")
+    Ok(path) ->
+      case selection.span_at(parsed, path) {
+        None -> Error("the path does not exist in the document")
+        Some(span) ->
+          case cst.to_ir(parsed) {
+            None -> Error("the document does not convert to IR")
+            Some(tree) -> {
+              let context =
+                infer.pure()
+                |> infer.with_effects(interface.types(computer.effects()))
+                |> infer.with_declarations(check.extern_declarations(text))
+              case infer.check(context, tree) {
+                infer.Done(analysis) -> {
+                  let target = case innermost_lambda(tree, span) {
+                    Some(lambda) -> lambda
+                    None -> tree
+                  }
+                  case infer.info_at(analysis, target.1) {
+                    Ok(info) ->
+                      Ok(
+                        json.object([
+                          #(
+                            "labels",
+                            json.preprocessed_array(list.map(
+                              effect_row_labels(info.type_),
+                              json.string,
+                            )),
+                          ),
+                        ]),
+                      )
+                    Error(Nil) ->
+                      Error(
+                        "the checker has no type for the enclosing function",
+                      )
+                  }
+                }
+                infer.Lookup(reference: _, resume: _) ->
+                  Error(
+                    "the pure checker stops at an unresolvable import; the "
+                    <> "effect inventory is the fallback",
+                  )
+              }
+            }
+          }
+      }
+  }
+}
+
+/// The effect inventory (W3.8's picker source): every label the computer
+/// harness declares - the effect surface the pure checker seeds its context
+/// from. The prefill of arguments from expected types is completion-shaped
+/// and recorded as future work; the labels are the surface's own.
+fn effect_labels_json() -> Json {
+  json.object([
+    #(
+      "labels",
+      json.preprocessed_array(
+        list.map(interface.types(computer.effects()), fn(pair) {
+          json.string(pair.0)
+        }),
+      ),
+    ),
+  ])
+}
+
+/// Go to definition (W3.9): the node under `offset` names a module - an
+/// import, or any reference - and the request resolves it to the module's
+/// uri. The selection is the innermost node under the offset; the reference
+/// is the innermost `Reference` node whose span holds that selection whole.
+///
+/// The file tier answers a relative reference: the candidate resolves
+/// against the document's own directory, and only a target the disk says
+/// exists is a definition (lsp_files - the recorded deviation: this request
+/// asks the disk, and the refusal names the fact). A published reference
+/// (@pkg, @pkg:v, a pin, a content address) has no file tier here: the
+/// refusal names the hub, and never guesses a path.
+fn definition_request(
+  state: State,
+  message: Message,
+) -> #(State, List(String), Bool) {
+  case message.params {
+    None -> #(
+      state,
+      [error_message(message.id, -32_602, "the request takes params")],
+      False,
+    )
+    Some(params) ->
+      case uri_of(params), int_field(params, "offset") {
+        Some(uri), Ok(offset) ->
+          case dict.get(state.documents, uri) {
+            Error(Nil) -> #(
+              state,
+              [
+                error_message(
+                  message.id,
+                  -32_602,
+                  "document is not open: " <> uri,
+                ),
+              ],
+              False,
+            )
+            Ok(text) ->
+              case cst.parse(text) {
+                Error(_) -> #(
+                  state,
+                  [
+                    error_message(
+                      message.id,
+                      -32_603,
+                      "document does not parse; definition needs a CST",
+                    ),
+                  ],
+                  False,
+                )
+                Ok(parsed) ->
+                  case selection.select_at(parsed, offset) {
+                    None -> #(
+                      state,
+                      [
+                        error_message(
+                          message.id,
+                          -32_602,
+                          "the offset is outside the document",
+                        ),
+                      ],
+                      False,
+                    )
+                    Some(path) ->
+                      case selection.span_at(parsed, path) {
+                        None -> #(
+                          state,
+                          [
+                            error_message(
+                              message.id,
+                              -32_602,
+                              "the selection holds no span",
+                            ),
+                          ],
+                          False,
+                        )
+                        Some(span) ->
+                          case cst.to_ir(parsed) {
+                            None -> #(
+                              state,
+                              [
+                                error_message(
+                                  message.id,
+                                  -32_603,
+                                  "the document does not convert to IR",
+                                ),
+                              ],
+                              False,
+                            )
+                            Some(tree) ->
+                              case reference_at(tree, span) {
+                                None -> #(
+                                  state,
+                                  [
+                                    error_message(
+                                      message.id,
+                                      -32_602,
+                                      "the selected node names no module",
+                                    ),
+                                  ],
+                                  False,
+                                )
+                                Some(reference) ->
+                                  case resolve_reference(uri, reference) {
+                                    Ok(result) -> #(
+                                      state,
+                                      [response_message(message.id, result)],
+                                      False,
+                                    )
+                                    Error(reason) -> #(
+                                      state,
+                                      [
+                                        error_message(
+                                          message.id,
+                                          -32_602,
+                                          reason,
+                                        ),
+                                      ],
+                                      False,
+                                    )
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+        _, _ -> #(
+          state,
+          [
+            error_message(
+              message.id,
+              -32_602,
+              "definition takes a textDocument.uri and an offset",
+            ),
+          ],
+          False,
+        )
+      }
+  }
+}
+
+/// The innermost `Reference` node whose span holds the selection whole -
+/// the module the selection names. References do not nest, so the first
+/// containment the walk meets is the answer; the walk is the effect-
+/// diagnostics' shape: every branch, definition and argument.
+fn reference_at(
+  node: ir.Node(location.Span),
+  span: location.Span,
+) -> Option(ir.Reference) {
+  let #(exp, meta) = node
+  case exp {
+    ir.Reference(reference) ->
+      case holds(meta, span) {
+        True -> Some(reference)
+        False -> None
+      }
+    _ -> reference_in_children(ir.children(node), span)
+  }
+}
+
+fn reference_in_children(
+  children: List(ir.Node(location.Span)),
+  span: location.Span,
+) -> Option(ir.Reference) {
+  case children {
+    [] -> None
+    [child, ..rest] ->
+      case reference_at(child, span) {
+        Some(reference) -> Some(reference)
+        None -> reference_in_children(rest, span)
+      }
+  }
+}
+
+/// The file tier's answer to one reference. A relative reference resolves
+/// against the document's directory and the disk's yes-or-no; a published
+/// one names the hub that owns it.
+fn resolve_reference(
+  document_uri: String,
+  reference: ir.Reference,
+) -> Result(Json, String) {
+  case reference {
+    ir.Relative(location: location) ->
+      case lsp_files.resolve(document_uri, location) {
+        None ->
+          Error(
+            "the document is not a file: a published module's relative "
+            <> "imports have no file tier to resolve against",
+          )
+        Some(candidate) ->
+          case lsp_files.file_exists(candidate) {
+            True ->
+              Ok(
+                json.object([
+                  #("target", json.string(lsp_files.uri_of_path(candidate))),
+                  #("kind", json.string("file")),
+                ]),
+              )
+            False ->
+              Error("the import target does not exist on disk: " <> location)
+          }
+      }
+    ir.Package(package: package) ->
+      Error(
+        "@"
+        <> package
+        <> " is a published reference: the hub resolves it, this server "
+        <> "has no hub tier",
+      )
+    ir.Version(package: package, version: version) ->
+      Error(
+        "@"
+        <> package
+        <> ":"
+        <> int.to_string(version)
+        <> " is a published reference: the hub resolves it, this server "
+        <> "has no hub tier",
+      )
+    ir.Pinned(_) ->
+      Error(
+        "a pinned reference is content: the hub resolves it, this server "
+        <> "has no hub tier",
+      )
+    ir.Content(_) ->
+      Error(
+        "a content reference is a CID: the hub resolves it, this server "
+        <> "has no hub tier",
+      )
+  }
+}
+
+/// The innermost lambda whose span holds the selection - the enclosing
+/// function of the selection. `None` when the selection sits under no
+/// lambda at all (the module's top level).
+fn innermost_lambda(
+  node: ir.Node(location.Span),
+  span: location.Span,
+) -> Option(ir.Node(location.Span)) {
+  let #(exp, meta) = node
+  case exp {
+    ir.Lambda(_parameter, body) ->
+      case holds(meta, span) {
+        True ->
+          case innermost_lambda(body, span) {
+            Some(deeper) -> Some(deeper)
+            None -> Some(node)
+          }
+        False -> None
+      }
+    ir.Let(_label, definition, body) ->
+      case innermost_lambda(definition, span) {
+        Some(found) -> Some(found)
+        None -> innermost_lambda(body, span)
+      }
+    ir.Apply(func, argument) ->
+      case innermost_lambda(func, span) {
+        Some(found) -> Some(found)
+        None -> innermost_lambda(argument, span)
+      }
+    _ -> None
+  }
+}
+
+fn holds(outer: location.Span, inner: location.Span) -> Bool {
+  inner.0 >= outer.0 && inner.1 <= outer.1
+}
+
+/// The labels in a type's effect row: the middle of the Fun is the row (the
+/// checker's own shape - `argument <effect> -> return`), and the row is the
+/// EffectExtend chain to the Empty tail. The depth cap is the checker's own
+/// defence against a pathological row.
+fn effect_row_labels(type_: Mono) -> List(String) {
+  do_effect_row_labels(type_, 0)
+}
+
+fn do_effect_row_labels(type_: Mono, depth: Int) -> List(String) {
+  case depth > 256 {
+    True -> []
+    False ->
+      case type_ {
+        t.EffectExtend(label, _lift, rest) -> [
+          label,
+          ..do_effect_row_labels(rest, depth + 1)
+        ]
+        t.Fun(_argument, eff, _return) -> do_effect_row_labels(eff, depth + 1)
+        _ -> []
+      }
   }
 }
 
@@ -1244,7 +1694,7 @@ fn run_to_option(value: Result(a, List(decode.DecodeError))) -> Option(a) {
 }
 
 fn diagnostics_message(uri: String, text: String) -> String {
-  publish(uri, parse_diagnostics(text))
+  publish(uri, parse_diagnostics(uri, text))
 }
 
 fn publish(uri: String, diagnostics: List(Json)) -> String {
@@ -1265,11 +1715,169 @@ fn publish(uri: String, diagnostics: List(Json)) -> String {
 
 /// The document's failures, in LSP shape: parse failures, or - when the
 /// program parses - type failures from the same checker the `eyg check`
-/// command runs. What an editor shows is what the CLI would say.
-fn parse_diagnostics(text: String) -> List(Json) {
+/// command runs, plus the W3.8 effect diagnostics and the W3.9 import
+/// diagnostics. What an editor shows is what the CLI would say.
+///
+/// The effect diagnostics are syntactic (they walk the parsed IR, never the
+/// checker), so they fire even where the type checker stops at `Lookup` -
+/// the W1.2 boundary below - which is exactly where an editor reader needs
+/// them. The import diagnostics are the file tier's: the missing-target
+/// case asks the disk (the recorded deviation), the published-module case
+/// reads the document's uri scheme.
+fn parse_diagnostics(uri: String, text: String) -> List(Json) {
   case source.parse_diagnostic(text, source.Code(text), "") {
     Error(failure) -> [to_lsp_diagnostic(failure, text)]
-    Ok(parsed) -> type_diagnostics(parsed, text)
+    Ok(parsed) ->
+      list.append(
+        type_diagnostics(parsed, text),
+        list.append(
+          effect_diagnostics_json(parsed, text),
+          import_diagnostics(uri, parsed, text),
+        ),
+      )
+  }
+}
+
+/// The W3.8 effect diagnostics in LSP shape: advisory (severity 2), blamed
+/// at the construct itself - the perform of D1, the uncovered perform of
+/// D2.
+fn effect_diagnostics_json(
+  parsed: ir.Node(source.Location),
+  text: String,
+) -> List(Json) {
+  list.map(effect_diagnostics.diagnostics(parsed), fn(diagnostic) {
+    json.object([
+      #(
+        "range",
+        json.object([
+          #("start", position_json(lsp_position(text, diagnostic.span.0))),
+          #("end", position_json(lsp_position(text, diagnostic.span.1))),
+        ]),
+      ),
+      #("severity", json.int(2)),
+      #("source", json.string("eyg")),
+      #("message", json.string(diagnostic.message)),
+    ])
+  })
+}
+
+/// The W3.9 import diagnostics (D3), in LSP shape. Two cases, both blamed
+/// at the import expression:
+///
+/// - **a published module's relative import**: the document's uri is not a
+///   file, so the relative location has no directory to resolve against -
+///   a published module's references are content, pins or package names;
+/// - **a missing target**: the document is a file, the candidate resolves,
+///   and the file tier says the target is not on disk - the only question
+///   this tier asks the disk (the recorded deviation).
+///
+/// Both are advisory (severity 2): an import can be mid-edit, and the load
+/// failure is the runner's report, not the editor's. A reference the hub
+/// owns, or a target on disk, carries no diagnostic.
+fn import_diagnostics(
+  uri: String,
+  parsed: ir.Node(source.Location),
+  text: String,
+) -> List(Json) {
+  import_diagnostics_walk(import_references(parsed), uri, text, [])
+}
+
+fn import_diagnostics_walk(
+  found: List(#(ir.Reference, location.Span)),
+  uri: String,
+  text: String,
+  out: List(Json),
+) -> List(Json) {
+  case found {
+    [] -> list.reverse(out)
+    [first, ..rest] -> {
+      let #(reference, span) = first
+      case import_problem(uri, reference) {
+        None -> import_diagnostics_walk(rest, uri, text, out)
+        Some(message) ->
+          import_diagnostics_walk(rest, uri, text, [
+            to_import_diagnostic(text, span, message),
+            ..out
+          ])
+      }
+    }
+  }
+}
+
+/// What is wrong with one import, if anything. The published-module case
+/// reads the document's uri; the missing-target case asks the file tier.
+fn import_problem(uri: String, reference: ir.Reference) -> Option(String) {
+  case reference {
+    ir.Relative(location: location) ->
+      case lsp_files.path_of_uri(uri) {
+        None ->
+          Some(
+            "the document is not a file, so this relative import has no "
+            <> "directory to resolve against: a published module's "
+            <> "references are content, pins or package names",
+          )
+        Some(_) ->
+          case lsp_files.resolve(uri, location) {
+            None -> None
+            Some(candidate) ->
+              case lsp_files.file_exists(candidate) {
+                True -> None
+                False ->
+                  Some("the import target does not exist on disk: " <> location)
+              }
+          }
+      }
+    _ -> None
+  }
+}
+
+fn to_import_diagnostic(
+  text: String,
+  span: location.Span,
+  message: String,
+) -> Json {
+  json.object([
+    #(
+      "range",
+      json.object([
+        #("start", position_json(lsp_position(text, span.0))),
+        #("end", position_json(lsp_position(text, span.1))),
+      ]),
+    ),
+    #("severity", json.int(2)),
+    #("source", json.string("eyg")),
+    #("message", json.string(message)),
+  ])
+}
+
+/// Every reference in the tree with its span, in visit order: D3's input.
+/// The walk is the effect-diagnostics' shape - every branch, definition
+/// and argument; a spanless (Json) meta blames the zero byte, the way the
+/// effect diagnostics' own span extraction does.
+fn import_references(
+  node: ir.Node(source.Location),
+) -> List(#(ir.Reference, location.Span)) {
+  import_references_walk(node, [])
+}
+
+fn import_references_walk(
+  node: ir.Node(source.Location),
+  found: List(#(ir.Reference, location.Span)),
+) -> List(#(ir.Reference, location.Span)) {
+  let #(exp, meta) = node
+  let found = case exp {
+    ir.Reference(reference) -> [#(reference, source_span(meta)), ..found]
+    _ -> found
+  }
+  list.fold(ir.children(node), found, fn(acc, child) {
+    import_references_walk(child, acc)
+  })
+}
+
+fn source_span(meta: source.Location) -> location.Span {
+  case meta {
+    source.Location(origin: _, source: source.Text(code: _, span: span)) -> span
+    source.Location(origin: _, source: source.Json) -> #(0, 0)
   }
 }
 
