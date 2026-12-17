@@ -151,6 +151,15 @@ eyg eval app/main.eyg
 It prints the package's value. The import inside the package resolves from the same store the
 bundle landed in, so the closure travels with the bundle.
 
+To call the package's functions, bind the exports with a destructuring `let` - the same form the
+syntax guide teaches for records - and apply them: `let {rent_payment, split} = @currency`, then
+`rent_payment(salary, 30)`.
+
+What the binding carries is the package's own answer: a package exports whatever its top-level
+expression returns, so a record of functions binds by field, and the package's source is the API
+surface until a doc names the exports. `uat/projects/rent-budget/main.eyg` is the worked example:
+it imports `@currency`, computes a rent payment and a percentage-bucket split, and evaluates.
+
 ## `eyg lock` - pin what a resolution means
 
 `eyg lock` records what the `@name` references in a source resolve to today, so tomorrow they
@@ -258,7 +267,11 @@ come from the wire.
 What lands: the record in the record store, the pin (the key, the anchor it was seen at, and the
 sequence number the record was seen at - the high-water that makes every later record below it a
 rollback refusal), a last-seen entry in the witness tier, and the module in the block store under
-its CID. Later runs of the ceremony resolve offline through what landed. What does not land: a
+its CID. Later runs of the ceremony answer through the witness tier when the
+anchor no longer serves the record bytes - the last-seen record answers,
+re-verified by name and CID. A run with an unreachable anchor is refused:
+the ceremony still fetches the pointer and the key from the anchor. What
+does not land: a
 record-registry entry - `@hello` in a program still rides the lockfile, record-registry and hub
 ladder at the top of this page, so an app that imports the package by name still lands a bundle
 with `eyg add` (see Anchors below for the full picture).
@@ -359,6 +372,7 @@ does not promise exhaustiveness checking.
 A `test/v1` issuer is the publisher by default - self-attestation is usable, not authoritative.
 The policy surface displays the issuer and allows "requires a third-party issuer".
 
-The block is not yet wired into the record (that rides the record split), and there is no
-`eyg upgrade` command today; the mechanism is the format and the library, and this page will
-carry the command when it exists.
+The block is not yet wired into the record (that rides the record split), and the accepts-rule has
+no command enforcement yet: `eyg upgrade` exists - it re-resolves a pinned name through the trust
+path - but it does not check the accepts rule. The mechanism is the format and the library, and
+this page will carry the check when it exists.

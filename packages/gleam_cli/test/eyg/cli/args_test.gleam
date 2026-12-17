@@ -531,8 +531,9 @@ pub fn pack_without_an_output_is_usage_test() {
   assert string.contains(message, "usage: eyg bundle")
 }
 
-pub fn pack_is_documented_test() {
-  assert string.contains(args.help_text, "pack --entry <ref> --out <file>")
+pub fn bundle_is_documented_test() {
+  assert string.contains(args.help_text, "bundle --entry <ref> --out <file>")
+  assert string.contains(args.help_text, "package resolve <name>")
 }
 
 pub fn add_file_test() {

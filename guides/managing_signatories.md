@@ -125,12 +125,10 @@ Publish a release with:
 eyg publish package-name path/to/file.eyg
 ```
 
-The current CLI chooses a signatory implicitly:
-
-
-There is currently no flag to select among multiple signatories. Do not work
-around this by repeatedly moving credential files; explicit selection is part
-of the roadmap below.
+The current CLI chooses a signatory implicitly: publishing requires exactly
+one local signatory, and that one signs. There is currently no flag to
+select among multiple signatories. Do not work around this by repeatedly
+moving credential files; explicit selection is part of the roadmap below.
 
 ## Roadmap
 

@@ -27,7 +27,7 @@ x
 ### Blocks
 
 Multiple `let` statements form a block.
-EYG is expression based and bare statements (without a `let`) are not support.
+EYG is expression based and bare statements (without a `let`) are not supported.
 
 ---
 
@@ -249,6 +249,8 @@ double(5)
 
 Multiple arguments are written separated by commas. Since functions are curried, `f(a, b)` is syntactic sugar for `f(a)(b)`.
 
+The trailing comma rule stops at literals: a call argument list refuses a trailing comma - `f(a, b,)` fails to parse. List and record literals take one; calls do not.
+
 ```eyg
 let add = (x, y) -> { !int_add(x, y) }
 add(3, 4)
@@ -347,9 +349,9 @@ Field assignments followed by `..record` overwrite those fields in the existing 
 {age: 31, ..person}
 ```
 
-`{..record}` on its own parses and evaluates to `record` unchanged, so write
-`record` directly to pass it through. A named field must already exist in the
-record for `..` to overwrite it.
+`{..record}` on its own is refused by the parser - a record update with no field
+assignments is not a record - so write `record` directly to pass it through.
+A named field must already exist in the record for `..` to overwrite it.
 
 Only fields already in the record can be overwritten, `{new_field: 1, ..person}` fails with a missing field.
 To add fields build a new record listing every field.
@@ -368,7 +370,7 @@ let name = "Alice"
 
 ## Lists
 
-Lists are written with `[]`. Items are separated by commas. A trailing comma is allowed.
+Lists are written with `[]`. Items are separated by commas. A trailing comma is allowed in list literals - and in record literals; a call argument list refuses one (see Calling Functions).
 
 ```eyg
 let l1 = []
@@ -533,6 +535,11 @@ A package reference starts with `@`. Three forms are accepted:
 
 The version is a positive integer. The pinned hash, when given, must be a valid base32-encoded CID.
 
+The name follows the identifier rules: it starts with a lowercase letter and continues with
+lowercase letters, digits or underscores. A name carrying a hyphen, a slash or a dot cannot be
+written as a package reference - even where a record tier would sign it - so a published name has
+to be a name the language can spell.
+
 A bare `@standard` references the latest pulled release of that package.
 The shorthand forms `@standard` and `@standard:3` are conveniences for testing and shell use.
 
@@ -570,7 +577,7 @@ no textual form in EYG programs.
 
 ## Vacant
 
-`vacant` (shown as `?` in the structural editor) is a placeholder for an expression that has not yet been written. It has no textual syntax but appears in the IR. The parser produces `Vacant` when a `let` binding is the last line of a block with no following expression, and `extern` declarations desugar to `Vacant` bindings (see [Extern Declarations](#extern-declarations)).
+`vacant` (shown as `?` in the structural editor) is a placeholder for an expression that has not yet been written. It has no textual syntax but appears in the IR. `extern` declarations desugar to `Vacant` bindings (see [Extern Declarations](#extern-declarations)). The parser also produces `Vacant` when a `let` binding is the last line of a block with no following expression - but that fallback belongs to the block parser that `shell` and `tui` input goes through. A program - a file, `-c` or stdin - must end with an expression: a trailing `let` fails with "unexpected end of input", not with a Vacant.
 
 ---
 

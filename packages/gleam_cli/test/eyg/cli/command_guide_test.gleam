@@ -136,6 +136,18 @@ fn first_program_cases() -> List(Case) {
       expect: Success("hello, world"),
     ),
     Case(
+      // P1.3: a program is a block of lets plus one final expression, so each
+      // effect but the last is bound with a let.
+      key: "eyg run -c '\nlet line_one = perform StandardOut(\"one\\n\")\nlet line_two = perform StandardOut(\"two\\n\")\nperform StandardOut(\"three\\n\")\n'",
+      skip: None,
+      kind: Run,
+      file: False,
+      code: "let line_one = perform StandardOut(\"one\\n\")\nlet line_two = perform StandardOut(\"two\\n\")\nperform StandardOut(\"three\\n\")",
+      answers: [],
+      format: report.Text,
+      expect: Success("one"),
+    ),
+    Case(
       key: "eyg run -c '\nlet describe = (value) -> {\n  match !int_compare(value, 0) {\n    Eq(_) -> { \"zero\" }\n    Lt(_) -> { \"negative\" }\n    Gt(_) -> { \"positive\" }\n  }\n}\nperform StandardOut(describe(5))\n'",
       skip: None,
       kind: Run,
@@ -467,8 +479,11 @@ fn every_fragment(lines: List(String), fragments: List(String)) -> Bool {
   }
 }
 
+/// The first line in EMISSION order. The sandbox captures stdout and stderr
+/// newest-first (see loam/sandbox.gleam), so the list is reversed before the
+/// head is taken; single-line captures are unaffected.
 fn first_line_of(lines: List(String)) -> Result(String, Nil) {
-  case lines {
+  case list.reverse(lines) {
     [] -> Error(Nil)
     [line, ..] -> Ok(line)
   }

@@ -32,10 +32,10 @@ suite in `eyg_packages/`. Tests are written with
 `"""` string blocks and the class-dictionary elaboration pass
 (`packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:31-42`). `share` and `publish` do not -
 they call `source.parse_input`, which is the default dialect
-(`packages/loam/src/loam/source.gleam:64-68`). A module that uses classes or triple-quoted
+(`packages/touch_grass/src/touch_grass/source.gleam`). A module that uses classes or triple-quoted
 blocks must be published as elaborated IR - the output of the elaboration pass, not the text you
 wrote. On this branch the pass is `eyg elaborate` with a class table
-(`packages/gleam_cli/src/eyg/cli/elaborate.gleam`); the prebuilt `eyg v0.1.0` binary has no
+(`packages/gleam_cli/src/eyg/cli/elaborate.gleam`); the prebuilt binary has no
 class pass, so build the CLI from the branch if you need it.
 
 This is the gap recorded in
@@ -66,7 +66,10 @@ mutable name.
 without type-checking: the signatory check, the parse, the pin and the bundle run locally, and
 the first `infer` runs on the hub, in the gate above. A module that fails the gate is refused
 after the upload round trip, with the refusal named (`HTTP 422: unsound`). Run `eyg check` before
-you publish - it runs the same inference locally, before the network.
+you publish - it runs the same inference locally, before the network. Note that `check` is
+stricter than evaluation about holes: a module carrying a `todo` - even in a branch evaluation
+never reaches - fails `check` with "code incomplete". Fix the hole or accept that the practice
+package's suite, not `check`, is its contract.
 
 ## The record tier: `eyg package`
 
@@ -126,7 +129,11 @@ subscriber chose, and the subscriber needs the key bytes to verify with. The dut
   by their home.
 - Tell your subscribers the fingerprint - the key id above - out of band: a channel the anchor
   does not control. The fingerprint is what the resolve ceremony decides with; the wire only
-  transports. A fingerprint that travels through the anchor is not out of band.
+  transports. A fingerprint that travels through the anchor is not out of band. Mind which
+  fingerprint that is: `eyg signatory show` prints a different one - the hub tier's id over the
+  key's DER encoding - which the resolve ceremony refuses. The one subscribers need is the
+  record tier's key id, the hex SHA-256 of the raw public key bytes, the same string the record
+  names and the well-known key path carries.
 - Never move the private key. The ceremony signs with the signatory store and never exports;
   a second holder gets the same ceremony run on their own machine (`guides/key_custody.md`).
 

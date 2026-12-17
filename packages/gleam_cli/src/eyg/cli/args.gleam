@@ -245,7 +245,8 @@ pub fn parse(arguments: List(String)) -> #(Args, Format) {
 const commands = [
   "shell", "tui", "run", "eval", "script", "check", "compile", "parse",
   "elaborate", "share", "cid", "fetch", "diff", "show", "bundle", "add", "lock",
-  "upgrade", "publish", "signatory", "overlay", "help", "version",
+  "upgrade", "publish", "signatory", "overlay", "help", "version", "package",
+  "attest", "blame", "gc", "trust", "rebuild",
 ]
 
 const flag_usage =
@@ -455,8 +456,8 @@ commands:
   script <file>          run the script from the provided file
   script -, --stdin      run a script read from stdin
   script -c, --code <code>
-  script #<mod>, @<pkg>  run a script from a module or package
                          run a script from inline source
+  script #<mod>, @<pkg>  run a script from a module or package
   script --policy <m> <file> [args...]
                          run a script with every effect decided by the policy
                          module <m>
@@ -547,8 +548,8 @@ commands:
                          the PEM private key, --out <file> the envelope; the
                          statement must be canonically encoded, and the record's
                          CID goes to stdout
-  pack --entry <ref> --out <file> [--classes <table>]
-                         pack a module and its local imports into a .eygpkg bundle;
+  bundle --entry <ref> --out <file> [--classes <table>]
+                         bundle a module and its local imports into a .eygpkg file;
                          --classes runs the class-dictionary pass before hashing, so
                          the bundle carries the resolved selection, not the hole
   add <file>             land a .eygpkg bundle in the block store and record it
@@ -572,18 +573,22 @@ commands:
                          (see `eyg trust`: a name with no pin does not resolve)
   publish <pkg> <file>   publish a module under a package name (the hub is a
                         legacy name tier, never an authority)
-  record init <name>     sign the genesis record for <name> and place it at
+  package init <name>    sign the genesis record for <name> and place it at
                         --anchor <origin>; --release <token>=<cid> names a
                         release (repeat for more), --key <alias> the signatory,
                         --latest <token> what the record points at, --token-env
                         <VAR> the anchor's bearer token variable (default
                         EYG_ANCHOR_TOKEN); without --anchor the signed bytes
                         and the placement instructions are printed
-  record publish <name>  extend the record: seq bumps, releases append, the
+  package publish <name> extend the record: seq bumps, releases append, the
                         chain is re-verified first, and the new record is
                         placed at --anchor as above
-  record show <name>     render the local record chain, re-verifying every
+  package show <name>    render the local record chain, re-verifying every
                         link and every signature against the local store
+  package resolve <name> first contact with a name's record: --anchor <origin>
+                        plus --fingerprint <fp> (the key fingerprint was told
+                        out of band) or --key <pubkey>; the pin lands, and a
+                        later resolve moves it only with --force
   blame <name>           attribute a name's supersession chain: every record
                         that superseded the last, each naming its signer -
                         authorship metadata is a hint, not a signature; blocks
@@ -621,6 +626,12 @@ diagnostics:
   --format json          the same diagnostics as a JSON array
   --format goes first or straight after the command; a script's own arguments
   are passed to the script
+declared flags (read from anywhere before the command's own arguments):
+  --contract <file|cid>  the builtins contract the checker applies: the flag,
+                         then $EYG_BUILTINS, then spec/builtins.json
+  --ffi <module.mjs>     the host module a foreign-function interface (FFI)
+                         declaration is satisfied by (guides/ffi_overview.md)
+  --certificate <file>   a declarations file for an FFI declaration
 environment:
   EYG_ORIGIN             override the hub origin (default: https://eyg.run)
   EYG_ORIGINS            semicolon-separated origin fallbacks, tried in order
@@ -911,6 +922,7 @@ const record_usage =
   "usage: eyg package init <name> [--key <alias>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
   <> " | eyg package publish <name> [--key <alias>] [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
   <> " | eyg package show <name>"
+  <> " | eyg package resolve <name> --anchor <origin> (--fingerprint <fp> | --key <pubkey>) [--force]"
 
 // `eyg package resolve <name> --anchor <origin> (--fingerprint <fp> |
 // --key <pubkey>) [--force]`: the first-contact ceremony. The flags may sit
@@ -1242,7 +1254,8 @@ fn trust_add_go(words: List(String), flags: TrustFlags) -> Args {
 // takes three lockfile paths and is the git merge driver, not a source form.
 // A `#<cid>` or `@<pkg>` source is refused: a lockfile needs a home beside a
 // project source, and neither reference form has one.
-const lock_usage = "usage: eyg lock <file> | -c <code> | - [--verify]"
+const lock_usage =
+  "usage: eyg lock <file> | -c <code> | - [--verify] | --merge <base> <ours> <theirs>"
 
 const lock_merge_usage = "usage: eyg lock --merge <base> <ours> <theirs>"
 

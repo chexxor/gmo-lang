@@ -476,7 +476,7 @@ fn first_contact_summary(
   <> v1.to_string(module_cid)
   <> " ("
   <> latest
-  <> ") - landed in the store\n  pinned: later runs resolve offline through the witness tier\n"
+  <> ") - landed in the store\n  pinned: when the anchor loses the record bytes, a later resolve answers through the witness tier\n"
 }
 
 fn source_text(source: resolver.Source) -> String {
