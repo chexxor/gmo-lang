@@ -1,0 +1,73 @@
+let currency = import "./currency.eyg"
+
+// The checks, as plain data: every one carries a name, the value the
+// module produces, and the value the package's contract says it is.
+// The runner (run_tests.eyg) compares them and reports; no test
+// framework is needed, and the checks stay readable as the contract.
+[
+  {
+    name: "rent_payment takes 30% of 450000",
+    value: currency.rent_payment(450000, 30),
+    expected: 135000,
+  },
+  {
+    name: "rent_payment of 0% is nothing",
+    value: currency.rent_payment(450000, 0),
+    expected: 0,
+  },
+  {
+    name: "rent_payment of 100% is the whole",
+    value: currency.rent_payment(450000, 100),
+    expected: 450000,
+  },
+  {
+    name: "bucket truncates toward zero",
+    value: currency.bucket(100001, 30),
+    expected: 30000,
+  },
+  {
+    name: "split keeps allocation order and amounts",
+    value: currency.split(
+      450000,
+      [
+        {name: "rent", percent: 30},
+        {name: "food", percent: 25},
+        {name: "hobbies", percent: 15},
+      ]
+    ),
+    expected: {
+      buckets: [
+        {name: "rent", cents: 135000},
+        {name: "food", cents: 112500},
+        {name: "hobbies", cents: 67500},
+      ],
+      allocated: 315000,
+      remainder: 135000,
+    },
+  },
+  {
+    name: "split of an empty allocation takes nothing",
+    value: currency.split(450000, []),
+    expected: {buckets: [], allocated: 0, remainder: 450000},
+  },
+  {
+    name: "format shows dollars and cents",
+    value: currency.format(135000),
+    expected: "$1350.00",
+  },
+  {
+    name: "format pads single-digit cents",
+    value: currency.format(105),
+    expected: "$1.05",
+  },
+  {
+    name: "format of one cent",
+    value: currency.format(1),
+    expected: "$0.01",
+  },
+  {
+    name: "format of zero",
+    value: currency.format(0),
+    expected: "$0.00",
+  },
+]
