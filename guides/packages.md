@@ -239,34 +239,27 @@ is a deliberate act, never a re-run of `add`. Signed records with trust tiers ar
 today the record's job is to make a name resolve without the hub. The signed-record machinery is
 built and tested in the library, though - see Anchors below.
 
-## Anchors: built, not yet wired into `@name`
+## Anchors: built; wired into `eyg upgrade`, not into `@name`
 
-The ladder at the top of this page is the CLI's resolution today: `eyg run @hello` goes lockfile,
-record registry, hub. The signed-record machinery built alongside it is not yet on that path -
-the anchor ladder lives in the library (`loam/resolver`, tested) and has no CLI caller yet. What
-exists:
+The ladder at the top of this page is the CLI's resolution of `@name` today:
+`eyg run @hello` goes lockfile, record registry, hub. The signed-record machinery
+built alongside it is on a different path: the anchor ladder (DNS TXT, well-known
+files, the HTTPS/git track, gateway carriage, domain binding, the witness tier)
+is wired into `eyg upgrade`, which re-resolves a pinned name through the trust
+ceremony (`packages/gleam_cli/src/eyg/cli/upgrade.gleam:292` -> `trust.resolve`,
+`resolver.lookup` at `trust.gleam:464`), and the witness sidecar mechanism rides
+`eyg record init|publish`. What is not wired: `@name` references - they still
+ride the lockfile -> record registry -> hub ladder above.
 
-- **The resolver ladder** (`packages/loam/src/loam/resolver.gleam`): anchors in order, then the
-cache witness. One rule governs the taxonomy: authority failures (`Unauthorized`, `Stale`) stop
-the ladder where they stand; transport failures (`Transient`, `Absent`, `Corrupt`) move to the
-next anchor, and after the last one to the witness tier - the last-seen record, if the store
-carries its bytes. That is what offline-with-cache means here: not a cache hit in the
-performance sense, but the witness answering when every mirror has fallen through.
-- **Two anchor tracks.** The HTTPS track (`packages/loam/src/loam/anchor.gleam`, git version A):
-the pointer lives at `/_eyg/<name>`, the record bytes at `/records/<cid>`; the record's `prev`
-CID chain, monotonic `seq` and ed25519 signature carry the descent proof - the host is transport,
-the record is the security unit, and a compromised host can freeze or withhold a record but
-cannot forge a transition. The DNS track (`packages/loam/src/loam/dns_anchor.gleam`, DoH
-version A): the TXT record at `_eyg.<name>` carries the pointer and serves the pointer only; the
-bytes come from the ladder's HTTPS anchors.
-- **The transition check**: an update is not believed until its predecessor is produced - store
-first, anchors second - re-hashed to the CID the witness pinned, and run through the record's
-transition rules. A first contact prints the fingerprint and pins it (TOFU, like SSH); a key
-change is validated against the predecessor before it is believed.
+The model - the anchor tracks and their precedence, the authority-vs-transport
+taxonomy, the trust pin and its rollback and fork rules - is documented in
+[`guides/name_resolution.md`](name_resolution.md); the services an anchor operator
+runs are in [`guides/running_name_services.md`](running_name_services.md).
 
-What does not exist yet: the wiring. `@name` resolution rides the record split - the publisher
-claim and the hub attestation - and the anchor ladder rides with it. Until then, the tiers on
-this page are the whole story.
+Terminology note: the older "witness tier" (the resolver's last-resort
+last-seen record, part of the cache) is not the "witness sidecar" of
+`guides/name_resolution.md` (publisher-carried external evidence beside a record,
+never a resolution requirement); the model page reconciles the two.
 
 ## Decided directions, not yet syntax
 
