@@ -16,6 +16,7 @@ import eyg/cli/overlay
 import eyg/cli/pack
 import eyg/cli/parse
 import eyg/cli/policy_runner
+import eyg/cli/procure
 import eyg/cli/publish
 import eyg/cli/rebuild
 import eyg/cli/record
@@ -242,6 +243,7 @@ fn with_config(
         config,
       )
       |> system.run()
+    args.CultivarProcure(name:) -> procure.execute(name, config) |> system.run()
     args.Blame(name:) -> record.blame(name, config) |> system.run()
     args.Gc(sweep:) -> gc.execute(sweep, config) |> system.run()
     args.TrustAdd(name:, public_key:, from:, force:, anchor_kind:) ->

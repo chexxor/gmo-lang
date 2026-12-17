@@ -547,7 +547,7 @@ fn report_for(
     resolver.FromWitness -> [
       "  as of "
       <> int.to_string(record.issued)
-      <> " (the witness tier - every anchor fell through)",
+      <> " (the witness tier - every directory fell through)",
     ]
     resolver.FromAnchor -> []
   }

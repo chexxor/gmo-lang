@@ -56,7 +56,7 @@ pub fn execute(
       case request.anchor {
         None ->
           system.Done(Error(
-            "resolve needs an anchor: --anchor <origin> is where the pointer and the record live",
+            "resolve needs a directory: --directory <origin> is where the pointer and the record live",
           ))
         Some(anchor_text) ->
           case origin.from_string(anchor_text) {
@@ -64,7 +64,7 @@ pub fn execute(
               system.Done(Error(
                 "the locator '"
                 <> anchor_text
-                <> "' is not an origin: an anchor is something like https://anchor.example.org",
+                <> "' is not an origin: a directory is something like https://directory.example.org",
               ))
             Ok(site) ->
               case request.fingerprint, request.public_key_text {
@@ -223,7 +223,7 @@ fn fetch_pointer(
   case result {
     Error(_) ->
       system.Done(Error(
-        "the anchor could not be reached: a transport failure, and the ceremony has nothing to check the key against",
+        "the directory could not be reached: a transport failure, and the ceremony has nothing to check the key against",
       ))
     Ok(response) ->
       case response.status {
@@ -232,7 +232,7 @@ fn fetch_pointer(
             Ok(pointer) -> system.Done(Ok(pointer))
             Error(reason) ->
               system.Done(Error(
-                "the anchor's pointer for `"
+                "the directory's pointer for `"
                 <> name
                 <> "` is not readable: "
                 <> reason,
@@ -240,7 +240,7 @@ fn fetch_pointer(
           }
         status ->
           system.Done(Error(
-            "the anchor answered "
+            "the directory answered "
             <> int.to_string(status)
             <> " for the pointer of `"
             <> name
@@ -286,7 +286,7 @@ fn obtain_key(
                   case keyids.of_public_key(key) == told {
                     False ->
                       system.Done(Error(
-                        "the key served at the anchor hashes to "
+                        "the key served at the directory hashes to "
                         <> keyids.of_public_key(key)
                         <> ", not the fingerprint you were told ("
                         <> told
@@ -339,7 +339,7 @@ fn fetch_key(
   case result {
     Error(_) ->
       system.Done(Error(
-        "the key could not be fetched from the anchor: serve it at "
+        "the key could not be fetched from the directory: serve it at "
         <> well_known.key_path(key_id)
         <> ", or supply it with --key",
       ))
@@ -350,12 +350,12 @@ fn fetch_key(
             Ok(text) -> system.Done(Ok(text))
             Error(_) ->
               system.Done(Error(
-                "the key served at the anchor is not readable text",
+                "the key served at the directory is not readable text",
               ))
           }
         status ->
           system.Done(Error(
-            "the anchor answered "
+            "the directory answered "
             <> int.to_string(status)
             <> " for the key "
             <> key_id
@@ -406,7 +406,7 @@ fn fetch_module(
                     True -> system.Done(Ok(#(entry.cid, response.body)))
                     False ->
                       system.Done(Error(
-                        "the anchor served bytes that are not "
+                        "the directory served bytes that are not "
                         <> v1.to_string(entry.cid),
                       ))
                   }
@@ -415,7 +415,7 @@ fn fetch_module(
             }
             status ->
               system.Done(Error(
-                "the anchor answered "
+                "the directory answered "
                 <> int.to_string(status)
                 <> " for the module "
                 <> v1.to_string(entry.cid),
@@ -476,12 +476,12 @@ fn first_contact_summary(
   <> v1.to_string(module_cid)
   <> " ("
   <> latest
-  <> ") - landed in the store\n  pinned: when the anchor loses the record bytes, a later resolve answers through the witness tier\n"
+  <> ") - landed in the store\n  pinned: when the directory loses the record bytes, a later resolve answers through the witness tier\n"
 }
 
 fn source_text(source: resolver.Source) -> String {
   case source {
-    resolver.FromAnchor -> "the anchor"
+    resolver.FromAnchor -> "the directory"
     resolver.FromWitness -> "the witness tier"
   }
 }

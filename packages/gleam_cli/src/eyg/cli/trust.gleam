@@ -100,14 +100,14 @@ pub fn kind_from_wire(text: String) -> Result(AnchorKind, String) {
     "git" -> Ok(Git)
     _ ->
       Error(
-        "the anchor kind '"
+        "the directory kind '"
         <> text
         <> "' is not one of dns-txt, well-known, git",
       )
   }
 }
 
-/// One `eyg trust <name> <pubkey> --from <origin> [--anchor <kind>]`
+/// One `eyg trust <name> <pubkey> --from <origin> [--directory <kind>]`
 /// invocation. `public_key_text` is the key as a human carries it: PEM, or
 /// the hex of the raw ed25519 public key bytes. `anchor_kind` is the kind
 /// text as typed - validated in `add`, never before.
@@ -152,7 +152,7 @@ pub fn add(
           system.Done(Error(
             "the locator '"
             <> request.from
-            <> "' is not an origin: an anchor is something like https://anchor.example.org",
+            <> "' is not an origin: a directory is something like https://directory.example.org",
           ))
         Ok(_) ->
           case anchor_kind_of_input(request.anchor_kind) {
@@ -214,7 +214,7 @@ fn anchor_kind_of_input(
     None -> Ok(None)
     Some("unspecified") ->
       Error(
-        "the anchor kind 'unspecified' is the absence of a kind: omit --anchor for a pin that records none",
+        "the directory kind 'unspecified' is the absence of a kind: omit --directory for a pin that records none",
       )
     Some(kind) ->
       kind_from_wire(kind)
@@ -225,7 +225,7 @@ fn anchor_kind_of_input(
 fn add_summary(request: Request, keyid: String, pinned_at: Int) -> String {
   let anchor_line = case request.anchor_kind {
     None -> ""
-    Some(kind) -> "\n  anchor: " <> kind
+    Some(kind) -> "\n  directory: " <> kind
   }
   "trusted "
   <> request.name
@@ -277,7 +277,7 @@ fn list_summary(pins: List(Pin)) -> String {
 fn anchor_suffix(kind: Option(AnchorKind)) -> String {
   case kind {
     None -> ""
-    Some(kind) -> "  anchor " <> kind_to_wire(kind)
+    Some(kind) -> "  directory " <> kind_to_wire(kind)
   }
 }
 
@@ -517,7 +517,7 @@ pub fn resolve(
                     <> name
                     <> "` names a key other than the pinned "
                     <> pin.keyid
-                    <> "; the name is not resolved anywhere else - not through another anchor, not through the hub",
+                    <> "; the name is not resolved anywhere else - not through another directory, not through the hub",
                   ))
                 Error(class) -> system.Done(Error(class_text(class)))
               }
@@ -609,16 +609,16 @@ fn rollback_text(
 pub fn class_text(class: ns_errors.Class) -> String {
   case class {
     ns_errors.Transient ->
-      "the anchor could not be reached: a transport failure, and there is no other tier to fall to here"
-    ns_errors.Absent -> "the anchor carries no record for this name"
+      "the directory could not be reached: a transport failure, and there is no other tier to fall to here"
+    ns_errors.Absent -> "the directory carries no record for this name"
     ns_errors.Unauthorized ->
-      "the anchor's record did not verify: a signature, a name, or a threshold it did not meet"
+      "the directory's record did not verify: a signature, a name, or a threshold it did not meet"
     ns_errors.KeyMismatch ->
-      "key mismatch: the anchor's record names a key other than the pinned one"
+      "key mismatch: the directory's record names a key other than the pinned one"
     ns_errors.Stale ->
       "the record is stale: expired, rolled back, or forked against what was seen before"
     ns_errors.Corrupt ->
-      "the anchor's bytes are not a sound record for this name"
+      "the directory's bytes are not a sound record for this name"
   }
 }
 

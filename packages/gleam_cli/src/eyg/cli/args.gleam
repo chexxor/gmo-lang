@@ -85,6 +85,7 @@ pub type Args {
     key: Option(String),
     force: Bool,
   )
+  CultivarProcure(name: String)
   Blame(name: String)
   Gc(sweep: Bool)
   TrustAdd(
@@ -245,7 +246,7 @@ pub fn parse(arguments: List(String)) -> #(Args, Format) {
 const commands = [
   "shell", "tui", "run", "eval", "script", "check", "compile", "parse",
   "elaborate", "share", "cid", "fetch", "diff", "show", "bundle", "add", "lock",
-  "upgrade", "publish", "signatory", "overlay", "help", "version", "package",
+  "upgrade", "publish", "signatory", "overlay", "help", "version", "cultivar",
   "attest", "blame", "gc", "trust", "rebuild",
 ]
 
@@ -406,7 +407,15 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["lock", ..rest] -> lock_args(rest)
     ["upgrade", ..rest] -> upgrade_args(rest)
     ["publish", package, file] -> Publish(package:, file:)
-    ["package", ..rest] -> record_args(rest)
+    ["cultivar", ..rest] -> record_args(rest)
+    // The old name is a redirect, not a mystery: `package` is now `cultivar`,
+    // and the fall-through to a script run would name a file that does not
+    // exist.
+    ["package", ..] ->
+      InvalidArguments(
+        "`eyg package` is now `eyg cultivar`: a cultivar is the package - "
+        <> "init, publish, show, resolve, procure; see `eyg --help`",
+      )
     ["blame", name] -> Blame(name:)
     ["blame", ..] -> InvalidArguments("usage: eyg blame <name>")
     ["gc", ..rest] -> gc_args(rest)
@@ -445,34 +454,34 @@ usage: eyg [--format text|json] [<command> [<args>]]
 commands:
   (no args)              start the shell
   shell <file>           start a shell with the file as shell config
-  shell #<mod>, @<pkg>   start a shell with a module or package as shell config
+  shell #<mod>, @<pkg>   start a shell with a module or cultivar (package) as shell config
   shell -, --stdin       start a shell with stdin as shell config
   shell -c, --code <code>start a shell with inline shell config
   tui                    start the tui
   tui <file>             start a tui with the file as shell config
-  tui #<mod>, @<pkg>     start a tui with a module or package as shell config
+  tui #<mod>, @<pkg>     start a tui with a module or cultivar as shell config
   tui -, --stdin         start a tui with stdin as shell config
   tui -c, --code <code>  start a tui with inline shell config
   script <file>          run the script from the provided file
   script -, --stdin      run a script read from stdin
   script -c, --code <code>
                          run a script from inline source
-  script #<mod>, @<pkg>  run a script from a module or package
+  script #<mod>, @<pkg>  run a script from a module or cultivar
   script --policy <m> <file> [args...]
                          run a script with every effect decided by the policy
                          module <m>
   <file> [args...]       run a script with the remaining CLI args
   #<cid> [args...]       run a script fetched by content id
-  @<pkg> [args...]       run a script from a published package
+  @<pkg> [args...]       run a script from a published cultivar
   eval <file>            evaluate and print an expression with no side effects
   eval -, --stdin        evaluate EYG source read from stdin
   eval -c, --code <code> evaluate inline EYG source with no side effects
   eval --policy <m>      load the policy module <m>, then evaluate as above
-  eval #<mod>, @<pkg>    evaluate a module or package
+  eval #<mod>, @<pkg>    evaluate a module or cultivar
   check <file>           type check a script
   check -, --stdin       type check EYG source read from stdin
   check -c, --code <code>type check inline EYG source
-  check #<mod>, @<pkg>   type check a module or package
+  check #<mod>, @<pkg>   type check a module or cultivar
   check --offline        refuse every network fetch; references resolve from
                          the block store, records and the file system only
   run <file>             run EYG source from file
@@ -486,12 +495,12 @@ commands:
                          extern <name>; repeat --answer for each extern. Coverage
                          and ascription refusals come before any module code
                          runs; does not combine with --policy yet
-  run #<mod>, @<pkg>     run a module or package
+  run #<mod>, @<pkg>     run a module or cultivar
   compile <file>         compile a script to JavaScript
   compile -, --stdin     compile EYG source read from stdin
   compile -c, --code <code>
                          compile inline EYG source to JavaScript
-  compile #<mod>, @<pkg> Compile a module or package to JavaScript
+  compile #<mod>, @<pkg> Compile a module or cultivar to JavaScript
   compile --refs <file>  resolve content references from <file>, a JSON map of
                          CID to module block; nothing else supplies a reference
   compile --offline      refuse every network fetch; references resolve from
@@ -500,7 +509,7 @@ commands:
   parse <file>           parse EYG source from file and write JSON to stdout
   parse -, --stdin       parse EYG source read from stdin and write JSON to stdout
   parse -c, --code <code>parse inline EYG source and write JSON to stdout
-  parse #<mod>, @<pkg>   parse a module or package and write JSON to stdout
+  parse #<mod>, @<pkg>   parse a module or cultivar and write JSON to stdout
   elaborate <file>       run the class-dictionary pass over a script
   elaborate -, --stdin   elaborate EYG source read from stdin
   elaborate -c, --code <code>
@@ -571,24 +580,32 @@ commands:
                          against the new pin, and write the lockfile - a type
                          error refuses the write, the lockfile stays unchanged
                          (see `eyg trust`: a name with no pin does not resolve)
-  publish <pkg> <file>   publish a module under a package name (the hub is a
+  publish <pkg> <file>   publish a module under a cultivar name (the hub is a
                         legacy name tier, never an authority)
-  package init <name>    sign the genesis record for <name> and place it at
-                        --anchor <origin>; --release <token>=<cid> names a
+  cultivar <action>      the cultivar (package) commands: init, publish,
+                        show, resolve, procure
+  cultivar init <name>   sign the genesis record for <name> and place it at
+                        --directory <origin>; --release <token>=<cid> names a
                         release (repeat for more), --key <alias> the signatory,
                         --latest <token> what the record points at, --token-env
-                        <VAR> the anchor's bearer token variable (default
-                        EYG_ANCHOR_TOKEN); without --anchor the signed bytes
+                        <VAR> the directory's bearer token variable (default
+                        EYG_ANCHOR_TOKEN); without --directory the signed bytes
                         and the placement instructions are printed
-  package publish <name> extend the record: seq bumps, releases append, the
+  cultivar publish <name>
+                        extend the record: seq bumps, releases append, the
                         chain is re-verified first, and the new record is
-                        placed at --anchor as above
-  package show <name>    render the local record chain, re-verifying every
+                        placed at --directory as above
+  cultivar show <name>   render the local record chain, re-verifying every
                         link and every signature against the local store
-  package resolve <name> first contact with a name's record: --anchor <origin>
-                        plus --fingerprint <fp> (the key fingerprint was told
-                        out of band) or --key <pubkey>; the pin lands, and a
-                        later resolve moves it only with --force
+  cultivar procure <name>
+                        resolve a name from the directory and land its module
+                        in the block store, verified; a later `eyg eval @<name>`
+                        resolves offline from the store
+  cultivar resolve <name>
+                        first contact with a name's record: --directory
+                        <origin> plus --fingerprint <fp> (the key fingerprint
+                        was told out of band) or --key <pubkey>; the pin lands,
+                        and a later resolve moves it only with --force
   blame <name>           attribute a name's supersession chain: every record
                         that superseded the last, each naming its signer -
                         authorship metadata is a hint, not a signature; blocks
@@ -599,9 +616,9 @@ commands:
   trust <name> <pubkey>  pin the key a name's records must be signed by -
                         the known_hosts of the record tier: <pubkey> is PEM
                         or the hex of the raw ed25519 public key bytes,
-                        --from <origin> is the anchor the key was seen at
-                        and the one re-resolved through, --anchor <kind>
-                        records the anchor kind (dns-txt, well-known, git)
+                        --from <origin> is the directory the key was seen at
+                        and the one re-resolved through, --directory <kind>
+                        records the directory kind (dns-txt, well-known, git)
                         the locator belongs to; a name with no pin never
                         resolves, and an existing pin refuses unless --force
                         overwrites it
@@ -915,21 +932,28 @@ fn add_args(rest) {
   }
 }
 
-// `eyg package init|publish|show`: the publisher ceremony of the record tier.
-// Flags may sit in any order after the subcommand and the name; `--release
-// <token>=<cid>` repeats, the other flags do not.
+// `eyg cultivar init|publish|show|resolve|procure`: the publisher ceremony
+// of the record tier and the sourcing command. Flags may sit in any order
+// after the subcommand and the name; `--release <token>=<cid>` repeats, the
+// other flags do not.
 const record_usage =
-  "usage: eyg package init <name> [--key <alias>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
-  <> " | eyg package publish <name> [--key <alias>] [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
-  <> " | eyg package show <name>"
-  <> " | eyg package resolve <name> --anchor <origin> (--fingerprint <fp> | --key <pubkey>) [--force]"
+  "usage: eyg cultivar init <name> [--key <alias>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--directory <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
+  <> " | eyg cultivar publish <name> [--key <alias>] [--release <token>=<cid> ...] [--latest <token>] [--directory <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
+  <> " | eyg cultivar show <name>"
+  <> " | eyg cultivar procure <name>"
+  <> " | eyg cultivar resolve <name> --directory <origin> (--fingerprint <fp> | --key <pubkey>) [--force]"
 
-// `eyg package resolve <name> --anchor <origin> (--fingerprint <fp> |
+// `eyg cultivar resolve <name> --directory <origin> (--fingerprint <fp> |
 // --key <pubkey>) [--force]`: the first-contact ceremony. The flags may sit
-// in any order after the name; which key form the subscriber chose is
+// in any order after the name; which key form the consumer chose is
 // checked by the ceremony, not here.
 const resolve_usage =
-  "usage: eyg package resolve <name> --anchor <origin> (--fingerprint <fp> | --key <pubkey>) [--force]"
+  "usage: eyg cultivar resolve <name> --directory <origin> (--fingerprint <fp> | --key <pubkey>) [--force]"
+
+// `eyg cultivar procure <name>`: the user-facing sourcing command - resolve
+// a name from the directory and land its module in the store.
+const procure_usage =
+  "usage: eyg cultivar procure <name> - resolve a name from the directory and land its module in the store"
 
 type ResolveFlags {
   ResolveFlags(
@@ -950,12 +974,13 @@ fn resolve_flags_go(
 ) -> Result(ResolveFlags, String) {
   case words {
     [] -> Ok(flags)
-    ["--anchor"] -> Error("--anchor needs an origin: --anchor <origin>")
-    ["--anchor", anchor, ..rest] ->
+    ["--directory"] ->
+      Error("--directory needs an origin: --directory <origin>")
+    ["--directory", directory, ..rest] ->
       case flags.anchor {
-        Some(_) -> Error("--anchor given twice; the anchor is one origin")
+        Some(_) -> Error("--directory given twice; the directory is one origin")
         None ->
-          resolve_flags_go(rest, ResolveFlags(..flags, anchor: Some(anchor)))
+          resolve_flags_go(rest, ResolveFlags(..flags, anchor: Some(directory)))
       }
     ["--fingerprint"] ->
       Error("--fingerprint needs a fingerprint: --fingerprint <fp>")
@@ -1000,7 +1025,10 @@ fn gc_args(rest: List(String)) -> Args {
 fn record_args(rest: List(String)) -> Args {
   case rest {
     ["show", name] -> RecordShow(name:)
-    ["show", ..] -> InvalidArguments("usage: eyg package show <name>")
+    ["show", ..] -> InvalidArguments("usage: eyg cultivar show <name>")
+    ["procure", name] -> CultivarProcure(name:)
+    ["procure", ..] ->
+      InvalidArguments("procure needs a name: " <> procure_usage)
     ["init", name, ..flags] ->
       case record_flags(flags) {
         Error(message) -> InvalidArguments(message)
@@ -1071,12 +1099,13 @@ fn record_flags_go(
         Error(message) -> Error(message)
         Ok(Nil) -> record_flags_go(rest, RecordFlags(..flags, key: Some(alias)))
       }
-    ["--anchor"] -> Error("--anchor needs an origin: --anchor <origin>")
-    ["--anchor", anchor, ..rest] ->
-      case repeated("--anchor", flags.anchor) {
+    ["--directory"] ->
+      Error("--directory needs an origin: --directory <origin>")
+    ["--directory", directory, ..rest] ->
+      case repeated("--directory", flags.anchor) {
         Error(message) -> Error(message)
         Ok(Nil) ->
-          record_flags_go(rest, RecordFlags(..flags, anchor: Some(anchor)))
+          record_flags_go(rest, RecordFlags(..flags, anchor: Some(directory)))
       }
     ["--token-env"] ->
       Error("--token-env needs a variable name: --token-env <VAR>")
@@ -1158,7 +1187,7 @@ fn repeated(flag: String, seen: Option(String)) -> Result(Nil, String) {
 }
 
 const trust_usage =
-  "usage: eyg trust <name> <pubkey> --from <origin> [--anchor <dns-txt|well-known|git>] [--force] | eyg trust list | eyg trust --export <file> | eyg trust --import <file> [--force]"
+  "usage: eyg trust <name> <pubkey> --from <origin> [--directory <dns-txt|well-known|git>] [--force] | eyg trust list | eyg trust --export <file> | eyg trust --import <file> [--force]"
 
 type TrustFlags {
   TrustFlags(
@@ -1225,12 +1254,12 @@ fn trust_add_go(words: List(String), flags: TrustFlags) -> Args {
         Error(message) -> InvalidArguments(message)
         Ok(Nil) -> trust_add_go(rest, TrustFlags(..flags, from: Some(locator)))
       }
-    ["--anchor"] ->
+    ["--directory"] ->
       InvalidArguments(
-        "--anchor needs a kind: --anchor <dns-txt|well-known|git>",
+        "--directory needs a kind: --directory <dns-txt|well-known|git>",
       )
-    ["--anchor", kind, ..rest] ->
-      case repeated("--anchor", flags.anchor_kind) {
+    ["--directory", kind, ..rest] ->
+      case repeated("--directory", flags.anchor_kind) {
         Error(message) -> InvalidArguments(message)
         Ok(Nil) ->
           trust_add_go(rest, TrustFlags(..flags, anchor_kind: Some(kind)))

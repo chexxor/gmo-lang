@@ -121,7 +121,7 @@ pub fn init(
           Error(
             "a record for "
             <> request.name
-            <> " already exists locally; `eyg package publish` extends it - `eyg package init` makes genesis, once",
+            <> " already exists locally; `eyg cultivar publish` extends it - `eyg cultivar init` makes genesis, once",
           )
       })
       use signatory <- system.then(signatory_for(dirs, request.key, None))
@@ -132,7 +132,7 @@ pub fn init(
             case dict.is_empty(releases) {
               True ->
                 Error(
-                  "`eyg package init` needs at least one release: --release <token>=<cid> (a record with no releases is not a record)",
+                  "`eyg cultivar init` needs at least one release: --release <token>=<cid> (a record with no releases is not a record)",
                 )
               False -> Ok(releases)
             }
@@ -610,9 +610,9 @@ fn place(
   case origin.from_string(anchor_text) {
     Error(_) ->
       system.Done(Error(
-        "the anchor '"
+        "the directory '"
         <> anchor_text
-        <> "' is not an origin (expected something like https://anchor.example.org)",
+        <> "' is not an origin (expected something like https://directory.example.org)",
       ))
     Ok(anchor) ->
       system.then(system.env(token_name(token_env)), fn(token) {
@@ -686,7 +686,7 @@ fn send(
     case result {
       Error(reason) ->
         system.Done(Error(
-          "the anchor could not be reached: "
+          "the directory could not be reached: "
           <> effect.describe_fetch_error(reason),
         ))
       Ok(response) ->
@@ -694,7 +694,7 @@ fn send(
           200 | 201 | 204 -> system.Done(Ok(Nil))
           status ->
             system.Done(Error(
-              "the anchor refused "
+              "the directory refused "
               <> what
               <> ": HTTP "
               <> int.to_string(status),
@@ -723,7 +723,7 @@ fn placement_line(
     Some(anchor), True -> "\n  placed at: " <> anchor <> "\n"
     _, _ ->
       "\n"
-      <> "  not placed - no --anchor given\n"
+      <> "  not placed - no --directory given\n"
       <> "  signed envelope: "
       <> envelope_path(name_dir, cid)
       <> "\n"
@@ -770,7 +770,7 @@ pub fn show(
       use Nil <- system.try(case chain {
         [] ->
           Error(
-            "no local record for " <> name <> ": run `eyg package init` first",
+            "no local record for " <> name <> ": run `eyg cultivar init` first",
           )
         _ -> Ok(Nil)
       })
@@ -834,7 +834,7 @@ pub fn blame(
       use Nil <- system.try(case chain {
         [] ->
           Error(
-            "no local record for " <> name <> ": run `eyg package init` first",
+            "no local record for " <> name <> ": run `eyg cultivar init` first",
           )
         _ -> Ok(Nil)
       })
@@ -1180,7 +1180,7 @@ fn head_of(name: String, chain: List(Stored)) -> Result(Stored, String) {
   case list.last(chain) {
     Ok(head) -> Ok(head)
     Error(Nil) ->
-      Error("no local record for " <> name <> ": run `eyg package init` first")
+      Error("no local record for " <> name <> ": run `eyg cultivar init` first")
   }
 }
 
