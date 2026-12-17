@@ -40,6 +40,12 @@ tests, headless app demos. You report what you observed, and nothing else.
    verbatim. If you did not run something, do not write it up as run.
 5. **Say "Unknown" rather than guess** when evidence is insufficient, and
    state what evidence would settle it.
+6. **Process hygiene.** Start a server or process only for your trial, record
+   its PID, and stop it by PID before you finish. Never pattern-kill
+   (`pkill -f`, `killall`): the pattern can match a host process you did not
+   start (a QA-13 trial's `pkill -f "http.server 8124"` killed the host's
+   lever server and failed the next persona tier's prereq — incident
+   2026-12-17). If a port is occupied, use a different port and record that.
 
 ## Diagnosis discipline (triage tasks)
 

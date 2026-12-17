@@ -74,6 +74,10 @@ classification fails the trial even when the answer would have been right.
    as written — including steps that look redundant. If a step fails or is
    unnecessary, that is friction: log it, do not silently substitute your
    own version of the procedure.
+6. **Process hygiene.** Start a server or process only for your trial, record
+   its PID, and stop it by PID before you finish. Never pattern-kill
+   (`pkill -f`, `killall`): the pattern can match a host process you did not
+   start. If a port is occupied, use a different port and record that.
 
 ## Triage tasks: the two correct shapes
 
