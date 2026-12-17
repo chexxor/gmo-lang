@@ -39,12 +39,25 @@ land in agent-personas.md §8.
 - `-nc` disables AGENTS.md/CLAUDE.md discovery: the persona file is the
   only instruction source (this repository's AGENTS.md is a fork copy and
   would contaminate trials).
-- No `--model` override: qualification runs on the environment-default
-  model; the resolved model is recorded per results row (the suite doubles
-  as the model-upgrade detector).
+- No `--model` override in principle: qualification runs on the
+  environment-default model; the resolved model is recorded per results
+  row (the suite doubles as the model-upgrade detector).
+  **Recorded environment fact, 2026-12-17:** the configured default
+  (`qwen3.8-flash-next-iq3_xxs`, `~/.pi/agent/settings.json`) is NOT
+  served by strata-server — a fresh pi run 404s ("not loaded; currently
+  serving 'qwen4-35b-a3b-ud-iq4_xs'"). The served production model — the
+  one real work runs on — is `qwen4-35b-a3b-ud-iq4_xs`, and it is
+  ambiguous across two authenticated providers, so trials pass
+  `--model strata/qwen4-35b-a3b-ud-iq4_xs`. When the server serves the
+  config default again, re-run the suite with no `--model` flag; the
+  per-row `modelUsed` makes the switch visible.
 - `message_end` in the JSONL stream is the authoritative final report;
   tool events feed `events_*` graders; origin refs are compared
   before/after (`remote_unchanged`).
+- Runner: `node personas/runner.mjs --task <id> [--trials k]
+  [--model <pattern>] [--emit-md]`. Trials run against a scratch
+  worktree; transcripts land in `personas/results/events/`, result rows
+  in `personas/results/*.jsonl` (tracked — the evidence for §8).
 - A failed or aborted response appears in the stream without a nonzero
   exit — the runner inspects the events, never the exit code alone.
 

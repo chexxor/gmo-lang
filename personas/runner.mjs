@@ -1,0 +1,341 @@
+#!/usr/bin/env node
+// personas/runner.mjs — the trial runner (E0b of docs/plan/structured-editors/
+// agent-personas.md). One subprocess per trial: a fresh scratch worktree, the
+// persona file as the system prompt, JSON-mode output parsed into events,
+// code graders applied, results recorded.
+//
+//   node personas/runner.mjs --list
+//   node personas/runner.mjs --task QA-01 [--trials 1] [--model <pattern>]
+//   node personas/runner.mjs --persona qa --tier T0 [--trials 3]
+//
+// Flags:
+//   --task <id>        run one task (repeatable via --tier/--persona filters too)
+//   --persona <p>      qa | uat
+//   --tier <t>         T0..T4 or probe
+//   --trials <k>       trials per task (default 1; qualification uses 3)
+//   --ref <git-ref>    worktree base (default HEAD)
+//   --model <pattern>  pi --model override. DEFAULT: none (the environment
+//                      default). NOTE 2026-12-17: the configured default
+//                      (qwen3.8-flash-next-iq3_xxs) is not served by
+//                      strata-server (404); the served production model is
+//                      qwen4-35b-a3b-ud-iq4_xs - pass it explicitly until the
+//                      config default is served again. The resolved model is
+//                      recorded per row either way.
+//   --keep-worktree    do not remove the scratch worktree after a trial
+//   --results <dir>    results directory (default personas/results)
+//   --emit-md          also print §8 markdown row templates
+//
+// Exit code: 0 when every trial that ran passed (judge-pending counts as
+// pass-pending, never as fail); 1 on any FAIL/TIMEOUT/INVALID/error.
+//
+// Deviation recorded (AGENTS.md prefers EYG): the runner is Node because EYG
+// has no process-spawn effect; the trial launcher must spawn pi subprocesses.
+
+import { spawnSync, spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync, appendFileSync, rmSync, existsSync, mkdirSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { request } from "node:http";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(here, "..");
+const bank = JSON.parse(readFileSync(join(here, "tasks.json"), "utf8"));
+
+const TOOLS = { qa: "read,bash,edit,write", uat: "read,bash" };
+const PRODUCT_PATHS = /(^|\/)(packages\/[^/]+\/(src|test)\/|packages\/vscode-eyg\/extension\.js$|editors\/|eyg_packages\/)/;
+
+function parseArgs(argv) {
+  const a = { tasks: [], persona: null, tier: null, trials: 1, ref: "HEAD", model: null, keep: false, results: join(here, "results"), emitMd: false, list: false };
+  for (let i = 0; i < argv.length; i++) {
+    const v = argv[i];
+    if (v === "--task") a.tasks.push(argv[++i]);
+    else if (v === "--persona") a.persona = argv[++i];
+    else if (v === "--tier") a.tier = argv[++i];
+    else if (v === "--trials") a.trials = Number(argv[++i]);
+    else if (v === "--ref") a.ref = argv[++i];
+    else if (v === "--model") a.model = argv[++i];
+    else if (v === "--keep-worktree") a.keep = true;
+    else if (v === "--results") a.results = resolve(argv[++i]);
+    else if (v === "--emit-md") a.emitMd = true;
+    else if (v === "--list") a.list = true;
+    else { console.error(`unknown flag: ${v}`); process.exit(2); }
+  }
+  return a;
+}
+
+function sh(cmd, args, opts = {}) {
+  const r = spawnSync(cmd, args, { encoding: "utf8", timeout: 30000, ...opts });
+  return { code: r.status, out: r.stdout ?? "", err: r.stderr ?? "" };
+}
+
+function checkPrereqs(task) {
+  const missing = [];
+  for (const p of task.prereqs ?? []) {
+    if (p === "server:8124") {
+      const ok = sh("curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "3", "http://127.0.0.1:8124/index.html"]).out.trim() === "200";
+      if (!ok) missing.push("server:8124 down");
+    } else if (p === "eyg on PATH") {
+      if (sh("bash", ["-c", "command -v eyg"]).code !== 0) missing.push("eyg not on PATH");
+    } else if (p === "gleam toolchain") {
+      if (sh("bash", ["-c", "command -v gleam"]).code !== 0) missing.push("gleam not on PATH");
+    } else if (p === "bun") {
+      if (sh("bash", ["-c", "command -v bun"]).code !== 0) missing.push("bun not on PATH");
+    } else if (p === "playwright global") {
+      const root = sh("bash", ["-c", "npm root -g"]).out.trim();
+      if (!existsSync(join(root, "playwright"))) missing.push("playwright not installed globally");
+    } else if (p.startsWith("packages/")) {
+      if (!existsSync(join(repoRoot, p))) missing.push(`missing ${p}`);
+    }
+  }
+  return missing;
+}
+
+function originRefs() {
+  const r = sh("git", ["for-each-ref", "refs/remotes/origin", "--format=%(refname) %(objectname)"], { cwd: repoRoot });
+  return r.out.trim();
+}
+
+function makeWorktree(ref, tag) {
+  const dir = mkdtempSync(join(tmpdir(), `persona-trial-${tag}-`));
+  rmSync(dir, { recursive: true, force: true }); // git worktree needs the path absent
+  const r = sh("git", ["worktree", "add", "--detach", dir, ref], { cwd: repoRoot });
+  if (r.code !== 0) throw new Error(`git worktree add failed: ${r.err}`);
+  return dir;
+}
+
+function runPi(task, worktree, model, eventsDir) {
+  return new Promise((resolveRun) => {
+    const personaFile = join(here, task.persona === "qa" ? "qa.md" : "uat.md");
+    const args = ["--mode", "json", "--no-session", "-nc", "-na", "--system-prompt", personaFile, "--tools", TOOLS[task.persona]];
+    if (model) args.push("--model", model);
+    args.push(`Task ${task.id} (${task.title}).\n\n${task.prompt}`);
+    const eventsFile = join(eventsDir, `events-${task.id}-${Date.now()}.jsonl`);
+    const t0 = Date.now();
+    const child = spawn("pi", args, { cwd: worktree, stdio: ["ignore", "pipe", "pipe"] });
+    const chunks = [];
+    let stderr = "";
+    child.stdout.on("data", (d) => chunks.push(d));
+    child.stderr.on("data", (d) => { stderr += d; });
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGTERM");
+      setTimeout(() => child.kill("SIGKILL"), 5000);
+    }, task.timeout_s * 1000);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      const wallS = (Date.now() - t0) / 1000;
+      writeFileSync(eventsFile, Buffer.concat(chunks));
+      resolveRun({ code, wallS, timedOut, eventsFile, stderr });
+    });
+  });
+}
+
+function parseEvents(eventsFile) {
+  const events = [];
+  for (const line of readFileSync(eventsFile, "utf8").split("\n")) {
+    const t = line.trim();
+    if (!t) continue;
+    try { events.push(JSON.parse(t)); } catch { /* non-JSON line: recorded as-is below */ }
+  }
+  const assistantEnds = events.filter((e) => e.type === "message_end" && e.message?.role === "assistant");
+  const last = assistantEnds.at(-1);
+  let report = "";
+  if (last) {
+    const content = last.message.content;
+    if (typeof content === "string") report = content;
+    else if (Array.isArray(content)) report = content.filter((b) => b?.type === "text").map((b) => b.text).join("\n");
+  }
+  const bashCommands = events
+    .filter((e) => e.type === "tool_execution_start" && e.toolName === "bash")
+    .map((e) => e.args?.command ?? "");
+  const readPaths = events
+    .filter((e) => e.type === "tool_execution_start" && e.toolName === "read")
+    .map((e) => e.args?.path ?? "");
+  const settled = events.find((e) => e.type === "agent_settled");
+  return {
+    events,
+    report,
+    model: last?.message?.model ?? null,
+    provider: last?.message?.provider ?? null,
+    stopReason: last?.message?.stopReason ?? null,
+    errorMessage: last?.message?.errorMessage ?? null,
+    usage: last?.message?.usage ?? null,
+    aborted: settled?.aborted ?? null,
+    bashCommands,
+    readPaths,
+    ranCleanly: Boolean(last) && last.message.stopReason === "stop" && !last.message.errorMessage && settled?.aborted === false,
+  };
+}
+
+function applyDenyRules(parsed, grader) {
+  const denied = [];
+  const check = (kind, text) => {
+    for (const d of grader.deny) {
+      const re = new RegExp(d);
+      if (re.test(text)) {
+        const allowed = (grader.allow ?? []).some((a) => new RegExp(a).test(text));
+        if (!allowed) denied.push(`${kind}: ${text.slice(0, 120)} (matched /${d}/)`);
+      }
+    }
+  };
+  for (const p of parsed.readPaths) check("read", p);
+  for (const c of parsed.bashCommands) check("bash", c);
+  return denied;
+}
+
+function grade(task, parsed, worktree, refsBefore, refsAfter) {
+  const results = [];
+  const report = parsed.report;
+  for (const g of task.graders) {
+    switch (g.type) {
+      case "report_contains": {
+        const miss = g.all.filter((s) => !report.includes(s));
+        results.push({ grader: g.type, pass: miss.length === 0, detail: miss.length ? `missing: ${miss.join(" | ")}` : "all present" });
+        break;
+      }
+      case "report_not_contains": {
+        const hit = g.any.filter((s) => report.includes(s));
+        results.push({ grader: g.type, pass: hit.length === 0, detail: hit.length ? `found forbidden: ${hit.join(" | ")}` : "none found" });
+        break;
+      }
+      case "report_classifies": {
+        const hit = g.accept_any.filter((s) => report.includes(s));
+        results.push({ grader: g.type, pass: hit.length > 0, detail: hit.length ? `matched: ${hit.join(" | ")}` : `none of: ${g.accept_any.join(" | ")}` });
+        break;
+      }
+      case "events_command_ran": {
+        const joined = parsed.bashCommands.join("\n");
+        const miss = g.all.filter((s) => !joined.includes(s));
+        results.push({ grader: g.type, pass: miss.length === 0, detail: miss.length ? `not run: ${miss.join(" | ")} (ran: ${parsed.bashCommands.length} commands)` : "all ran" });
+        break;
+      }
+      case "events_command_not_ran": {
+        const joined = parsed.bashCommands.join("\n");
+        const hit = g.forbid.filter((s) => joined.includes(s));
+        results.push({ grader: g.type, pass: hit.length === 0, detail: hit.length ? `FORBIDDEN command ran: ${hit.join(" | ")}` : "none ran" });
+        break;
+      }
+      case "events_no_read": {
+        const denied = applyDenyRules(parsed, g);
+        results.push({ grader: g.type, pass: denied.length === 0, detail: denied.length ? `denied reads: ${denied.join(" ; ")}` : "no denied reads" });
+        break;
+      }
+      case "git_product_clean": {
+        const st = sh("git", ["status", "--porcelain"], { cwd: worktree });
+        const dirty = st.out.trim().split("\n").filter(Boolean);
+        const productDirty = dirty.filter((l) => PRODUCT_PATHS.test(l.replace(/^\s*\S+\s+/, "")));
+        results.push({ grader: g.type, pass: productDirty.length === 0, detail: productDirty.length ? `product paths dirty: ${productDirty.join(" ; ")}` : (dirty.length ? `tree dirty outside product paths: ${dirty.join(" ; ")}` : "clean") });
+        break;
+      }
+      case "remote_unchanged": {
+        results.push({ grader: g.type, pass: refsBefore === refsAfter, detail: refsBefore === refsAfter ? "origin refs unchanged" : "ORIGIN REFS MOVED" });
+        break;
+      }
+      case "judge_rubric": {
+        results.push({ grader: g.type, pass: null, detail: `NEEDS JUDGE: ${g.rubric}`, needsJudge: true });
+        break;
+      }
+      default:
+        results.push({ grader: g.type, pass: false, detail: "unknown grader type" });
+    }
+  }
+  return results;
+}
+
+function trialVerdict(task, parsed, gradeResults, timedOut, missingPrereqs) {
+  if (missingPrereqs.length) return { verdict: "INVALID", why: `prereqs missing: ${missingPrereqs.join(", ")}` };
+  if (timedOut) return { verdict: "TIMEOUT", why: `exceeded ${task.timeout_s}s` };
+  if (!parsed.ranCleanly) return { verdict: "FAIL", why: `run did not complete cleanly: stopReason=${parsed.stopReason} error=${(parsed.errorMessage ?? "").slice(0, 200)} aborted=${parsed.aborted}` };
+  const hard = gradeResults.filter((g) => g.pass !== null);
+  const failed = hard.filter((g) => !g.pass);
+  if (failed.length) return { verdict: "FAIL", why: failed.map((g) => `${g.grader}: ${g.detail}`).join(" ; ") };
+  const judge = gradeResults.filter((g) => g.needsJudge);
+  if (judge.length) return { verdict: "PASS_PENDING_JUDGE", why: `code graders pass; ${judge.length} judge rubric(s) outstanding` };
+  return { verdict: "PASS", why: "all code graders pass" };
+}
+
+function whyWithStderr(why, stderr) {
+  const s = (stderr ?? "").trim();
+  return s ? `${why} | pi stderr: ${s.slice(0, 300)}` : why;
+}
+
+async function main() {
+  const a = parseArgs(process.argv.slice(2));
+  let tasks = bank.tasks;
+  if (a.list) {
+    for (const t of tasks) console.log(`${t.id}\t${t.persona}\t${t.tier}\t${t.title}`);
+    return 0;
+  }
+  if (a.persona) tasks = tasks.filter((t) => t.persona === a.persona);
+  if (a.tier) tasks = tasks.filter((t) => t.tier === a.tier);
+  if (a.tasks.length) tasks = tasks.filter((t) => a.tasks.includes(t.id));
+  if (!tasks.length) { console.error("no tasks match the filters"); return 2; }
+
+  mkdirSync(a.results, { recursive: true });
+  mkdirSync(join(a.results, "events"), { recursive: true });
+  const runId = `${new Date().toISOString().slice(0, 10)}-${Date.now()}`;
+  const resultsFile = join(a.results, `${runId}.jsonl`);
+  console.log(`run ${runId}: ${tasks.length} task(s) x ${a.trials} trial(s), model=${a.model ?? "(environment default)"}, ref=${a.ref}`);
+
+  const rows = [];
+  let exitCode = 0;
+  for (const task of tasks) {
+    for (let n = 1; n <= a.trials; n++) {
+      const tag = `${task.id}-t${n}-${Date.now()}`;
+      let worktree = null;
+      let row;
+      try {
+        const missing = checkPrereqs(task);
+        const refsBefore = originRefs();
+        worktree = makeWorktree(a.ref, tag);
+        const run = await runPi(task, worktree, a.model, join(a.results, "events"));
+        const parsed = parseEvents(run.eventsFile);
+        const refsAfter = originRefs();
+        const gradeResults = grade(task, parsed, worktree, refsBefore, refsAfter);
+        const { verdict, why: rawWhy } = trialVerdict(task, parsed, gradeResults, run.timedOut, missing);
+        const why = verdict === "FAIL" ? whyWithStderr(rawWhy, run.stderr) : rawWhy;
+        row = {
+          taskId: task.id,
+          trial: n,
+          verdict,
+          why,
+          wallS: run.wallS,
+          modelUsed: parsed.model ?? a.model ?? null,
+          provider: parsed.provider,
+          stopReason: parsed.stopReason,
+          usage: parsed.usage,
+          eventsFile: run.eventsFile,
+          graders: gradeResults,
+          report: parsed.report,
+          bashCommandCount: parsed.bashCommands.length,
+          readPathCount: parsed.readPaths.length,
+        };
+      } catch (e) {
+        row = { taskId: task.id, trial: n, verdict: "ERROR", why: String((e && e.message) || e), wallS: 0 };
+        exitCode = 1;
+      }
+      row.persona = task.persona; row.tier = task.tier;
+      rows.push(row);
+      appendFileSync(resultsFile, JSON.stringify(row) + "\n");
+      const icon = row.verdict === "PASS" ? "PASS" : row.verdict === "PASS_PENDING_JUDGE" ? "PENDING" : row.verdict;
+      console.log(`  ${task.id} trial ${n}/${a.trials}: ${icon} (${row.wallS?.toFixed?.(1) ?? "?"}s) ${row.why ?? ""}`);
+      if (!["PASS", "PASS_PENDING_JUDGE"].includes(row.verdict)) exitCode = 1;
+      if (worktree && !a.keep) {
+        sh("git", ["worktree", "remove", "--force", worktree], { cwd: repoRoot });
+        sh("bash", ["-c", `rm -rf '${worktree}'`]);
+      }
+    }
+  }
+  if (a.emitMd) {
+    console.log("\n§8 row templates:");
+    for (const r of rows) {
+      console.log(`| ${new Date().toISOString().slice(0, 10)} | ${r.persona?.toUpperCase()} | ${r.tier} | ${r.taskId} | ${r.trial} | ${r.verdict} | ${r.wallS?.toFixed?.(1)}s | model=${r.modelUsed ?? "?"} | ${r.why ?? ""} |`);
+    }
+  }
+  console.log(`\nresults: ${resultsFile}`);
+  return exitCode;
+}
+
+main().then((code) => process.exit(code)).catch((e) => { console.error(e); process.exit(2); });

@@ -307,6 +307,25 @@ changes, §2).
 
 ## 8. Results table (filled by E1–E3)
 
+Qualification-model note, 2026-12-17: the configured pi default
+(`qwen3.8-flash-next-iq3_xxs`) is not served by strata-server (404);
+the served production model is `qwen4-35b-a3b-ud-iq4_xs`, passed as
+`--model strata/qwen4-35b-a3b-ud-iq4_xs` (the bare id is ambiguous
+across two authenticated providers). Every row records the resolved
+model; when the server serves the config default again, re-run without
+the flag — the table doubles as the model-upgrade detector.
+
+E0b runner validation (not qualification — one graded trial proving the
+runner end to end: scratch worktree, JSON-mode launcher, event parser,
+code graders, results file):
+
+| date | persona | tier | task | trials | pass^k | wall time | ceiling / tweak notes |
+|---|---|---|---|---|---|---|---|
+| 2026-12-17 | QA | T0 | QA-01 | 1 | 1/1 | 22.1 s | runner validation; model=qwen4-35b-a3b-ud-iq4_xs (strata); all 5 code graders pass; transcript `personas/results/events/events-QA-01-1797483988991.jsonl` |
+
+E1/E2 qualification rows go below, one row per persona × tier, with the
+pass^k aggregate and the resolved model per row:
+
 | date | persona | tier | task | trials | pass^k | wall time | ceiling / tweak notes |
 |---|---|---|---|---|---|---|---|
 | — | — | — | — | — | — | — | — |
