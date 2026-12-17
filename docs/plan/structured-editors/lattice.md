@@ -1515,3 +1515,62 @@ the M0 evidence.
   `pass=2 fail=0 unverified=0 uncovered=0 in 556s` wall - the lattice
   javascript target (111 tests, no failures) and the repository EYG suite
   (158 passed, 0 failed).
+
+- 2026-12-17, delegate (task `harness` under goal mxpodepb-7reg7t, LR11):
+  **measurement harness implemented - per-program timings recorded, the
+  16 ms render budget measured, navigation-never-clears-analysis executed
+  over all 32 programs.** The harness is the W1.3 protocol applied to
+  lattice: `test/lattice/perf_clock.gleam` (copied from gleam_parser's W1.3
+  probe - one clock, two backends) and `test/lattice/lr11_perf_test.gleam`
+  time three stages over the whole 32-program corpus, warm, slowest of 10:
+  render (`view.page` - the full cell tree + side panes, the work the budget
+  is about), edit (the LR1 `SetLeaf` channel at the first M0-projection
+  lens - parse + walk + patch + one buffer entry; the same text is the L0.3
+  no-op), and the notation switch (the registry render under each of
+  text/table/diagram plus `cell.to_text`).
+
+  **The measurement, wall time in microseconds on this host (2026-12-17).**
+  The interactive tiers (small, medium, realistic - 27 programs) render in
+  22-569 us, worst 569 us (realistic/03_task_tracker): 28x under the 16 ms
+  budget. Their edit stages cost 4-94 us; the notation renders at most
+  556 us (realistic/03_task_tracker, table). The large stress tier is the
+  finding: render 23.5-91.7 ms (02_record 23.5, 04_big_list 25.0,
+  05_function_zoo 41.4, 01_chain 43.5, 03_tower 91.7) - OVER the 16 ms
+  interactive budget. Its edit stage peaks at 46.5 ms (04_big_list) and its
+  notation renders at 154.0 ms (03_tower, table) / 135.3 ms (diagram). The
+  full per-program table prints with the suite's own output - a quote of a
+  cost is a quote of that output ("measure before you quote a cost",
+  AGENTS.md).
+
+  **The budget resolution, recorded.** LR11's gate says "the budget asserted
+  in a test, like weave's W1.3 regression ceiling" - and the W1.3 precedent
+  is explicit: the budget itself is a construct recorded, not asserted
+  (asserting it would make CI flaky on a loaded host); what is asserted is a
+  regression ceiling about double the measured worst case. The harness
+  asserts both shapes: `lr11_per_program_timings_test` - a regression
+  ceiling (200_000 us, ~2.2x the measured worst 91.7 ms) on every
+  program's render; `lr11_render_budget_16ms_test` - the 16 ms budget
+  itself on the interactive tiers (28x headroom, not flaky), with the large
+  tier printed as a recorded finding and held to the ceiling. The large
+  tier is the stress tier (programs >= 4000 bytes, weave W1.3's own words);
+  closing its gap to 16 ms needs the cached value graph / incremental
+  evaluation lever's M0 already recorded as the way to sub-16 ms feedback -
+  a design decision for a future milestone, not a harness fix. The ten-task
+  user benchmark stays out of scope (PLAN.md §6.1) until the operator rules.
+
+  **Navigation-never-clears-analysis, executed.**
+  `navigation_never_clears_analysis_test` drives the ONE `app.update` over
+  all 32 programs: `Check` once, then the screen-order walk (`MoveNext`
+  with path-keyed dedup, budget 5000 - the walk's closure is pinned by
+  navigation_test, not re-pinned here), then `MovePrevious`/`MoveUp`/
+  `MoveDown`; the analysis survives every move and the error count is
+  unchanged at every step; `StartEdit` + `CommitEdit` then invalidate it.
+  The LR5 rule is now an executed property over the whole corpus, not just
+  the curated four.
+
+  **Evidence.** 114 lattice tests pass, no failures (111 at LR10 close +
+  3: the timings test, the budget test, the navigation property).
+  `bin/agent/gate.sh lattice lever` PASS (2026-12-17): gate summary
+  `pass=3 fail=0 unverified=0 uncovered=0 in 581s` wall - the lattice
+  javascript target (114 tests, no failures), the lever javascript target
+  (49 passed) and the repository EYG suite (158 passed, 0 failed).

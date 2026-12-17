@@ -611,3 +611,45 @@ scope expansion and completes first).
   --warnings-as-errors` clean on the javascript target; `gleam test --target
   javascript --runtime bun` 48 passed. LR-L1 needs no code (the design note is
   recorded above); LR-L4 (harness) is a separate task.
+
+- 2026-12-17, delegate (task `harness` under goal mxpodepb-7reg7t, LR-L4):
+  **the measurement harness is a standing test.** `sweep.cjs` printed
+  id/status/widget/result - a demonstration; `test/lever/lr4_perf_test.gleam`
+  is the experiment, over the large tier - the stress tier M0 measured
+  click-to-result on (`generate/lr4_perf_corpus.py` embeds every
+  `editors/corpus/large/*.eyg` verbatim into
+  `test/lever/lr4_perf_corpus.gleam`; regenerate after any corpus change).
+  The stages mirror the app's OWN load path (`app.gleam`): parse
+  (`source_to_node`), the retrace (`trace_program` + `from_traced` - the
+  freshness gate allows refusal, and the tracer rejects builtins, so 4 of
+  the 5 tier programs are read-only on the canvas by design; only
+  `02_record` is traceable), the widget (`evaluate_node` + `from_value` -
+  the real interpreter, every program evaluates), the text rendering
+  (`value.to_text`), and the whole pipeline. Warm, slowest of 5 - the W1.3
+  protocol (`edit_perf_test.gleam` in gleam_parser).
+
+  **The measurement, wall time in microseconds on this host (2026-12-17):**
+  parse 7.7-22.6 ms, widget 16.4-32.1 ms, text 13.7-37.0 ms, pipeline
+  14.8-52.5 ms - the worst 52.5 ms on `04_big_list`. M0's recorded browser
+  figures (112-151 ms, incl. fetch + DOM patching) remain the upper
+  reference; the headless pipeline is a subset of that chain, and 52.5 ms
+  against it is consistent. The per-program table prints with the suite's
+  own output - a quote of a cost is a quote of that output ("measure before
+  you quote a cost", AGENTS.md).
+
+  **The standing ceiling.** `pipeline_ceiling_us = 120_000` - about double
+  the measured worst case (the W1.3 rule; tighten only with a fresh
+  measurement, never by guessing). The 16 ms drag budget is NOT asserted
+  here: M0 recorded that the value pipeline is dominated by interpreter
+  evaluation plus fetch plus DOM patching, and sub-16 ms feedback needs the
+  cached value graph the source doc describes; the ceiling guards the
+  shipped pipeline, the budget is the design's future work. The R2/R3
+  ambiguity probes stay as they are (`ambiguity_test.gleam` + the L2.3
+  measured finding); the harness does not re-run them.
+
+  **Evidence.** 49 lever tests pass, no failures (48 at LR-L2/LR-L3 close +
+  the standing latency test).
+  `bin/agent/gate.sh lattice lever` PASS (2026-12-17): gate summary
+  `pass=3 fail=0 unverified=0 uncovered=0 in 581s` wall - the lever
+  javascript target (49 passed), the lattice javascript target (114 tests,
+  no failures) and the repository EYG suite (158 passed, 0 failed).
