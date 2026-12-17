@@ -618,13 +618,13 @@ pub fn lock_is_documented_test() {
 
 pub fn package_resolve_parses_test() {
   assert args.PackageResolve(
-    name: "hello",
-    anchor: Some("https://anchor.test"),
-    fingerprint: Some("abcd"),
-    key: None,
-    force: False,
-  ) ==
-    command([
+      name: "hello",
+      anchor: Some("https://anchor.test"),
+      fingerprint: Some("abcd"),
+      key: None,
+      force: False,
+    )
+    == command([
       "package",
       "resolve",
       "hello",
@@ -637,12 +637,13 @@ pub fn package_resolve_parses_test() {
 
 pub fn package_resolve_key_form_parses_test() {
   assert args.PackageResolve(
-    name: "hello",
-    anchor: None,
-    fingerprint: None,
-    key: Some("deadbeef"),
-    force: False,
-  ) == command(["package", "resolve", "hello", "--key", "deadbeef"])
+      name: "hello",
+      anchor: None,
+      fingerprint: None,
+      key: Some("deadbeef"),
+      force: False,
+    )
+    == command(["package", "resolve", "hello", "--key", "deadbeef"])
 }
 
 pub fn package_resolve_force_parses_test() {
