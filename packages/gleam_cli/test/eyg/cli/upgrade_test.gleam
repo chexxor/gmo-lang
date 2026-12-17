@@ -159,6 +159,7 @@ fn hello_record(
     releases: dict.from_list(releases),
     latest:,
     keys: ns.Keys(active: keyid(kp), threshold: 1, next: None),
+    gateways: [],
   )
 }
 

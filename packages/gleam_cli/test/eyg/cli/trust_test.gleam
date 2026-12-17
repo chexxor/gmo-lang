@@ -112,6 +112,7 @@ fn genesis_record(
     ]),
     latest: "1.0.0",
     keys: ns.Keys(active: keyid(kp), threshold: 1, next: None),
+    gateways: [],
   )
 }
 
@@ -285,6 +286,7 @@ pub fn a_record_signed_by_a_different_key_refuses_by_name_and_never_falls_throug
     ns.Record(
       ..genesis,
       keys: ns.Keys(active: keyid(other), threshold: 1, next: None),
+      gateways: [],
     )
   let #(fork_cid, sandbox) = cid_of(fork, sandbox)
   let sandbox =

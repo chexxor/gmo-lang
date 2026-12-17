@@ -49,7 +49,10 @@ import simplifile
 /// record is placed (None: print where the signed bytes live and the
 /// placement instructions instead - the print-and-instruct path); `token_env` names the environment variable holding
 /// the anchor's bearer token (default `EYG_ANCHOR_TOKEN`); `releases` are
-/// `token=<cid>` pairs to carry; `latest` is the token the record points at.
+/// `token=<cid>` pairs to carry; `latest` is the token the record points
+/// at; `gateways` are the carriage ladder's origins - every entry validated
+/// (https + one probe fetch) before the record is signed, and a non-empty
+/// list publishes the record as `eyg/ns/2`.
 pub type Request {
   Request(
     name: String,
@@ -58,6 +61,7 @@ pub type Request {
     token_env: Option(String),
     releases: List(#(String, String)),
     latest: Option(String),
+    gateways: List(String),
   )
 }
 
@@ -86,6 +90,10 @@ pub fn init(
   case ns.name_problem(request.name) {
     Some(reason) -> system.Done(Error(reason))
     None -> {
+      // The gateway list is validated before anything is signed: a bad
+      // edit does not land (roadmap resolution 12a).
+      use validated <- system.then(validate_gateways(request.gateways))
+      use Nil <- system.try(validated)
       let name_dir = names_dir(dirs, request.name)
       use existing <- system.then(read_chain(name_dir))
       use existing <- system.try(existing)
@@ -117,7 +125,7 @@ pub fn init(
       use now <- system.then(system.now())
       let record =
         ns.Record(
-          spec: ns.spec,
+          spec: record_spec(request.gateways),
           name: request.name,
           seq: 1,
           prev: None,
@@ -126,6 +134,7 @@ pub fn init(
           releases:,
           latest:,
           keys: ns.Keys(active: key_id(signatory), threshold: 1, next: None),
+          gateways: request.gateways,
         )
       use cid <- system.then(ns_record.record_cid(record))
       use cid <- system.try(cid)
@@ -173,6 +182,11 @@ fn init_summary(
   <> record.keys.active
   <> "\n  latest: "
   <> record.latest
+  <> case request.gateways {
+    [] -> ""
+    _ -> "\n"
+  }
+  <> gateways_line(request.gateways)
   <> placement_line(request, placed, name_dir, cid, keyid)
 }
 
@@ -193,6 +207,10 @@ pub fn publish(
   case ns.name_problem(request.name) {
     Some(reason) -> system.Done(Error(reason))
     None -> {
+      // The gateway list is validated before anything is signed: a bad
+      // edit does not land (roadmap resolution 12a).
+      use validated <- system.then(validate_gateways(request.gateways))
+      use Nil <- system.try(validated)
       let name_dir = names_dir(dirs, request.name)
       use chain <- system.then(read_chain(name_dir))
       use chain <- system.try(chain)
@@ -216,7 +234,7 @@ pub fn publish(
       use now <- system.then(system.now())
       let record =
         ns.Record(
-          spec: ns.spec,
+          spec: record_spec(request.gateways),
           name: head.record.name,
           seq: head.record.seq + 1,
           prev: Some(head.cid),
@@ -225,6 +243,7 @@ pub fn publish(
           releases:,
           latest:,
           keys: head.record.keys,
+          gateways: request.gateways,
         )
       use cid <- system.then(ns_record.record_cid(record))
       use cid <- system.try(cid)
@@ -286,8 +305,87 @@ fn publish_summary(
   <> "\n  cid: "
   <> v1.to_string(cid)
   <> "\n"
+  <> gateways_line(request.gateways)
   <> added
   <> placement_line(request, placed, name_dir, cid, keyid)
+}
+
+/// The spec string the record carries: the carriage ladder is an ns/2
+/// field, so a record with a non-empty list publishes as `eyg/ns/2` and a
+/// record without one keeps `eyg/ns/1` - its bytes are exactly what they
+/// have always been, and existing chains keep their CIDs.
+fn record_spec(gateways: List(String)) -> String {
+  case gateways {
+    [] -> ns.spec
+    _ -> ns.spec_ns2
+  }
+}
+
+fn gateways_line(gateways: List(String)) -> String {
+  case gateways {
+    [] -> ""
+    urls ->
+      "  gateways:\n"
+      <> string.join(list.map(urls, fn(url) { "    " <> url }), "\n")
+      <> "\n"
+  }
+}
+
+/// Publish-time gateway validation (roadmap resolution 12a): every entry
+/// is checked before the record is signed, so a bad edit does not land - a
+/// syntactic check (the entry must parse as an origin, and it must be an
+/// https one: the carriage ladder fetches over https only) plus one probe
+/// fetch. The probe is a reachability check: any HTTP answer proves the
+/// gateway is alive, a network failure proves it is not. What a gateway
+/// serves under a CID is the ladder's business at resolution time, and
+/// verified there (the CID is checked on arrival, never trusted).
+fn validate_gateways(
+  gateways: List(String),
+) -> system.Effect(Result(Nil, String)) {
+  case gateways {
+    [] -> system.Done(Ok(Nil))
+    [entry, ..rest] ->
+      system.then(validate_gateway(entry), fn(validated) {
+        case validated {
+          Error(reason) -> system.Done(Error(reason))
+          Ok(Nil) -> validate_gateways(rest)
+        }
+      })
+  }
+}
+
+fn validate_gateway(entry: String) -> system.Effect(Result(Nil, String)) {
+  case origin.from_string_strict(entry) {
+    Error(_) ->
+      system.Done(Error(
+        "the gateway '"
+        <> entry
+        <> "' is not an origin (expected something like https://gateway.example.org)",
+      ))
+    Ok(site) ->
+      case site.scheme {
+        http.Http ->
+          system.Done(Error(
+            "the gateway '"
+            <> entry
+            <> "' is not https: the carriage ladder fetches over https only",
+          ))
+        http.Https -> {
+          let request = operation.get("/") |> operation.to_request(site)
+          system.then(system.fetch(request), fn(result) {
+            case result {
+              Error(_) ->
+                system.Done(Error(
+                  "the gateway '"
+                  <> entry
+                  <> "' did not answer the probe fetch: check the origin before signing the record over it",
+                ))
+              Ok(_) -> system.Done(Ok(Nil))
+            }
+          })
+        }
+      }
+  }
 }
 
 /// Local state first, anchor second, and rollback if the anchor refuses:
@@ -1141,6 +1239,8 @@ fn signatory_for(
 fn problem_text(problem: ns.Problem) -> String {
   case problem {
     ns.WrongSpec(spec) -> "the record carries the wrong spec: " <> spec
+    ns.GatewaysNeedNs2 ->
+      "the record carries a gateway list under eyg/ns/1: the carriage ladder is an eyg/ns/2 field"
     ns.BadName(reason) -> "the record's name is refused: " <> reason
     ns.NameMismatch -> "the record is not evidence for the name queried"
     ns.SeqRegression ->

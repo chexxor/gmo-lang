@@ -37,6 +37,7 @@ fn record(seq: Int, key: String) -> ns.Record {
     ]),
     latest: "1.0.0",
     keys: ns.Keys(active: key, threshold: 1, next: None),
+    gateways: [],
   )
 }
 

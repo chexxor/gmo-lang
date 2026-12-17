@@ -50,6 +50,7 @@ fn record_at(seq: Int, prev: Option(v1.Cid)) -> ns.Record {
     ]),
     latest: "2.0.0",
     keys: ns.Keys(active: "key-a", threshold: 1, next: None),
+    gateways: [],
   )
 }
 

@@ -117,6 +117,7 @@ fn init_request(
     token_env: None,
     releases:,
     latest: None,
+    gateways: [],
   )
 }
 
@@ -132,6 +133,7 @@ fn anchored_request(
     token_env: Some("EYG_ANCHOR_TOKEN"),
     releases:,
     latest: None,
+    gateways: [],
   )
 }
 
@@ -191,6 +193,7 @@ fn genesis_record(
     ]),
     latest: "1.0.0",
     keys: ns.Keys(active: keyid(kp), threshold: 1, next: None),
+    gateways: [],
   )
 }
 
@@ -364,6 +367,7 @@ pub fn a_tampered_stored_envelope_refuses_the_publish_naming_the_token_test() {
       ]),
       latest: "2.0.0",
       keys: ns.Keys(active: keyid(kp), threshold: 1, next: None),
+      gateways: [],
     )
   let #(fork_cid, sandbox) = cid_of(fork, sandbox)
   let sandbox =
@@ -415,6 +419,7 @@ pub fn an_envelope_that_does_not_hash_to_its_name_refuses_test() {
       ]),
       latest: "1.0.0",
       keys: ns.Keys(active: keyid(kp), threshold: 1, next: None),
+      gateways: [],
     )
   let sandbox =
     sandbox.with_file_bits(
@@ -453,6 +458,7 @@ pub fn the_record_rules_reject_a_seq_regression_test() {
       ]),
       latest: "1.0.0",
       keys: ns.Keys(active: keyid(kp), threshold: 1, next: None),
+      gateways: [],
     )
   let older = ns.Record(..newer, seq: 3, prev: None)
   let #(newer_cid, sandbox) = cid_of(newer, sandbox)
@@ -634,4 +640,185 @@ pub fn keys_never_leave_the_signatory_store_test() {
     ns_record.sign(genesis, signatory.keypair.private_key)
   let assert True =
     ns_record.verify(signatory.keypair.public_key, genesis, signature)
+}
+
+// ---------------------------------------------------------------------------
+// (e) the carriage ladder at publish time (T14, roadmap resolutions 7/12a)
+// ---------------------------------------------------------------------------
+
+/// A request for `name` carrying the given gateway list.
+fn gateway_request(
+  name: String,
+  releases: List(#(String, String)),
+  gateways: List(String),
+) -> record.Request {
+  record.Request(
+    name:,
+    key: Some("alice"),
+    anchor: None,
+    token_env: None,
+    releases:,
+    latest: None,
+    gateways:,
+  )
+}
+
+/// The probe responder: every GET answers 200 - the gateway is alive. The
+/// requests are recorded, so a test can name what was probed.
+fn probe_responder(
+  req: Request(BitArray),
+  state: List(Request(BitArray)),
+) -> #(
+  Result(response.Response(BitArray), effect.FetchError),
+  List(Request(BitArray)),
+) {
+  #(Ok(response.new(200) |> response.set_body(<<>>)), [req, ..state])
+}
+
+/// The dead responder: every fetch is a network failure.
+fn dead_responder(
+  _req: Request(BitArray),
+  state: List(Request(BitArray)),
+) -> #(
+  Result(response.Response(BitArray), effect.FetchError),
+  List(Request(BitArray)),
+) {
+  #(Error(effect.NetworkError("the gateway is down")), state)
+}
+
+pub fn init_with_gateways_publishes_an_ns2_record_test() {
+  // A non-empty ladder publishes the record as `eyg/ns/2`, the list rides
+  // the signed bytes, and the ceremony says so.
+  let kp = fresh_keypair()
+  let sandbox = project(kp) |> sandbox.with_network(probe_responder, [])
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    record.init(
+      gateway_request("math", [#("1.0.0", v1.to_string(cid(1)))], [
+        "https://gw.test",
+      ]),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert [genesis] = stored_records(sandbox, "math")
+  assert genesis.1.spec == ns.spec_ns2
+  assert genesis.1.gateways == ["https://gw.test"]
+  assert ns.record_problem(genesis.1) == None
+  // The probe went to the gateway's root, once.
+  let assert [probe] = list.reverse(sandbox.network_state)
+  assert probe.path == "/"
+  let output = string.join(sandbox.stdout, "\n")
+  let assert True = string.contains(output, "gateways:")
+  let assert True = string.contains(output, "https://gw.test")
+}
+
+pub fn an_empty_gateway_list_publishes_ns1_test() {
+  // No ladder, no bump: ns/1 bytes are exactly what they have always been.
+  let kp = fresh_keypair()
+  let sandbox = project(kp)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    record.init(
+      init_request("math", [#("1.0.0", v1.to_string(cid(1)))]),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert [genesis] = stored_records(sandbox, "math")
+  assert genesis.1.spec == ns.spec
+  assert genesis.1.gateways == []
+}
+
+pub fn a_non_https_gateway_is_refused_at_publish_test() {
+  // The syntactic check: the carriage ladder fetches over https only, and
+  // the refusal lands before anything is signed - nothing is stored.
+  let kp = fresh_keypair()
+  let sandbox = project(kp) |> sandbox.with_network(probe_responder, [])
+  let assert #(sandbox.Returned(Error(reason)), sandbox) =
+    record.init(
+      gateway_request("math", [#("1.0.0", v1.to_string(cid(1)))], [
+        "http://gw.test",
+      ]),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert True = string.contains(reason, "not https")
+  assert files_under(sandbox, chain_dir("math")) == []
+}
+
+pub fn an_unparseable_gateway_is_refused_at_publish_test() {
+  let kp = fresh_keypair()
+  let sandbox = project(kp) |> sandbox.with_network(probe_responder, [])
+  let assert #(sandbox.Returned(Error(reason)), sandbox) =
+    record.init(
+      gateway_request("math", [#("1.0.0", v1.to_string(cid(1)))], [
+        "not an origin",
+      ]),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert True = string.contains(reason, "is not an origin")
+  assert files_under(sandbox, chain_dir("math")) == []
+}
+
+pub fn an_unreachable_gateway_is_refused_at_publish_test() {
+  // The probe fetch: a gateway that does not answer is not signed over.
+  let kp = fresh_keypair()
+  let sandbox = project(kp) |> sandbox.with_network(dead_responder, [])
+  let assert #(sandbox.Returned(Error(reason)), sandbox) =
+    record.init(
+      gateway_request("math", [#("1.0.0", v1.to_string(cid(1)))], [
+        "https://gw.test",
+      ]),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert True = string.contains(reason, "did not answer the probe fetch")
+  assert files_under(sandbox, chain_dir("math")) == []
+}
+
+pub fn every_entry_is_validated_before_signing_test() {
+  // A bad second entry refuses the whole publish: one probe (the first
+  // entry), then the refusal - no signature over a confused list.
+  let kp = fresh_keypair()
+  let sandbox = project(kp) |> sandbox.with_network(probe_responder, [])
+  let assert #(sandbox.Returned(Error(reason)), sandbox) =
+    record.init(
+      gateway_request("math", [#("1.0.0", v1.to_string(cid(1)))], [
+        "https://gw.test",
+        "http://bad.test",
+      ]),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert True = string.contains(reason, "not https")
+  let assert [probe] = list.reverse(sandbox.network_state)
+  assert probe.path == "/"
+  assert files_under(sandbox, chain_dir("math")) == []
+}
+
+pub fn a_gateway_change_is_a_new_record_test() {
+  // The ladder is mutable across records, never within them: extending the
+  // chain with a new gateway list is a new signed record, and the chain
+  // rules accept the change (a gateway is not an append-only field).
+  let kp = fresh_keypair()
+  let sandbox = project(kp) |> sandbox.with_network(probe_responder, [])
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    record.init(
+      gateway_request("math", [#("1.0.0", v1.to_string(cid(1)))], [
+        "https://gw-a.test",
+      ]),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    record.publish(
+      gateway_request("math", [], ["https://gw-a.test", "https://gw-b.test"]),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert [genesis, extended] = stored_records(sandbox, "math")
+  assert extended.1.spec == ns.spec_ns2
+  assert extended.1.gateways == ["https://gw-a.test", "https://gw-b.test"]
+  assert extended.1.seq == 2
+  // The chain accepts the gateway change like any other record change.
+  let assert Ok(Nil) =
+    ns.verify_transition(genesis.1, genesis.0, extended.1, extended.0)
 }

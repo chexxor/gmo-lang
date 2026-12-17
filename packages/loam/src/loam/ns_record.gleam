@@ -237,7 +237,7 @@ fn record_pairs(
 ) -> Result(List(#(gbor.CBOR, gbor.CBOR)), String) {
   use releases <- result.try(releases_to_cbor(record.releases))
   use keys <- result.try(keys_to_cbor(record.keys))
-  Ok([
+  let pairs = [
     #(gbor.CBString("spec"), gbor.CBString(record.spec)),
     #(gbor.CBString("name"), gbor.CBString(record.name)),
     #(gbor.CBString("seq"), gbor.CBInt(record.seq)),
@@ -247,7 +247,24 @@ fn record_pairs(
     #(gbor.CBString("releases"), releases),
     #(gbor.CBString("latest"), gbor.CBString(record.latest)),
     #(gbor.CBString("keys"), keys),
-  ])
+  ]
+  // The carriage ladder is an ns/2 field (spec/ns_format.md, "The
+  // `eyg/ns/2` extension"): ns/1 bytes stay exactly what they have always
+  // been, so existing chains keep their CIDs. In ns/2 the list rides the
+  // signed bytes like every other field - a gateway change is a record
+  // change under the churn rule, one signature per change.
+  case record.spec {
+    _ if record.spec == ns.spec_ns2 ->
+      Ok(
+        list.append(pairs, [
+          #(
+            gbor.CBString("gateways"),
+            gbor.CBArray(list.map(record.gateways, gbor.CBString)),
+          ),
+        ]),
+      )
+    _ -> Ok(pairs)
+  }
 }
 
 fn releases_to_cbor(
@@ -294,6 +311,7 @@ fn record_from_map(
   use releases <- result.try(releases_from_map(map))
   use latest <- result.try(cbor.string_field(map, "latest"))
   use keys <- result.try(keys_from_map(map))
+  use gateways <- result.try(gateways_from_map(map, spec))
   Ok(ns.Record(
     spec: spec,
     name: name,
@@ -304,7 +322,38 @@ fn record_from_map(
     releases: releases,
     latest: latest,
     keys: keys,
+    gateways: gateways,
   ))
+}
+
+/// The carriage ladder: required in ns/2 - the field must be present, and
+/// may be empty - and optional elsewhere. An ns/1 record that carries one
+/// decodes it and `ns.record_problem` refuses the confused shape; a
+/// malformed list is refused here, because bytes that do not decode are not
+/// carriage the resolver can use.
+fn gateways_from_map(
+  map: List(#(gbor.CBOR, gbor.CBOR)),
+  spec: String,
+) -> Result(List(String), String) {
+  case cbor.field(map, "gateways") {
+    Error(_) ->
+      case spec {
+        _ if spec == ns.spec_ns2 ->
+          Error("an eyg/ns/2 record must carry the gateways field")
+        _ -> Ok([])
+      }
+    Ok(value) ->
+      case value {
+        gbor.CBArray(entries) ->
+          list.try_map(entries, fn(entry) {
+            case entry {
+              gbor.CBString(url) -> Ok(url)
+              _ -> Error("a gateway entry is not a string")
+            }
+          })
+        _ -> Error("the gateways field is not an array")
+      }
+  }
 }
 
 fn releases_from_map(

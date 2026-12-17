@@ -22,6 +22,15 @@ import multiformats/cid/v1
 /// other rule runs.
 pub const spec: String = "eyg/ns/1"
 
+/// The ns/2 spec string: the gateway + domain extension (spec/ns_format.md,
+/// "The `eyg/ns/2` extension", drafted 2026-12-16, sign-off pending). An
+/// ns/2 record carries `gateways` - the carriage ladder, required and
+/// possibly empty - and `domain` optional until the domain tier exists.
+/// The extension changes no frozen rule: chain, append-only tokens, signing
+/// state, expiry and the raw-field signatures all carry over, and the first
+/// ns/2 record of a name chains onto the last ns/1 record through `prev`.
+pub const spec_ns2: String = "eyg/ns/2"
+
 /// The signing-key state a record carries. `active` is the key that signed it,
 /// `threshold` the number of signatures a record must carry, and `next` the
 /// pre-commitment of the successor key: an unannounced key change is
@@ -55,6 +64,11 @@ pub type Record {
     releases: Dict(String, ReleaseEntry),
     latest: String,
     keys: Keys,
+    /// The carriage ladder (spec/ns_format.md, ns/2): an ordered list of
+    /// gateway URLs, any origin serving CID-verified bytes. Required in
+    /// ns/2 (may be empty); absent in ns/1, where it decodes empty. Never a
+    /// discovery input - phase-2 carriage only (roadmap resolution 7).
+    gateways: List(String),
   )
 }
 
@@ -62,8 +76,12 @@ pub type Record {
 /// taxonomy (Transient / Absent / Unauthorized / Stale / Corrupt, chunk b)
 /// classifies them where a lookup turns into a report.
 pub type Problem {
-  /// The record carries a spec other than `eyg/ns/1`.
+  /// The record carries a spec other than `eyg/ns/1` or `eyg/ns/2`.
   WrongSpec(String)
+  /// An `eyg/ns/1` record carries a gateway list: the carriage ladder is
+  /// an ns/2 field, so a record claiming one under ns/1 is a confused
+  /// record - publish it as ns/2.
+  GatewaysNeedNs2
   /// The name is empty, or carries a path separator or '..'.
   BadName(String)
   /// The record's name is not the name that was queried - the aliasing
@@ -107,22 +125,37 @@ pub fn name_problem(name: String) -> Option(String) {
   }
 }
 
-/// The record's own shape, checked before any transition or lookup: the spec,
-/// the name rules, releases that exist, `latest` among them.
+/// The record's own shape, checked before any transition or lookup: the
+/// spec (ns/1 or ns/2), the carriage ladder against its spec, the name
+/// rules, releases that exist, `latest` among them.
 pub fn record_problem(record: Record) -> Option(Problem) {
-  case record.spec != spec {
-    True -> Some(WrongSpec(record.spec))
-    False ->
-      case name_problem(record.name) {
-        Some(reason) -> Some(BadName(reason))
-        None ->
-          case dict.is_empty(record.releases) {
-            True -> Some(NoReleases)
-            False ->
-              case dict.get(record.releases, record.latest) {
-                Error(Nil) -> Some(LatestUnknown(record.latest))
-                Ok(_) -> None
-              }
+  case record.spec {
+    _ if record.spec != spec && record.spec != spec_ns2 ->
+      Some(WrongSpec(record.spec))
+    _ ->
+      case record.gateways {
+        // The carriage ladder is an ns/2 field: an ns/1 record carrying
+        // one is a confused record - publish it as ns/2.
+        [] -> shape_after_spec(record)
+        _ ->
+          case record.spec {
+            _ if record.spec == spec -> Some(GatewaysNeedNs2)
+            _ -> shape_after_spec(record)
+          }
+      }
+  }
+}
+
+fn shape_after_spec(record: Record) -> Option(Problem) {
+  case name_problem(record.name) {
+    Some(reason) -> Some(BadName(reason))
+    None ->
+      case dict.is_empty(record.releases) {
+        True -> Some(NoReleases)
+        False ->
+          case dict.get(record.releases, record.latest) {
+            Error(Nil) -> Some(LatestUnknown(record.latest))
+            Ok(_) -> None
           }
       }
   }

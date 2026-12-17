@@ -33,6 +33,7 @@ fn record(
     releases: dict.from_list(releases),
     latest: latest,
     keys: ns.Keys(active: "key-a", threshold: 1, next: None),
+    gateways: [],
   )
 }
 
@@ -204,4 +205,43 @@ pub fn an_unknown_latest_token_is_refused_test() {
 pub fn an_empty_release_map_is_refused_test() {
   let bad = record("math", 1, None, [], "1.0.0")
   assert ns.verify_first(bad) == Error(ns.NoReleases)
+}
+
+// -- ns/2: the carriage ladder against its spec (T14) ----------------------
+
+pub fn an_ns2_record_with_gateways_is_well_formed_test() {
+  let base = record("math", 1, None, [#("1.0.0", release(cid(1)))], "1.0.0")
+  let ns2 =
+    ns.Record(..base, spec: ns.spec_ns2, gateways: ["https://hub.example"])
+  assert ns.record_problem(ns2) == None
+}
+
+pub fn an_ns2_record_may_carry_an_empty_ladder_test() {
+  // Required, not non-empty: a name whose carriage is the anchors alone.
+  let base = record("math", 1, None, [#("1.0.0", release(cid(1)))], "1.0.0")
+  let ns2 = ns.Record(..base, spec: ns.spec_ns2, gateways: [])
+  assert ns.record_problem(ns2) == None
+}
+
+pub fn an_ns1_record_carrying_gateways_is_refused_test() {
+  // The ladder is an ns/2 field: an ns/1 record claiming one is confused.
+  let base = record("math", 1, None, [#("1.0.0", release(cid(1)))], "1.0.0")
+  let confused = ns.Record(..base, gateways: ["https://hub.example"])
+  assert ns.record_problem(confused) == Some(ns.GatewaysNeedNs2)
+}
+
+pub fn gateways_do_not_constrain_the_chain_test() {
+  // The list is mutable across records, never within them: a successor may
+  // reorder, add or drop gateways - the chain rules never look at them.
+  let old = record("math", 1, None, [#("1.0.0", release(cid(1)))], "1.0.0")
+  let ns2_old =
+    ns.Record(..old, spec: ns.spec_ns2, gateways: ["https://a.example"])
+  let reordered =
+    ns.Record(..ns2_old, seq: 2, prev: Some(cid(11)), gateways: [
+      "https://b.example",
+      "https://a.example",
+    ])
+  assert ns.verify_transition(ns2_old, cid(11), reordered, cid(12)) == Ok(Nil)
+  let emptied = ns.Record(..ns2_old, seq: 2, prev: Some(cid(11)), gateways: [])
+  assert ns.verify_transition(ns2_old, cid(11), emptied, cid(12)) == Ok(Nil)
 }

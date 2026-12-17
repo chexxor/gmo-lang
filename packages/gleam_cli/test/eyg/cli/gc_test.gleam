@@ -213,6 +213,7 @@ fn landed_name_record(
       ]),
       latest: "1.0.0",
       keys: ns.Keys(active: "key", threshold: 1, next: None),
+      gateways: [],
     )
   let workflow = {
     use record_cid <- system.then(ns_record.record_cid(record))

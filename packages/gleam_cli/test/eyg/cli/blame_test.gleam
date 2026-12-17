@@ -191,6 +191,7 @@ pub fn a_two_record_chain_blames_to_both_authors_test() {
       ]),
       latest: "1.0.0",
       keys: ns.Keys(active: keyid(kp_a), threshold: 1, next: Some(keyid(kp_b))),
+      gateways: [],
     )
   let #(genesis_cid, base) = cid_of(genesis, base)
   // Successor: seq 2, signed by key B, chaining onto the genesis CID.
@@ -208,6 +209,7 @@ pub fn a_two_record_chain_blames_to_both_authors_test() {
       ]),
       latest: "2.0.0",
       keys: ns.Keys(active: keyid(kp_b), threshold: 1, next: None),
+      gateways: [],
     )
   let #(successor_cid, base) = cid_of(successor, base)
 
@@ -258,6 +260,7 @@ pub fn a_record_whose_key_has_no_local_signatory_still_blames_test() {
       ]),
       latest: "1.0.0",
       keys: ns.Keys(active: keyid(kp), threshold: 1, next: None),
+      gateways: [],
     )
   let #(genesis_cid, base) = cid_of(genesis, base)
   let base = land("math", genesis_cid, envelope_of(genesis, kp), base)
@@ -289,6 +292,7 @@ pub fn a_broken_chain_blames_with_the_problem_named_and_exits_one_test() {
       ]),
       latest: "1.0.0",
       keys: ns.Keys(active: keyid(kp), threshold: 1, next: None),
+      gateways: [],
     )
   let #(genesis_cid, base) = cid_of(genesis, base)
   // seq 2, but prev names a CID that is not the genesis: the chain rule
@@ -307,6 +311,7 @@ pub fn a_broken_chain_blames_with_the_problem_named_and_exits_one_test() {
       ]),
       latest: "2.0.0",
       keys: ns.Keys(active: keyid(kp), threshold: 1, next: None),
+      gateways: [],
     )
   let #(successor_cid, base) = cid_of(successor, base)
   let base = land("math", genesis_cid, envelope_of(genesis, kp), base)
@@ -353,6 +358,7 @@ pub fn attribution_does_not_change_block_bytes_test() {
       ]),
       latest: "1.0.0",
       keys: ns.Keys(active: keyid(kp), threshold: 1, next: None),
+      gateways: [],
     )
   let #(genesis_cid, base) = cid_of(genesis, base)
   let base = land("math", genesis_cid, envelope_of(genesis, kp), base)

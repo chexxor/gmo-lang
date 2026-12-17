@@ -85,6 +85,7 @@ pub fn the_two_machine_acceptance_scenario_test() {
       ]),
       latest: "1.0.0",
       keys: ns.Keys(active: "key-a", threshold: 1, next: None),
+      gateways: [],
     )
   let record_cid = record_cid_of(record)
   let assert Ok(canonical) = ns_record.canonical(record)
@@ -242,6 +243,7 @@ pub fn qualified_name_resolves_via_anchor_with_origin_unreachable_test() {
       ]),
       latest: "1.0.0",
       keys: ns.Keys(active: "key-a", threshold: 1, next: None),
+      gateways: [],
     )
   let record_cid = record_cid_of(record)
   let assert Ok(canonical) = ns_record.canonical(record)

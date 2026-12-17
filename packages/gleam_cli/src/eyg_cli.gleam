@@ -176,15 +176,47 @@ fn with_config(
       |> system.run()
     args.Publish(package:, file:) ->
       publish.execute(package, file, config) |> system.run()
-    args.RecordInit(name:, key:, anchor:, token_env:, releases:, latest:) ->
+    args.RecordInit(
+      name:,
+      key:,
+      anchor:,
+      token_env:,
+      releases:,
+      latest:,
+      gateways:,
+    ) ->
       record.init(
-        record.Request(name:, key:, anchor:, token_env:, releases:, latest:),
+        record.Request(
+          name:,
+          key:,
+          anchor:,
+          token_env:,
+          releases:,
+          latest:,
+          gateways:,
+        ),
         config,
       )
       |> system.run()
-    args.RecordPublish(name:, key:, anchor:, token_env:, releases:, latest:) ->
+    args.RecordPublish(
+      name:,
+      key:,
+      anchor:,
+      token_env:,
+      releases:,
+      latest:,
+      gateways:,
+    ) ->
       record.publish(
-        record.Request(name:, key:, anchor:, token_env:, releases:, latest:),
+        record.Request(
+          name:,
+          key:,
+          anchor:,
+          token_env:,
+          releases:,
+          latest:,
+          gateways:,
+        ),
         config,
       )
       |> system.run()

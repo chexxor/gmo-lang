@@ -63,6 +63,9 @@ pub fn classify(problem: ns.Problem) -> Class {
     // fail - they are not authority failures, because the authority signed
     // nothing wrong; the bytes simply are not a record.
     ns.WrongSpec(_) -> Corrupt
+    // The carriage ladder is an ns/2 field: an ns/1 record claiming one is
+    // the same format failure - the bytes are not a record of this spec.
+    ns.GatewaysNeedNs2 -> Corrupt
     ns.LatestUnknown(_) -> Corrupt
     ns.NoReleases -> Corrupt
   }

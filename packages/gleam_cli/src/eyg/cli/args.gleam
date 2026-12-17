@@ -62,6 +62,7 @@ pub type Args {
     token_env: Option(String),
     releases: List(#(String, String)),
     latest: Option(String),
+    gateways: List(String),
   )
   RecordPublish(
     name: String,
@@ -70,6 +71,7 @@ pub type Args {
     token_env: Option(String),
     releases: List(#(String, String)),
     latest: Option(String),
+    gateways: List(String),
   )
   RecordShow(name: String)
   Blame(name: String)
@@ -887,8 +889,8 @@ fn add_args(rest) {
 // Flags may sit in any order after the subcommand and the name; `--release
 // <token>=<cid>` repeats, the other flags do not.
 const record_usage =
-  "usage: eyg record init <name> [--key <alias>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>]"
-  <> " | eyg record publish <name> [--key <alias>] [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>]"
+  "usage: eyg record init <name> [--key <alias>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...]"
+  <> " | eyg record publish <name> [--key <alias>] [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...]"
   <> " | eyg record show <name>"
 
 type RecordFlags {
@@ -898,6 +900,7 @@ type RecordFlags {
     token_env: Option(String),
     releases: List(#(String, String)),
     latest: Option(String),
+    gateways: List(String),
   )
 }
 
@@ -924,6 +927,7 @@ fn record_args(rest: List(String)) -> Args {
             token_env: flags.token_env,
             releases: flags.releases,
             latest: flags.latest,
+            gateways: flags.gateways,
           )
       }
     ["publish", name, ..flags] ->
@@ -937,6 +941,7 @@ fn record_args(rest: List(String)) -> Args {
             token_env: flags.token_env,
             releases: flags.releases,
             latest: flags.latest,
+            gateways: flags.gateways,
           )
       }
     ["init"] | ["publish"] ->
@@ -946,7 +951,7 @@ fn record_args(rest: List(String)) -> Args {
 }
 
 fn record_flags(words: List(String)) -> Result(RecordFlags, String) {
-  record_flags_go(words, RecordFlags(None, None, None, [], None))
+  record_flags_go(words, RecordFlags(None, None, None, [], None, []))
 }
 
 fn record_flags_go(
@@ -1003,6 +1008,14 @@ fn record_flags_go(
         Ok(Nil) ->
           record_flags_go(rest, RecordFlags(..flags, latest: Some(token)))
       }
+    // The carriage ladder (ns/2): repeatable, and validated at publish time
+    // - every entry must be an https origin that answers a probe fetch.
+    ["--gateway"] -> Error("--gateway needs an origin: --gateway <origin>")
+    ["--gateway", url, ..rest] ->
+      record_flags_go(
+        rest,
+        RecordFlags(..flags, gateways: list.append(flags.gateways, [url])),
+      )
     [other, ..] ->
       Error("`" <> other <> "` is not a record flag; " <> record_usage)
   }

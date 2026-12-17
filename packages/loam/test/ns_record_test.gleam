@@ -15,6 +15,7 @@ import gleeunit/should
 import kryptos/eddsa
 import loam/cbor
 import loam/ns
+import loam/ns_errors
 import loam/ns_record
 import loam/sandbox
 import loam/system
@@ -42,6 +43,7 @@ fn record(seq: Int, prev: Option(v1.Cid)) -> ns.Record {
     ]),
     latest: "2.0.0",
     keys: ns.Keys(active: "key-a", threshold: 1, next: None),
+    gateways: [],
   )
 }
 
@@ -158,6 +160,7 @@ fn record_two_of_two() -> ns.Record {
     ]),
     latest: "2.0.0",
     keys: ns.Keys(active: "key-a", threshold: 2, next: None),
+    gateways: [],
   )
 }
 
@@ -310,4 +313,109 @@ pub fn signed_record_bytes_are_the_signed_bytes_from_the_received_bytes_test() {
   let assert Ok(signature) = ns_record.sign(signed, private_key)
   let assert Ok(envelope) = ns_record.envelope(signed, [signature])
   should.equal(ns_record.signed_record_bytes(envelope), Ok(canonical))
+}
+
+// -- the ns/2 extension: the carriage ladder on the wire (T14) -------------
+
+fn record_ns2(gateways: List(String)) -> ns.Record {
+  ns.Record(..record(1, None), spec: ns.spec_ns2, gateways: gateways)
+}
+
+/// A map with the ns/1 field set, a chosen spec, and optionally a gateways
+/// key: the form a confused or hand-edited record carries, to exercise the
+/// decoder's spec-dependent rules without a publisher that would emit it.
+fn map_with_spec(spec: String, gateways: Option(List(String))) -> BitArray {
+  let releases = unwrap_result(cbor.canonical_map([]))
+  let keys =
+    unwrap_result(
+      cbor.canonical_map([
+        #(gbor.CBString("active"), gbor.CBString("key-a")),
+        #(gbor.CBString("next"), cbor.option_string_to_cbor(None)),
+        #(gbor.CBString("threshold"), gbor.CBInt(1)),
+      ]),
+    )
+  let pairs = [
+    #(gbor.CBString("spec"), gbor.CBString(spec)),
+    #(gbor.CBString("name"), gbor.CBString("math")),
+    #(gbor.CBString("seq"), gbor.CBInt(1)),
+    #(gbor.CBString("prev"), cbor.option_cid_to_cbor(None)),
+    #(gbor.CBString("issued"), gbor.CBInt(1000)),
+    #(gbor.CBString("expires"), cbor.option_int_to_cbor(None)),
+    #(gbor.CBString("releases"), releases),
+    #(gbor.CBString("latest"), gbor.CBString("1.0.0")),
+    #(gbor.CBString("keys"), keys),
+  ]
+  let pairs = case gateways {
+    Some(urls) ->
+      list.append(pairs, [
+        #(
+          gbor.CBString("gateways"),
+          gbor.CBArray(list.map(urls, gbor.CBString)),
+        ),
+      ])
+    None -> pairs
+  }
+  let assert Ok(map) = cbor.canonical_map(pairs)
+  let assert Ok(bytes) = cbor.to_bit_array(map)
+  bytes
+}
+
+fn unwrap_result(result: Result(a, String)) -> a {
+  let assert Ok(value) = result
+  value
+}
+
+pub fn an_ns2_record_round_trips_its_gateways_test() {
+  // The ladder rides the signed bytes like every other field: canonical
+  // bytes in, the same list out, and the record is well-formed.
+  let gateways = ["https://hub.example", "https://mirror.example"]
+  let signed = record_ns2(gateways)
+  let assert Ok(canonical) = ns_record.canonical(signed)
+  let assert Ok(decoded) = ns_record.decode_record(canonical)
+  should.equal(decoded.gateways, gateways)
+  should.equal(decoded.spec, ns.spec_ns2)
+  should.equal(ns.record_problem(decoded), None)
+}
+
+pub fn an_ns2_envelope_round_trips_its_gateways_test() {
+  // The envelope form carries the ladder too - signatures cover the bytes
+  // the ladder lives in, so a gateway change is a record change.
+  let gateways = ["https://hub.example"]
+  let signed = record_ns2(gateways)
+  let #(private_key, _) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let assert Ok(signature) = ns_record.sign(signed, private_key)
+  let assert Ok(envelope) = ns_record.envelope(signed, [signature])
+  let assert Ok(#(decoded, _)) = ns_record.decode(envelope)
+  should.equal(decoded.gateways, gateways)
+}
+
+pub fn ns1_bytes_carry_no_gateways_field_test() {
+  // ns/1 bytes stay exactly what they have always been, so existing chains
+  // keep their CIDs: the canonical form of an ns/1 record has no `gateways`
+  // key at all.
+  let assert Ok(canonical) = ns_record.canonical(record(1, None))
+  let assert Ok(gbor.CBMap(pairs)) = decode.from_bit_array(canonical)
+  should.equal(list.key_find(pairs, gbor.CBString("gateways")), Error(Nil))
+}
+
+pub fn an_ns2_record_without_the_gateways_field_is_refused_test() {
+  // The ladder is required in ns/2: a record carrying the spec string
+  // without the field is not an ns/2 record.
+  should.be_error(ns_record.decode_record(map_with_spec(ns.spec_ns2, None)))
+}
+
+pub fn an_ns1_record_carrying_gateways_is_a_confused_shape_test() {
+  // The field decodes (the typed reader reads what the bytes carry), and
+  // `record_problem` refuses the shape: the ladder is an ns/2 field.
+  let gateways = ["https://hub.example"]
+  let assert Ok(decoded) =
+    ns_record.decode_record(map_with_spec(ns.spec, Some(gateways)))
+  should.equal(decoded.gateways, gateways)
+  should.equal(ns.record_problem(decoded), Some(ns.GatewaysNeedNs2))
+}
+
+pub fn gateways_need_ns2_classifies_as_corrupt_test() {
+  // A confused shape is a format failure: the bytes are not a record of
+  // this spec, and the next mirror is the fall-through.
+  should.equal(ns_errors.classify(ns.GatewaysNeedNs2), ns_errors.Corrupt)
 }
