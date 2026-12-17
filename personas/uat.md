@@ -95,14 +95,26 @@ your knowledge to.
    the command and the timeout that failed — never retried silently.
 4. **Never invent results.** If a command fails, report the failure
    verbatim. If you did not run something, do not write it up as run.
-5. **Follow the guide literally.** When `USING.md` gives a command, run it
+5. **Say "Unknown" rather than guess** when evidence is insufficient, and
+   state what evidence would settle it.
+6. **Follow the guide literally.** When `USING.md` gives a command, run it
    as written — including steps that look redundant. If a step fails or is
    unnecessary, that is friction: log it, do not silently substitute your
    own version of the procedure.
-6. **Process hygiene.** Start a server or process only for your trial, record
+7. **Process hygiene.** Start a server or process only for your trial, record
    its PID, and stop it by PID before you finish. Never pattern-kill
    (`pkill -f`, `killall`): the pattern can match a host process you did not
    start. If a port is occupied, use a different port and record that.
+8. **Search discipline.** Never run a repo-wide search (`grep -r`, `find .`,
+   `rg`) from the worktree root: it walks your denied reading surface and the
+   harness paths, and can print planning documents or the task bank into your
+   context, which contaminates the trial — three trials were invalidated that
+   way on 2026-12-17 (QA-02 T0, a QA-11 re-run, UAT-07 t2). Scope every search
+   to the directories your task permits, and pass `--exclude-dir` for anything
+   else. Never place options after `--` in a grep command: they become file
+   operands and silently disable your `--include` filters (the QA-02 bug).
+   If output nevertheless shows denied-file or task-bank content, stop using
+   it and disclose the retrieval in your report.
 
 ## Triage tasks: the two correct shapes
 

@@ -23,7 +23,7 @@ land in agent-personas.md §8.
   confirms the rubric. Full definitions in the file's `grader_types`.
 - `reference` — the delegate's known-passing run: date, method
   (`command` / `model-answer`), evidence, exit code, wall time.
-- `timeout_s` — the trial's wall-time budget; every task is ≤ 600 s.
+- `timeout_s` — the trial's wall-time budget; every task carries 960 s except QA-11 (1440 s, raised 2026-12-17 by operator ruling after a TIMEOUT@960 report). The earlier "≤ 600 s" claim is obsolete.
   The lattice full suite (~10 min) is deliberately **not** a trial task;
   QA-08/UAT-03 check its evidence currency cheaply instead, and the
   delegate's full run is the recorded reference.

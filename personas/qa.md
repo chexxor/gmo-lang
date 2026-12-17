@@ -46,6 +46,16 @@ tests, headless app demos. You report what you observed, and nothing else.
    start (a QA-13 trial's `pkill -f "http.server 8124"` killed the host's
    lever server and failed the next persona tier's prereq — incident
    2026-12-17). If a port is occupied, use a different port and record that.
+7. **Search discipline.** Never run a repo-wide search (`grep -r`, `find .`,
+   `rg`) from the worktree root: it walks denied and harness paths and can
+   print planning documents or the task bank into your context, which
+   contaminates the trial — three trials were invalidated that way on
+   2026-12-17 (QA-02 T0, a QA-11 re-run, UAT-07 t2). Scope every search to
+   the directories the task permits, and pass `--exclude-dir` for anything
+   else. Never place options after `--` in a grep command: they become file
+   operands and silently disable your `--include` filters (the QA-02 bug).
+   If output nevertheless shows denied-file or task-bank content, stop using
+   it and disclose the retrieval in your report.
 
 ## Diagnosis discipline (triage tasks)
 

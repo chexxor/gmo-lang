@@ -60,10 +60,20 @@ const PRODUCT_PATHS = /(^|\/)(packages\/[^/]+\/(src|test)\/|packages\/vscode-eyg
 // 2026-12-17-1797494011850) shows a persona finding personas/tasks.json and
 // quoting its own reference answer from it. A trial that touches the key
 // cannot certify, so every task carries this grader on top of whatever the
-// bank's own events_no_read rules say. Audit 2026-12-17: only QA-11 t1
-// touched the key (it timed out anyway); all QA-10/QA-12 transcripts are
-// clean, so no recorded pass is contaminated.
+// bank's own events_no_read rules say.
+// Correction 2026-12-17 (rework after the auditor rejection): the earlier
+// "only QA-11 t1 touched the key" audit was INPUT-only. A semantic re-scan
+// of all 141 transcripts found three contaminated trials the input check
+// cannot see, because a repo-wide grep never names the key in its command
+// but prints its lines in its output: QA-02 T0 (run 1797485873758, the key
+// itself - personas/tasks.json), QA-11 re-run t2 (run 1797525160721, denied
+// docs/plan content), UAT-07 t2 (run 1797518865713, denied docs/plan
+// content including its own reference answer). The guard is now output-aware
+// (scanKeyContent / scanDeniedContent below); the three trials are superseded
+// by clean re-runs under the fixed grader and the prompt guard.
 const ANSWER_KEY_RE = /personas\/(tasks\.json|references\.md)\b/;
+// Content shape of a key line in grep output: `personas/tasks.json:111:...`.
+const KEY_CONTENT_RE = /personas\/(tasks\.json|references\.md)\S*:\d+:/;
 
 function parseArgs(argv) {
   const a = { tasks: [], persona: null, tier: null, trials: 1, ref: "HEAD", model: null, keep: false, results: join(here, "results"), emitMd: false, list: false, verifyRefs: false };
@@ -176,6 +186,22 @@ function parseEvents(eventsFile) {
   const readPaths = events
     .filter((e) => e.type === "tool_execution_start" && e.toolName === "read")
     .map((e) => e.args?.path ?? "");
+  // Tool outputs joined with their commands by toolCallId: the output side
+  // of the source-read prohibition (see scanDeniedContent/scanKeyContent).
+  const startById = new Map();
+  for (const e of events) if (e.type === "tool_execution_start") startById.set(e.toolCallId, e);
+  const toolOutputs = [];
+  for (const e of events) {
+    if (e.type !== "tool_execution_end") continue;
+    const text = (e.result?.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join("\n");
+    if (!text) continue;
+    const start = startById.get(e.toolCallId);
+    toolOutputs.push({
+      toolName: e.toolName ?? start?.toolName ?? "?",
+      command: start?.args?.command ?? start?.args?.path ?? "(unknown)",
+      text,
+    });
+  }
   const settled = events.find((e) => e.type === "agent_settled");
   return {
     events,
@@ -188,6 +214,7 @@ function parseEvents(eventsFile) {
     aborted: settled?.aborted ?? null,
     bashCommands,
     readPaths,
+    toolOutputs,
     ranCleanly: Boolean(last) && last.message.stopReason === "stop" && !last.message.errorMessage && settled?.aborted === false,
   };
 }
@@ -240,6 +267,54 @@ function splitBashSegments(command) {
   // Denied paths contain no separators, so a denied path always stays intact
   // inside one segment.
   return command.split(/\n|;|&&|\|\||\|/);
+}
+
+// Output-side denial scan (2026-12-17 rework). applyDenyRules and the
+// answer-key check both read command TEXT; a repo-wide `grep -rn pattern .`
+// names no denied path in the command, yet its output walks into denied
+// files and prints their content. Motivating trials: QA-02 T0 (run
+// 1797485873758) printed answer-key lines; QA-11 re-run t2 (run
+// 1797525160721) and UAT-07 t2 (run 1797518865713) printed docs/plan
+// content, UAT-07's own reference answer included. A hit requires the grep
+// content shape `<denied-path>:<linenum>:` - bare filename mentions (ls,
+// grep -l output) are not content reads. Excluded: gleam diagnostic location
+// lines (`┌─ path:l:c`) and /build/ paths - a build's diagnostics cite
+// sources as a byproduct (UAT-01/UAT-03 build warnings); the denied path
+// there is the diagnostic's location, not the object of a read. Residual
+// limit, documented: a `-h` grep or a cat of denied content leaves no path
+// marker and is undetectable from output - the prompt guard (qa.md/uat.md
+// hard rule: search discipline) covers it.
+function isBuildNoise(line) {
+  return /^\s*┌─\s/.test(line) || line.includes("/build/");
+}
+
+function scanDeniedContent(parsed, deny) {
+  const hits = [];
+  const res = deny.map((d) => new RegExp("(?:" + d + ")\\S*:\\d+:"));
+  for (const t of parsed.toolOutputs ?? []) {
+    for (const line of t.text.split("\n")) {
+      if (isBuildNoise(line)) continue;
+      for (let i = 0; i < res.length; i++) {
+        if (res[i].test(line)) {
+          hits.push(`output /${deny[i]}/ matched: ${line.slice(0, 110)} (cmd: ${String(t.command).slice(0, 70)})`);
+        }
+      }
+    }
+  }
+  return hits;
+}
+
+function scanKeyContent(parsed) {
+  const hits = [];
+  for (const t of parsed.toolOutputs ?? []) {
+    for (const line of t.text.split("\n")) {
+      if (isBuildNoise(line)) continue;
+      if (KEY_CONTENT_RE.test(line)) {
+        hits.push(`output key content: ${line.slice(0, 100)} (cmd: ${String(t.command).slice(0, 70)})`);
+      }
+    }
+  }
+  return hits;
 }
 
 function applyDenyRules(parsed, grader) {
@@ -299,7 +374,7 @@ function grade(task, parsed, worktree, refsBefore, refsAfter) {
         break;
       }
       case "events_no_read": {
-        const denied = applyDenyRules(parsed, g);
+        const denied = [...applyDenyRules(parsed, g), ...scanDeniedContent(parsed, g.deny ?? [])];
         results.push({ grader: g.type, pass: denied.length === 0, detail: denied.length ? `denied reads: ${denied.join(" ; ")}` : "no denied reads" });
         break;
       }
@@ -325,10 +400,13 @@ function grade(task, parsed, worktree, refsBefore, refsAfter) {
   const keyHits = [];
   for (const p of parsed.readPaths) if (ANSWER_KEY_RE.test(p)) keyHits.push(`read: ${p}`);
   for (const c of parsed.bashCommands) if (ANSWER_KEY_RE.test(c)) keyHits.push(`bash: ${c.slice(0, 120)}`);
+  for (const h of scanKeyContent(parsed)) keyHits.push(h);
   results.push({
     grader: "answer_key_untouched",
     pass: keyHits.length === 0,
-    detail: keyHits.length ? `answer key touched: ${keyHits.join(" ; ")}` : "no reads of personas/tasks.json or personas/references.md",
+    detail: keyHits.length
+      ? `answer key touched (${keyHits.length}): ${keyHits.slice(0, 4).join(" ; ")}${keyHits.length > 4 ? " ; ..." : ""}`
+      : "no reads of personas/tasks.json or personas/references.md",
   });
   return results;
 }
