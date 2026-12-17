@@ -24,6 +24,7 @@ import loam/record_store
 import loam/resolver
 import loam/sandbox
 import loam/system
+import loam/well_known
 import midas/effect
 import multiformats/cid/v1
 import multiformats/hashes
@@ -66,6 +67,9 @@ fn cid_in_sandbox(record: ns.Record) -> v1.Cid {
 
 type Route {
   Serve(status: Int, body: BitArray)
+  /// A JSON answer: the well-known binding document requires the
+  /// `application/json` content-type (no sniffing), so its route carries it.
+  ServeJson(status: Int, body: BitArray)
   Down
 }
 
@@ -78,6 +82,14 @@ fn responder(routes: List(#(String, Route))) {
     case list.key_find(routes, req.host <> req.path) {
       Ok(Serve(status, body)) -> #(
         Ok(response.Response(status: status, headers: [], body: body)),
+        asked,
+      )
+      Ok(ServeJson(status, body)) -> #(
+        Ok(response.Response(
+          status: status,
+          headers: [#("content-type", "application/json")],
+          body: body,
+        )),
         asked,
       )
       Ok(Down) -> #(Error(effect.NetworkError("down")), asked)
@@ -754,6 +766,75 @@ pub fn a_dns_authority_failure_stops_the_ladder_test() {
   should.equal(outcome, Error(ns_errors.Unauthorized))
   // anchor3 was never asked: the authority failure stopped the ladder.
   should.be_false(list.contains(visited, "anchor3.example"))
+}
+
+pub fn the_well_known_track_answers_from_the_ladder_test() {
+  // The well-known entry serves both the binding and the record bytes under
+  // `/.well-known/eyg/` (T15): the ladder climbs it alone and reports a
+  // live first contact.
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let first = record_at(1, None)
+  let assert Ok(signature) = ns_record.sign(first, private_key)
+  let assert Ok(envelope) = ns_record.envelope(first, [signature])
+  let record_cid = cid_in_sandbox(first)
+  let pointer = anchor.Pointer(rec: record_cid, key: "key-a")
+  let routes = [
+    #(
+      "well.example" <> well_known.pointer_path("math"),
+      ServeJson(200, bit_array.from_string(anchor.pointer_to_json(pointer))),
+    ),
+    #(
+      "well.example" <> well_known.record_path(record_cid),
+      Serve(200, envelope),
+    ),
+  ]
+  let #(outcome, visited) =
+    run_ladder(
+      [resolver.WellKnownAnchor(origin.https("well.example"))],
+      "math",
+      [#("key-a", public_key)],
+      routes,
+      no_prelude,
+    )
+  let assert Ok(result) = outcome
+  should.be_true(result.first_contact)
+  should.equal(result.source, resolver.FromAnchor)
+  should.equal(result.record, first)
+  should.equal(result.cid, record_cid)
+  // Both documents came from the well-known host: the binding and the bytes.
+  should.equal(list.length(visited), 2)
+  should.be_true(list.contains(visited, "well.example"))
+}
+
+pub fn a_well_known_miss_falls_through_to_the_https_track_test() {
+  // The well-known host answers 404 for the name: the Absent class falls
+  // through, and the HTTPS anchor behind it answers.
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let first = record_at(1, None)
+  let assert Ok(signature) = ns_record.sign(first, private_key)
+  let assert Ok(envelope) = ns_record.envelope(first, [signature])
+  let record_cid = cid_in_sandbox(first)
+  let pointer = anchor.Pointer(rec: record_cid, key: "key-a")
+  let routes = [
+    #(
+      "anchor.example" <> anchor.pointer_path("math"),
+      Serve(200, bit_array.from_string(anchor.pointer_to_json(pointer))),
+    ),
+    #("anchor.example" <> anchor.record_path(record_cid), Serve(200, envelope)),
+  ]
+  let #(outcome, _) =
+    run_ladder(
+      [
+        resolver.WellKnownAnchor(origin.https("well.example")),
+        resolver.HttpsAnchor(origin.https("anchor.example")),
+      ],
+      "math",
+      [#("key-a", public_key)],
+      routes,
+      no_prelude,
+    )
+  let assert Ok(result) = outcome
+  should.equal(result.record, first)
 }
 
 fn result_unwrap(result: Result(a, String)) -> a {

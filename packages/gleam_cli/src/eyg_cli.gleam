@@ -223,9 +223,15 @@ fn with_config(
     args.RecordShow(name:) -> record.show(name, config) |> system.run()
     args.Blame(name:) -> record.blame(name, config) |> system.run()
     args.Gc(sweep:) -> gc.execute(sweep, config) |> system.run()
-    args.TrustAdd(name:, public_key:, from:, force:) ->
+    args.TrustAdd(name:, public_key:, from:, force:, anchor_kind:) ->
       trust.add(
-        trust.Request(name:, public_key_text: public_key, from:, force:),
+        trust.Request(
+          name:,
+          public_key_text: public_key,
+          from:,
+          force:,
+          anchor_kind:,
+        ),
         config,
       )
       |> system.run()

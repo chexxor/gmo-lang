@@ -1,6 +1,6 @@
 //// W2 — `eyg trust`: the known_hosts of the record tier, end to end.
 ////
-//// Seven contracts, one test each:
+//// Contracts, one test each:
 ////
 //// (a) trust pins a key, and signed records verify through it;
 //// (b) a record signed by a different key refuses naming the mismatch and
@@ -10,7 +10,9 @@
 //// (e) a record inside a `.eygpkg` stays `unkeyed` until confirmed against
 ////     a configured anchor;
 //// (f) the pin stores the `--from` locator, and resolution uses it;
-//// (g) `--export`/`--import` round-trips a pin set with no hand-editing.
+//// (g) `--export`/`--import` round-trips a pin set with no hand-editing;
+//// (h) the anchor kind (roadmap resolution 10) is recorded where the
+////     ceremony sees it, additive on read, refused outside the vocabulary.
 ////
 //// TOFU on first use is rejected outright, and an unkeyed record never
 //// silently upgrades: both are asserted below.
@@ -28,7 +30,7 @@ import gleam/http
 import gleam/http/request.{type Request}
 import gleam/http/response
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, None, Some}
 import gleam/string
 import kryptos/eddsa
 import loam/anchor
@@ -144,7 +146,13 @@ fn add_request(
   from: String,
   force: Bool,
 ) -> trust.Request {
-  trust.Request(name:, public_key_text: hex_public_key(kp), from:, force:)
+  trust.Request(
+    name:,
+    public_key_text: hex_public_key(kp),
+    from:,
+    force:,
+    anchor_kind: None,
+  )
 }
 
 /// The anchor that serves one record: the pointer at /_eyg/math, the record
@@ -543,4 +551,207 @@ pub fn export_import_round_trips_a_pin_set_test() {
     trust.resolve(test_config(), "math") |> sandbox.run(sandbox)
   assert "math" == resolved.record.name
   assert v1.to_string(genesis_cid) == v1.to_string(resolved.cid)
+}
+
+// ---------------------------------------------------------------------------
+// (h) the anchor kind on the pin (roadmap resolution 10): recorded where the
+// ceremony sees it, additive on read, refused outside the vocabulary
+// ---------------------------------------------------------------------------
+
+fn kind_request(
+  name: String,
+  kp: keypair.Keypair(eddsa.PrivateKey, eddsa.PublicKey),
+  from: String,
+  anchor_kind: Option(String),
+) -> trust.Request {
+  trust.Request(
+    name:,
+    public_key_text: hex_public_key(kp),
+    from:,
+    force: False,
+    anchor_kind:,
+  )
+}
+
+pub fn the_ceremony_records_the_anchor_kind_test() {
+  let kp = fresh_keypair()
+  let sandbox = offline_sandbox()
+
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    trust.add(
+      kind_request("math", kp, "https://anchor.test", Some("well-known")),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+
+  // The pin file carries the kind beside the key and the locator.
+  let assert Ok(text) =
+    fs.read(sandbox.file_system, "/project/.eyg/config/eyg/trust/math.json")
+  assert string.contains(text, "\"anchor_kind\":\"well-known\"")
+
+  // The ceremony says it, and the list names it.
+  let output = string.join(sandbox.stdout, "\n")
+  assert string.contains(output, "anchor: well-known")
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    trust.list(test_config()) |> sandbox.run(sandbox)
+  let output = string.join(sandbox.stdout, "\n")
+  assert string.contains(output, "anchor well-known")
+}
+
+pub fn a_v1_pin_records_no_kind_and_lists_exactly_as_before_test() {
+  let kp = fresh_keypair()
+  let sandbox = offline_sandbox()
+
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    trust.add(
+      add_request("math", kp, "https://anchor.test", False),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+
+  // No kind named: no field. The v1 pin stays a v1 pin on disk.
+  let assert Ok(text) =
+    fs.read(sandbox.file_system, "/project/.eyg/config/eyg/trust/math.json")
+  assert !string.contains(text, "anchor_kind")
+  // The summary names no anchor kind. (The locator itself is
+  // "anchor.test" - the assertion is on the `anchor:` line, not the word.)
+  let output = string.join(sandbox.stdout, "\n")
+  assert !string.contains(output, "anchor:")
+
+  // And it still resolves through its locator, end to end.
+  let genesis = genesis_record(kp)
+  let #(genesis_cid, sandbox) = cid_of(genesis, sandbox)
+  let sandbox =
+    sandbox
+    |> sandbox.with_network(
+      anchor_responder(keyid(kp), genesis_cid, kp, genesis),
+      [],
+    )
+  let assert #(sandbox.Returned(Ok(_)), sandbox) =
+    trust.resolve(test_config(), "math") |> sandbox.run(sandbox)
+  let asked = hosts_asked(sandbox)
+  let assert [] = list.filter(asked, fn(host) { host != "anchor.test" })
+}
+
+pub fn a_kind_outside_the_vocabulary_refuses_and_writes_nothing_test() {
+  let kp = fresh_keypair()
+  let sandbox = offline_sandbox()
+
+  let assert #(sandbox.Returned(Error(reason)), _sandbox) =
+    trust.add(
+      kind_request("math", kp, "https://anchor.test", Some("bogus")),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  assert string.contains(reason, "not one of dns-txt, well-known, git")
+
+  // The refusal wrote no pin: the name is unpinned, not pinned wrong.
+  let assert Error(_) =
+    fs.read(sandbox.file_system, "/project/.eyg/config/eyg/trust/math.json")
+}
+
+pub fn the_unspecified_spelling_is_refused_at_the_ceremony_test() {
+  // "unspecified" is the ABSENCE of a kind - a v1 pin's spelling on read.
+  // A ceremony that names it is refused: omit the flag instead.
+  let kp = fresh_keypair()
+  let sandbox = offline_sandbox()
+
+  let assert #(sandbox.Returned(Error(reason)), _sandbox) =
+    trust.add(
+      kind_request("math", kp, "https://anchor.test", Some("unspecified")),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  assert string.contains(reason, "absence of a kind")
+}
+
+pub fn export_import_carries_the_kind_test() {
+  let kp = fresh_keypair()
+  let sandbox = offline_sandbox()
+
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    trust.add(
+      kind_request("math", kp, "https://anchor.test", Some("git")),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    trust.export(test_config(), "/pins.json") |> sandbox.run(sandbox)
+  let assert #(sandbox.Returned(Ok(exported)), sandbox) =
+    system.read_file("/pins.json") |> sandbox.run(sandbox)
+  assert string.contains(exported, "\"anchor_kind\":\"git\"")
+
+  // A fresh machine imports the set: the kind lands with it.
+  let fresh_config =
+    config.Config(
+      ..test_config(),
+      dirs: os.Directories(
+        config_dir: "/other/.eyg/config",
+        cache_dir: "/other/.eyg/cache",
+        data_dir: "/other/.eyg/data",
+      ),
+    )
+  let assert #(sandbox.Returned(Ok(1)), sandbox) =
+    trust.import_pins(fresh_config, "/pins.json", False)
+    |> sandbox.run(sandbox)
+  let assert Ok(text) =
+    fs.read(sandbox.file_system, "/other/.eyg/config/eyg/trust/math.json")
+  assert string.contains(text, "\"anchor_kind\":\"git\"")
+}
+
+pub fn the_unspecified_spelling_reads_as_no_kind_test() {
+  // The reader's leniency: a pin set that spells the kind "unspecified"
+  // imports as pins with no kind recorded - the v1 reading - and resolves
+  // through its locator as always.
+  let kp = fresh_keypair()
+  let sandbox = offline_sandbox()
+
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    trust.add(
+      kind_request("math", kp, "https://anchor.test", Some("well-known")),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    trust.export(test_config(), "/pins.json") |> sandbox.run(sandbox)
+  let assert #(sandbox.Returned(Ok(exported)), sandbox) =
+    system.read_file("/pins.json") |> sandbox.run(sandbox)
+  let downgraded =
+    string.replace(
+      in: exported,
+      each: "\"anchor_kind\":\"well-known\"",
+      with: "\"anchor_kind\":\"unspecified\"",
+    )
+
+  let genesis = genesis_record(kp)
+  let #(genesis_cid, _) = cid_of(genesis, sandbox)
+  let responder = anchor_responder(keyid(kp), genesis_cid, kp, genesis)
+
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_cwd("/project")
+    |> sandbox.with_now(now)
+    |> sandbox.with_file_bits("/pins.json", bit_array.from_string(downgraded))
+    |> sandbox.with_network(responder, [])
+  let fresh_config =
+    config.Config(
+      ..test_config(),
+      dirs: os.Directories(
+        config_dir: "/project/.eyg/config",
+        cache_dir: "/project/.eyg/cache",
+        data_dir: "/project/.eyg/data",
+      ),
+    )
+  let assert #(sandbox.Returned(Ok(1)), sandbox) =
+    trust.import_pins(fresh_config, "/pins.json", False)
+    |> sandbox.run(sandbox)
+
+  // The imported pin records no kind...
+  let assert Ok(text) =
+    fs.read(sandbox.file_system, "/project/.eyg/config/eyg/trust/math.json")
+  assert !string.contains(text, "anchor_kind")
+
+  // ...and still resolves through its locator, end to end.
+  let assert #(sandbox.Returned(Ok(_)), _sandbox) =
+    trust.resolve(fresh_config, "math") |> sandbox.run(sandbox)
 }

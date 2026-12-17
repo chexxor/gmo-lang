@@ -49,7 +49,11 @@ import ogre/origin
 
 /// One trust pin: the name, the key the record tier signs with (the id the
 /// record carries and the public material it verifies against), the locator
-/// the key was seen at, and when it was pinned.
+/// the key was seen at, when it was pinned, and - since the anchor-kind
+/// reservation (roadmap resolution 10, `spec/lock_format.md`) - the kind of
+/// anchor the locator belongs to. `None` is the v1 pin: no kind recorded,
+/// resolving exactly as it did before the field existed. Nothing migrates
+/// implicitly; the kind is recorded where the ceremony sees it.
 pub type Pin {
   Pin(
     name: String,
@@ -57,14 +61,56 @@ pub type Pin {
     public_key: eddsa.PublicKey,
     from: String,
     pinned_at: Int,
+    anchor_kind: Option(AnchorKind),
   )
 }
 
-/// One `eyg trust <name> <pubkey> --from <origin>` invocation.
-/// `public_key_text` is the key as a human carries it: PEM, or the hex of the
-/// raw ed25519 public key bytes.
+/// The anchor kind a pin's locator belongs to - the vocabulary
+/// `spec/lock_format.md` reserves for the vouching anchor, minus
+/// "lockfile", which is a source, not an anchor.
+pub type AnchorKind {
+  DnsTxt
+  WellKnown
+  Git
+}
+
+pub fn kind_to_wire(kind: AnchorKind) -> String {
+  case kind {
+    DnsTxt -> "dns-txt"
+    WellKnown -> "well-known"
+    Git -> "git"
+  }
+}
+
+/// The wire form, refused by name: a kind outside the vocabulary names no
+/// anchor this tier climbs, and the ceremony says so instead of pinning a
+/// locator whose kind cannot be recorded.
+pub fn kind_from_wire(text: String) -> Result(AnchorKind, String) {
+  case text {
+    "dns-txt" -> Ok(DnsTxt)
+    "well-known" -> Ok(WellKnown)
+    "git" -> Ok(Git)
+    _ ->
+      Error(
+        "the anchor kind '"
+        <> text
+        <> "' is not one of dns-txt, well-known, git",
+      )
+  }
+}
+
+/// One `eyg trust <name> <pubkey> --from <origin> [--anchor <kind>]`
+/// invocation. `public_key_text` is the key as a human carries it: PEM, or
+/// the hex of the raw ed25519 public key bytes. `anchor_kind` is the kind
+/// text as typed - validated in `add`, never before.
 pub type Request {
-  Request(name: String, public_key_text: String, from: String, force: Bool)
+  Request(
+    name: String,
+    public_key_text: String,
+    from: String,
+    force: Bool,
+    anchor_kind: Option(String),
+  )
 }
 
 /// What a successful resolution produced: the record, its CID, and where the
@@ -79,9 +125,11 @@ pub type Resolved {
 // the ceremony
 // ---------------------------------------------------------------------------
 
-/// `eyg trust <name> <pubkey> --from <origin> [--force]`: pin the key. The
-/// locator is stored alongside the key because the update path re-resolves
-/// through it; a pubkey hash alone is not enough. An existing pin refuses
+/// `eyg trust <name> <pubkey> --from <origin> [--anchor <kind>] [--force]`:
+/// pin the key. The locator is stored alongside the key because the update
+/// path re-resolves through it; a pubkey hash alone is not enough. The
+/// anchor kind, when named, is recorded beside them (resolution 10): the
+/// vouching path becomes auditable end to end. An existing pin refuses
 /// unless `--force` names the overwrite.
 pub fn add(
   request: Request,
@@ -99,51 +147,80 @@ pub fn add(
             <> "' is not an origin: an anchor is something like https://anchor.example.org",
           ))
         Ok(_) ->
-          case parse_public_key(request.public_key_text) {
+          case anchor_kind_of_input(request.anchor_kind) {
             Error(reason) -> system.Done(Error(reason))
-            Ok(public_key) -> {
-              let keyid = keyids.of_public_key(public_key)
-              use existing <- system.then(read_pin(dirs, request.name))
-              case existing, request.force {
-                Some(pin), False ->
-                  system.Done(Error(
-                    "`"
-                    <> request.name
-                    <> "` is already pinned to key "
-                    <> pin.keyid
-                    <> "; re-trusting over a pinned key is an explicit act - pass --force to overwrite it",
-                  ))
-                _, _ -> {
-                  use now <- system.then(system.now())
-                  let pin =
-                    Pin(
-                      name: request.name,
-                      keyid:,
-                      public_key:,
-                      from: request.from,
-                      pinned_at: now,
-                    )
-                  use written <- system.then(write_pin(dirs, pin))
-                  use Nil <- system.try(written)
-                  use Nil <- system.then(
-                    system.stdout(add_summary(request, keyid, now)),
-                  )
-                  system.Done(Ok(0))
+            Ok(anchor_kind) ->
+              case parse_public_key(request.public_key_text) {
+                Error(reason) -> system.Done(Error(reason))
+                Ok(public_key) -> {
+                  let keyid = keyids.of_public_key(public_key)
+                  use existing <- system.then(read_pin(dirs, request.name))
+                  case existing, request.force {
+                    Some(pin), False ->
+                      system.Done(Error(
+                        "`"
+                        <> request.name
+                        <> "` is already pinned to key "
+                        <> pin.keyid
+                        <> "; re-trusting over a pinned key is an explicit act - pass --force to overwrite it",
+                      ))
+                    _, _ -> {
+                      use now <- system.then(system.now())
+                      let pin =
+                        Pin(
+                          name: request.name,
+                          keyid:,
+                          public_key:,
+                          from: request.from,
+                          pinned_at: now,
+                          anchor_kind:,
+                        )
+                      use written <- system.then(write_pin(dirs, pin))
+                      use Nil <- system.try(written)
+                      use Nil <- system.then(
+                        system.stdout(add_summary(request, keyid, now)),
+                      )
+                      system.Done(Ok(0))
+                    }
+                  }
                 }
               }
-            }
           }
       }
   }
 }
 
+/// The kind as the ceremony receives it: absent, or one of the three the
+/// vocabulary carries. "unspecified" is refused here - it is the ABSENCE
+/// of a kind, and a ceremony that names it means something else; the reader
+/// side (`anchor_kind_of`) takes it as absence, the v1 pin's spelling.
+fn anchor_kind_of_input(
+  text: Option(String),
+) -> Result(Option(AnchorKind), String) {
+  case text {
+    None -> Ok(None)
+    Some("unspecified") ->
+      Error(
+        "the anchor kind 'unspecified' is the absence of a kind: omit --anchor for a pin that records none",
+      )
+    Some(kind) ->
+      kind_from_wire(kind)
+      |> result.map(fn(kind) { Some(kind) })
+  }
+}
+
 fn add_summary(request: Request, keyid: String, pinned_at: Int) -> String {
+  let anchor_line = case request.anchor_kind {
+    None -> ""
+    Some(kind) -> "\n  anchor: " <> kind
+  }
   "trusted "
   <> request.name
   <> "\n  key: "
   <> keyid
   <> "\n  from: "
   <> request.from
+  <> anchor_line
   <> "\n  pinned: "
   <> int.to_string(pinned_at)
   <> "\n"
@@ -170,6 +247,7 @@ fn list_summary(pins: List(Pin)) -> String {
             <> pin.keyid
             <> "  from "
             <> pin.from
+            <> anchor_suffix(pin.anchor_kind)
             <> "  (pinned "
             <> int.to_string(pin.pinned_at)
             <> ")"
@@ -177,6 +255,15 @@ fn list_summary(pins: List(Pin)) -> String {
         "\n",
       )
       <> "\n"
+  }
+}
+
+/// The list names the kind when the pin records one; a v1 pin lists
+/// exactly as it did before the field existed.
+fn anchor_suffix(kind: Option(AnchorKind)) -> String {
+  case kind {
+    None -> ""
+    Some(kind) -> "  anchor " <> kind_to_wire(kind)
   }
 }
 
@@ -288,14 +375,22 @@ fn export_document(pins: List(Pin)) -> String {
 }
 
 fn pin_json(pin: Pin) -> json.Json {
-  json.object([
-    #("spec", json.string("eyg/trust/1")),
-    #("name", json.string(pin.name)),
-    #("keyid", json.string(pin.keyid)),
-    #("public_key", json.string(encode_public_key(pin.public_key))),
-    #("from", json.string(pin.from)),
-    #("pinned_at", json.int(pin.pinned_at)),
-  ])
+  json.object(
+    list.append(
+      [
+        #("spec", json.string("eyg/trust/1")),
+        #("name", json.string(pin.name)),
+        #("keyid", json.string(pin.keyid)),
+        #("public_key", json.string(encode_public_key(pin.public_key))),
+        #("from", json.string(pin.from)),
+        #("pinned_at", json.int(pin.pinned_at)),
+      ],
+      case pin.anchor_kind {
+        Some(kind) -> [#("anchor_kind", json.string(kind_to_wire(kind)))]
+        None -> []
+      },
+    ),
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -524,14 +619,22 @@ fn write_pin(
 
 fn encode_pin(pin: Pin) -> String {
   json.to_string(
-    json.object([
-      #("spec", json.string("eyg/trust/1")),
-      #("name", json.string(pin.name)),
-      #("keyid", json.string(pin.keyid)),
-      #("public_key", json.string(encode_public_key(pin.public_key))),
-      #("from", json.string(pin.from)),
-      #("pinned_at", json.int(pin.pinned_at)),
-    ]),
+    json.object(
+      list.append(
+        [
+          #("spec", json.string("eyg/trust/1")),
+          #("name", json.string(pin.name)),
+          #("keyid", json.string(pin.keyid)),
+          #("public_key", json.string(encode_public_key(pin.public_key))),
+          #("from", json.string(pin.from)),
+          #("pinned_at", json.int(pin.pinned_at)),
+        ],
+        case pin.anchor_kind {
+          Some(kind) -> [#("anchor_kind", json.string(kind_to_wire(kind)))]
+          None -> []
+        },
+      ),
+    ),
   )
 }
 
@@ -550,6 +653,7 @@ type RawPin {
     public_key: String,
     from: String,
     pinned_at: Int,
+    anchor_kind: Option(String),
   )
 }
 
@@ -559,7 +663,22 @@ fn pin_decoder() {
   use public_key <- decode.field("public_key", decode.string)
   use from <- decode.field("from", decode.string)
   use pinned_at <- decode.field("pinned_at", decode.int)
-  decode.success(RawPin(name:, keyid:, public_key:, from:, pinned_at:))
+  // The anchor kind is the additive field: absent on a v1 pin, or spelled
+  // "unspecified" - both read as no kind recorded.
+  use anchor_kind <- decode.optional_field("anchor_kind", "", decode.string)
+  decode.success(
+    RawPin(
+      name:,
+      keyid:,
+      public_key:,
+      from:,
+      pinned_at:,
+      anchor_kind: case anchor_kind {
+        "" -> None
+        _ -> Some(anchor_kind)
+      },
+    ),
+  )
 }
 
 /// A pin file decodes to `None` when it is not a pin: the name refuses, the
@@ -596,15 +715,35 @@ fn pin_of(raw: RawPin) -> Option(Pin) {
           case keyids.of_public_key(public_key) == raw.keyid {
             False -> None
             True ->
-              Some(Pin(
-                name: raw.name,
-                keyid: raw.keyid,
-                public_key:,
-                from: raw.from,
-                pinned_at: raw.pinned_at,
-              ))
+              case anchor_kind_of(raw.anchor_kind) {
+                Error(_) -> None
+                Ok(anchor_kind) ->
+                  Some(Pin(
+                    name: raw.name,
+                    keyid: raw.keyid,
+                    public_key:,
+                    from: raw.from,
+                    pinned_at: raw.pinned_at,
+                    anchor_kind:,
+                  ))
+              }
           }
       }
+  }
+}
+
+/// The kind as the reader receives it: absent, or explicitly
+/// "unspecified" - the v1 pin reads as a pin with no kind recorded - or one
+/// of the three the vocabulary carries. A kind outside the vocabulary is
+/// not a pin: the file refuses, in the fail-closed direction the decoder's
+/// rule names.
+fn anchor_kind_of(text: Option(String)) -> Result(Option(AnchorKind), String) {
+  case text {
+    None -> Ok(None)
+    Some("unspecified") -> Ok(None)
+    Some(kind) ->
+      kind_from_wire(kind)
+      |> result.map(fn(kind) { Some(kind) })
   }
 }
 

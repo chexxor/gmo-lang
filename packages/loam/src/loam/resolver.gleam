@@ -17,6 +17,8 @@
 //// ladder's HTTPS anchors as its mirrors for the bytes. Both tracks
 //// return the same `anchor.Resolved`, and the taxonomy applies to both
 //// unchanged: an authority failure from either track stops the ladder.
+//// The well-known track (T15) joins the ladder: it serves both under
+//// `/.well-known/eyg/`, through the same verification ladder.
 ////
 //// The block the store holds under a record CID is the record's CANONICAL
 //// bytes - the CID names the hash of those bytes, and the store refuses
@@ -61,6 +63,7 @@ import loam/ns_errors
 import loam/ns_record
 import loam/record_store
 import loam/system
+import loam/well_known
 import multiformats/cid/v1
 import ogre/origin
 
@@ -90,10 +93,12 @@ pub type Outcome {
 
 /// The anchor tracks the ladder can climb: the HTTPS track serves pointer
 /// and record bytes; the DNS track serves the pointer over DoH and takes
-/// the ladder's HTTPS anchors as its mirrors for the bytes.
+/// the ladder's HTTPS anchors as its mirrors for the bytes; the well-known
+/// track serves both under `/.well-known/eyg/` (T15).
 pub type Anchor {
   HttpsAnchor(origin.Origin)
   DohAnchor(origin.Origin)
+  WellKnownAnchor(origin.Origin)
 }
 
 /// Look a name up: the anchors in order, then the witness tier. `keys` are
@@ -159,16 +164,20 @@ fn resolve_entry(
     HttpsAnchor(site) -> anchor.resolve(site, name, keys)
     DohAnchor(site) ->
       dns_anchor.resolve(site, name, keys, https_anchors(ladder))
+    WellKnownAnchor(site) -> well_known.resolve(site, name, keys)
   }
 }
 
 /// The HTTPS anchors in a ladder, in order: the bytes source for every
-/// DNS entry.
+/// DNS entry. The well-known anchor is NOT one of them: a DNS mirror fetch
+/// asks for `/records/<cid>`, and the well-known anchor serves its bytes
+/// under its own prefix - `fetch_from_anchors` dispatches there instead.
 fn https_anchors(anchors: List(Anchor)) -> List(origin.Origin) {
   case anchors {
     [] -> []
     [HttpsAnchor(site), ..rest] -> [site, ..https_anchors(rest)]
     [DohAnchor(_), ..rest] -> https_anchors(rest)
+    [WellKnownAnchor(_), ..rest] -> https_anchors(rest)
   }
 }
 
@@ -251,6 +260,14 @@ fn fetch_from_anchors(
     // DNS entry is skipped here rather than asked for bytes it does not
     // serve.
     [DohAnchor(_), ..rest] -> fetch_from_anchors(rest, cid)
+    // The well-known track serves record bytes under its own prefix.
+    [WellKnownAnchor(site), ..rest] ->
+      system.then(well_known.fetch_record(site, cid), fn(result) {
+        case result {
+          Ok(bytes) -> system.Done(Ok(bytes))
+          Error(_) -> fetch_from_anchors(rest, cid)
+        }
+      })
   }
 }
 

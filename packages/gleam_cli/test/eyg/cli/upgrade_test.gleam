@@ -324,6 +324,7 @@ pub fn an_upgrade_within_accepts_moves_the_pin_test() {
         public_key_text: hex_public_key(kp),
         from: "https://anchor.test",
         force: False,
+        anchor_kind: None,
       ),
       test_config(),
     )
@@ -400,6 +401,7 @@ pub fn a_release_whose_accepts_excludes_the_interface_is_refused_test() {
         public_key_text: hex_public_key(kp),
         from: "https://anchor.test",
         force: False,
+        anchor_kind: None,
       ),
       test_config(),
     )
@@ -463,6 +465,7 @@ pub fn a_program_that_does_not_typecheck_against_the_new_pin_refuses_to_write_te
         public_key_text: hex_public_key(kp),
         from: "https://anchor.test",
         force: False,
+        anchor_kind: None,
       ),
       test_config(),
     )
@@ -527,6 +530,7 @@ pub fn an_offline_upgrade_from_a_store_carried_release_works_test() {
         public_key_text: hex_public_key(kp),
         from: "https://anchor.test",
         force: False,
+        anchor_kind: None,
       ),
       test_config(),
     )
@@ -606,6 +610,7 @@ pub fn the_pick_falls_to_the_highest_token_when_latest_is_excluded_test() {
         public_key_text: hex_public_key(kp),
         from: "https://anchor.test",
         force: False,
+        anchor_kind: None,
       ),
       test_config(),
     )
@@ -707,6 +712,7 @@ pub fn the_iface_supply_upgrades_and_the_lockfile_carries_it_test() {
         public_key_text: hex_public_key(kp),
         from: "https://anchor.test",
         force: False,
+        anchor_kind: None,
       ),
       test_config(),
     )
