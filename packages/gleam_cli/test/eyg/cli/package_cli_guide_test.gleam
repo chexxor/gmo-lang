@@ -216,7 +216,7 @@ fn package_cases(_fixture: published_fixture.Fixture) -> List(Case) {
       key: "eyg lock app/main.eyg",
       skip: None,
       kind: Lock,
-      expect: Success("Locked 1 package in /home/bob/app/eyg.lock"),
+      expect: Success("Locked 1 cultivar in /home/bob/app/eyg.lock"),
     ),
     Case(
       key: "eyg lock --verify app/main.eyg",

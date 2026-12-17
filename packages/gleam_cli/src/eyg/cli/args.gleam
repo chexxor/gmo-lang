@@ -1300,11 +1300,11 @@ fn upgrade_args(rest: List(String)) -> Args {
     Ok(#(iface, positional)) ->
       case positional {
         [] -> InvalidArguments(upgrade_usage)
-        // A bare `@name` names a package but no program: the upgrade proves
+        // A bare `@name` names a cultivar but no program: the upgrade proves
         // against the program, so the source is not optional.
         ["@" <> _] ->
           InvalidArguments(
-            "@<name> names a package but no program: the upgrade proves "
+            "@<name> names a cultivar but no program: the upgrade proves "
             <> "against the program - pass its source:\n"
             <> upgrade_usage,
           )

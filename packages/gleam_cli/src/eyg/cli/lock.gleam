@@ -95,7 +95,7 @@ pub fn execute(
           use Nil <- system.then(system.stdout(
             "Locked "
             <> int.to_string(list.length(entries))
-            <> " package"
+            <> " cultivar"
             <> plural(entries)
             <> " in "
             <> path,
@@ -580,7 +580,7 @@ fn resolve_loop(
               )
             Error(reason) ->
               resolve_loop(rest, registry, config, entries, [
-                "the package @"
+                "the cultivar @"
                   <> name
                   <> " could not be resolved: "
                   <> simple_debug.describe(reason),

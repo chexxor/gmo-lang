@@ -293,7 +293,7 @@ fn single_root(container: bundle.Container) -> Result(v1.Cid, String) {
     [] -> Error("the bundle states no roots")
     _ ->
       Error(
-        "this toolchain records one root per package; this bundle states several",
+        "this toolchain records one root per cultivar; this bundle states several",
       )
   }
 }
@@ -333,7 +333,7 @@ fn record_name(file: String, name: Option(String)) -> Result(String, String) {
           Error(
             "the bundle file name `"
             <> stem
-            <> "` is not usable as a package name; give one with --as <name>",
+            <> "` is not usable as a cultivar name; give one with --as <name>",
           )
       }
     }
@@ -355,10 +355,10 @@ fn valid_name(name: String) -> Result(String, String) {
   let has_separator = string.contains(name, "/") || string.contains(name, "\\")
   let has_parent = string.contains(name, "..")
   case name, has_separator, has_parent {
-    "", _, _ -> Error("a package name cannot be empty")
+    "", _, _ -> Error("a cultivar name cannot be empty")
     _, True, _ ->
-      Error("a package name cannot contain a path separator: " <> name)
-    _, _, True -> Error("a package name cannot contain '..': " <> name)
+      Error("a cultivar name cannot contain a path separator: " <> name)
+    _, _, True -> Error("a cultivar name cannot contain '..': " <> name)
     _, _, _ -> Ok(name)
   }
 }

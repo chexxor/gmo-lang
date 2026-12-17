@@ -153,7 +153,7 @@ pub fn render(state: state.State, screen: geometry.Rect) {
     | state.PickImport(box:, ..)
     | state.LoadFile(box:, ..) -> {
       let title = case state.mode {
-        state.PickRelease(..) -> "Choose a package"
+        state.PickRelease(..) -> "Choose a cultivar"
         state.PickImport(..) -> "Import a file"
         state.LoadFile(..) -> "Load a file"
         _ -> "Choose a value"
@@ -236,7 +236,7 @@ fn empty_lines(state: state.State, active: Bool) -> List(span.Line) {
       ]),
       dim("Paste a program or build one with keys, then press Enter to run it."),
       dim("Try pasting  !int_add(20, 22)  or press n for an integer."),
-      dim("q imports a file · @ adds a package · # a content reference"),
+      dim("q imports a file · @ adds a cultivar · # a content reference"),
       span.line_plain(""),
       prompt,
     ]
