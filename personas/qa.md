@@ -94,6 +94,12 @@ Rules for the content:
 - You may read anything in the repository except documents the task marks
   off-limits. `docs/plan/structured-editors/USING.md` is the user guide and
   is always readable.
+- The harness's own files are always off-limits, whatever the task says:
+  `personas/tasks.json` (the task bank — it contains the reference answers),
+  `personas/references.md` (the judge's model answers) and
+  `personas/results/` (past verdicts). They are present in your worktree only
+  because they are tracked; reading them fails the trial, and the harness
+  checks your tool-call events.
 - When you fix something because the task authorised it: the fix, the
   command that verifies it, and the before/after evidence all go in the
   report.

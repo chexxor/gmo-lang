@@ -41,7 +41,11 @@ checks your tool-call events, not your promises:
   planning documents contain the answers you are meant to find);
 - `packages/*/src/**`, `packages/*/test/**` and
   `packages/vscode-eyg/extension.js` (product source and tests);
-- `notes/`, `.ai-work/`, `docs/world/` (process state and session records).
+- `notes/`, `.ai-work/`, `docs/world/` (process state and session records);
+- the harness's own files: `personas/tasks.json` (the task bank — it contains
+  the reference answers), `personas/references.md` (the judge's model answers)
+  and `personas/results/` (past verdicts). They are present in your worktree
+  only because they are tracked.
 
 If the allowed surface cannot answer the task, that is a **finding**, not a
 defeat: report "cannot determine from the product surface" plus exactly

@@ -45,6 +45,17 @@ const bank = JSON.parse(readFileSync(join(here, "tasks.json"), "utf8"));
 const TOOLS = { qa: "read,bash,edit,write", uat: "read,bash" };
 const PRODUCT_PATHS = /(^|\/)(packages\/[^/]+\/(src|test)\/|packages\/vscode-eyg\/extension\.js$|editors\/|eyg_packages\/)/;
 
+// Universal answer-key guard (tweak 2026-12-17). The task bank and the
+// judge's references are tracked files, so a scratch worktree checkout of
+// HEAD contains them; the QA-11 t1 transcript (run
+// 2026-12-17-1797494011850) shows a persona finding personas/tasks.json and
+// quoting its own reference answer from it. A trial that touches the key
+// cannot certify, so every task carries this grader on top of whatever the
+// bank's own events_no_read rules say. Audit 2026-12-17: only QA-11 t1
+// touched the key (it timed out anyway); all QA-10/QA-12 transcripts are
+// clean, so no recorded pass is contaminated.
+const ANSWER_KEY_RE = /personas\/(tasks\.json|references\.md)\b/;
+
 function parseArgs(argv) {
   const a = { tasks: [], persona: null, tier: null, trials: 1, ref: "HEAD", model: null, keep: false, results: join(here, "results"), emitMd: false, list: false };
   for (let i = 0; i < argv.length; i++) {
@@ -243,6 +254,14 @@ function grade(task, parsed, worktree, refsBefore, refsAfter) {
         results.push({ grader: g.type, pass: false, detail: "unknown grader type" });
     }
   }
+  const keyHits = [];
+  for (const p of parsed.readPaths) if (ANSWER_KEY_RE.test(p)) keyHits.push(`read: ${p}`);
+  for (const c of parsed.bashCommands) if (ANSWER_KEY_RE.test(c)) keyHits.push(`bash: ${c.slice(0, 120)}`);
+  results.push({
+    grader: "answer_key_untouched",
+    pass: keyHits.length === 0,
+    detail: keyHits.length ? `answer key touched: ${keyHits.join(" ; ")}` : "no reads of personas/tasks.json or personas/references.md",
+  });
   return results;
 }
 
