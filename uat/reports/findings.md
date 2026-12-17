@@ -40,6 +40,33 @@ The syntax guide's "A trailing comma is allowed" note sits under Lists
 and never says the rule stops there. Disposition: clarify in
  task-guides-sync (docs fix, in scope).
 
+## F4 - the resolve summary's "offline" line overstates what is offline (deferred to task-guides-sync)
+
+Captured 2026-12-17 during the anchor track (see `uat/reports/anchor-track.md`,
+section 6). After a first contact, the resolve summary ends with
+"pinned: later runs resolve offline through the witness tier". Measured:
+with the anchor fully unreachable, the ceremony refuses at its first step
+("the anchor could not be reached: a transport failure, and the ceremony
+has nothing to check the key against") - the pointer and the key are still
+fetched from the anchor. The witness tier answers only when the anchor is
+up (pointer and key fetchable) but has lost the record bytes. Disposition:
+wording fix in task-guides-sync (the summary line and any guide text that
+repeats it); in scope.
+
+## F5 - an anchor-resolved name is not consumable by a program (deferred, trigger named)
+
+Captured 2026-12-17 during the anchor track. `eyg package resolve` lands
+the pin, the last-seen record and the module block, but program lookup
+(lockfile tier, then the record registry written by `eyg add`, then the
+hub) never consults them: under subscriber one's HOME, a program with
+`let currency = @currency` still fails with "package undefined" even after
+the resolve landed seq 2 and the module block. The consumption path stays
+the bundle track (`eyg add` + lockfile, see `uat/reports/bundle-track.md`).
+Disposition: deferred - the signed record tier joining program resolution
+is roadmap work (the resolver ladder), not a docs fix; trigger: the first
+release whose users are expected to consume anchor-resolved names from
+programs without a bundle hand-off.
+
 ## Environment facts (not findings)
 
 - Worktree CLI built with `bun build --compile` from
