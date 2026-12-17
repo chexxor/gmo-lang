@@ -273,7 +273,16 @@ fn shape_button(
     True -> " shape current"
     False -> " shape"
   }
-  h.button([event.on_click(FillShape(shape)), a.class(class)], [text(label)])
+  // type=button is load-bearing: the shape buttons live inside the fill form,
+  // and a button without an explicit type defaults to submit - clicking a
+  // shape would fire CommitFill with the input's current text (found
+  // 2026-12-17: clicking `string` on an empty input filled the hole with the
+  // empty string and closed the panel). The fill/cancel buttons follow the
+  // same rule.
+  h.button(
+    [a.type_("button"), event.on_click(FillShape(shape)), a.class(class)],
+    [text(label)],
+  )
 }
 
 /// The history panel (LR5): undo/redo through the buffer, shown when there is
