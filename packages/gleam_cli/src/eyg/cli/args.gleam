@@ -897,13 +897,13 @@ fn add_args(rest) {
   }
 }
 
-// `eyg bundleage init|publish|show`: the publisher ceremony of the record tier.
+// `eyg package init|publish|show`: the publisher ceremony of the record tier.
 // Flags may sit in any order after the subcommand and the name; `--release
 // <token>=<cid>` repeats, the other flags do not.
 const record_usage =
-  "usage: eyg bundleage init <name> [--key <alias>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
-  <> " | eyg bundleage publish <name> [--key <alias>] [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
-  <> " | eyg bundleage show <name>"
+  "usage: eyg package init <name> [--key <alias>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
+  <> " | eyg package publish <name> [--key <alias>] [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
+  <> " | eyg package show <name>"
 
 type RecordFlags {
   RecordFlags(
@@ -929,7 +929,7 @@ fn gc_args(rest: List(String)) -> Args {
 fn record_args(rest: List(String)) -> Args {
   case rest {
     ["show", name] -> RecordShow(name:)
-    ["show", ..] -> InvalidArguments("usage: eyg bundleage show <name>")
+    ["show", ..] -> InvalidArguments("usage: eyg package show <name>")
     ["init", name, ..flags] ->
       case record_flags(flags) {
         Error(message) -> InvalidArguments(message)
