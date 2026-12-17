@@ -312,8 +312,10 @@ Qualification-model note, 2026-12-17: the configured pi default
 the served production model is `qwen4-35b-a3b-ud-iq4_xs`, passed as
 `--model strata/qwen4-35b-a3b-ud-iq4_xs` (the bare id is ambiguous
 across two authenticated providers). Every row records the resolved
-model; when the server serves the config default again, re-run without
-the flag — the table doubles as the model-upgrade detector.
+model. Operator ruling 2026-12-17: only the qwen4 model is served on strata
+and strata-server; qualification stays on `qwen4-35b-a3b-ud-iq4_xs`
+permanently and option D (waiting for the configured default to be served)
+is closed — do not wait for other models.
 
 E0b runner validation (not qualification — one graded trial proving the
 runner end to end: scratch worktree, JSON-mode launcher, event parser,
@@ -375,11 +377,20 @@ satisfied).
   comfortably under 480 s.
 - C. Record a ceiling: QA-10 is at-ceiling for this provider; qualify T3 on
   QA-11/QA-12 + T4 QA-13 and record the QA-10 ceiling in this table.
-- D. Change the trial model/provider when the configured default is served
-  again — this table doubles as the model-upgrade detector.
+- D. ~~Change the trial model/provider when the configured default is served
+  again~~ — CLOSED by operator ruling 2026-12-17: only qwen4 is served on
+  strata and strata-server; do not wait for other models.
 
-E2 (UAT) is held under the same decision: the drift is provider-wide, not
-persona-specific.
+**Resolution — operator directive, 2026-12-17.** The operator lifted the
+10d6a7d0 ceiling and raised the budget: all task timeouts 480 s → **960 s**
+(2× the prior final budget) to carry high-load periods. Rationale: every
+timeout this session was a kill mid-generation on a legitimate path (never
+a hang); 960 s covers 2× load inflation of the worst completed pass (QA-10
+t1: 477.3 s); the budget only binds trials that would otherwise die, so
+normal trials are unaffected. Rule going forward: a TIMEOUT@960 is new
+evidence — it goes to the operator with the trial's wall time and event
+count, not into another blind raise. E2 (UAT) resumes under the same budget
+and the same model.
 
 ## 9. What this plan does not change
 
