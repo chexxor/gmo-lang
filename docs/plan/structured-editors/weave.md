@@ -1269,3 +1269,20 @@ starts (PLAN.md §5).
   this entry; the weave packages' own gate, gleam_parser + gleam_cli, was
   run and PASSed per task). The recorded M3 gaps (`split`, the perform
   prefill, the destructuring addImport form) stay gaps with their triggers.
+
+- 2026-12-17, operator field report + delegate fixes (first real-host use,
+  Codium): three findings, recorded in `uat-findings.md` (F-001..F-003);
+  the process change itself is D9 + `quality.md`. (1) `activate()` crashed:
+  the selection listener is `vscode.window.onDidChangeTextEditorSelection`,
+  not `vscode.workspace.` - fixed `ec0da590`, adapter 40/40; `activate()`
+  had never been executed against a real API, hence regression guard B2.
+  (2) "EYG: Wrap Selected..." -> `method not found: eyg/wrapKinds`:
+  install-state skew - the installed binary (built 2026-12-14) predates the
+  W3 wiring (`96ad9aa4`); rebuilt from this tree, installed to
+  `~/.local/bin/eyg` (old kept as `eyg.pre-w3.bak`), stdio smoke proves
+  `eyg/wrapKinds` dispatches (domain response, not -32601). (3) The same
+  skew silently killed every nodeMode-gated keybinding and the W3.7 HUD
+  (`when: ... && eyg.nodeMode` never true) - the operator's two-palette flow
+  was the symptom; re-verify tasks W1/W2 on the next UAT pass,
+  discoverability is B7. No scope change; follow-ups are the B1-B11 backlog
+  in `quality.md`.
