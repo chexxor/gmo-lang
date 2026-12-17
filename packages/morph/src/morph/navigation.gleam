@@ -1,9 +1,7 @@
-import gleam/io
 import gleam/list
 import gleam/listx
 import gleam/option.{None, Some}
 import gleam/result.{try}
-import gleam/string
 import morph/editable as e
 import morph/projection as p
 import non_empty_list.{NonEmptyList}
@@ -564,7 +562,6 @@ pub fn move_right(zip) {
       let same = p.Assign(_, value, pre, post, then)
       case detail {
         p.AssignStatement(_) -> {
-          echo #("too high to move right", zip)
           zip
         }
         p.AssignPattern(pattern) -> #(p.Exp(value), [
@@ -654,7 +651,6 @@ pub fn move_right(zip) {
       #(p.Exp(value), zoom)
     }
     _ -> {
-      io.println(string.inspect(#("cant move right", zip)))
       zip
     }
   }
@@ -678,7 +674,6 @@ pub fn move_left(zip) {
       let same = p.Assign(_, value, pre, post, then)
       case detail {
         p.AssignStatement(_) | p.AssignPattern(_) -> {
-          echo #("too high to move left", zip)
           zip
         }
         p.AssignBind(label, var, pre, post) -> #(
@@ -690,7 +685,6 @@ pub fn move_left(zip) {
           zoom,
         )
         _ -> {
-          echo #("all ready left", zip)
           zip
         }
       }
@@ -751,7 +745,6 @@ pub fn move_left(zip) {
       rest,
     )
     _ -> {
-      echo #("cant move left", zip)
       zip
     }
   }
@@ -777,7 +770,6 @@ pub fn decrease(zip) {
       zoom,
     )
     _ -> {
-      echo zip
       panic as "decrease"
     }
   }
