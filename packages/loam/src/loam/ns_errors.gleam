@@ -66,6 +66,17 @@ pub fn classify(problem: ns.Problem) -> Class {
     // The carriage ladder is an ns/2 field: an ns/1 record claiming one is
     // the same format failure - the bytes are not a record of this spec.
     ns.GatewaysNeedNs2 -> Corrupt
+    // The domain field is an ns/2 field: the same format failure for the
+    // same reason.
+    ns.DomainNeedNs2 -> Corrupt
+    // A hostile domain shape - a path walk in domain clothing - is the same
+    // security event as a hostile name: hard fail, no fallback.
+    ns.BadDomain(_) -> Unauthorized
+    // The bidirectional binding failed: the record names a domain whose
+    // anchor does not name this record and its live key. One direction is a
+    // claim, two is a proof, and the claim is false - an authority failure,
+    // no fall-through (spec/ns_format.md, ns/2 `domain`).
+    ns.DomainNotBound(_) -> Unauthorized
     ns.LatestUnknown(_) -> Corrupt
     ns.NoReleases -> Corrupt
   }

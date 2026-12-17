@@ -22,7 +22,7 @@ import gleam/http/request.{type Request}
 import gleam/http/response
 import gleam/int
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, None, Some}
 import gleam/string
 import kryptos/eddsa
 import loam/anchor
@@ -118,6 +118,7 @@ fn init_request(
     releases:,
     latest: None,
     gateways: [],
+    domain: None,
   )
 }
 
@@ -134,6 +135,7 @@ fn anchored_request(
     releases:,
     latest: None,
     gateways: [],
+    domain: None,
   )
 }
 
@@ -194,6 +196,7 @@ fn genesis_record(
     latest: "1.0.0",
     keys: ns.Keys(active: keyid(kp), threshold: 1, next: None),
     gateways: [],
+    domain: None,
   )
 }
 
@@ -368,6 +371,7 @@ pub fn a_tampered_stored_envelope_refuses_the_publish_naming_the_token_test() {
       latest: "2.0.0",
       keys: ns.Keys(active: keyid(kp), threshold: 1, next: None),
       gateways: [],
+      domain: None,
     )
   let #(fork_cid, sandbox) = cid_of(fork, sandbox)
   let sandbox =
@@ -420,6 +424,7 @@ pub fn an_envelope_that_does_not_hash_to_its_name_refuses_test() {
       latest: "1.0.0",
       keys: ns.Keys(active: keyid(kp), threshold: 1, next: None),
       gateways: [],
+      domain: None,
     )
   let sandbox =
     sandbox.with_file_bits(
@@ -459,6 +464,7 @@ pub fn the_record_rules_reject_a_seq_regression_test() {
       latest: "1.0.0",
       keys: ns.Keys(active: keyid(kp), threshold: 1, next: None),
       gateways: [],
+      domain: None,
     )
   let older = ns.Record(..newer, seq: 3, prev: None)
   let #(newer_cid, sandbox) = cid_of(newer, sandbox)
@@ -660,6 +666,7 @@ fn gateway_request(
     releases:,
     latest: None,
     gateways:,
+    domain: None,
   )
 }
 
@@ -819,6 +826,122 @@ pub fn a_gateway_change_is_a_new_record_test() {
   assert extended.1.gateways == ["https://gw-a.test", "https://gw-b.test"]
   assert extended.1.seq == 2
   // The chain accepts the gateway change like any other record change.
+  let assert Ok(Nil) =
+    ns.verify_transition(genesis.1, genesis.0, extended.1, extended.0)
+}
+
+// ---------------------------------------------------------------------------
+// (f) the domain field at publish time (T16, spec/ns_format.md ns/2 `domain`)
+// ---------------------------------------------------------------------------
+
+/// A request for `name` carrying the given domain binding.
+fn domain_request(
+  name: String,
+  releases: List(#(String, String)),
+  domain: Option(String),
+) -> record.Request {
+  record.Request(
+    name:,
+    key: Some("alice"),
+    anchor: None,
+    token_env: None,
+    releases:,
+    latest: None,
+    gateways: [],
+    domain:,
+  )
+}
+
+pub fn init_with_a_domain_publishes_an_ns2_record_test() {
+  // The domain field is an ns/2 field: a record with one publishes as
+  // `eyg/ns/2`, the field rides the signed bytes, and the ceremony says so.
+  // No probe fetch: the domain is validated for shape only - the
+  // bidirectional proof's enforcement is gated on the M1.5 merge.
+  let kp = fresh_keypair()
+  let sandbox = project(kp)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    record.init(
+      domain_request(
+        "math",
+        [#("1.0.0", v1.to_string(cid(1)))],
+        Some("example.com"),
+      ),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert [genesis] = stored_records(sandbox, "math")
+  assert genesis.1.spec == ns.spec_ns2
+  assert genesis.1.gateways == []
+  assert genesis.1.domain == Some("example.com")
+  assert ns.record_problem(genesis.1) == None
+  let output = string.join(sandbox.stdout, "\n")
+  let assert True = string.contains(output, "domain: example.com")
+}
+
+pub fn a_domain_is_normalised_before_signing_test() {
+  // DNS names are case-insensitive and the root dot is noise: the signed
+  // record carries the normalised form the resolver compares against.
+  let kp = fresh_keypair()
+  let sandbox = project(kp)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    record.init(
+      domain_request(
+        "math",
+        [#("1.0.0", v1.to_string(cid(1)))],
+        Some("Example.COM."),
+      ),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert [genesis] = stored_records(sandbox, "math")
+  assert genesis.1.domain == Some("example.com")
+}
+
+pub fn a_malformed_domain_is_refused_at_publish_test() {
+  // The shape check lands before anything is signed: a bad edit does not
+  // land, and nothing is stored.
+  let kp = fresh_keypair()
+  let sandbox = project(kp)
+  let assert #(sandbox.Returned(Error(reason)), sandbox) =
+    record.init(
+      domain_request(
+        "math",
+        [#("1.0.0", v1.to_string(cid(1)))],
+        Some("example.com/path"),
+      ),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert True = string.contains(reason, "a domain must be a DNS hostname")
+  assert files_under(sandbox, chain_dir("math")) == []
+}
+
+pub fn a_domain_change_is_a_new_record_test() {
+  // A `domain` change is a record change under the churn rule: the
+  // successor carries the new domain, and the chain accepts it like any
+  // other record change.
+  let kp = fresh_keypair()
+  let sandbox = project(kp)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    record.init(
+      domain_request(
+        "math",
+        [#("1.0.0", v1.to_string(cid(1)))],
+        Some("example.com"),
+      ),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    record.publish(
+      domain_request("math", [], Some("other.example")),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert [genesis, extended] = stored_records(sandbox, "math")
+  assert extended.1.spec == ns.spec_ns2
+  assert extended.1.domain == Some("other.example")
+  assert extended.1.seq == 2
   let assert Ok(Nil) =
     ns.verify_transition(genesis.1, genesis.0, extended.1, extended.0)
 }

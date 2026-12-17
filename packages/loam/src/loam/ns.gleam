@@ -69,6 +69,14 @@ pub type Record {
     /// ns/2 (may be empty); absent in ns/1, where it decodes empty. Never a
     /// discovery input - phase-2 carriage only (roadmap resolution 7).
     gateways: List(String),
+    /// The domain this record binds to (spec/ns_format.md, ns/2 `domain`):
+    /// the signed half of the bidirectional binding - DNS names the key and
+    /// the record names the domain. Optional until the domain tier exists
+    /// (decision 11a, option (a): one bump carries both fields); absent in
+    /// ns/1, where carrying one is a confused record. The bidirectional
+    /// proof lives in `loam/domain_binding.gleam`; its enforcement in the
+    /// resolver is gated on the M1.5 grammar merge.
+    domain: Option(String),
   )
 }
 
@@ -82,6 +90,23 @@ pub type Problem {
   /// an ns/2 field, so a record claiming one under ns/1 is a confused
   /// record - publish it as ns/2.
   GatewaysNeedNs2
+  /// An `eyg/ns/1` record carries a domain: the domain field is an ns/2
+  /// field, so a record claiming one under ns/1 is a confused record -
+  /// publish it as ns/2.
+  DomainNeedNs2
+  /// The domain field is malformed: not a DNS hostname in shape (empty,
+  /// a path separator, '..', a scheme or port, a non-ASCII code point, or
+  /// an empty label). The same family as `BadName` - a hostile shape, not a
+  /// broken mirror.
+  BadDomain(String)
+  /// The bidirectional binding failed: the record names a domain, but that
+  /// domain's anchor binding does not name this record and its live key.
+  /// "A record claiming a domain it cannot be found at is not a valid
+  /// record" (spec/ns_format.md, ns/2 `domain`) - an authority failure.
+  /// Raised by `loam/domain_binding.check`; the resolver's wiring of it is
+  /// gated on the M1.5 grammar merge (trigger: the first qualified/domain
+  /// name reaching the parser).
+  DomainNotBound(String)
   /// The name is empty, or carries a path separator or '..'.
   BadName(String)
   /// The record's name is not the name that was queried - the aliasing
@@ -125,9 +150,60 @@ pub fn name_problem(name: String) -> Option(String) {
   }
 }
 
+/// Domain normalisation, the same rule the DNS track uses
+/// (`dns_anchor.normalize_name`): DNS names are case-insensitive and the
+/// root dot is noise, so lowercase and strip one trailing dot. A name
+/// ending in several dots leaves a trailing dot behind, and the empty-label
+/// check in `domain_problem` refuses it.
+pub fn normalize_domain(domain: String) -> String {
+  domain |> string.lowercase() |> string.remove_suffix(matching: ".")
+}
+
+/// The domain rules (spec/ns_format.md, ns/2 `domain`): a DNS hostname in
+/// shape. After normalisation the domain must be non-empty, every code
+/// point must be a lowercase letter, digit, hyphen or dot (the same
+/// character gate as the DNS track's `is_dns_hostname` - a non-ASCII domain
+/// is refused here too; the punycode dependency lands with the domain tier,
+/// trigger: the first Unicode domain reaching the resolver - an escalation),
+/// and no label may be empty (no leading dot, no '..', no trailing dot after
+/// normalisation). No scheme, port or userinfo ever: a domain field is a
+/// domain, not a URL - ':' and '@' are refused by the character gate.
+pub fn domain_problem(domain: String) -> Option(String) {
+  let normalized = normalize_domain(domain)
+  case normalized {
+    "" -> Some("a domain cannot be empty")
+    _ ->
+      case list.any(string.split(normalized, "."), fn(label) { label == "" }) {
+        True -> Some("a domain cannot carry an empty label: " <> domain)
+        False ->
+          case is_hostname_shape(normalized) {
+            True -> None
+            False -> Some("a domain must be a DNS hostname: " <> domain)
+          }
+      }
+  }
+}
+
+/// The DNS hostname shape, checked on code points: every code point a
+/// lowercase letter, digit, hyphen or dot. Mirrors the DNS track's gate
+/// (`dns_anchor.is_dns_hostname`); the two must not drift - if that gate
+/// changes, this one changes with it (trigger: the first Unicode domain,
+/// when the punycode escalation lands and both gates move together).
+fn is_hostname_shape(name: String) -> Bool {
+  list.all(string.to_utf_codepoints(name), fn(cp) {
+    let value = string.utf_codepoint_to_int(cp)
+    value >= 97
+    && value <= 122
+    || value >= 48
+    && value <= 57
+    || value == 45
+    || value == 46
+  })
+}
+
 /// The record's own shape, checked before any transition or lookup: the
-/// spec (ns/1 or ns/2), the carriage ladder against its spec, the name
-/// rules, releases that exist, `latest` among them.
+/// spec (ns/1 or ns/2), the carriage ladder and the domain field against
+/// their spec, the name rules, releases that exist, `latest` among them.
 pub fn record_problem(record: Record) -> Option(Problem) {
   case record.spec {
     _ if record.spec != spec && record.spec != spec_ns2 ->
@@ -136,11 +212,28 @@ pub fn record_problem(record: Record) -> Option(Problem) {
       case record.gateways {
         // The carriage ladder is an ns/2 field: an ns/1 record carrying
         // one is a confused record - publish it as ns/2.
-        [] -> shape_after_spec(record)
+        [] -> domain_after_spec(record)
         _ ->
           case record.spec {
             _ if record.spec == spec -> Some(GatewaysNeedNs2)
-            _ -> shape_after_spec(record)
+            _ -> domain_after_spec(record)
+          }
+      }
+  }
+}
+
+fn domain_after_spec(record: Record) -> Option(Problem) {
+  case record.domain {
+    // The domain field is an ns/2 field: an ns/1 record carrying one is a
+    // confused record - publish it as ns/2.
+    None -> shape_after_spec(record)
+    Some(domain) ->
+      case record.spec {
+        _ if record.spec == spec -> Some(DomainNeedNs2)
+        _ ->
+          case domain_problem(domain) {
+            Some(reason) -> Some(BadDomain(reason))
+            None -> shape_after_spec(record)
           }
       }
   }

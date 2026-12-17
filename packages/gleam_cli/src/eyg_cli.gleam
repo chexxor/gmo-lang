@@ -184,6 +184,7 @@ fn with_config(
       releases:,
       latest:,
       gateways:,
+      domain:,
     ) ->
       record.init(
         record.Request(
@@ -194,6 +195,7 @@ fn with_config(
           releases:,
           latest:,
           gateways:,
+          domain:,
         ),
         config,
       )
@@ -206,6 +208,7 @@ fn with_config(
       releases:,
       latest:,
       gateways:,
+      domain:,
     ) ->
       record.publish(
         record.Request(
@@ -216,6 +219,7 @@ fn with_config(
           releases:,
           latest:,
           gateways:,
+          domain:,
         ),
         config,
       )

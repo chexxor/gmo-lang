@@ -44,6 +44,7 @@ fn record(seq: Int, prev: Option(v1.Cid)) -> ns.Record {
     latest: "2.0.0",
     keys: ns.Keys(active: "key-a", threshold: 1, next: None),
     gateways: [],
+    domain: None,
   )
 }
 
@@ -161,6 +162,7 @@ fn record_two_of_two() -> ns.Record {
     latest: "2.0.0",
     keys: ns.Keys(active: "key-a", threshold: 2, next: None),
     gateways: [],
+    domain: None,
   )
 }
 
@@ -418,4 +420,119 @@ pub fn gateways_need_ns2_classifies_as_corrupt_test() {
   // A confused shape is a format failure: the bytes are not a record of
   // this spec, and the next mirror is the fall-through.
   should.equal(ns_errors.classify(ns.GatewaysNeedNs2), ns_errors.Corrupt)
+}
+
+// -- the ns/2 extension: the domain field on the wire (T16) ----------------
+
+/// A map with the ns/1 field set, a chosen spec, and optionally a domain
+/// key: the form a confused or hand-edited record carries, to exercise the
+/// decoder's domain rules without a publisher that would emit it.
+fn map_with_domain(spec: String, domain: gbor.CBOR) -> BitArray {
+  let releases = unwrap_result(cbor.canonical_map([]))
+  let keys =
+    unwrap_result(
+      cbor.canonical_map([
+        #(gbor.CBString("active"), gbor.CBString("key-a")),
+        #(gbor.CBString("next"), cbor.option_string_to_cbor(None)),
+        #(gbor.CBString("threshold"), gbor.CBInt(1)),
+      ]),
+    )
+  let pairs = [
+    #(gbor.CBString("spec"), gbor.CBString(spec)),
+    #(gbor.CBString("name"), gbor.CBString("math")),
+    #(gbor.CBString("seq"), gbor.CBInt(1)),
+    #(gbor.CBString("prev"), cbor.option_cid_to_cbor(None)),
+    #(gbor.CBString("issued"), gbor.CBInt(1000)),
+    #(gbor.CBString("expires"), cbor.option_int_to_cbor(None)),
+    #(gbor.CBString("releases"), releases),
+    #(gbor.CBString("latest"), gbor.CBString("1.0.0")),
+    #(gbor.CBString("keys"), keys),
+    #(gbor.CBString("domain"), domain),
+  ]
+  let assert Ok(map) = cbor.canonical_map(pairs)
+  unwrap_result(cbor.to_bit_array(map))
+}
+
+pub fn an_ns2_record_with_a_domain_round_trips_test() {
+  let with_domain = ns.Record(..record_ns2([]), domain: Some("example.com"))
+  let assert Ok(canonical) = ns_record.canonical(with_domain)
+  let assert Ok(decoded) = ns_record.decode_record(canonical)
+  should.equal(decoded.domain, Some("example.com"))
+  should.equal(ns.record_problem(decoded), None)
+}
+
+pub fn an_ns2_record_without_a_domain_carries_no_domain_key_test() {
+  // "String or absent" (spec/ns_format.md, ns/2 `domain`): absent means no
+  // key at all, never a null - the wire stays minimal.
+  let assert Ok(canonical) = ns_record.canonical(record_ns2([]))
+  let assert Ok(gbor.CBMap(pairs)) = decode.from_bit_array(canonical)
+  should.equal(list.key_find(pairs, gbor.CBString("domain")), Error(Nil))
+}
+
+pub fn an_ns1_record_with_a_domain_drops_the_field_from_its_bytes_test() {
+  // ns/1 bytes stay exactly what they have always been: the domain is an
+  // ns/2 field, so an ns/1 record carrying one encodes without it - the
+  // confused shape is refused by `record_problem` on the typed record, and
+  // the wire never carries a field ns/1 readers would not understand.
+  let with_domain = ns.Record(..record(1, None), domain: Some("example.com"))
+  let without = record(1, None)
+  let assert Ok(canonical_with) = ns_record.canonical(with_domain)
+  let assert Ok(canonical_without) = ns_record.canonical(without)
+  should.equal(canonical_with, canonical_without)
+}
+
+pub fn an_ns1_record_carrying_a_domain_on_the_wire_is_a_confused_shape_test() {
+  // The field decodes (the typed reader reads what the bytes carry), and
+  // `record_problem` refuses the shape: the domain is an ns/2 field.
+  let assert Ok(decoded) =
+    ns_record.decode_record(map_with_domain(
+      ns.spec,
+      gbor.CBString("example.com"),
+    ))
+  should.equal(decoded.domain, Some("example.com"))
+  should.equal(ns.record_problem(decoded), Some(ns.DomainNeedNs2))
+}
+
+pub fn a_non_string_domain_field_is_refused_test() {
+  // "String or absent": anything else - null, an integer, a map - is not a
+  // domain the resolver can use, and the decoder refuses the bytes.
+  should.be_error(
+    ns_record.decode_record(map_with_domain(ns.spec_ns2, gbor.CBNull)),
+  )
+  should.be_error(
+    ns_record.decode_record(map_with_domain(ns.spec_ns2, gbor.CBInt(7))),
+  )
+}
+
+pub fn domain_classifications_test() {
+  // The three new record-side problems and their classes: a confused shape
+  // is a format failure (Corrupt, falls through); a hostile domain shape
+  // and a failed bidirectional binding are authority failures (Unauthorized,
+  // never fall through - the taxonomy's one rule).
+  should.equal(ns_errors.classify(ns.DomainNeedNs2), ns_errors.Corrupt)
+  should.equal(
+    ns_errors.classify(ns.BadDomain("example.com/path")),
+    ns_errors.Unauthorized,
+  )
+  should.equal(
+    ns_errors.classify(ns.DomainNotBound("the binding names another record")),
+    ns_errors.Unauthorized,
+  )
+}
+
+pub fn the_domain_field_rides_under_the_signature_and_the_cid_test() {
+  // The domain is a record field under the churn rule: different domains
+  // give different canonical bytes and different CIDs, and the signatures
+  // cover the domain like every other field.
+  let with_domain = ns.Record(..record_ns2([]), domain: Some("example.com"))
+  let with_other = ns.Record(..record_ns2([]), domain: Some("other.example"))
+  should.be_true(run_cid(with_domain) != run_cid(with_other))
+  let #(private_key, _public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let assert Ok(signature) = ns_record.sign(with_domain, private_key)
+  let assert Ok(envelope) = ns_record.envelope(with_domain, [signature])
+  let assert Ok(canonical) = ns_record.canonical(with_domain)
+  // The signed bytes are the canonical bytes - domain included - so a
+  // forwarder that re-encoded from a decoded record would drop the field
+  // and break verification; the envelope path signs the RECEIVED bytes.
+  should.equal(ns_record.signed_record_bytes(envelope), Ok(canonical))
 }

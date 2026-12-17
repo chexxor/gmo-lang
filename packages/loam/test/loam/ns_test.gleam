@@ -34,6 +34,7 @@ fn record(
     latest: latest,
     keys: ns.Keys(active: "key-a", threshold: 1, next: None),
     gateways: [],
+    domain: None,
   )
 }
 
@@ -244,4 +245,71 @@ pub fn gateways_do_not_constrain_the_chain_test() {
   assert ns.verify_transition(ns2_old, cid(11), reordered, cid(12)) == Ok(Nil)
   let emptied = ns.Record(..ns2_old, seq: 2, prev: Some(cid(11)), gateways: [])
   assert ns.verify_transition(ns2_old, cid(11), emptied, cid(12)) == Ok(Nil)
+}
+
+// -- ns/2: the domain field against its spec (T16) -------------------------
+
+pub fn an_ns2_record_with_a_domain_is_well_formed_test() {
+  let base = record("math", 1, None, [#("1.0.0", release(cid(1)))], "1.0.0")
+  let ns2 = ns.Record(..base, spec: ns.spec_ns2, domain: Some("example.com"))
+  assert ns.record_problem(ns2) == None
+}
+
+pub fn an_ns1_record_carrying_a_domain_is_refused_test() {
+  // The domain field is an ns/2 field: an ns/1 record claiming one is
+  // confused, the same shape rule as the carriage ladder.
+  let base = record("math", 1, None, [#("1.0.0", release(cid(1)))], "1.0.0")
+  let confused = ns.Record(..base, domain: Some("example.com"))
+  assert ns.record_problem(confused) == Some(ns.DomainNeedNs2)
+}
+
+pub fn a_domain_change_is_a_record_change_the_chain_does_not_refuse_test() {
+  // A `domain` change is a record change under the churn rule (spec/
+  // ns_format.md, ns/2 `domain`): the chain rules never look at the field,
+  // so a successor may bind, rebind or drop the domain.
+  let old = record("math", 1, None, [#("1.0.0", release(cid(1)))], "1.0.0")
+  let ns2_old = ns.Record(..old, spec: ns.spec_ns2, domain: Some("example.com"))
+  let rebound =
+    ns.Record(
+      ..ns2_old,
+      seq: 2,
+      prev: Some(cid(11)),
+      domain: Some("other.example"),
+    )
+  assert ns.verify_transition(ns2_old, cid(11), rebound, cid(12)) == Ok(Nil)
+  let dropped = ns.Record(..ns2_old, seq: 2, prev: Some(cid(11)), domain: None)
+  assert ns.verify_transition(ns2_old, cid(11), dropped, cid(12)) == Ok(Nil)
+}
+
+pub fn domain_normalisation_is_case_and_root_dot_test() {
+  // DNS names are case-insensitive and the root dot is noise: the same
+  // rule the DNS track normalises with (dns_anchor.normalize_name).
+  assert ns.normalize_domain("Example.COM.") == "example.com"
+  assert ns.normalize_domain("example.com") == "example.com"
+  assert ns.normalize_domain("EXAMPLE") == "example"
+}
+
+pub fn a_well_formed_domain_passes_the_shape_test() {
+  assert ns.domain_problem("example.com") == None
+  assert ns.domain_problem("a.b.c.example") == None
+  assert ns.domain_problem("xn--bcher-kva.example") == None
+  assert ns.domain_problem("example.com.") == None
+}
+
+pub fn a_malformed_domain_is_refused_by_the_shape_test() {
+  // Empty, path separators, '..', empty labels, schemes and ports,
+  // userinfo, spaces and non-ASCII: every shape the DNS track's gate
+  // refuses, the record layer refuses too.
+  assert ns.domain_problem("") != None
+  assert ns.domain_problem("example .com") != None
+  assert ns.domain_problem("example.com/path") != None
+  assert ns.domain_problem("example\\com") != None
+  assert ns.domain_problem("..") != None
+  assert ns.domain_problem(".example.com") != None
+  assert ns.domain_problem("example..com") != None
+  assert ns.domain_problem("example.com..") != None
+  assert ns.domain_problem("https://example.com") != None
+  assert ns.domain_problem("example.com:443") != None
+  assert ns.domain_problem("user@example.com") != None
+  assert ns.domain_problem("exämple.com") != None
 }

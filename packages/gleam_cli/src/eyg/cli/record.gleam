@@ -52,7 +52,11 @@ import simplifile
 /// `token=<cid>` pairs to carry; `latest` is the token the record points
 /// at; `gateways` are the carriage ladder's origins - every entry validated
 /// (https + one probe fetch) before the record is signed, and a non-empty
-/// list publishes the record as `eyg/ns/2`.
+/// list publishes the record as `eyg/ns/2`; `domain` is the record's
+/// domain binding (ns/2 `domain`) - validated for shape and normalised
+/// before signing, and present it publishes the record as `eyg/ns/2` too.
+/// The bidirectional proof of the binding (`loam/domain_binding.check`) is
+/// not run at publish time: its enforcement is gated on the M1.5 merge.
 pub type Request {
   Request(
     name: String,
@@ -62,6 +66,7 @@ pub type Request {
     releases: List(#(String, String)),
     latest: Option(String),
     gateways: List(String),
+    domain: Option(String),
   )
 }
 
@@ -90,10 +95,12 @@ pub fn init(
   case ns.name_problem(request.name) {
     Some(reason) -> system.Done(Error(reason))
     None -> {
-      // The gateway list is validated before anything is signed: a bad
-      // edit does not land (roadmap resolution 12a).
+      // The gateway list and the domain field are validated before anything
+      // is signed: a bad edit does not land (roadmap resolution 12a).
       use validated <- system.then(validate_gateways(request.gateways))
       use Nil <- system.try(validated)
+      use validated_domain <- system.then(validate_domain(request.domain))
+      use domain <- system.try(validated_domain)
       let name_dir = names_dir(dirs, request.name)
       use existing <- system.then(read_chain(name_dir))
       use existing <- system.try(existing)
@@ -125,7 +132,7 @@ pub fn init(
       use now <- system.then(system.now())
       let record =
         ns.Record(
-          spec: record_spec(request.gateways),
+          spec: record_spec(request.gateways, domain),
           name: request.name,
           seq: 1,
           prev: None,
@@ -135,6 +142,7 @@ pub fn init(
           latest:,
           keys: ns.Keys(active: key_id(signatory), threshold: 1, next: None),
           gateways: request.gateways,
+          domain: domain,
         )
       use cid <- system.then(ns_record.record_cid(record))
       use cid <- system.try(cid)
@@ -187,6 +195,7 @@ fn init_summary(
     _ -> "\n"
   }
   <> gateways_line(request.gateways)
+  <> domain_line(request.domain)
   <> placement_line(request, placed, name_dir, cid, keyid)
 }
 
@@ -207,10 +216,12 @@ pub fn publish(
   case ns.name_problem(request.name) {
     Some(reason) -> system.Done(Error(reason))
     None -> {
-      // The gateway list is validated before anything is signed: a bad
-      // edit does not land (roadmap resolution 12a).
+      // The gateway list and the domain field are validated before anything
+      // is signed: a bad edit does not land (roadmap resolution 12a).
       use validated <- system.then(validate_gateways(request.gateways))
       use Nil <- system.try(validated)
+      use validated_domain <- system.then(validate_domain(request.domain))
+      use domain <- system.try(validated_domain)
       let name_dir = names_dir(dirs, request.name)
       use chain <- system.then(read_chain(name_dir))
       use chain <- system.try(chain)
@@ -234,7 +245,7 @@ pub fn publish(
       use now <- system.then(system.now())
       let record =
         ns.Record(
-          spec: record_spec(request.gateways),
+          spec: record_spec(request.gateways, domain),
           name: head.record.name,
           seq: head.record.seq + 1,
           prev: Some(head.cid),
@@ -244,6 +255,7 @@ pub fn publish(
           latest:,
           keys: head.record.keys,
           gateways: request.gateways,
+          domain: domain,
         )
       use cid <- system.then(ns_record.record_cid(record))
       use cid <- system.try(cid)
@@ -306,18 +318,20 @@ fn publish_summary(
   <> v1.to_string(cid)
   <> "\n"
   <> gateways_line(request.gateways)
+  <> domain_line(request.domain)
   <> added
   <> placement_line(request, placed, name_dir, cid, keyid)
 }
 
-/// The spec string the record carries: the carriage ladder is an ns/2
-/// field, so a record with a non-empty list publishes as `eyg/ns/2` and a
-/// record without one keeps `eyg/ns/1` - its bytes are exactly what they
-/// have always been, and existing chains keep their CIDs.
-fn record_spec(gateways: List(String)) -> String {
-  case gateways {
-    [] -> ns.spec
-    _ -> ns.spec_ns2
+/// The spec string the record carries: the carriage ladder and the domain
+/// field are ns/2 fields, so a record with a non-empty gateway list or a
+/// domain publishes as `eyg/ns/2` and a record without either keeps
+/// `eyg/ns/1` - its bytes are exactly what they have always been, and
+/// existing chains keep their CIDs.
+fn record_spec(gateways: List(String), domain: Option(String)) -> String {
+  case gateways, domain {
+    [], None -> ns.spec
+    _, _ -> ns.spec_ns2
   }
 }
 
@@ -328,6 +342,34 @@ fn gateways_line(gateways: List(String)) -> String {
       "  gateways:\n"
       <> string.join(list.map(urls, fn(url) { "    " <> url }), "\n")
       <> "\n"
+  }
+}
+
+fn domain_line(domain: Option(String)) -> String {
+  case domain {
+    None -> ""
+    Some(value) -> "  domain: " <> value <> "\n"
+  }
+}
+
+/// Publish-time domain validation (the shape half of the ns/2 `domain`
+/// field, spec/ns_format.md): the domain must be a DNS hostname in shape
+/// (`ns.domain_problem`), and it is normalised before signing - DNS names
+/// are case-insensitive and the root dot is noise, so the signed record
+/// carries the same normalised form the resolver compares against. The
+/// bidirectional proof is NOT run here: there is no domain-tier binding to
+/// check against yet, and its enforcement is gated on the M1.5 merge
+/// (trigger: the first qualified/domain name reaching the parser).
+fn validate_domain(
+  domain: Option(String),
+) -> system.Effect(Result(Option(String), String)) {
+  case domain {
+    None -> system.Done(Ok(None))
+    Some(raw) ->
+      case ns.domain_problem(raw) {
+        Some(reason) -> system.Done(Error(reason))
+        None -> system.Done(Ok(Some(ns.normalize_domain(raw))))
+      }
   }
 }
 
@@ -1241,6 +1283,11 @@ fn problem_text(problem: ns.Problem) -> String {
     ns.WrongSpec(spec) -> "the record carries the wrong spec: " <> spec
     ns.GatewaysNeedNs2 ->
       "the record carries a gateway list under eyg/ns/1: the carriage ladder is an eyg/ns/2 field"
+    ns.DomainNeedNs2 ->
+      "the record carries a domain under eyg/ns/1: the domain field is an eyg/ns/2 field"
+    ns.BadDomain(reason) -> "the record's domain is refused: " <> reason
+    ns.DomainNotBound(reason) ->
+      "the record's domain binding is refused: " <> reason
     ns.BadName(reason) -> "the record's name is refused: " <> reason
     ns.NameMismatch -> "the record is not evidence for the name queried"
     ns.SeqRegression ->

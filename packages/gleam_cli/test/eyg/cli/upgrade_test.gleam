@@ -160,6 +160,7 @@ fn hello_record(
     latest:,
     keys: ns.Keys(active: keyid(kp), threshold: 1, next: None),
     gateways: [],
+    domain: None,
   )
 }
 

@@ -37,6 +37,7 @@ import gbor
 import gleam/dict.{type Dict}
 import gleam/int
 import gleam/list
+import gleam/option.{type Option, None, Some}
 import gleam/result
 import kryptos/eddsa
 import loam/cbor
@@ -248,22 +249,35 @@ fn record_pairs(
     #(gbor.CBString("latest"), gbor.CBString(record.latest)),
     #(gbor.CBString("keys"), keys),
   ]
-  // The carriage ladder is an ns/2 field (spec/ns_format.md, "The
-  // `eyg/ns/2` extension"): ns/1 bytes stay exactly what they have always
-  // been, so existing chains keep their CIDs. In ns/2 the list rides the
-  // signed bytes like every other field - a gateway change is a record
-  // change under the churn rule, one signature per change.
+  // The carriage ladder and the domain field are ns/2 fields (spec/
+  // ns_format.md, "The `eyg/ns/2` extension"): ns/1 bytes stay exactly what
+  // they have always been, so existing chains keep their CIDs. In ns/2 the
+  // list rides the signed bytes like every other field - a gateway change is
+  // a record change under the churn rule, one signature per change - and so
+  // does the domain: a `domain` change is a record change under the same
+  // rule (spec/ns_format.md, ns/2 `domain`). The domain rides only when it
+  // is present ("string or absent"): an ns/2 record without one carries no
+  // `domain` key at all, never a null.
   case record.spec {
     _ if record.spec == ns.spec_ns2 ->
       Ok(
-        list.append(pairs, [
+        pairs
+        |> list.append([
           #(
             gbor.CBString("gateways"),
             gbor.CBArray(list.map(record.gateways, gbor.CBString)),
           ),
-        ]),
+        ])
+        |> list.append(domain_pairs(record.domain)),
       )
     _ -> Ok(pairs)
+  }
+}
+
+fn domain_pairs(domain: Option(String)) -> List(#(gbor.CBOR, gbor.CBOR)) {
+  case domain {
+    None -> []
+    Some(value) -> [#(gbor.CBString("domain"), gbor.CBString(value))]
   }
 }
 
@@ -312,6 +326,7 @@ fn record_from_map(
   use latest <- result.try(cbor.string_field(map, "latest"))
   use keys <- result.try(keys_from_map(map))
   use gateways <- result.try(gateways_from_map(map, spec))
+  use domain <- result.try(domain_from_map(map))
   Ok(ns.Record(
     spec: spec,
     name: name,
@@ -323,6 +338,7 @@ fn record_from_map(
     latest: latest,
     keys: keys,
     gateways: gateways,
+    domain: domain,
   ))
 }
 
@@ -352,6 +368,26 @@ fn gateways_from_map(
             }
           })
         _ -> Error("the gateways field is not an array")
+      }
+  }
+}
+
+/// The domain field: optional in every spec ("string or absent", spec/
+/// ns_format.md, ns/2 `domain`). Absent decodes to None; a string decodes
+/// to Some; anything else - null, an integer, a map - is refused here,
+/// because bytes that do not decode are not evidence the resolver can use.
+/// An ns/1 record that carries one decodes it and `ns.record_problem`
+/// refuses the confused shape; the decode stays tolerant so the refusal
+/// names the record, not the parser.
+fn domain_from_map(
+  map: List(#(gbor.CBOR, gbor.CBOR)),
+) -> Result(Option(String), String) {
+  case cbor.field(map, "domain") {
+    Error(_) -> Ok(None)
+    Ok(value) ->
+      case value {
+        gbor.CBString(domain) -> Ok(Some(domain))
+        _ -> Error("the domain field is not a string")
       }
   }
 }

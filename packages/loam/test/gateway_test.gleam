@@ -48,6 +48,7 @@ fn record(name: String, gateways: List(String)) -> ns.Record {
     latest: "1.0.0",
     keys: ns.Keys(active: "key-a", threshold: 1, next: None),
     gateways: gateways,
+    domain: None,
   )
 }
 

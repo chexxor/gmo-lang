@@ -63,6 +63,7 @@ pub type Args {
     releases: List(#(String, String)),
     latest: Option(String),
     gateways: List(String),
+    domain: Option(String),
   )
   RecordPublish(
     name: String,
@@ -72,6 +73,7 @@ pub type Args {
     releases: List(#(String, String)),
     latest: Option(String),
     gateways: List(String),
+    domain: Option(String),
   )
   RecordShow(name: String)
   Blame(name: String)
@@ -897,8 +899,8 @@ fn add_args(rest) {
 // Flags may sit in any order after the subcommand and the name; `--release
 // <token>=<cid>` repeats, the other flags do not.
 const record_usage =
-  "usage: eyg record init <name> [--key <alias>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...]"
-  <> " | eyg record publish <name> [--key <alias>] [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...]"
+  "usage: eyg record init <name> [--key <alias>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>]"
+  <> " | eyg record publish <name> [--key <alias>] [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>]"
   <> " | eyg record show <name>"
 
 type RecordFlags {
@@ -909,6 +911,7 @@ type RecordFlags {
     releases: List(#(String, String)),
     latest: Option(String),
     gateways: List(String),
+    domain: Option(String),
   )
 }
 
@@ -936,6 +939,7 @@ fn record_args(rest: List(String)) -> Args {
             releases: flags.releases,
             latest: flags.latest,
             gateways: flags.gateways,
+            domain: flags.domain,
           )
       }
     ["publish", name, ..flags] ->
@@ -950,6 +954,7 @@ fn record_args(rest: List(String)) -> Args {
             releases: flags.releases,
             latest: flags.latest,
             gateways: flags.gateways,
+            domain: flags.domain,
           )
       }
     ["init"] | ["publish"] ->
@@ -959,7 +964,7 @@ fn record_args(rest: List(String)) -> Args {
 }
 
 fn record_flags(words: List(String)) -> Result(RecordFlags, String) {
-  record_flags_go(words, RecordFlags(None, None, None, [], None, []))
+  record_flags_go(words, RecordFlags(None, None, None, [], None, [], None))
 }
 
 fn record_flags_go(
@@ -1024,6 +1029,17 @@ fn record_flags_go(
         rest,
         RecordFlags(..flags, gateways: list.append(flags.gateways, [url])),
       )
+    // The domain field (ns/2): given once, validated at publish time - a
+    // DNS hostname in shape (ns.domain_problem), normalised before signing.
+    // The bidirectional proof's enforcement is gated on the M1.5 merge;
+    // the field itself ships now (spec/ns_format.md, ns/2 `domain`).
+    ["--domain"] -> Error("--domain needs a domain: --domain <domain>")
+    ["--domain", domain, ..rest] ->
+      case repeated("--domain", flags.domain) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, domain: Some(domain)))
+      }
     [other, ..] ->
       Error("`" <> other <> "` is not a record flag; " <> record_usage)
   }
