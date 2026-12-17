@@ -1,0 +1,50 @@
+# QA/UAT findings log
+
+Every finding carries a disposition: fixed, deferred (with a named trigger),
+or escalated. Findings are numbered in discovery order.
+
+## F1 - the top-level help names commands that no longer exist (deferred to task-guides-sync)
+
+Captured 2026-12-17 from `dist/eyg-pkg-mgr` (feat/package-manager @ 37d532e7),
+see `uat/reports/help-surface.md`.
+
+The top-level `--help` lists `record init`, `record publish`, `record show`
+and `pack --entry ... --out ...`, but the command surface renamed those in
+commit 21c7313a (`eyg record` became `eyg package`, `eyg pack` became
+`eyg bundle`). Verified against the real binary:
+
+- `eyg package resolve` runs (prints its usage);
+- `eyg record init` is not a command - the word `record` is read as a file
+  path and fails with `error: no such file: .../record`;
+- `eyg bundle` prints the bundle usage; `eyg pack` is likewise read as a file
+  path.
+
+A first-time user following the help text alone is sent to two dead commands.
+Disposition: fix the help text in task-guides-sync (in scope: CLI help-text
+fixes inside the worktree's packages/ where real drift is found).
+
+## F2 - the `eyg package` usage line omits `resolve` (deferred to task-guides-sync)
+
+The usage printed for `eyg package` (no subcommand) lists init, publish and
+show only. `resolve` - the first-contact ceremony shipped in commit c92870ba
+- is missing from the group usage, though `eyg package resolve` with no name
+prints its own correct usage line. Disposition: add `resolve` to the group
+usage in task-guides-sync.
+
+## Environment facts (not findings)
+
+- Worktree CLI built with `bun build --compile` from
+  `packages/gleam_cli/dist/eyg-pkg-mgr`; reports `eyg "dev"`. The host binary
+  at `~/.local/bin/eyg` tracks the shared checkout's branch and lags this
+  worktree - every practice run below uses the worktree binary.
+- Fixture anchor: `uat/anchor/bin/fixture_anchor.py`, serving
+  `uat/anchor/www/` on 127.0.0.1:18940 (GET/HEAD serve files; POST/PUT write
+  them - the publisher ceremony's two placement writes; requests logged to
+  `uat/anchor/server.log`, not tracked). Placeholder pointer for the test
+  name `hello` at both `/_eyg/hello` and `/.well-known/eyg/hello`; the
+  pointer's `rec` is the real CID of the trivial module
+  `"hello from the fixture anchor"`
+  (baguqeeranxkss7zbbxm2hbovf27h5imspp6z34wahnl6ycdgeddrj2fl7sja) and its
+  `key` is an all-zeros placeholder - task-anchor-track replaces both with a
+  real record and key via the ceremony. Verified: GET 200 on both paths,
+  PUT 201 lands the body at the matching file.
