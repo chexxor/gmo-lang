@@ -351,3 +351,99 @@ regression check.
   `key` is an all-zeros placeholder - task-anchor-track replaces both with a
   real record and key via the ceremony. Verified: GET 200 on both paths,
   PUT 201 lands the body at the matching file.
+## Re-triage (2026-12-17, goal mxs585q0-oyky77)
+
+Re-triaged every finding F1-F34 against feat/package-manager @ a7fa1960
+(the diagnostics-sweep commit). Vocabulary note: since the original
+triage the CLI names the named unit `cultivar` and the lookup tier
+`directory` (guides/comparing_package_systems.md, Round 10); finding
+titles and quotes keep their original wording because this log is a
+historical record.
+
+Method: each "fixed" finding was either re-verified by grep this pass or
+re-verified because a test pins the fix and the gate ran it; each
+deferred finding's named trigger was checked against the tree. No
+deferral was kept without recording why its trigger has not fired.
+
+### Fixed - re-verified this pass
+
+- F1, F2 - the help lines name `cultivar init|publish|show|resolve` and
+  the group usage (`args.gleam`); args_test pins them; the gate ran it.
+- F3 - `guides/syntax.md` states the trailing-comma rule in both the
+  Lists and Calling Functions sections (grep: two occurrences).
+- F6 - `guides/packages.md` shows the binding inline
+  (`let {rent_payment, split} = @currency`); pinned by
+  package_cli_guide_test; the gate ran it.
+- F12 (guide half) - `guides/syntax.md` states the `@name` charset:
+  lowercase letters, digits or underscores; a hyphen, slash or dot
+  cannot be in the name.
+- F16 - `--format` parses in the command position
+  (`[command, "--format", value, ..rest]` in `args.gleam`).
+- F22 - the specific stale v0.1.0 claim is fixed; the remaining v0.1.0
+  mentions (pi_codemode_agent.md, understanding_the_formal_proof.md)
+  correctly describe the host's prebuilt binary, not a shipped claim.
+- F23 - `lock --merge <base> <ours> <theirs>` appears in the lock usage
+  (`args.gleam`).
+- F25 - "not supported." is present in `guides/syntax.md`.
+
+### Fixed - recorded, not individually re-verified this pass
+
+- F4, F11 (guide half), F14 (guide half), F17, F18, F19, F20, F21, F24,
+  F26 - fixes recorded in task-guides-sync / task-closeout; their text
+  was not re-read line by line in this pass.
+- F7 (docs half) - the runnable block is pinned by command_guide_test,
+  so the gate re-verifies it; the hint half stays deferred (trigger:
+  the first user the hint sends the wrong way - not fired).
+- F33, F34 - their fixes are the F4 and F1-F2 fixes above.
+
+### Deferred - trigger checked, not fired (kept)
+
+- F5 - the directory tier is not released for program consumption (the
+  hub stays a legacy name tier; consumption is the bundle track).
+  Trigger: the first release whose users consume directory-resolved
+  names from programs without a bundle hand-off. Not fired. Escalated
+  as a roadmap item (below).
+- F8 - checked: `uat/projects/rent-budget` is a consumer app of the
+  currency package, not a second money-shaped package; currency remains
+  the only money-shaped package. Trigger not fired.
+- F9 - trigger not fired (no report of a user unable to tell "never
+  published" from "origin down"). Note: the quoted "package undefined"
+  message originates in gleam_parser/gleam_compiler/gleam_interpreter,
+  not gleam_cli, so the diagnostics sweep did not reach it; vocabulary
+  alignment there is a separate pass.
+- F10 - trigger not fired (no hub-less publish workflow outside UAT).
+- F11 (code half) - trigger not fired (no publisher has handed a
+  subscriber the wrong string despite the guide's warning).
+- F13 - trigger not fired (no subscriber tripped by the no-op `--force`
+  demand).
+- F14 (practice package) - trigger not fired: the currency package is
+  not wired into bin/ or CI; nothing runs `check` on it.
+- F15 - trigger not fired (no publisher actually misled by the cwd-
+  dependent contract line).
+- F28 - trigger not fired ("the next user who hits it"). The command is
+  now `cultivar resolve`; the refusal behaviour is unchanged, and the
+  guides still present `--key <pubkey>` as the text form.
+- F29 - waits on the M2 error taxonomy (the trigger M1 chunk d named).
+  Not fired.
+- F31 - waits on the M2 error taxonomy, or the first subscriber who
+  cannot tell rolled back from expired or forked. Not fired.
+
+### No change needed - confirmed
+
+- F32 - by design: the pin, not the directory, is the defence, and the
+  guides already state it. Confirmed against the tree.
+
+### Escalated to the operator (design-level, not silently re-deferred)
+
+1. F5 - the resolver ladder: should directory-resolved names become
+   consumable by programs (joining the lockfile / record-registry / hub
+   lookup ladder)? Roadmap work; needs an operator decision on whether
+   and when to sequence it.
+2. F12 + F30 - the name-rules divergence, code half: `cultivar init`
+   accepts hyphenated names the `@name` grammar cannot reference, and
+   the refusal arrives at the consumer, not at publish time. The fix is
+   a language decision in one of two directions: refuse surface-illegal
+   names at init (tighten the record tier), or widen the `@` grammar
+   (loosen the surface). F12's original disposition already said
+   "escalate if the intended fix is to widen the @ grammar"; both
+   directions are language decisions, so both are escalated.
