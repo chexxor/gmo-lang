@@ -201,7 +201,7 @@ function activate(context) {
     // Weave W3.7: the node-mode flag. The selection-change listener is
     // debounced 100 ms, so a drag answers with nothing until it pauses -
     // a HUD that flashes on every mouse-up is worse than none.
-    vscode.workspace.onDidChangeTextEditorSelection((event) => {
+    vscode.window.onDidChangeTextEditorSelection((event) => {
       schedule_node_mode(event);
     }),
     diagnostics,
