@@ -114,10 +114,12 @@ The same update landed on subscriber two in direct-key mode. On both,
 module blocks: the v1.0.0 pin keeps serving the v1.0.0 bytes, because
 releases are append-only - the update is additive.
 
-Without `--force`, a resolve that would move a pin is refused first
-("resolve will not overwrite a pin - pass --force to overwrite it"): the
-update is a deliberate act, never a side effect of re-running the
-ceremony.
+Without `--force`, ANY resolve against a pinned name is refused - even one
+that would not move the pin (a no-op refresh exits 1 and asks for
+`--force`); the update is a deliberate act, never a side effect of
+re-running the ceremony. (The refusal firing for no-op refreshes too is
+recorded as finding F14; the first version of this transcript claimed the
+refusal fires only for pin-moving resolves - persona-2 measured otherwise.)
 
 ## 6. The witness tier answers when the anchor loses the record
 

@@ -20,16 +20,20 @@ commit 21c7313a (`eyg record` became `eyg package`, `eyg pack` became
   path.
 
 A first-time user following the help text alone is sent to two dead commands.
-Disposition: fix the help text in task-guides-sync (in scope: CLI help-text
-fixes inside the worktree's packages/ where real drift is found).
+Re-confirmed by persona 1 (P1.1), persona 2 (P2.4) and persona 4 (H1-H3).
+Disposition: fixed in task-guides-sync - the help text in
+`packages/gleam_cli/src/eyg/cli/args.gleam` now names `bundle` and
+`package init/publish/show/resolve`, and `args_test.gleam` pins the new
+lines; the rebuilt binary carries it (see task-closeout).
 
 ## F2 - the `eyg package` usage line omits `resolve` (deferred to task-guides-sync)
 
 The usage printed for `eyg package` (no subcommand) lists init, publish and
 show only. `resolve` - the first-contact ceremony shipped in commit c92870ba
 - is missing from the group usage, though `eyg package resolve` with no name
-prints its own correct usage line. Disposition: add `resolve` to the group
-usage in task-guides-sync.
+prints its own correct usage line. Re-confirmed by persona 2 (P2.4) and
+persona 4 (H3). Disposition: fixed in task-guides-sync - the `package`
+group usage now names `resolve`, and `args_test.gleam` pins it.
 
 ## F3 - the trailing-comma rule is half-documented (deferred to task-guides-sync)
 
@@ -37,8 +41,9 @@ While writing the currency package (2026-12-17): trailing commas are
 allowed in list literals (`[1, 2, 3,]`) and record literals, but a call
 argument list refuses them - `f(a, b,)` fails with `unexpected ')'`.
 The syntax guide's "A trailing comma is allowed" note sits under Lists
-and never says the rule stops there. Disposition: clarify in
- task-guides-sync (docs fix, in scope).
+and never says the rule stops there. Disposition: fixed in task-guides-sync - `guides/syntax.md` now states the
+rule in both the Lists and Calling Functions sections (list and record
+literals yes, call argument lists no). Re-confirmed by persona 4 (Y1).
 
 ## F4 - the resolve summary's "offline" line overstates what is offline (deferred to task-guides-sync)
 
@@ -50,8 +55,9 @@ with the anchor fully unreachable, the ceremony refuses at its first step
 has nothing to check the key against") - the pointer and the key are still
 fetched from the anchor. The witness tier answers only when the anchor is
 up (pointer and key fetchable) but has lost the record bytes. Disposition:
-wording fix in task-guides-sync (the summary line and any guide text that
-repeats it); in scope.
+fixed in task-guides-sync - the resolve summary line in
+`packages/gleam_cli/src/eyg/cli/resolve.gleam` is reworded, and the
+witness-tier paragraph in `guides/packages.md` says what the tier answers.
 
 ## F5 - an anchor-resolved name is not consumable by a program (deferred, trigger named)
 
@@ -66,6 +72,267 @@ Disposition: deferred - the signed record tier joining program resolution
 is roadmap work (the resolver ladder), not a docs fix; trigger: the first
 release whose users are expected to consume anchor-resolved names from
 programs without a bundle hand-off.
+
+## Persona-sweep triage (2026-12-17)
+
+The four persona reports are under `uat/reports/`. Entries F6+ triage
+their findings in discovery order; each disposition is fixed, deferred
+with a named trigger, or escalated. Persona 3's report needed two reruns
+(the first run's report was lost when its instruction file was moved over
+it; the second run timed out at 2400 s and its stdout redirect truncated
+the first run's closing summary - both traps recorded in
+`.ai-work/package-manager/STATE.md`); RUN4 completed with the incremental
+report protocol, zero ACCEPTED outcomes, and its findings triaged below.
+
+### F6 - no guide showed how to bind or call an added package's exports (persona 1, P1.2)
+
+`packages.md` "Using the package" showed a bare `@hello` file and then
+stopped; the destructuring form had to be guessed. Disposition: fixed in
+task-guides-sync - `guides/packages.md` now shows the binding inline
+(`let {rent_payment, split} = @currency`, then a call); inline code rather
+than a new fence because the fence test pins that page to exactly one
+`eyg` fence.
+
+### F7 - a program is one top-level expression; the multi-effect pattern and the error hint did not say so (persona 1, P1.3)
+
+Three top-level `perform`s fail with "leftover tokens", and the hint talks
+about operators. The working pattern - bind each `perform` with `let` -
+was documented nowhere. Disposition: fixed (docs half) in task-guides-sync
+- `guides/first_program.md` gains a "More than one effect" section with a
+runnable block wired into `command_guide_test.gleam`; the wiring also
+exposed a latent bug in that test's first-line helper (the sandbox captures
+stdout newest-first), now fixed. The hint-text half is deferred - trigger:
+the first user the hint sends the wrong way.
+
+### F8 - the integer-cents convention is absent from the guides (persona 1, P1.4)
+
+Amounts are integer cents and `!int_divide` truncates; the guides say
+neither. Disposition: deferred - trigger: the second money-shaped package
+appears; then state the convention once (builtins reference or a short
+money guide) instead of per-package comments.
+
+### F9 - a name-path hub failure does not name the origin it tried (persona 1, P1.5)
+
+`eval -c '@name'` with dead origins prints "package undefined" without
+naming any host; "not published" and "hub unreachable" are
+indistinguishable. The CID path (`eyg fetch`) does name every host tried.
+Disposition: deferred - trigger: the first user who cannot tell "never
+published" from "origin down"; the CID path's report shape is the one to
+copy.
+
+### F10 - signatory creation requires a hub, and the refusal does not name the origin (persona 2, P2.1)
+
+`eyg signatory initial` with a dead origin fails with a raw network error;
+the record tier's identity can only be created through the hub, though the
+record tier is advertised as verifiable without it. The persona finished by
+hand-crafting the store file (format `{principal, keypair-PEM}`).
+Disposition: deferred - trigger: the first hub-less publish workflow outside
+UAT; at minimum the refusal should name the tried origin.
+
+### F11 - one key, two fingerprints; `signatory show` prints the wrong one for subscribers (persona 2, P2.2)
+
+`signatory show` prints the hub tier's id (SHA-256 over the SPKI DER) while
+`package resolve --fingerprint` accepts the record tier's key id (hex
+SHA-256 of the raw public key). A publisher following the guide's duty from
+the signatory's own output publishes the wrong string. Disposition: fixed
+(guide half) - `guides/publishing_modules.md` now warns which fingerprint
+subscribers need and that `signatory show` prints a different one. The code
+half (print the record-tier key id alongside) is deferred - trigger: the
+first publisher who hands a subscriber the wrong string despite the warning.
+
+### F12 - name rules diverge: the record tier accepts hyphens, the `@name` grammar does not (persona 2, P2.3)
+
+A name like `persona2-currency` signs and places, but `@persona2-currency`
+fails to parse; `@persona2_currency` is a different, unpublished name. The
+refusal arrives at the subscriber's consumption point, not at publish time.
+Disposition: fixed (guide half) - `guides/syntax.md` now states the `@name`
+charset (lowercase letters, digits, underscores; verified: `@currency` and
+`@my_pkg` parse, `@my-pkg` is refused). The code half (refuse
+surface-illegal names at `package init`) is a language decision - escalate
+if the intended fix is to widen the `@` grammar instead.
+
+### F13 - every re-resolve of a pinned name demands `--force`, even a no-op (persona 2, P2.5)
+
+The pin-overwrite refusal fires for ANY resolve against a pinned name,
+before any fetch, whether or not the pin would move; the wrong-fingerprint
+refusal is shadowed by it. Safe, but a subscriber re-running the ceremony
+after an anchor hiccup is told to force an overwrite that would not
+overwrite anything. Disposition: deferred - trigger: the first subscriber
+tripped by it. `uat/reports/anchor-track.md` section 5 was corrected to say
+"any re-resolve", not "a resolve that would move a pin".
+
+### F14 - `eyg check` refuses the currency practice package (persona 2, P2.6)
+
+The practice package's unreachable `Error(_) -> { todo }` branch fails the
+strict static pass; the guide tells publishers to run `check` before
+publishing. Bundle/eval/script work (the branch never runs). Disposition:
+fixed (guide half) - `guides/publishing_modules.md` notes that `check` is
+stricter than evaluation about `todo`. The practice package itself is
+untouched - trigger: the first time `check` must pass on it.
+
+### F15 - the add report's contract line depends on the current directory (persona 2, P2.7)
+
+The same bundle reports the contract CID from the repo root and "none
+reachable" from elsewhere, because the contract path resolves against the
+cwd. Cosmetic; no behavioural difference. Disposition: deferred - trigger:
+the first publisher actually misled by it (the report should say where it
+looked).
+
+### F16 - `--format` straight after six commands is refused (persona 4, P4.4)
+
+The stated rule ("first or straight after the command") failed for
+`package`, `attest`, `blame`, `gc`, `trust`, `rebuild` - the words were
+missing from the parser's `commands` list. Disposition: fixed in
+task-guides-sync - the six words are in `args.gleam`'s `commands` list, so
+the flag works after all of them.
+
+### F17 - help never names three real global flags (persona 4, P4.5)
+
+`--contract`, `--ffi` and `--certificate` are pulled out of argv anywhere
+before dispatch but were absent from help. Disposition: fixed in
+task-guides-sync - help gains a declared-flags section naming all three
+(FFI expanded at first use); `packages.md` already documents their semantics.
+
+### F18 - packages.md denied `eyg upgrade`, which exists (persona 4, P4.6)
+
+The guide's final section said there is no `eyg upgrade` command; the
+command dispatches, is named in help, and the same guide names it twice
+earlier. Disposition: fixed in task-guides-sync - the sentence now says the
+interface-accepts upgrade rule is not wired into a command, not that the
+re-resolving upgrade command is absent.
+
+### F19 - syntax.md claimed `{..record}` parses on its own; it does not (persona 4, P4.7)
+
+The parser refuses a no-op spread. Disposition: fixed in task-guides-sync
+- the claim is corrected to say the parser refuses it (the guide's advice
+to write `record` directly stands).
+
+### F20 - the Vacant last-`let` rule is shell-only, but the guide stated it as a language rule (persona 4, P4.8)
+
+The Vacant fallback exists only in the block parser that `shell` and `tui`
+input goes through; a program ending in a `let` fails with "unexpected end
+of input". Disposition: fixed in task-guides-sync - the claim is scoped to
+shell/tui input and the program rule (must end with an expression) stated.
+
+### F21 - publishing_modules.md cited `parse_input` in the wrong file (persona 4, P4.9)
+
+The citation pointed at `packages/loam/src/loam/source.gleam`; the
+function lives in `packages/touch_grass/src/touch_grass/source.gleam`. The
+behavioural claim (default dialect) is accurate. Disposition: fixed in
+task-guides-sync - the citation now names the right path (path only, no
+line number, per the docs-style rules).
+
+### F22 - "the prebuilt `eyg v0.1.0` binary" is a stale version pin (persona 4, P4.10)
+
+The host binary reports a different version; the capability claim (no
+class pass) still holds. Disposition: fixed in task-guides-sync - the
+guide now says "the prebuilt binary" without a version pin, so it cannot
+rot again.
+
+### F23 - the `eyg lock` group usage omits `--merge` (persona 4, P4.11)
+
+Same class as F2. Disposition: fixed in task-guides-sync - `lock_usage`
+names `--merge`.
+
+### F24 - managing_signatories.md has a sentence with no end (persona 4, P4.12)
+
+"The current CLI chooses a signatory implicitly:" promised content that
+never arrives. Disposition: fixed in task-guides-sync - the sentence is
+completed.
+
+### F25 - syntax.md typo: "not support." (persona 4, P4.13)
+
+Disposition: fixed in task-guides-sync - "not supported.".
+
+### F26 - the script help line rendered its description on the wrong line (persona 4, H7)
+
+`script -c, --code <code>`'s description sat under the `#<mod>, @<pkg>`
+line. Disposition: fixed in task-guides-sync - the help text reflows the
+description onto its own continuation line, matching the `--policy` rows.
+
+### F27 - the audit artifact predates the tree it should represent (persona 4, P4.14)
+
+The dist binary was built before the guides-sync fixes landed, so every
+help/usage drift row persona 4 measured was the stale binary's behaviour.
+Disposition: handled in task-closeout - the fixes are committed, the
+binary rebuilt, and the help/usage rows of persona 4's table re-run as the
+regression check.
+
+### Persona 3 (adversarial, RUN4 - complete, exit 0)
+
+Persona 3's report is `uat/reports/persona-3-adversarial.md`. Eight attacks
+(run, re-run after the two earlier runs lost their reports to timeouts):
+unkeyed overwrite, tampered block on three surfaces, key mismatch, fingerprint
+mismatch, lying-wire key, rollback, same-seq fork, bad pointer / missing
+record, offline pull. **Zero ACCEPTED outcomes**: every attack was
+REFUSED-AND-NAMED except the same-seq fork, which is NOT-CONSTRUCTIBLE
+through the CLI by design (genesis is one-shot per name per HOME, publish
+always bumps seq, and the library rules pin the fork shape - the loam suite
+re-run green at the run's HEAD). P3.1-P3.5 of the report record the clean
+verdicts; P3.13 is a process observation (the worktree carried the
+uncommitted guides-sync fixes during the run - the report measured the
+binary and the committed tree, and left the fixes untouched), which the
+operator report covers as branch state. The triage below covers P3.6-P3.12.
+
+### F28 - `package resolve --key <path>` does not say a path is not accepted (persona 3, P3.6)
+
+The refusal names the accepted forms (key text or hex) but never says the
+path the user passed is not one of them. Disposition: deferred - trigger:
+the next user who hits it; the guides' `$(cat ...)` form works.
+
+### F29 - `check --offline` flattens a corrupt store block into absence (persona 3, P3.7)
+
+With a corrupted block, `eval` and `show` name the real cause ("does not
+hash to its name") while `check --offline` says "missing reference". This
+is the known limitation recorded in M1 chunk d: the checker replaces lookup
+errors with a generic report. The persona assessed the fix as cheap
+carry-the-store-reason; deferred to keep guides-sync out of diagnostic
+behaviour - trigger: the M2 error taxonomy, where lookup reasons become
+reports (the trigger M1 chunk d already named).
+
+### F30 - hyphenated record-tier names are unreferenceable (persona 3, P3.8)
+
+Same divergence as F12 (persona 2, P2.3), reached independently: a name the
+record ceremony signs cannot be written as an `@name`. Merged into F12's
+disposition - deferred with the qualified-names grammar merge (the persona
+points at the name_resolution.md qualified-names section) as the vehicle;
+escalate if the decision is to widen the `@` grammar.
+
+### F31 - the rollback refusal names the class, not which condition fired (persona 3, P3.9)
+
+"The record is stale: expired, rolled back, or forked" covers three
+conditions; the resolver knows which one (it compared seqs) but says only
+the class. The security action is correct and non-destructive (the pin did
+not move). Disposition: deferred - trigger: the M2 error taxonomy, or the
+first subscriber who cannot tell "rolled back" from "expired" or "forked".
+
+### F32 - a third party with anchor write access can re-mint a genesis for an existing name (persona 3, P3.10)
+
+Observed live: a fresh HOME and fresh signatory created a second seq-1
+record and re-pointed the pointer; the pinned subscriber refused it at key
+selection and the pin never moved. By design - the pin, not the anchor, is
+the defence, and "anchors are hints, never authorities" is already stated
+in `guides/publishing_modules.md`. Disposition: no change needed; recorded
+for the record.
+
+### F33 - the resolve summary's offline line overstates (persona 3, P3.11)
+
+Independently re-confirms F4: with the anchor fully dead, even a pinned
+name refuses at the first fetch (pointer and key come from the anchor);
+the witness tier answers only when the anchor serves pointer and key but
+has lost the record bytes. Disposition: fixed by F4's fix - the summary
+line in `resolve.gleam` and the witness-tier paragraph in
+`guides/packages.md` are reworded in the tree (the binary persona 3
+audited predates the fix).
+
+### F34 - the help surface named dead commands and omitted `package resolve` (persona 3, P3.12)
+
+Same family as F1/F2, reached independently from the adversarial seat.
+Disposition: fixed by F1/F2's help-text fix (applied in the tree). The
+persona's extra suggestion - a test asserting every command word in the
+help text dispatches (the gap that let the rename survive) - is deferred:
+trigger: the next command rename, when a dispatch-pinned test is the cheap
+regression check.
 
 ## Environment facts (not findings)
 
