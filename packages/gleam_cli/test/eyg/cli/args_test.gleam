@@ -533,7 +533,8 @@ pub fn pack_without_an_output_is_usage_test() {
 
 pub fn bundle_is_documented_test() {
   assert string.contains(args.help_text, "bundle --entry <ref> --out <file>")
-  assert string.contains(args.help_text, "package resolve <name>")
+  assert string.contains(args.help_text, "cultivar resolve <name>")
+  assert string.contains(args.help_text, "cultivar (package)")
 }
 
 pub fn add_file_test() {
@@ -614,29 +615,29 @@ pub fn lock_is_documented_test() {
 }
 
 // ---------------------------------------------------------------------------
-// package resolve
+// cultivar resolve
 // ---------------------------------------------------------------------------
 
-pub fn package_resolve_parses_test() {
+pub fn cultivar_resolve_parses_test() {
   assert args.PackageResolve(
       name: "hello",
-      anchor: Some("https://anchor.test"),
+      anchor: Some("https://directory.test"),
       fingerprint: Some("abcd"),
       key: None,
       force: False,
     )
     == command([
-      "package",
+      "cultivar",
       "resolve",
       "hello",
-      "--anchor",
-      "https://anchor.test",
+      "--directory",
+      "https://directory.test",
       "--fingerprint",
       "abcd",
     ])
 }
 
-pub fn package_resolve_key_form_parses_test() {
+pub fn cultivar_resolve_key_form_parses_test() {
   assert args.PackageResolve(
       name: "hello",
       anchor: None,
@@ -644,33 +645,62 @@ pub fn package_resolve_key_form_parses_test() {
       key: Some("deadbeef"),
       force: False,
     )
-    == command(["package", "resolve", "hello", "--key", "deadbeef"])
+    == command(["cultivar", "resolve", "hello", "--key", "deadbeef"])
 }
 
-pub fn package_resolve_force_parses_test() {
+pub fn cultivar_resolve_force_parses_test() {
   let assert args.PackageResolve(force: True, ..) =
-    command(["package", "resolve", "hello", "--force"])
+    command(["cultivar", "resolve", "hello", "--force"])
 }
 
-pub fn package_resolve_without_a_name_is_usage_test() {
-  let assert args.InvalidArguments(message) = command(["package", "resolve"])
+pub fn cultivar_resolve_without_a_name_is_usage_test() {
+  let assert args.InvalidArguments(message) = command(["cultivar", "resolve"])
   assert string.contains(message, "resolve needs a name")
 }
 
-pub fn package_resolve_refuses_a_repeated_flag_test() {
+pub fn cultivar_resolve_refuses_a_repeated_flag_test() {
   let assert args.InvalidArguments(message) =
-    command(["package", "resolve", "hello", "--anchor", "a", "--anchor", "b"])
+    command([
+      "cultivar",
+      "resolve",
+      "hello",
+      "--directory",
+      "a",
+      "--directory",
+      "b",
+    ])
   assert string.contains(message, "given twice")
 }
 
-pub fn package_resolve_refuses_an_unknown_flag_test() {
+pub fn cultivar_resolve_refuses_the_old_flag_test() {
   let assert args.InvalidArguments(message) =
-    command(["package", "resolve", "hello", "--nope"])
+    command(["cultivar", "resolve", "hello", "--anchor", "a"])
+  assert string.contains(message, "unknown flag '--anchor'")
+}
+
+pub fn cultivar_resolve_refuses_an_unknown_flag_test() {
+  let assert args.InvalidArguments(message) =
+    command(["cultivar", "resolve", "hello", "--nope"])
   assert string.contains(message, "unknown flag '--nope'")
 }
 
-pub fn package_resolve_needs_a_value_test() {
+pub fn cultivar_resolve_needs_a_value_test() {
   let assert args.InvalidArguments(message) =
-    command(["package", "resolve", "hello", "--fingerprint"])
+    command(["cultivar", "resolve", "hello", "--fingerprint"])
   assert string.contains(message, "--fingerprint needs a fingerprint")
+}
+
+pub fn cultivar_procure_parses_test() {
+  assert args.CultivarProcure(name: "hello")
+    == command(["cultivar", "procure", "hello"])
+}
+
+pub fn cultivar_procure_without_a_name_is_usage_test() {
+  let assert args.InvalidArguments(message) = command(["cultivar", "procure"])
+  assert string.contains(message, "procure needs a name")
+}
+
+pub fn the_old_package_name_is_a_redirect_test() {
+  let assert args.InvalidArguments(message) = command(["package", "init", "x"])
+  assert string.contains(message, "is now `eyg cultivar`")
 }

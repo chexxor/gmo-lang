@@ -74,8 +74,8 @@ fn fresh_keypair() -> keypair.Keypair(eddsa.PrivateKey, eddsa.PublicKey) {
 }
 
 /// The key id the record tier derives from the public key: the same
-/// derivation `eyg package` makes, spelled out here so the tests can name
-/// the record's `keys.active` and the anchor's pointer key.
+/// derivation `eyg cultivar` makes, spelled out here so the tests can name
+/// the record's `keys.active` and the directory's pointer key.
 fn keyid(kp: keypair.Keypair(eddsa.PrivateKey, eddsa.PublicKey)) -> String {
   bit_array.base16_encode(crypto.hash(
     crypto.Sha256,

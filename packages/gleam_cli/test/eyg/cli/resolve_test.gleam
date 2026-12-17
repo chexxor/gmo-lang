@@ -150,7 +150,7 @@ fn hello_record(
   )
 }
 
-/// The anchor the tests drive: an empty project, the network answering
+/// The directory the tests drive: an empty project, the network answering
 /// the ceremony's four fetches.
 fn project() -> sandbox.Sandbox(Nil) {
   sandbox.sandbox()
@@ -547,7 +547,7 @@ pub fn both_key_forms_at_once_is_a_refusal_test() {
   assert pin_after(sandbox, "hello") == None
 }
 
-pub fn a_missing_anchor_is_a_refusal_test() {
+pub fn a_missing_directory_is_a_refusal_test() {
   let kp = fresh_keypair()
   let sandbox = project()
   let assert #(sandbox.Returned(Error(reason)), _) =
@@ -556,7 +556,7 @@ pub fn a_missing_anchor_is_a_refusal_test() {
       test_config(),
     )
     |> sandbox.run(sandbox)
-  assert string.contains(reason, "--anchor")
+  assert string.contains(reason, "--directory")
   assert pin_after(sandbox, "hello") == None
 }
 

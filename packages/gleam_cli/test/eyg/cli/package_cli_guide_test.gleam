@@ -1,7 +1,7 @@
 // The runnable examples of guides/packages.md, run.
 //
 // The guide's ```sh fences are the package-manager command surface: cid,
-// bundle, add, add --contract, lock, lock --verify, fetch, package resolve
+// bundle, add, add --contract, lock, lock --verify, fetch, cultivar resolve
 // and check --offline. Every block is accounted for here: each one runs
 // through the real command module in the loam sandbox and its documented
 // behaviour is asserted, or it is an explicit skip with a reason (the git
@@ -87,7 +87,7 @@ type Kind {
   CheckOffline
   /// `eyg fetch <standard-cid>` through the fixture's network.
   Fetch
-  /// `eyg package resolve hello --anchor ... --fingerprint <fp>` through a
+  /// `eyg cultivar resolve hello --directory ... --fingerprint <fp>` through a
   /// fixture web that serves the pointer, the key, the record and the module.
   Resolve
 }
@@ -252,10 +252,10 @@ fn package_cases(_fixture: published_fixture.Fixture) -> List(Case) {
     // it resolved from. The visit order, the hash checks and the refusals
     // are pinned by resolve_screenplay_test; here the fence runs for real.
     Case(
-      key: "eyg package resolve hello --anchor https://anchor.test --fingerprint <keyid>",
+      key: "eyg cultivar resolve hello --directory https://directory.test --fingerprint <keyid>",
       skip: None,
       kind: Resolve,
-      expect: Success("resolved hello from the anchor"),
+      expect: Success("resolved hello from the directory"),
     ),
   ]
 }
@@ -583,7 +583,7 @@ fn run_case(
         resolve.execute(
           resolve.Request(
             name: "hello",
-            anchor: Some("https://anchor.test"),
+            anchor: Some("https://directory.test"),
             fingerprint: Some(resolve_keyid(kp)),
             public_key_text: None,
             force: False,

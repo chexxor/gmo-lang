@@ -1,4 +1,5 @@
-//// Screenplay: a stranger resolves a package through `eyg package resolve`.
+//// Screenplay: a stranger resolves a cultivar (package) through
+//// `eyg cultivar resolve`.
 ////
 //// The question this scenario answers, act by act:
 ////

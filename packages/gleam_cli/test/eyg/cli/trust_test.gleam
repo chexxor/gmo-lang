@@ -593,11 +593,11 @@ pub fn the_ceremony_records_the_anchor_kind_test() {
 
   // The ceremony says it, and the list names it.
   let output = string.join(sandbox.stdout, "\n")
-  assert string.contains(output, "anchor: well-known")
+  assert string.contains(output, "directory: well-known")
   let assert #(sandbox.Returned(Ok(0)), sandbox) =
     trust.list(test_config()) |> sandbox.run(sandbox)
   let output = string.join(sandbox.stdout, "\n")
-  assert string.contains(output, "anchor well-known")
+  assert string.contains(output, "directory well-known")
 }
 
 pub fn a_v1_pin_records_no_kind_and_lists_exactly_as_before_test() {
@@ -615,10 +615,10 @@ pub fn a_v1_pin_records_no_kind_and_lists_exactly_as_before_test() {
   let assert Ok(text) =
     fs.read(sandbox.file_system, "/project/.eyg/config/eyg/trust/math.json")
   assert !string.contains(text, "anchor_kind")
-  // The summary names no anchor kind. (The locator itself is
-  // "anchor.test" - the assertion is on the `anchor:` line, not the word.)
+  // The summary names no directory kind. (The locator itself is
+  // "anchor.test" - the assertion is on the `directory:` line, not the word.)
   let output = string.join(sandbox.stdout, "\n")
-  assert !string.contains(output, "anchor:")
+  assert !string.contains(output, "directory:")
 
   // And it still resolves through its locator, end to end.
   let genesis = genesis_record(kp)
