@@ -38,6 +38,7 @@ import loam/ns_record
 import loam/os
 import loam/record_store
 import loam/system
+import loam/witness
 import midas/effect
 import multiformats/cid/v1
 import ogre/operation
@@ -57,6 +58,11 @@ import simplifile
 /// before signing, and present it publishes the record as `eyg/ns/2` too.
 /// The bidirectional proof of the binding (`loam/domain_binding.check`) is
 /// not run at publish time: its enforcement is gated on the M1.5 merge.
+/// `witness` is the head-witness sidecar's proof file (T18): a `.ots`
+/// file read before signing and attached to the signed record's CID after
+/// it lands. No calendar submission happens here - inclusion is never a
+/// resolution requirement, and the submission wire format is unverified
+/// (`loam/witness.gleam`'s header).
 pub type Request {
   Request(
     name: String,
@@ -67,6 +73,7 @@ pub type Request {
     latest: Option(String),
     gateways: List(String),
     domain: Option(String),
+    witness: Option(String),
   )
 }
 
@@ -101,6 +108,10 @@ pub fn init(
       use Nil <- system.try(validated)
       use validated_domain <- system.then(validate_domain(request.domain))
       use domain <- system.try(validated_domain)
+      // The witness proof is read before anything is signed: a bad edit
+      // does not land (the same rule as the ladder and the domain).
+      use witness_read <- system.then(read_witness(request.witness))
+      use witness_bytes <- system.try(witness_read)
       let name_dir = names_dir(dirs, request.name)
       use existing <- system.then(read_chain(name_dir))
       use existing <- system.try(existing)
@@ -158,6 +169,15 @@ pub fn init(
         canonical,
       ))
       use placed <- system.try(placed)
+      use attached <- system.then(attach_sidecar(
+        dirs,
+        request.name,
+        cid,
+        request.witness,
+        witness_bytes,
+        now,
+      ))
+      use Nil <- system.try(attached)
       use Nil <- system.then(
         system.stdout(init_summary(
           request,
@@ -196,6 +216,7 @@ fn init_summary(
   }
   <> gateways_line(request.gateways)
   <> domain_line(request.domain)
+  <> witness_line(request.witness)
   <> placement_line(request, placed, name_dir, cid, keyid)
 }
 
@@ -222,6 +243,10 @@ pub fn publish(
       use Nil <- system.try(validated)
       use validated_domain <- system.then(validate_domain(request.domain))
       use domain <- system.try(validated_domain)
+      // The witness proof is read before anything is signed: a bad edit
+      // does not land (the same rule as the ladder and the domain).
+      use witness_read <- system.then(read_witness(request.witness))
+      use witness_bytes <- system.try(witness_read)
       let name_dir = names_dir(dirs, request.name)
       use chain <- system.then(read_chain(name_dir))
       use chain <- system.try(chain)
@@ -275,6 +300,15 @@ pub fn publish(
         canonical,
       ))
       use placed <- system.try(placed)
+      use attached <- system.then(attach_sidecar(
+        dirs,
+        request.name,
+        cid,
+        request.witness,
+        witness_bytes,
+        now,
+      ))
+      use Nil <- system.try(attached)
       use Nil <- system.then(
         system.stdout(publish_summary(
           request,
@@ -319,6 +353,7 @@ fn publish_summary(
   <> "\n"
   <> gateways_line(request.gateways)
   <> domain_line(request.domain)
+  <> witness_line(request.witness)
   <> added
   <> placement_line(request, placed, name_dir, cid, keyid)
 }
@@ -349,6 +384,81 @@ fn domain_line(domain: Option(String)) -> String {
   case domain {
     None -> ""
     Some(value) -> "  domain: " <> value <> "\n"
+  }
+}
+
+fn witness_line(witness_file: Option(String)) -> String {
+  case witness_file {
+    None -> ""
+    Some(path) -> "  witness: " <> path <> "\n"
+  }
+}
+
+/// The witness proof file, read before anything is signed: a file that
+/// cannot be read is refused here, so a bad edit does not land. Absent:
+/// Nothing, and the ceremony signs without a sidecar - inclusion is never
+/// a resolution requirement (T18), and a record is a record with or without
+/// an external witness.
+fn read_witness(
+  witness_file: Option(String),
+) -> system.Effect(Result(Option(BitArray), String)) {
+  case witness_file {
+    None -> system.Done(Ok(None))
+    Some(path) ->
+      // The proof is binary: the same read the envelope path uses (size
+      // from the file info, then the range), never the text read.
+      system.then(system.file_info(path), fn(info) {
+        case info {
+          Error(_) ->
+            system.Done(Error("the witness file could not be read: " <> path))
+          Ok(metadata) ->
+            system.then(
+              system.read_file_range(path, 0, metadata.size),
+              fn(contents) {
+                case contents {
+                  Error(_) ->
+                    system.Done(Error(
+                      "the witness file could not be read: " <> path,
+                    ))
+                  Ok(bytes) -> system.Done(Ok(Some(bytes)))
+                }
+              },
+            )
+        }
+      })
+  }
+}
+
+/// Attach the sidecar after the record lands: the proof is bound to the
+/// record CID this ceremony signed (the digest is derived from the CID,
+/// never typed), and the binding is checked before the file is written.
+/// The witness label is the file's path - where the proof came from, as the
+/// publisher carries it. Verifying the proof against the calendar is NOT
+/// here: it needs the OTS verifier (trigger named in `loam/witness.gleam`).
+fn attach_sidecar(
+  dirs: os.Directories,
+  name: String,
+  cid: v1.Cid,
+  witness_file: Option(String),
+  witness_bytes: Option(BitArray),
+  attached_at: Int,
+) -> system.Effect(Result(Nil, String)) {
+  case witness_file, witness_bytes {
+    Some(path), Some(bytes) -> {
+      let sidecar_record = witness.sidecar(cid, bytes, path, attached_at)
+      case witness.sidecar_problem(sidecar_record, cid) {
+        Some(reason) -> system.Done(Error(reason))
+        None -> {
+          use put <- system.then(witness.put_sidecar(
+            witness.open(dirs),
+            name,
+            sidecar_record,
+          ))
+          system.try(put, fn(_) { system.Done(Ok(Nil)) })
+        }
+      }
+    }
+    _, _ -> system.Done(Ok(Nil))
   }
 }
 

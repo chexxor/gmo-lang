@@ -757,3 +757,120 @@ pub fn the_unspecified_spelling_reads_as_no_kind_test() {
   let assert #(sandbox.Returned(Ok(_)), _sandbox) =
     trust.resolve(fresh_config, "math") |> sandbox.run(sandbox)
 }
+
+// ---------------------------------------------------------------------------
+// (i) the seq high-water rides the pin (T18): a v1 pin carries none, the
+//     resolver raises it lazily where it sees records, and a rollback is
+//     caught against the trust file - not against the cache, the hint store
+//     that wiping the config dir must never break protection of.
+// ---------------------------------------------------------------------------
+
+pub fn a_v1_pin_carries_no_high_water_and_resolution_raises_it_test() {
+  let kp = fresh_keypair()
+  let sandbox = offline_sandbox()
+
+  // The ceremony: pin the key. The pin file is a v1 pin: no high-water.
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    trust.add(
+      add_request("math", kp, "https://anchor.test", False),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert Ok(pin_text) =
+    fs.read(sandbox.file_system, "/project/.eyg/config/eyg/trust/math.json")
+  assert !string.contains(pin_text, "seq_high_water")
+
+  // The anchor serves the genesis record, seq 1.
+  let genesis = genesis_record(kp)
+  let #(genesis_cid, sandbox) = cid_of(genesis, sandbox)
+  let sandbox =
+    sandbox
+    |> sandbox.with_network(
+      anchor_responder(keyid(kp), genesis_cid, kp, genesis),
+      [],
+    )
+
+  // Resolution succeeds exactly as it did before the field existed...
+  let assert #(sandbox.Returned(Ok(resolved)), sandbox) =
+    trust.resolve(test_config(), "math") |> sandbox.run(sandbox)
+  let assert 1 = resolved.record.seq
+
+  // ...and the lazy collection raises the pin's high-water to the seq the
+  // resolver saw: the pin file now carries it. The protection lives in the
+  // config the user pinned deliberately, not in the cache.
+  let assert Ok(pin_text) =
+    fs.read(sandbox.file_system, "/project/.eyg/config/eyg/trust/math.json")
+  assert string.contains(pin_text, "\"seq_high_water\":1")
+}
+
+pub fn the_high_water_rides_the_export_and_a_rollback_below_it_refuses_test() {
+  let kp = fresh_keypair()
+  let sandbox = offline_sandbox()
+
+  // Pin, then resolve a genesis and a transition: the high-water collects
+  // to the seq the resolver last saw - 2.
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    trust.add(
+      add_request("math", kp, "https://anchor.test", False),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let genesis = genesis_record(kp)
+  let #(genesis_cid, sandbox) = cid_of(genesis, sandbox)
+  let transition =
+    ns.Record(
+      ..genesis,
+      seq: 2,
+      prev: Some(genesis_cid),
+      releases: dict.from_list([
+        #("1.0.0", ns.ReleaseEntry(cid: cid(1), accepts: [])),
+        #("2.0.0", ns.ReleaseEntry(cid: cid(2), accepts: [])),
+      ]),
+      latest: "2.0.0",
+    )
+  let #(transition_cid, sandbox) = cid_of(transition, sandbox)
+  let sandbox =
+    sandbox
+    |> sandbox.with_network(
+      anchor_responder(keyid(kp), genesis_cid, kp, genesis),
+      [],
+    )
+  let assert #(sandbox.Returned(Ok(_)), sandbox) =
+    trust.resolve(test_config(), "math") |> sandbox.run(sandbox)
+  let sandbox =
+    sandbox
+    |> sandbox.with_network(
+      anchor_responder(keyid(kp), transition_cid, kp, transition),
+      [],
+    )
+  let assert #(sandbox.Returned(Ok(_)), sandbox) =
+    trust.resolve(test_config(), "math") |> sandbox.run(sandbox)
+
+  // The export carries the water with the rest of the pin.
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    trust.export(test_config(), "/pins.json") |> sandbox.run(sandbox)
+  let assert Ok(exported) = fs.read(sandbox.file_system, "/pins.json")
+  assert string.contains(exported, "\"seq_high_water\":2")
+
+  // A fresh machine imports the set - the water rides in - and the anchor
+  // now serves the genesis record again, seq 1: below the pinned water.
+  // This config has no cache at all, so the refusal can only be the trust
+  // file's: a rollback against what the pin saw, named with both seqs.
+  let fresh_sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_cwd("/project")
+    |> sandbox.with_now(now)
+    |> sandbox.with_file_bits("/pins.json", bit_array.from_string(exported))
+    |> sandbox.with_network(
+      anchor_responder(keyid(kp), genesis_cid, kp, genesis),
+      [],
+    )
+  let assert #(sandbox.Returned(Ok(1)), fresh_sandbox) =
+    trust.import_pins(test_config(), "/pins.json", False)
+    |> sandbox.run(fresh_sandbox)
+  let assert #(sandbox.Returned(Error(reason)), _) =
+    trust.resolve(test_config(), "math") |> sandbox.run(fresh_sandbox)
+  assert string.contains(reason, "is at seq 1")
+  assert string.contains(reason, "below the pinned high-water 2")
+  assert string.contains(reason, "rollback against the trust file")
+}

@@ -64,6 +64,7 @@ import loam/ns_record
 import loam/record_store
 import loam/system
 import loam/well_known
+import loam/witness
 import multiformats/cid/v1
 import ogre/origin
 
@@ -116,7 +117,7 @@ pub fn lookup(
   use seen <- system.then(ns_cache.get(cache, name))
   use attempt <- system.then(try_anchors(anchors, name, keys))
   case attempt {
-    Ok(resolved) -> witness(seen, resolved, records, anchors)
+    Ok(resolved) -> witness(seen, resolved, records, anchors, cache)
     Error(class) -> witness_tier(seen, class, records, name)
   }
 }
@@ -185,15 +186,35 @@ fn https_anchors(anchors: List(Anchor)) -> List(origin.Origin) {
 /// first (a rollback needs no fetch to see), then the full transition check
 /// against the predecessor. First contact is TOFU: nothing to compare
 /// against, nothing wrong.
+///
+/// The fork shape carries the split-view rule (T18): two validly signed
+/// records for the same seq is not a verification failure - it is evidence
+/// of a fork. The pair is persisted, named, under `eyg/forks/`, and use of
+/// either is still refused until the user chooses: the refusal is the
+/// security action, the persistence is the evidence, and the class is Stale
+/// whether or not the pair lands.
 fn witness(
   seen: Option(ns_cache.Seen),
   resolved: anchor.Resolved,
   records: record_store.Store,
   anchors: List(Anchor),
+  cache: ns_cache.Cache,
 ) -> system.Effect(Result(Outcome, ns_errors.Class)) {
-  case ns_cache.seen_problem(seen, resolved.record, resolved.cid) {
-    Some(problem) -> system.Done(Error(ns_errors.classify(problem)))
-    None ->
+  case ns_cache.seen_problem(seen, resolved.record, resolved.cid), seen {
+    Some(ns.Fork), Some(pinned) -> {
+      use _persisted <- system.then(persist_fork(
+        cache,
+        witness.SplitView(
+          name: resolved.record.name,
+          first: pinned.record_cid,
+          second: resolved.cid,
+          seq: resolved.record.seq,
+        ),
+      ))
+      system.Done(Error(ns_errors.Stale))
+    }
+    Some(problem), _ -> system.Done(Error(ns_errors.classify(problem)))
+    None, _ ->
       case seen {
         None ->
           system.Done(
@@ -213,6 +234,25 @@ fn witness(
             }
           })
       }
+  }
+}
+
+/// Best-effort persistence of the split-view pair: the fork is refused
+/// whether or not the pair lands (the class is Stale either way), so a
+/// write failure is swallowed rather than turned into a different error -
+/// the refusal is the security action, the persistence is the evidence, and
+/// a resolver that cannot write is not more secure for crashing here.
+fn persist_fork(
+  cache: ns_cache.Cache,
+  view: witness.SplitView,
+) -> system.Effect(Nil) {
+  use persisted <- system.then(witness.put_split_view(
+    witness.forks_beside(cache.directory),
+    view,
+  ))
+  case persisted {
+    Ok(Nil) -> system.Done(Nil)
+    Error(_) -> system.Done(Nil)
   }
 }
 

@@ -44,6 +44,7 @@ import loam/os
 import loam/record_store
 import loam/resolver
 import loam/system
+import loam/witness
 import multiformats/cid/v1
 import ogre/origin
 
@@ -54,6 +55,12 @@ import ogre/origin
 /// anchor the locator belongs to. `None` is the v1 pin: no kind recorded,
 /// resolving exactly as it did before the field existed. Nothing migrates
 /// implicitly; the kind is recorded where the ceremony sees it.
+///
+/// `seq_high_water` (T18, roadmap resolution 10) is the second additive
+/// field: the highest seq seen for this name, collected lazily where the
+/// resolver already sees it. A record below it is a rollback against the
+/// trust file - caught even when the cache, the hint store, was wiped.
+/// `None` is the v1 pin: nothing collected, nothing to roll back against.
 pub type Pin {
   Pin(
     name: String,
@@ -62,6 +69,7 @@ pub type Pin {
     from: String,
     pinned_at: Int,
     anchor_kind: Option(AnchorKind),
+    seq_high_water: Option(Int),
   )
 }
 
@@ -174,6 +182,11 @@ pub fn add(
                           from: request.from,
                           pinned_at: now,
                           anchor_kind:,
+                          // The ceremony pins a key, not a seq: the
+                          // high-water is collected lazily where the
+                          // resolver sees records (resolution 10), and a
+                          // fresh pin has seen none.
+                          seq_high_water: None,
                         )
                       use written <- system.then(write_pin(dirs, pin))
                       use Nil <- system.try(written)
@@ -248,6 +261,7 @@ fn list_summary(pins: List(Pin)) -> String {
             <> "  from "
             <> pin.from
             <> anchor_suffix(pin.anchor_kind)
+            <> high_water_suffix(pin.seq_high_water)
             <> "  (pinned "
             <> int.to_string(pin.pinned_at)
             <> ")"
@@ -264,6 +278,15 @@ fn anchor_suffix(kind: Option(AnchorKind)) -> String {
   case kind {
     None -> ""
     Some(kind) -> "  anchor " <> kind_to_wire(kind)
+  }
+}
+
+/// The list names the high-water when the pin collected one; a v1 pin lists
+/// exactly as it did before the field existed.
+fn high_water_suffix(high_water: Option(Int)) -> String {
+  case high_water {
+    None -> ""
+    Some(water) -> "  seq >= " <> int.to_string(water)
   }
 }
 
@@ -375,22 +398,26 @@ fn export_document(pins: List(Pin)) -> String {
 }
 
 fn pin_json(pin: Pin) -> json.Json {
-  json.object(
+  json.object(list.append(
+    [
+      #("spec", json.string("eyg/trust/1")),
+      #("name", json.string(pin.name)),
+      #("keyid", json.string(pin.keyid)),
+      #("public_key", json.string(encode_public_key(pin.public_key))),
+      #("from", json.string(pin.from)),
+      #("pinned_at", json.int(pin.pinned_at)),
+    ],
     list.append(
-      [
-        #("spec", json.string("eyg/trust/1")),
-        #("name", json.string(pin.name)),
-        #("keyid", json.string(pin.keyid)),
-        #("public_key", json.string(encode_public_key(pin.public_key))),
-        #("from", json.string(pin.from)),
-        #("pinned_at", json.int(pin.pinned_at)),
-      ],
       case pin.anchor_kind {
         Some(kind) -> [#("anchor_kind", json.string(kind_to_wire(kind)))]
         None -> []
       },
+      case pin.seq_high_water {
+        Some(water) -> [#("seq_high_water", json.int(water))]
+        None -> []
+      },
     ),
-  )
+  ))
 }
 
 // ---------------------------------------------------------------------------
@@ -443,7 +470,45 @@ pub fn resolve(
                 ),
               )
               case outcome {
-                Ok(resolved) -> land_resolved(dirs, name, resolved)
+                Ok(resolved) ->
+                  // The trust file's own witness (T18): a record below the
+                  // pinned high-water is a rollback against what the pin
+                  // saw - caught even when the cache, the hint store, was
+                  // wiped. Hard, named, no fall-through: the same family as
+                  // the cache's seq regression.
+                  case
+                    witness.rollback_problem(
+                      pin.seq_high_water,
+                      resolved.record.seq,
+                    )
+                  {
+                    Some(_) ->
+                      system.Done(
+                        Error(rollback_text(
+                          name,
+                          pin.from,
+                          pin.seq_high_water,
+                          resolved.record.seq,
+                        )),
+                      )
+                    None -> {
+                      use landed <- system.then(land_resolved(
+                        dirs,
+                        name,
+                        resolved,
+                      ))
+                      use landed_record <- system.try(landed)
+                      // Lazy collection (resolution 10): the high-water is
+                      // raised where the resolver already sees records.
+                      use raised <- system.then(raise_high_water(
+                        dirs,
+                        pin,
+                        resolved.record.seq,
+                      ))
+                      use Nil <- system.try(raised)
+                      system.Done(Ok(landed_record))
+                    }
+                  }
                 Error(ns_errors.KeyMismatch) ->
                   system.Done(Error(
                     "key mismatch: the record at "
@@ -492,6 +557,50 @@ fn land_resolved(
       source: resolved.source,
     )),
   )
+}
+
+/// Lazy collection (roadmap resolution 10): the high-water is raised where
+/// the resolver already sees records, never silently and never retroactively
+/// - a pin that has seen seq 7 carries 7, a pin that has seen none carries
+/// None and resolves as it always did. A write failure refuses like any
+/// other witness write: the protection degrades loudly, not silently.
+fn raise_high_water(
+  dirs: os.Directories,
+  pin: Pin,
+  seq: Int,
+) -> system.Effect(Result(Nil, String)) {
+  case pin.seq_high_water {
+    Some(water) if water >= seq -> system.Done(Ok(Nil))
+    _ -> {
+      let raised = Pin(..pin, seq_high_water: Some(seq))
+      use written <- system.then(write_pin(dirs, raised))
+      system.try(written, fn(_) { system.Done(Ok(Nil)) })
+    }
+  }
+}
+
+/// The rollback refusal, naming both seqs and the locator the answer came
+/// from: the trust file saw further than the anchor is serving, and the
+/// name resolves nowhere else until the user re-pins.
+fn rollback_text(
+  name: String,
+  from: String,
+  high_water: Option(Int),
+  seq: Int,
+) -> String {
+  case high_water {
+    Some(water) ->
+      "the record at "
+      <> from
+      <> " for `"
+      <> name
+      <> "` is at seq "
+      <> int.to_string(seq)
+      <> ", below the pinned high-water "
+      <> int.to_string(water)
+      <> ": a rollback against the trust file - the name resolves nowhere else until you re-pin"
+    None -> "the record is a rollback against the pinned high-water"
+  }
 }
 
 fn class_text(class: ns_errors.Class) -> String {
@@ -619,22 +728,26 @@ fn write_pin(
 
 fn encode_pin(pin: Pin) -> String {
   json.to_string(
-    json.object(
+    json.object(list.append(
+      [
+        #("spec", json.string("eyg/trust/1")),
+        #("name", json.string(pin.name)),
+        #("keyid", json.string(pin.keyid)),
+        #("public_key", json.string(encode_public_key(pin.public_key))),
+        #("from", json.string(pin.from)),
+        #("pinned_at", json.int(pin.pinned_at)),
+      ],
       list.append(
-        [
-          #("spec", json.string("eyg/trust/1")),
-          #("name", json.string(pin.name)),
-          #("keyid", json.string(pin.keyid)),
-          #("public_key", json.string(encode_public_key(pin.public_key))),
-          #("from", json.string(pin.from)),
-          #("pinned_at", json.int(pin.pinned_at)),
-        ],
         case pin.anchor_kind {
           Some(kind) -> [#("anchor_kind", json.string(kind_to_wire(kind)))]
           None -> []
         },
+        case pin.seq_high_water {
+          Some(water) -> [#("seq_high_water", json.int(water))]
+          None -> []
+        },
       ),
-    ),
+    )),
   )
 }
 
@@ -654,6 +767,7 @@ type RawPin {
     from: String,
     pinned_at: Int,
     anchor_kind: Option(String),
+    seq_high_water: Option(Int),
   )
 }
 
@@ -666,6 +780,10 @@ fn pin_decoder() {
   // The anchor kind is the additive field: absent on a v1 pin, or spelled
   // "unspecified" - both read as no kind recorded.
   use anchor_kind <- decode.optional_field("anchor_kind", "", decode.string)
+  // The high-water is the second additive field: absent on a v1 pin.
+  // 0 is the sentinel, and no record carries seq 0 (genesis is seq 1), so
+  // the sentinel never stands for a real high-water.
+  use seq_high_water <- decode.optional_field("seq_high_water", 0, decode.int)
   decode.success(
     RawPin(
       name:,
@@ -676,6 +794,10 @@ fn pin_decoder() {
       anchor_kind: case anchor_kind {
         "" -> None
         _ -> Some(anchor_kind)
+      },
+      seq_high_water: case seq_high_water {
+        0 -> None
+        water -> Some(water)
       },
     ),
   )
@@ -725,6 +847,7 @@ fn pin_of(raw: RawPin) -> Option(Pin) {
                     from: raw.from,
                     pinned_at: raw.pinned_at,
                     anchor_kind:,
+                    seq_high_water: raw.seq_high_water,
                   ))
               }
           }

@@ -1,6 +1,5 @@
 import gleam/dict
 import gleam/option.{type Option, None, Some}
-import gleeunit/should
 import loam/anchor
 import loam/domain_binding
 import loam/ns

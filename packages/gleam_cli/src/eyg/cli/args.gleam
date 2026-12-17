@@ -64,6 +64,7 @@ pub type Args {
     latest: Option(String),
     gateways: List(String),
     domain: Option(String),
+    witness: Option(String),
   )
   RecordPublish(
     name: String,
@@ -74,6 +75,7 @@ pub type Args {
     latest: Option(String),
     gateways: List(String),
     domain: Option(String),
+    witness: Option(String),
   )
   RecordShow(name: String)
   Blame(name: String)
@@ -899,8 +901,8 @@ fn add_args(rest) {
 // Flags may sit in any order after the subcommand and the name; `--release
 // <token>=<cid>` repeats, the other flags do not.
 const record_usage =
-  "usage: eyg record init <name> [--key <alias>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>]"
-  <> " | eyg record publish <name> [--key <alias>] [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>]"
+  "usage: eyg record init <name> [--key <alias>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
+  <> " | eyg record publish <name> [--key <alias>] [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
   <> " | eyg record show <name>"
 
 type RecordFlags {
@@ -912,6 +914,7 @@ type RecordFlags {
     latest: Option(String),
     gateways: List(String),
     domain: Option(String),
+    witness: Option(String),
   )
 }
 
@@ -940,6 +943,7 @@ fn record_args(rest: List(String)) -> Args {
             latest: flags.latest,
             gateways: flags.gateways,
             domain: flags.domain,
+            witness: flags.witness,
           )
       }
     ["publish", name, ..flags] ->
@@ -955,6 +959,7 @@ fn record_args(rest: List(String)) -> Args {
             latest: flags.latest,
             gateways: flags.gateways,
             domain: flags.domain,
+            witness: flags.witness,
           )
       }
     ["init"] | ["publish"] ->
@@ -964,7 +969,10 @@ fn record_args(rest: List(String)) -> Args {
 }
 
 fn record_flags(words: List(String)) -> Result(RecordFlags, String) {
-  record_flags_go(words, RecordFlags(None, None, None, [], None, [], None))
+  record_flags_go(
+    words,
+    RecordFlags(None, None, None, [], None, [], None, None),
+  )
 }
 
 fn record_flags_go(
@@ -1039,6 +1047,19 @@ fn record_flags_go(
         Error(message) -> Error(message)
         Ok(Nil) ->
           record_flags_go(rest, RecordFlags(..flags, domain: Some(domain)))
+      }
+    // The head-witness sidecar (T18): a `.ots` proof file attached to the
+    // record this ceremony signs. Given once; the file is read before
+    // anything is signed (a bad edit does not land) and attached after the
+    // record lands. No calendar submission happens here: the submission
+    // wire format is unverified and the first real submission is
+    // operator-gated (witness.gleam's module header).
+    ["--witness"] -> Error("--witness needs a file: --witness <ots-file>")
+    ["--witness", path, ..rest] ->
+      case repeated("--witness", flags.witness) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, witness: Some(path)))
       }
     [other, ..] ->
       Error("`" <> other <> "` is not a record flag; " <> record_usage)

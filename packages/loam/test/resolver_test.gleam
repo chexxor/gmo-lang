@@ -25,6 +25,7 @@ import loam/resolver
 import loam/sandbox
 import loam/system
 import loam/well_known
+import loam/witness
 import midas/effect
 import multiformats/cid/v1
 import multiformats/hashes
@@ -350,6 +351,53 @@ pub fn a_same_seq_fork_is_stale_test() {
       seed_seen(pinned),
     )
   should.equal(outcome, Error(ns_errors.Stale))
+}
+
+pub fn a_same_seq_fork_persists_the_split_view_test() {
+  // The fork is refused - Stale, hard, no fall-through - and the pair that
+  // split lands as a named split view under the fork directory: the refusal
+  // is the security action, the persistence the evidence, and the class is
+  // Stale whether or not the pair lands.
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let pinned = record_at(2, None)
+  let fork = ns.Record(..record_at(2, None), issued: 2000)
+  let assert Ok(fork_envelope) =
+    ns_record.envelope(fork, [
+      ns_record.sign(fork, private_key) |> result_unwrap,
+    ])
+  let routes =
+    anchor_routes("anchor1.example", "math", fork, fork_envelope, "key-a")
+  let workflow = {
+    use _seeded <- system.then(seed_seen(pinned)(test_store(), test_cache()))
+    use outcome <- system.then(
+      resolver.lookup(
+        [resolver.HttpsAnchor(origin.https("anchor1.example"))],
+        "math",
+        test_store(),
+        test_cache(),
+        [#("key-a", public_key)],
+      ),
+    )
+    // The fork directory is the cache's own fork: `.../eyg/names` forks
+    // into `.../eyg/forks`, the rule that lives in `loam/witness` alone.
+    use view <- system.then(witness.read_split_view(
+      witness.forks_beside("/eyg/names"),
+      "math",
+    ))
+    system.Done(#(outcome, view))
+  }
+  let assert #(sandbox.Returned(#(outcome, view)), _) =
+    sandbox.run(
+      workflow,
+      sandbox.with_network(sandbox.sandbox(), responder(routes), []),
+    )
+  should.equal(outcome, Error(ns_errors.Stale))
+  let assert Some(persisted) = view
+  should.equal(persisted.name, "math")
+  should.equal(persisted.seq, 2)
+  // The pair names both sides: what was seen first, what the anchor served.
+  should.equal(persisted.first, cid_in_sandbox(pinned))
+  should.equal(persisted.second, cid_in_sandbox(fork))
 }
 
 pub fn a_token_fork_is_stale_test() {

@@ -35,6 +35,7 @@ import loam/resolver
 import loam/sandbox
 import loam/sandbox/fs
 import loam/system
+import loam/witness
 import midas/effect
 import multiformats/cid/v1
 import multiformats/hashes
@@ -119,6 +120,7 @@ fn init_request(
     latest: None,
     gateways: [],
     domain: None,
+    witness: None,
   )
 }
 
@@ -136,6 +138,7 @@ fn anchored_request(
     latest: None,
     gateways: [],
     domain: None,
+    witness: None,
   )
 }
 
@@ -667,6 +670,7 @@ fn gateway_request(
     latest: None,
     gateways:,
     domain: None,
+    witness: None,
   )
 }
 
@@ -849,6 +853,7 @@ fn domain_request(
     latest: None,
     gateways: [],
     domain:,
+    witness: None,
   )
 }
 
@@ -944,4 +949,134 @@ pub fn a_domain_change_is_a_new_record_test() {
   assert extended.1.seq == 2
   let assert Ok(Nil) =
     ns.verify_transition(genesis.1, genesis.0, extended.1, extended.0)
+}
+
+// ---------------------------------------------------------------------------
+// (e) the head-witness sidecar (T18): --witness carries a proof file that
+//     is read before anything is signed and attached after the record
+//     lands - evidence outside the trust set, never a resolution
+//     requirement, and never verified here (the OTS verifier is the named
+//     trigger in loam/witness.gleam; the bytes below are fake on purpose).
+// ---------------------------------------------------------------------------
+
+pub fn a_witness_file_lands_a_sidecar_bound_to_the_record_cid_test() {
+  let kp = fresh_keypair()
+  let sandbox = project(kp)
+  let genesis = genesis_record(kp)
+  let #(genesis_cid, sandbox) = cid_of(genesis, sandbox)
+  // The proof: fake OTS bytes. The sidecar binds the record CID to the
+  // bytes the publisher carries; verifying them against a calendar is not
+  // part of this mechanism.
+  let proof = <<0, 1, 2, 3, 240, 159, 146, 150>>
+  let sandbox = sandbox |> sandbox.with_file_bits("/project/alice.ots", proof)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    record.init(
+      record.Request(
+        ..init_request("math", [#("1.0.0", v1.to_string(cid(1)))]),
+        witness: Some("/project/alice.ots"),
+      ),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+
+  // The summary names the witness file.
+  let output = string.join(sandbox.stdout, "\n")
+  let assert True = string.contains(output, "witness: /project/alice.ots")
+
+  // The sidecar landed under the evidence root, bound to the record CID
+  // this ceremony signed: the digest is the CID's own multihash, the proof
+  // the file's bytes, the label the file's path, the clock the ceremony's.
+  let assert Ok(sidecar_text) =
+    fs.read(sandbox.file_system, "/project/.eyg/data/eyg/witness/math.json")
+  let assert True =
+    string.contains(
+      sidecar_text,
+      "\"record_cid\":\"" <> v1.to_string(genesis_cid) <> "\"",
+    )
+  let assert True =
+    string.contains(
+      sidecar_text,
+      "\"digest\":\""
+        <> bit_array.base16_encode(witness.digest_of(genesis_cid))
+        <> "\"",
+    )
+  let assert True =
+    string.contains(
+      sidecar_text,
+      "\"ots\":\"" <> bit_array.base64_encode(proof, False) <> "\"",
+    )
+  let assert True =
+    string.contains(sidecar_text, "\"witness\":\"/project/alice.ots\"")
+  let assert True =
+    string.contains(sidecar_text, "\"attached_at\":" <> int.to_string(now))
+}
+
+pub fn an_unreadable_witness_file_refuses_before_anything_is_signed_test() {
+  let kp = fresh_keypair()
+  let sandbox = project(kp)
+  // The path names a file that does not exist: the read happens before
+  // anything is signed, so the ceremony refuses and nothing lands - the
+  // same rule as the gateway and domain ladders.
+  let assert #(sandbox.Returned(Error(reason)), sandbox) =
+    record.init(
+      record.Request(
+        ..init_request("math", [#("1.0.0", v1.to_string(cid(1)))]),
+        witness: Some("/project/missing.ots"),
+      ),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert True =
+    string.contains(reason, "the witness file could not be read")
+  // Nothing landed: no chain, no record block, no sidecar.
+  assert files_under(sandbox, chain_dir("math")) == []
+  assert files_under(sandbox, block_dir()) == []
+  assert files_under(sandbox, "/project/.eyg/data/eyg/witness") == []
+}
+
+pub fn a_publish_with_a_witness_attaches_the_sidecar_to_the_new_cid_test() {
+  let kp = fresh_keypair()
+  let sandbox = project(kp)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    record.init(
+      init_request("math", [#("1.0.0", v1.to_string(cid(1)))]),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  // The genesis landed with no sidecar: the witness directory does not
+  // exist - inclusion is never a resolution requirement, and a record is a
+  // record with or without an external witness.
+  assert files_under(sandbox, "/project/.eyg/data/eyg/witness") == []
+
+  // The rotation carries the proof: the sidecar re-lands, bound to the new
+  // record's CID - the seq that rotated, not the one before it.
+  let proof = <<9, 8, 7, 6>>
+  let sandbox = sandbox |> sandbox.with_file_bits("/project/alice.ots", proof)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    record.publish(
+      record.Request(
+        ..init_request("math", [#("2.0.0", v1.to_string(cid(2)))]),
+        witness: Some("/project/alice.ots"),
+      ),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let assert [genesis, second] = stored_records(sandbox, "math")
+  let assert Ok(sidecar_text) =
+    fs.read(sandbox.file_system, "/project/.eyg/data/eyg/witness/math.json")
+  let assert True =
+    string.contains(
+      sidecar_text,
+      "\"record_cid\":\"" <> v1.to_string(second.0) <> "\"",
+    )
+  let assert False =
+    string.contains(
+      sidecar_text,
+      "\"record_cid\":\"" <> v1.to_string(genesis.0) <> "\"",
+    )
+  let assert True =
+    string.contains(
+      sidecar_text,
+      "\"ots\":\"" <> bit_array.base64_encode(proof, False) <> "\"",
+    )
 }
