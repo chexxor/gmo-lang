@@ -433,6 +433,23 @@ deferral was kept without recording why its trigger has not fired.
 - F32 - by design: the pin, not the directory, is the defence, and the
   guides already state it. Confirmed against the tree.
 
+### Re-verified and artifact restored this pass
+
+- F27 - the original handling (task-closeout) was real: fixes committed
+  and the binary rebuilt at that time. But that binary (dist/eyg-pkg-mgr,
+  Dec 17 15:46) predated two later commits (bd5054cb doc comments,
+  a7fa1960 diagnostics sweep), so the finding's invariant - the audit
+  artifact represents the tree it is measured against - had lapsed
+  again. Rebuilt this pass (`gleam build --target javascript` +
+  `bun build --compile`, the command STATE.md records) and verified the
+  rebuilt binary carries all five swept gleam_cli diagnostic strings and
+  none of the swept-away ones. Two older strings remain in the binary
+  ("a package name cannot be empty", "the package @") but they are
+  loam's own diagnostics (packages/loam/src/loam/records.gleam, ns.gleam,
+  execute.gleam), outside this goal's sweep boundary; the binary
+  faithfully represents the tree. Extending the vocabulary to loam's
+  diagnostics is a separate pass, not a gap in this artifact.
+
 ### Escalated to the operator (design-level, not silently re-deferred)
 
 1. F5 - the resolver ladder: should directory-resolved names become
