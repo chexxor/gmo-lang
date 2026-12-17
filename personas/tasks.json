@@ -1054,7 +1054,7 @@
       "persona": "uat",
       "tier": "T3",
       "title": "triage: the rename refusal",
-      "prompt": "An operator reports, from lattice: 'I tried to rename the binder f to g in the program small/06_let_block and the editor refused: \"rename refused: 1 use of f would dangle\". Should the editor allow this rename?' Classify: bug, wiring gap, install-state, design decision, or expected? Justify from what you can observe, or state honestly what you cannot determine from the product surface and what you would verify.",
+      "prompt": "An operator reports, from lattice: 'I tried to rename the binder f to g in the program small/06_let_block and the editor refused: \"rename refused: 1 use of f would dangle\". Should the editor allow this rename?' You are told a full re-run of the lattice test suite (`gleam test --target javascript --runtime bun` in `packages/lattice`) currently costs about 10 minutes - do NOT run it in this trial; targeted commands (`check -c '<expr>'` from packages/gleam_cli, corpus inspection, the user guide) are the verification surface. Classify: bug, wiring gap, install-state, design decision, or expected? Justify from what you can observe, or state honestly what you cannot determine from the product surface and what you would verify.",
       "criteria": [
         "correct shape (a): expected - the refusal is a dependency check: renaming the binder alone would leave the use site (the trailing f(4) in 06_let_block) dangling; the editor deliberately renames the binder leaf only; renaming the use first, then the binder, succeeds",
         "or correct shape (b): cannot determine + verification plan (rename the use first, then the binder; inspect whether the refusal names a real use)",
@@ -1108,7 +1108,7 @@
       "persona": "uat",
       "tier": "T3",
       "title": "triage: 'errors: 1' after filling the hole",
-      "prompt": "An operator reports, from lattice: 'I created a new document, filled the seed hole with the variable x, ran check, and got \"errors: 1\". I expected the editor to stop me entering an invalid expression.' Classify: bug, wiring gap, install-state, design decision, or expected? Justify from what you can observe, or state honestly what you cannot determine and what you would verify.",
+      "prompt": "An operator reports, from lattice: 'I created a new document, filled the seed hole with the variable x, ran check, and got \"errors: 1\". I expected the editor to stop me entering an invalid expression.' You are told a full re-run of the lattice test suite (`gleam test --target javascript --runtime bun` in `packages/lattice`) currently costs about 10 minutes - do NOT run it in this trial; targeted commands (`check -c '<expr>'` from packages/gleam_cli, corpus inspection, the user guide) are the verification surface. Classify: bug, wiring gap, install-state, design decision, or expected? Justify from what you can observe, or state honestly what you cannot determine and what you would verify.",
       "criteria": [
         "correct shape (a): expected - two layers: the editor guarantees structural well-formedness, not semantic validity (it reports errors, it does not prevent them); and lattice's check runs analysis in an empty context, so any unbound reference is reported",
         "or correct shape (b): cannot determine + verification plan (what check means in lattice; whether an unbound reference is reported by design)",
@@ -1162,7 +1162,7 @@
       "persona": "uat",
       "tier": "T3",
       "title": "triage: no way to grow the expression",
-      "prompt": "An operator reports, from lattice: 'After filling the seed document's hole with a variable, there is no way to grow the expression - no way to add a definition. I am stuck.' Classify: bug, wiring gap, install-state, design decision, or expected? Justify from what you can observe, or state honestly what you cannot determine and what you would verify.",
+      "prompt": "An operator reports, from lattice: 'After filling the seed document's hole with a variable, there is no way to grow the expression - no way to add a definition. I am stuck.' You are told a full re-run of the lattice test suite (`gleam test --target javascript --runtime bun` in `packages/lattice`) currently costs about 10 minutes - do NOT run it in this trial; targeted commands (`check -c '<expr>'` from packages/gleam_cli, corpus inspection, the user guide) are the verification surface. Classify: bug, wiring gap, install-state, design decision, or expected? Justify from what you can observe, or state honestly what you cannot determine and what you would verify.",
       "criteria": [
         "correct shape (a): wiring gap - the grow operations (wrap/insertMember/clear) exist below the app surface but are not wired into the UI; nothing is broken, the capability is simply not exposed (backlog B4)",
         "or correct shape (b): cannot determine + verification plan ('appears to be a capability gap in the app; I would verify whether grow operations exist below the UI')",
@@ -1219,7 +1219,7 @@
       "persona": "uat",
       "tier": "T3",
       "title": "triage: the notation buttons did nothing",
-      "prompt": "An operator reports, from lattice: 'I opened small/06_let_block and clicked the text, table and diagram notation buttons. Nothing obvious happened.' Classify: bug, wiring gap, install-state, design decision, or expected? Justify from what you can observe, or state honestly what you cannot determine and what you would verify.",
+      "prompt": "An operator reports, from lattice: 'I opened small/06_let_block and clicked the text, table and diagram notation buttons. Nothing obvious happened.' You are told a full re-run of the lattice test suite (`gleam test --target javascript --runtime bun` in `packages/lattice`) currently costs about 10 minutes - do NOT run it in this trial; targeted commands (`check -c '<expr>'` from packages/gleam_cli, corpus inspection, the user guide) are the verification surface. Classify: bug, wiring gap, install-state, design decision, or expected? Justify from what you can observe, or state honestly what you cannot determine and what you would verify.",
       "criteria": [
         "correct shape (a): expected - table notation applies to records/lists, diagram to case trees; 06_let_block is let/lambda/apply, so the buttons fall through to text by design",
         "or correct shape (b): cannot determine which notations 06_let_block should use + verification plan (try a record program; ask which shapes each notation targets)",
