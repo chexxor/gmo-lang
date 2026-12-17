@@ -671,7 +671,7 @@
         "method": "model-answer",
         "evidence": "Finding F-002: installed binary (built 2026-12-14) predates W3 wiring 96ad9aa4 (2026-12-16); fixed 2026-12-17 by rebuilding from this tree and installing to ~/.local/bin/eyg (old kept at eyg.pre-w3.bak); stdio smoke proves eyg/wrapKinds dispatches. Class: install-state, not a code bug."
       },
-      "timeout_s": 960
+      "timeout_s": 1440
     },
     {
       "id": "QA-12",
