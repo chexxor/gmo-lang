@@ -20,6 +20,7 @@ import eyg/cli/publish
 import eyg/cli/rebuild
 import eyg/cli/record
 import eyg/cli/report
+import eyg/cli/resolve
 import eyg/cli/run
 import eyg/cli/script
 import eyg/cli/share
@@ -229,6 +230,18 @@ fn with_config(
       )
       |> system.run()
     args.RecordShow(name:) -> record.show(name, config) |> system.run()
+    args.PackageResolve(name:, anchor:, fingerprint:, key:, force:) ->
+      resolve.execute(
+        resolve.Request(
+          name: name,
+          anchor: anchor,
+          fingerprint: fingerprint,
+          public_key_text: key,
+          force: force,
+        ),
+        config,
+      )
+      |> system.run()
     args.Blame(name:) -> record.blame(name, config) |> system.run()
     args.Gc(sweep:) -> gc.execute(sweep, config) |> system.run()
     args.TrustAdd(name:, public_key:, from:, force:, anchor_kind:) ->

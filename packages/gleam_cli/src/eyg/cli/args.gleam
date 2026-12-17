@@ -78,6 +78,13 @@ pub type Args {
     witness: Option(String),
   )
   RecordShow(name: String)
+  PackageResolve(
+    name: String,
+    anchor: Option(String),
+    fingerprint: Option(String),
+    key: Option(String),
+    force: Bool,
+  )
   Blame(name: String)
   Gc(sweep: Bool)
   TrustAdd(
@@ -905,6 +912,58 @@ const record_usage =
   <> " | eyg package publish <name> [--key <alias>] [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
   <> " | eyg package show <name>"
 
+// `eyg package resolve <name> --anchor <origin> (--fingerprint <fp> |
+// --key <pubkey>) [--force]`: the first-contact ceremony. The flags may sit
+// in any order after the name; which key form the subscriber chose is
+// checked by the ceremony, not here.
+const resolve_usage =
+  "usage: eyg package resolve <name> --anchor <origin> (--fingerprint <fp> | --key <pubkey>) [--force]"
+
+type ResolveFlags {
+  ResolveFlags(
+    anchor: Option(String),
+    fingerprint: Option(String),
+    key: Option(String),
+    force: Bool,
+  )
+}
+
+fn resolve_flags(words: List(String)) -> Result(ResolveFlags, String) {
+  resolve_flags_go(words, ResolveFlags(None, None, None, False))
+}
+
+fn resolve_flags_go(
+  words: List(String),
+  flags: ResolveFlags,
+) -> Result(ResolveFlags, String) {
+  case words {
+    [] -> Ok(flags)
+    ["--anchor"] -> Error("--anchor needs an origin: --anchor <origin>")
+    ["--anchor", anchor, ..rest] ->
+      case flags.anchor {
+        Some(_) -> Error("--anchor given twice; the anchor is one origin")
+        None ->
+          resolve_flags_go(rest, ResolveFlags(..flags, anchor: Some(anchor)))
+      }
+    ["--fingerprint"] ->
+      Error("--fingerprint needs a fingerprint: --fingerprint <fp>")
+    ["--fingerprint", fp, ..rest] ->
+      case flags.fingerprint {
+        Some(_) -> Error("--fingerprint given twice")
+        None ->
+          resolve_flags_go(rest, ResolveFlags(..flags, fingerprint: Some(fp)))
+      }
+    ["--key"] -> Error("--key needs a key: --key <pubkey>")
+    ["--key", key, ..rest] ->
+      case flags.key {
+        Some(_) -> Error("--key given twice")
+        None -> resolve_flags_go(rest, ResolveFlags(..flags, key: Some(key)))
+      }
+    ["--force"] -> resolve_flags_go([], ResolveFlags(..flags, force: True))
+    [other, ..] -> Error("unknown flag '" <> other <> "': " <> resolve_usage)
+  }
+}
+
 type RecordFlags {
   RecordFlags(
     key: Option(String),
@@ -962,6 +1021,19 @@ fn record_args(rest: List(String)) -> Args {
             witness: flags.witness,
           )
       }
+    ["resolve", name, ..flags] ->
+      case resolve_flags(flags) {
+        Error(message) -> InvalidArguments(message)
+        Ok(flags) ->
+          PackageResolve(
+            name: name,
+            anchor: flags.anchor,
+            fingerprint: flags.fingerprint,
+            key: flags.key,
+            force: flags.force,
+          )
+      }
+    ["resolve"] -> InvalidArguments("resolve needs a name: " <> resolve_usage)
     ["init"] | ["publish"] ->
       InvalidArguments("the record ceremony needs a name: " <> record_usage)
     _ -> InvalidArguments(record_usage)

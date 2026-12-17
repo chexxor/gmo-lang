@@ -517,7 +517,7 @@ pub fn pack_with_classes_threads_the_table_test() {
     == command([
       "--classes",
       "monoid.json",
-"bundle",
+      "bundle",
       "--entry",
       "main.eyg",
       "--out",
@@ -610,4 +610,65 @@ pub fn lock_is_documented_test() {
   assert string.contains(args.help_text, "lock <file>")
   assert string.contains(args.help_text, "lock --verify <src>")
   assert string.contains(args.help_text, "lock --merge <base> <ours> <theirs>")
+}
+
+// ---------------------------------------------------------------------------
+// package resolve
+// ---------------------------------------------------------------------------
+
+pub fn package_resolve_parses_test() {
+  assert args.PackageResolve(
+    name: "hello",
+    anchor: Some("https://anchor.test"),
+    fingerprint: Some("abcd"),
+    key: None,
+    force: False,
+  ) ==
+    command([
+      "package",
+      "resolve",
+      "hello",
+      "--anchor",
+      "https://anchor.test",
+      "--fingerprint",
+      "abcd",
+    ])
+}
+
+pub fn package_resolve_key_form_parses_test() {
+  assert args.PackageResolve(
+    name: "hello",
+    anchor: None,
+    fingerprint: None,
+    key: Some("deadbeef"),
+    force: False,
+  ) == command(["package", "resolve", "hello", "--key", "deadbeef"])
+}
+
+pub fn package_resolve_force_parses_test() {
+  let assert args.PackageResolve(force: True, ..) =
+    command(["package", "resolve", "hello", "--force"])
+}
+
+pub fn package_resolve_without_a_name_is_usage_test() {
+  let assert args.InvalidArguments(message) = command(["package", "resolve"])
+  assert string.contains(message, "resolve needs a name")
+}
+
+pub fn package_resolve_refuses_a_repeated_flag_test() {
+  let assert args.InvalidArguments(message) =
+    command(["package", "resolve", "hello", "--anchor", "a", "--anchor", "b"])
+  assert string.contains(message, "given twice")
+}
+
+pub fn package_resolve_refuses_an_unknown_flag_test() {
+  let assert args.InvalidArguments(message) =
+    command(["package", "resolve", "hello", "--nope"])
+  assert string.contains(message, "unknown flag '--nope'")
+}
+
+pub fn package_resolve_needs_a_value_test() {
+  let assert args.InvalidArguments(message) =
+    command(["package", "resolve", "hello", "--fingerprint"])
+  assert string.contains(message, "--fingerprint needs a fingerprint")
 }

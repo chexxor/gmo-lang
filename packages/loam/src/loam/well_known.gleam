@@ -107,6 +107,20 @@ pub fn record_path(cid: v1.Cid) -> String {
   well_known_path <> "/records/" <> v1.to_string(cid)
 }
 
+/// The path a public key is served at: the key transport of the resolve
+/// ceremony. A subscriber who was told a fingerprint fetches the key here
+/// and checks the hash before trusting anything the wire says - the key
+/// travels, the fingerprint decides.
+pub fn key_path(key_id: String) -> String {
+  well_known_path <> "/keys/" <> key_id
+}
+
+/// The path a module's bytes are served at: the latest release's module,
+/// fetched by CID on first contact so a resolved name is usable offline.
+pub fn module_path(cid: v1.Cid) -> String {
+  well_known_path <> "/modules/" <> v1.to_string(cid)
+}
+
 /// The registrable domain of a hostname: its last two labels. A hostname
 /// with fewer than two labels is its own domain. The two-label rule
 /// over-approximates for multi-label public suffixes (the module header

@@ -532,7 +532,7 @@ pub fn resolve(
 /// bytes land under its CID (the store verifies them on the way in), and the
 /// witness entry pins what was seen - the resolver's own contract for what
 /// follows a resolution.
-fn land_resolved(
+pub fn land_resolved(
   dirs: os.Directories,
   name: String,
   resolved: resolver.Outcome,
@@ -603,7 +603,10 @@ fn rollback_text(
   }
 }
 
-fn class_text(class: ns_errors.Class) -> String {
+/// What a ladder class says, in the words the CLI speaks. The resolve
+/// ceremony names its refusals with the same words as the trust ceremony:
+/// one refusal family, one spelling.
+pub fn class_text(class: ns_errors.Class) -> String {
   case class {
     ns_errors.Transient ->
       "the anchor could not be reached: a transport failure, and there is no other tier to fall to here"
@@ -627,7 +630,7 @@ fn class_text(class: ns_errors.Class) -> String {
 /// ed25519 public key bytes. Both arrive at the same key, and both must be
 /// ed25519 - the record tier signs with ed25519, and a pin for another curve
 /// vouches for nothing a record can carry.
-fn parse_public_key(text: String) -> Result(eddsa.PublicKey, String) {
+pub fn parse_public_key(text: String) -> Result(eddsa.PublicKey, String) {
   case string.starts_with(text, "-----BEGIN") {
     True ->
       case eddsa.public_key_from_pem(text) {
@@ -679,7 +682,12 @@ fn pin_path(dirs: os.Directories, name: String) -> String {
   filepath.join(trust_dir(dirs), name <> ".json")
 }
 
-fn read_pin(dirs: os.Directories, name: String) -> system.Effect(Option(Pin)) {
+/// The pin a name carries, if the trust file holds one. The resolve
+/// ceremony reads it to refuse an overwrite without `--force`.
+pub fn read_pin(
+  dirs: os.Directories,
+  name: String,
+) -> system.Effect(Option(Pin)) {
   use contents <- system.then(system.read_file(pin_path(dirs, name)))
   system.Done(case contents {
     Ok(text) -> decode_pin(text, Some(name))
@@ -707,7 +715,10 @@ fn read_all_pins(dirs: os.Directories) -> system.Effect(List(Pin)) {
   }
 }
 
-fn write_pin(
+/// Write the pin for `pin`, creating the trust directory if needed. The
+/// resolve ceremony writes the first-contact pin through here; the pin
+/// format is the trust file's alone.
+pub fn write_pin(
   dirs: os.Directories,
   pin: Pin,
 ) -> system.Effect(Result(Nil, String)) {
