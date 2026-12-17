@@ -111,6 +111,30 @@ by a test in `packages/gleam_cli/test/eyg/cli/record_test.gleam`):
   and the chain on resolution; a wrong or hostile anchor cannot make a stranger believe a
   record it did not sign (`guides/key_custody.md` covers who holds the key).
 
+### Serving the key: the publisher's duty
+
+Placing the record and the pointer is half of what a stranger needs. The other half is the
+publisher's public key, because `eyg package resolve` verifies the record against a key the
+subscriber chose, and the subscriber needs the key bytes to verify with. The duty, in full:
+
+- Serve the public key at the well-known key path under the anchor origin -
+  `/.well-known/eyg/keys/<keyid>`, where `<keyid>` is the key id the record names: the hex
+  SHA-256 of the ed25519 public key bytes. The bytes are text: PEM (the
+  standard key-file format), or the hex of the raw key.
+- Serve each release's module at the well-known module path - `/.well-known/eyg/modules/<cid>` -
+  so first contact lands the module with the record. The bytes are believed by their hash, never
+  by their home.
+- Tell your subscribers the fingerprint - the key id above - out of band: a channel the anchor
+  does not control. The fingerprint is what the resolve ceremony decides with; the wire only
+  transports. A fingerprint that travels through the anchor is not out of band.
+- Never move the private key. The ceremony signs with the signatory store and never exports;
+  a second holder gets the same ceremony run on their own machine (`guides/key_custody.md`).
+
+The alternative form exists for subscribers the publisher cannot hand a fingerprint to: `--key`
+supplies the public key directly, and the ceremony checks that it hashes to the key the anchor's
+pointer names. Either way, one piece of trust comes from outside the wire - that is the design,
+not a limitation to route around.
+
 Without `--anchor` - for an anchor the tool cannot reach, a DNS TXT record or a git repo -
 the record is still signed and stored, and the output names the exact envelope path and the
 two writes that place it. That is the print-and-instruct path: the bytes are on disk, byte

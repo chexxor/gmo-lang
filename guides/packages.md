@@ -218,6 +218,51 @@ hermetic: the file is a JSON map of CID to module block, and nothing else suppli
 Run the same `check --offline` on two machines that landed the same bundle and both print the same
 type - the resolution is the bytes, not the connection.
 
+## `eyg package resolve` - first contact with a stranger's package
+
+The commands above move content that already lives on your machine: a bundle handed over in chat,
+a lockfile that pins what a resolution meant. `resolve` is the first-contact ceremony. A stranger
+was told three things - a **name**, an **anchor origin** (the site where the publisher's pointer
+and record live), and the publisher's **key fingerprint** (or the key itself) - and the ceremony
+turns those three things into a verified, pinned, usable package.
+
+```sh
+eyg package resolve hello --anchor https://anchor.test --fingerprint <keyid>
+```
+
+The fingerprint is the hex SHA-256 of the publisher's public key, and the publisher tells it to you
+out of band - a channel the anchor does not control. `--key <pubkey>` is the alternative form:
+supply the key directly instead of fetching it, and the ceremony checks that the key you supplied
+hashes to the key the anchor's pointer names. The two forms are alternatives; the command refuses
+to take both, and refuses a name with neither.
+
+The order of trust is the design's whole point: **the fingerprint decides, the wire only
+transports.** The ceremony runs in this order:
+
+1. Fetch the pointer - what the anchor says the name resolves to, and which key it names.
+2. Fetch the key, from the well-known key path under the anchor
+   (`/.well-known/eyg/keys/<keyid>`), and check that it hashes to the fingerprint you were told.
+   In `--key` form, check the supplied key against the pointer's key instead.
+3. Climb the resolver ladder: the pointer and the record are fetched again, and the record's
+   signatures are verified against the key you chose. The ladder is the single verification
+   truth - nothing is believed before it runs.
+4. Fetch the latest release's module by CID and check the served bytes against their hash.
+
+Every fetch happens before every write: a refusal leaves the filesystem untouched and nothing is
+pinned. The refusals are named, never silent - a wrong fingerprint names the key the pointer
+carries against the one you were told; a key served at the anchor that does not hash to the
+fingerprint names the lie; an existing pin refuses an overwrite unless `--force` says otherwise;
+and a name with no key at all gets a usage refusal, because the key is the one piece that cannot
+come from the wire.
+
+What lands: the record in the record store, the pin (the key, the anchor it was seen at, and the
+sequence number the record was seen at - the high-water that makes every later record below it a
+rollback refusal), a last-seen entry in the witness tier, and the module in the block store under
+its CID. Later runs of the ceremony resolve offline through what landed. What does not land: a
+record-registry entry - `@hello` in a program still rides the lockfile, record-registry and hub
+ladder at the top of this page, so an app that imports the package by name still lands a bundle
+with `eyg add` (see Anchors below for the full picture).
+
 ## Origins
 
 Two environment variables choose where the hub is:
@@ -235,20 +280,23 @@ quietly mean the hub.
 A record landed by `eyg add` carries trust `unkeyed`: what add verified is the content, not the
 author. The ladder's tiers are the trust order - a lockfile pin outranks a record, a record
 outranks the hub - and an unkeyed add never overwrites a record, so changing a name's resolution
-is a deliberate act, never a re-run of `add`. Signed records with trust tiers are planned work;
-today the record's job is to make a name resolve without the hub. The signed-record machinery is
-built and tested in the library, though - see Anchors below.
+is a deliberate act, never a re-run of `add`. The signed-record tier is built and wired into
+`eyg package resolve` (first contact above) and `eyg upgrade` (re-resolving a pinned name); the
+record's job on the plain `@name` ladder is still to make a name resolve without the hub. See
+Anchors below, and the trust limits in the model page ("Trust limits").
 
-## Anchors: built; wired into `eyg upgrade`, not into `@name`
+## Anchors: built; wired into `eyg package resolve` and `eyg upgrade`, not into `@name`
 
 The ladder at the top of this page is the CLI's resolution of `@name` today:
 `eyg run @hello` goes lockfile, record registry, hub. The signed-record machinery
 built alongside it is on a different path: the anchor ladder (DNS TXT, well-known
 files, the HTTPS/git track, gateway carriage, domain binding, the witness tier)
-is wired into `eyg upgrade`, which re-resolves a pinned name through the trust
-ceremony, and the witness sidecar mechanism rides
-`eyg package init|publish`. What is not wired: `@name` references - they still
-ride the lockfile -> record registry -> hub ladder above.
+is wired into `eyg package resolve` (first contact with a stranger's package,
+above), into `eyg upgrade`, which re-resolves a pinned name through the trust
+ceremony, and into `eyg trust`, which pins the key a name's records must be
+signed by. The witness sidecar mechanism rides `eyg package init|publish`.
+What is not wired: `@name` references - they still ride the lockfile ->
+record registry -> hub ladder above.
 
 The model - the anchor tracks and their precedence, the authority-vs-transport
 taxonomy, the trust pin and its rollback and fork rules - is documented in

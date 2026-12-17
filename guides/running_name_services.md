@@ -61,13 +61,22 @@ services").
 
 ### 1.2 Well-known anchor
 
-**What to create.** Two files on any static host, under the well-known prefix:
+**What to create.** Files on any static host, under the well-known prefix:
 
 - `/.well-known/eyg/<name>` - the binding document: the frozen pointer JSON;
-- `/.well-known/eyg/records/<cid>` - the record bytes themselves.
+- `/.well-known/eyg/records/<cid>` - the record bytes themselves;
+- `/.well-known/eyg/keys/<keyid>` - the publisher's public key (PEM - the
+  standard key-file format - or the hex of the raw ed25519 key bytes), which
+  `eyg package resolve` fetches and hash-checks against the fingerprint the
+  subscriber was told;
+- `/.well-known/eyg/modules/<cid>` - each release's module bytes, which the
+  resolve ceremony fetches by CID so first contact lands the module too.
 
-This is the only anchor a plain static host can serve: it changes the anchor
-from "must know how to edit TXT" to "upload a file".
+The first two are what resolution needs; the last two are what first contact
+(`eyg package resolve`, see `guides/publishing_modules.md`, "Serving the key:
+the publisher's duty") needs. This is the only anchor a plain static host can
+serve: it changes the anchor from "must know how to edit TXT" to "upload a
+file".
 
 **How to verify.** Fetch `/.well-known/eyg/<name>` and check the response the
 way the track does: JSON content-type required, no sniffing; a body over the

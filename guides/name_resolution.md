@@ -343,14 +343,61 @@ uses the pin as the only key and the locator as the only anchor:
   the persistence the evidence, and the refusal stands whether or not the pair
   lands.
 
-## 8. What is deliberately not built
+## 8. Trust limits: what is deliberately not built, with the trigger that earns each change
 
-The plan names each of these as explicitly not built, and the tree agrees:
+A trust design that does not state its limits states a lie. Each limit below
+is deliberate, and each names the trigger that would earn a change - a
+deferral without a trigger is not parked, it is lost.
 
-- **a freshness oracle** - nothing here tells you a record is current beyond
-  the sequence chain and the anchors;
-- **a revocation service** - there is no second lookup path for revocation; a
-  yank is advisory work with its own named trigger;
+- **Revocation does not exist, and cannot be added by deletion.** Records are
+  append-only: a signature that must be retracted cannot be un-signed, only
+  superseded by a new signed record and announced out of band - the human
+  half of that is the key-custody page's runbook
+  (`guides/key_custody.md`). There is no revocation service and no second
+  lookup path for one. The planned shape is a signed deprecated-or-unsafe
+  annotation layer keyed by the module CID, with client blocklists: a yank -
+  the ecosystem word for withdrawing a release - that blocks new dependency
+  edges while existing locks keep working. **Trigger:** before the first
+  left-pad-shaped incident (a critical module withdrawn, everything
+  downstream broken) - a yank layer built after the incident is a eulogy, not
+  a defence.
+- **A freeze is safe but invisible.** When no un-compromised key threshold
+  can sign, the name is frozen: anchors keep serving the last record and
+  resolvers keep believing it until it is superseded. A frozen name serves
+  stale evidence, never false evidence - that is the design - but nothing
+  machine-detects it. There is no freshness oracle: nothing tells you a
+  record is current beyond the sequence chain and the anchors, and a client
+  that has not re-resolved cannot tell a freeze from ordinary operation
+  without the out-of-band notice. The record's `expires` field is the only
+  record-level gate (an online lookup of a new CID hard-fails at or past it;
+  local and team anchors omit it). **Trigger:** the first organisation that
+  needs machine-detectable freeze - that is when the expiry field and an
+  online check earn their wiring, not before.
+- **The DNS track is a hint, never an authority.** DNS carries the pointer -
+  the small binding - never the record; the record is verified by its
+  signature on every track, and a hostile anchor cannot forge it. But DNS
+  caches outlive intent (time-to-live of minutes to an hour), so a DNS
+  record is never a revocation channel either, and the ladder has one
+  discovery route per track: disagreement between tracks is a refusal, not a
+  tie to break. **Trigger:** the first real disagreement between the DNS and
+  well-known tracks in the wild - that is when the precedence rule earns a
+  second look; until then a tie-break would be a guess with a flag.
+- **Display discipline: anchor, name, fingerprint, age.** A tool that reports
+  trust must show what it trusted - the anchor origin, the name, the key id
+  (the fingerprint) - and the record's age: its sequence number, and its
+  issued time, which the record carries. `eyg package resolve` prints today:
+  the name, the source it resolved from, the record CID and its sequence, the
+  key id, and the module CID; the issued time rides in the record, and a
+  re-resolve through `eyg upgrade` is how a subscriber checks freshness.
+  A human deciding whether a record is the one they were told about compares
+  name, anchor and fingerprint first; sequence then decides freshness. A
+  display that drops the fingerprint, or shows only the name, is the hole the
+  fingerprint closes. **Trigger:** the first time a subscriber has to guess
+  which key a tool trusted - that guess is the bug, and the missing display
+  line is the fix.
+
+Two more things the plan names as not built, and the tree agrees:
+
 - **a second lookup path for convenience** - the ladder has one discovery
   route per track; disagreement is a refusal, not a tie to break;
 - **a skip-verification-in-dev flag** - verification is not optional anywhere.

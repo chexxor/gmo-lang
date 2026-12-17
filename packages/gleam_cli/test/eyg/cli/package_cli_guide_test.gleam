@@ -1,12 +1,12 @@
 // The runnable examples of guides/packages.md, run.
 //
 // The guide's ```sh fences are the package-manager command surface: cid,
-// bundle, add, add --contract, lock, lock --verify, fetch and check
-// --offline. Every block is accounted for here: each one runs through the
-// real command module in the loam sandbox and its documented behaviour is
-// asserted, or it is an explicit skip with a reason (the git configuration
-// line). A guide that gains a block this test does not know fails the
-// suite, and so does an entry no block matches.
+// bundle, add, add --contract, lock, lock --verify, fetch, package resolve
+// and check --offline. Every block is accounted for here: each one runs
+// through the real command module in the loam sandbox and its documented
+// behaviour is asserted, or it is an explicit skip with a reason (the git
+// configuration line). A guide that gains a block this test does not know
+// fails the suite, and so does an entry no block matches.
 //
 // The scenarios are the guide's own story, on the sandbox file system:
 //
@@ -32,22 +32,40 @@ import eyg/cli/eval
 import eyg/cli/fetch
 import eyg/cli/helpers
 import eyg/cli/hub_fixture
+import eyg/cli/internal/client
 import eyg/cli/internal/config
 import eyg/cli/lock
 import eyg/cli/pack
 import eyg/cli/published_fixture
 import eyg/cli/report
+import eyg/cli/resolve
 import eyg/ir/cid as ir_cid
+import eyg/ir/dag_json
+import gleam/bit_array
 import gleam/crypto
+import gleam/dict
+import gleam/http
+import gleam/http/request.{type Request}
+import gleam/http/response
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
+import kryptos/eddsa
+import loam/anchor
+import loam/ns
+import loam/ns_record
+import loam/os
 import loam/sandbox
 import loam/sandbox/fs
+import loam/store
+import loam/system
 import midas/continuation
+import midas/effect
 import multiformats/cid/v1
+import ogre/origin
 import simplifile
 import touch_grass/source
+import untethered/keypair
 
 type Kind {
   /// `eyg cid <file>` on Alice's machine.
@@ -69,6 +87,9 @@ type Kind {
   CheckOffline
   /// `eyg fetch <standard-cid>` through the fixture's network.
   Fetch
+  /// `eyg package resolve hello --anchor ... --fingerprint <fp>` through a
+  /// fixture web that serves the pointer, the key, the record and the module.
+  Resolve
 }
 
 type Expect {
@@ -225,6 +246,17 @@ fn package_cases(_fixture: published_fixture.Fixture) -> List(Case) {
       kind: CheckOffline,
       expect: Success("String"),
     ),
+    // The first-contact ceremony: the guide's fence names the reader's own
+    // fingerprint; the scenario runs the same ceremony over a fixture key,
+    // and the pin is the ceremony's summary line - the name and the source
+    // it resolved from. The visit order, the hash checks and the refusals
+    // are pinned by resolve_screenplay_test; here the fence runs for real.
+    Case(
+      key: "eyg package resolve hello --anchor https://anchor.test --fingerprint <keyid>",
+      skip: None,
+      kind: Resolve,
+      expect: Success("resolved hello from the anchor"),
+    ),
   ]
 }
 
@@ -289,6 +321,159 @@ fn bob_after_lock() -> sandbox.Sandbox(_) {
     lock.execute(source.File("app/main.eyg"), helpers.config, report.Text)
     |> sandbox.run(bob)
   bob
+}
+
+// ---------------------------------------------------------------------------
+// The resolve scenario: Alice's web and Bob's first contact.
+// ---------------------------------------------------------------------------
+
+const resolve_now = 1_734_336_000_000
+
+fn resolve_dirs() -> os.Directories {
+  os.Directories(
+    config_dir: "/project/.eyg/config",
+    cache_dir: "/project/.eyg/cache",
+    data_dir: "/project/.eyg/data",
+  )
+}
+
+fn resolve_config() -> config.Config {
+  config.Config(
+    client: client.Client(origin: origin.https("hub.test"), mirrors: []),
+    dirs: resolve_dirs(),
+    styled: False,
+    opt_in: config.off,
+  )
+}
+
+fn resolve_keypair() -> keypair.Keypair(eddsa.PrivateKey, eddsa.PublicKey) {
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  keypair.Keypair(key_id: "guide", private_key:, public_key:)
+}
+
+/// The key id the record tier derives - the hex SHA-256 of the public key
+/// bytes, spelled out here as in resolve_screenplay_test.
+fn resolve_keyid(
+  kp: keypair.Keypair(eddsa.PrivateKey, eddsa.PublicKey),
+) -> String {
+  bit_array.base16_encode(crypto.hash(
+    crypto.Sha256,
+    eddsa.public_key_to_bytes(kp.public_key),
+  ))
+}
+
+fn resolve_hex_public_key(
+  kp: keypair.Keypair(eddsa.PrivateKey, eddsa.PublicKey),
+) -> String {
+  bit_array.base16_encode(eddsa.public_key_to_bytes(kp.public_key))
+}
+
+/// The bytes a module written as this source hashes to, and the CID they
+/// hash to.
+fn resolve_module_bytes(code: String) -> #(BitArray, v1.Cid) {
+  let assert Ok(parsed) = source.parse(code, source.Inline)
+  let bytes = dag_json.to_block(parsed)
+  let workflow = {
+    use calculated <- system.then(store.cid_of_bytes(bytes))
+    system.Done(calculated)
+  }
+  let assert #(sandbox.Returned(calculation), _) =
+    workflow |> sandbox.run(sandbox.sandbox())
+  let assert Ok(cid) = calculation
+  #(bytes, cid)
+}
+
+fn resolve_record_cid(record: ns.Record) -> v1.Cid {
+  let workflow = {
+    use calculated <- system.then(ns_record.record_cid(record))
+    system.Done(calculated)
+  }
+  let assert #(sandbox.Returned(Ok(calculated)), _) =
+    workflow |> sandbox.run(sandbox.sandbox())
+  calculated
+}
+
+fn resolve_envelope(
+  record: ns.Record,
+  kp: keypair.Keypair(eddsa.PrivateKey, eddsa.PublicKey),
+) -> BitArray {
+  let assert Ok(signature) = ns_record.sign(record, kp.private_key)
+  let assert Ok(envelope) = ns_record.envelope(record, [signature])
+  envelope
+}
+
+/// A genesis record for `hello` over one release: seq 1, no predecessor,
+/// issued at `resolve_now`.
+fn resolve_record(
+  kp: keypair.Keypair(eddsa.PrivateKey, eddsa.PublicKey),
+  module_cid: v1.Cid,
+) -> ns.Record {
+  ns.Record(
+    spec: ns.spec,
+    name: "hello",
+    seq: 1,
+    prev: None,
+    issued: resolve_now,
+    expires: None,
+    releases: dict.from_list([
+      #("1.0.0", ns.ReleaseEntry(cid: module_cid, accepts: [])),
+    ]),
+    latest: "1.0.0",
+    keys: ns.Keys(active: resolve_keyid(kp), threshold: 1, next: None),
+    gateways: [],
+    domain: None,
+  )
+}
+
+/// Alice's web for the ceremony: the pointer at `/_eyg/<name>`, the key at
+/// the well-known key path, the record at the anchor's record path, the
+/// module at the well-known module path - the four paths the resolve
+/// ceremony fetches, and nothing else.
+fn resolve_web(
+  signer: keypair.Keypair(eddsa.PrivateKey, eddsa.PublicKey),
+  record: ns.Record,
+  record_cid: v1.Cid,
+  module_cid: v1.Cid,
+  module: BitArray,
+) -> fn(Request(BitArray), Nil) ->
+  #(Result(response.Response(BitArray), effect.FetchError), Nil) {
+  let envelope = resolve_envelope(record, signer)
+  let pointer_json =
+    anchor.pointer_to_json(anchor.Pointer(
+      rec: record_cid,
+      key: resolve_keyid(signer),
+    ))
+  let record_cid_text = v1.to_string(record_cid)
+  let module_cid_text = v1.to_string(module_cid)
+  fn(req: Request(BitArray), _acc: Nil) {
+    let answer = case req.method, req.path {
+      http.Get, "/_eyg/" <> _ ->
+        Ok(response.Response(
+          status: 200,
+          headers: [],
+          body: bit_array.from_string(pointer_json),
+        ))
+      http.Get, "/.well-known/eyg/keys/" <> _ ->
+        Ok(response.Response(
+          status: 200,
+          headers: [],
+          body: bit_array.from_string(resolve_hex_public_key(signer)),
+        ))
+      http.Get, "/records/" <> served ->
+        case served == record_cid_text {
+          True ->
+            Ok(response.Response(status: 200, headers: [], body: envelope))
+          False -> Ok(response.Response(status: 404, headers: [], body: <<>>))
+        }
+      http.Get, "/.well-known/eyg/modules/" <> served ->
+        case served == module_cid_text {
+          True -> Ok(response.Response(status: 200, headers: [], body: module))
+          False -> Ok(response.Response(status: 404, headers: [], body: <<>>))
+        }
+      _, _ -> Ok(response.Response(status: 404, headers: [], body: <<>>))
+    }
+    #(answer, Nil)
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -377,6 +562,34 @@ fn run_case(
         )
       let assert #(sandbox.Returned(Ok(0)), sandbox) =
         fetch.execute(v1.to_string(hub_fixture.standard().cid), helpers.config)
+        |> sandbox.run(sandbox)
+      sandbox
+    }
+    Resolve -> {
+      let kp = resolve_keypair()
+      let #(module, module_cid) =
+        resolve_module_bytes("\"hello from a stranger\"")
+      let record = resolve_record(kp, module_cid)
+      let record_cid = resolve_record_cid(record)
+      let sandbox =
+        sandbox.sandbox()
+        |> sandbox.with_cwd("/project")
+        |> sandbox.with_now(resolve_now)
+        |> sandbox.with_network(
+          resolve_web(kp, record, record_cid, module_cid, module),
+          Nil,
+        )
+      let assert #(sandbox.Returned(Ok(0)), sandbox) =
+        resolve.execute(
+          resolve.Request(
+            name: "hello",
+            anchor: Some("https://anchor.test"),
+            fingerprint: Some(resolve_keyid(kp)),
+            public_key_text: None,
+            force: False,
+          ),
+          resolve_config(),
+        )
         |> sandbox.run(sandbox)
       sandbox
     }
