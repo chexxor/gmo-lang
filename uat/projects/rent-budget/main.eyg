@@ -1,0 +1,32 @@
+// The rent-budget sample: a monthly salary split into buckets.
+//
+// The app imports the currency package by name (@currency) and computes
+// two things the goal asks for: the rent payment - 30% of the salary -
+// and the salary split into buckets (rent, food, hobbies). The top
+// level is a pure expression, so `eyg eval` prints the whole report and
+// `eyg check --offline` proves it resolves without the network.
+//
+// Amounts are integer cents: the salary is $4,500.00 a month.
+
+let currency = @currency
+
+let salary = 450000
+
+let rent = currency.rent_payment(salary, 30)
+
+let plan = currency.split(
+  salary,
+  [
+    {name: "rent", percent: 30},
+    {name: "food", percent: 25},
+    {name: "hobbies", percent: 15},
+  ]
+)
+
+{
+  salary: salary,
+  salary_formatted: currency.format(salary),
+  rent: rent,
+  rent_formatted: currency.format(rent),
+  plan: plan,
+}

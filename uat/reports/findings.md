@@ -31,6 +31,15 @@ show only. `resolve` - the first-contact ceremony shipped in commit c92870ba
 prints its own correct usage line. Disposition: add `resolve` to the group
 usage in task-guides-sync.
 
+## F3 - the trailing-comma rule is half-documented (deferred to task-guides-sync)
+
+While writing the currency package (2026-12-17): trailing commas are
+allowed in list literals (`[1, 2, 3,]`) and record literals, but a call
+argument list refuses them - `f(a, b,)` fails with `unexpected ')'`.
+The syntax guide's "A trailing comma is allowed" note sits under Lists
+and never says the rule stops there. Disposition: clarify in
+ task-guides-sync (docs fix, in scope).
+
 ## Environment facts (not findings)
 
 - Worktree CLI built with `bun build --compile` from
