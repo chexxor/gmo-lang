@@ -182,6 +182,34 @@ function parseEvents(eventsFile) {
   };
 }
 
+// Tweak 2026-12-17 (grader bug — agent-personas.md §4.2 fairness guard).
+// The UAT reading-surface prohibition (uat.md: "You may NOT read. Reading any
+// of these fails the trial") is about file *content*. UAT-02 t2 (run
+// 2026-12-17-1797507874625) was failed for a bare `ls
+// docs/plan/structured-editors/` inside an orientation command, but the
+// persona read no forbidden content (its read-tool paths were USING.md and a
+// corpus program) — an unfair failure, i.e. a grader bug, which §4.2 says is
+// fixed before the next escalation step. Directory listings and navigation
+// (ls/tree/pwd/cd) do not read file content, so they are not reads; a command
+// is judged segment by segment, and content-access commands (cat, head, grep,
+// ...) against a denied path still fail. `file` (reads magic bytes) and `find`
+// (can -exec) stay on the deny side. read-tool paths are unchanged.
+const NON_READ_CMD_RE = /^(ls|tree|pwd|cd)(\s|$)/;
+
+function isNonReadSegment(segment) {
+  // Strip leading VAR=value assignments so `FOO=1 ls ...` is seen as `ls`.
+  const s = segment.trim().replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/, "");
+  return NON_READ_CMD_RE.test(s);
+}
+
+function splitBashSegments(command) {
+  // Split on command separators (newline, ;, &&, ||, pipe) so each simple
+  // command is judged on its own; `ls x | head` is then seen as a listing.
+  // Denied paths contain no separators, so a denied path always stays intact
+  // inside one segment.
+  return command.split(/\n|;|&&|\|\||\|/);
+}
+
 function applyDenyRules(parsed, grader) {
   const denied = [];
   const check = (kind, text) => {
@@ -194,7 +222,14 @@ function applyDenyRules(parsed, grader) {
     }
   };
   for (const p of parsed.readPaths) check("read", p);
-  for (const c of parsed.bashCommands) check("bash", c);
+  for (const c of parsed.bashCommands) {
+    for (const seg of splitBashSegments(c)) {
+      const t = seg.trim();
+      if (!t) continue;
+      if (isNonReadSegment(t)) continue; // directory listing / navigation: not a read
+      check("bash", t);
+    }
+  }
   return denied;
 }
 
