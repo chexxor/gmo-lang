@@ -9,7 +9,8 @@ order: 315
 
 **Why this page exists.** A signed record is the security unit of the
 namespace: whoever holds a record's signing key can mint resolution evidence
-under that name - anchors, resolvers and the upgrade path all believe it.
+under that name - a cultivar (package), EYG's word for the named, published
+unit - and directories, resolvers and the upgrade path all believe it.
 The machinery enforces signatures, thresholds and live-key rules; it cannot
 answer *who holds the key*, *what happens when a holder leaves*, or *what
 to do at 3am when a key is compromised*. Those are human-process answers,
@@ -29,7 +30,7 @@ So the process below is not asked to do work the code does not do:
   `threshold` signatures must verify, and at least one must come from the
   key the record names as active (`loam/ns_record.gleam`,
   `verify_envelope`).
-- An anchor pointer names a keyid. A resolver accepts a pointer naming the
+- A directory pointer names a keyid. A resolver accepts a pointer naming the
   record's active key or its announced successor (`keys.next`) - the
   rotation window - and refuses any other key as Corrupt
   (`loam/anchor.gleam`, `pointer_names_a_live_key`).
@@ -75,7 +76,7 @@ to keep quiet:
    `keys` slot names the new active key and pre-commits the successor in
    `next`, signed by the old active key and the new key (the rotation is
    signed by both - `spec/ns_format.md`).
-2. Place the new record at every anchor that serves the name (git push /
+2. Place the new record at every directory that serves the name (git push /
    DNS TXT placement - the ceremony prints what it cannot write).
 3. Notify out of band (the rotation-notification rule below), because a
    client that has not re-resolved still holds the old record and still
@@ -87,10 +88,17 @@ to keep quiet:
 
 If the departure is hostile (the holder will not cooperate), threshold 2
 means the remaining holder alone cannot sign - the backup holder and the
-approver must both act, and if they cannot, the name is frozen: anchors
+approver must both act, and if they cannot, the name is frozen: directories
 keep serving the last record, resolvers keep believing it until it is
 superseded, and the org's out-of-band channel says so. Freezing is safe by
 design: a frozen name serves stale evidence, never false evidence.
+
+Retiring a cultivar for good is **deaccession** - the museum word for taking
+an object out of the collection. The system's shipped practice today is the
+freeze: a frozen name serves stale evidence, never false evidence, and the
+directory serves nothing new under it. A permanent deaccession - the name
+leaves the directory for good - is the gap the term names; until a
+deaccession record exists, freezing is the practice deaccession describes.
 
 ## The 3am runbook
 
@@ -136,7 +144,7 @@ rotation carries a notification beside it:
 
 - **Where:** the org's out-of-band channel (operator fills in: mailing
   list, chat, whatever the teams actually watch). Not the hub, not the
-  anchor - those are what is being rotated around.
+  directory - those are what is being rotated around.
 - **What it says:** the name, the old keyid, the new keyid, the record CID
   of the new record, the date. The pointer and record bytes are public
   evidence; the notification's job is to tell people where to look.

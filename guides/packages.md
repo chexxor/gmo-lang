@@ -1,16 +1,17 @@
 ---
 name: packages
-description: How an EYG program finds a module by name - reference forms, the lookup ladder, moving modules between machines with bundle and add, pinning resolutions with a lockfile, and what is decided but not yet wired (anchors, qualified names, interface accepts).
+description: How an EYG program finds a module by name - reference forms, the lookup ladder, moving modules between machines with bundle and add, sourcing a name from a directory with cultivar procure, pinning resolutions with a lockfile, and what is decided but not yet wired (directories, qualified names, interface accepts).
 group: Tooling
 order: 275
 ---
 
-# Packages and names
+# Cultivars and names
 
 This page exists because a program that imports another module by path breaks the moment the file
 moves: the path no longer resolves. EYG gives a module two durable identities - a **name** a human
 chooses and a **CID** its bytes hash to - and this page covers the whole journey: what a reference
-is, how a name resolves, how to move a module to another machine (`bundle`, `add`), and how to pin
+is, how a name resolves, how to move a module to another machine (`bundle`, `add`), how to source
+a name from a directory (`cultivar procure`), and how to pin
 what a resolution means (`lock`).
 
 ## References
@@ -21,7 +22,7 @@ A reference names the module that another module imports. The grammar lives in t
 | Reference | Meaning |
 | --- | --- |
 | `#baguqeera…` | A content reference: the module whose bytes hash to this CID. |
-| `@hello` | A package reference: the latest resolution of the name `hello`. |
+| `@hello` | A cultivar (package) reference: the latest resolution of the name `hello`. |
 | `@hello:3` | Exactly version `3` of the name `hello`. |
 | `@hello:3:baguqeera…` | Version `3` of `hello`, pinned to one module CID. |
 | `import "./dep.eyg"` | A relative path, resolved from the importing file's directory. |
@@ -39,7 +40,7 @@ this order:
    that name.
 2. **The record registry.** A name `eyg add` landed resolves locally: the record names one module
    CID and the block store serves it. No hub round trip.
-3. **The hub.** A name nothing local knows resolves by pulling the package's latest release from
+3. **The hub.** A name nothing local knows resolves by pulling the cultivar's latest release from
    `$EYG_ORIGIN`.
 
 A `#<cid>` content reference skips the name tiers: the **block store** answers first - every block
@@ -97,8 +98,8 @@ update.
 
 ### What the add reports
 
-After the record lands, `add` prints what the package requires of a host - never granted. The
-report splits the package's `!`-names by the reachable contract: the names the contract declares
+After the record lands, `add` prints what the cultivar requires of a host - never granted. The
+report splits the cultivar's `!`-names by the reachable contract: the names the contract declares
 are covered, the rest need a host grant. It names the contract's address - the CID the contract
 file's bytes hash to - or says that no contract is reachable and the checker's default table is
 the premise. The name list is a proof, derived by walking the bundle's blocks: derived, not
@@ -116,7 +117,7 @@ issuer policy and max age decide, and an unconfigured issuer is reported, never 
 
 ### `--contract` - name the premise
 
-The report checks the package against a contract: the file that declares the builtin set, shaped
+The report checks the cultivar against a contract: the file that declares the builtin set, shaped
 like `spec/builtins.json` (the [ffi guide](/guides/ffi-overview) describes what a contract
 carries). `--contract` names it:
 
@@ -134,9 +135,9 @@ carry is a refusal that names the address, never a silent fall-through to a diff
 because a check against an unnamed premise is the hole the contract's address closes. Blocks land
 only with `eyg add`, so the CID form names a contract that arrived with a bundle.
 
-## Using the package
+## Using the cultivar
 
-After the add, an app imports the package by name:
+After the add, an app imports the cultivar by name:
 
 ```eyg
 @hello
@@ -148,15 +149,15 @@ Saved as `app/main.eyg`, that is a complete program:
 eyg eval app/main.eyg
 ```
 
-It prints the package's value. The import inside the package resolves from the same store the
+It prints the cultivar's value. The import inside the cultivar resolves from the same store the
 bundle landed in, so the closure travels with the bundle.
 
-To call the package's functions, bind the exports with a destructuring `let` - the same form the
+To call the cultivar's functions, bind the exports with a destructuring `let` - the same form the
 syntax guide teaches for records - and apply them: `let {rent_payment, split} = @currency`, then
 `rent_payment(salary, 30)`.
 
-What the binding carries is the package's own answer: a package exports whatever its top-level
-expression returns, so a record of functions binds by field, and the package's source is the API
+What the binding carries is the cultivar's own answer: a cultivar exports whatever its top-level
+expression returns, so a record of functions binds by field, and the cultivar's source is the API
 surface until a doc names the exports. `uat/projects/rent-budget/main.eyg` is the worked example:
 it imports `@currency`, computes a rent payment and a percentage-bucket split, and evaluates.
 
@@ -186,7 +187,7 @@ eyg lock --verify app/main.eyg
 ```
 
 In a git repository the lockfile can carry a merge driver, so two branches that each added a
-package union instead of conflicting. Mark the file in `.gitattributes`:
+cultivar union instead of conflicting. Mark the file in `.gitattributes`:
 
 ```
 eyg.lock merge=eyg-lock
@@ -227,29 +228,29 @@ hermetic: the file is a JSON map of CID to module block, and nothing else suppli
 Run the same `check --offline` on two machines that landed the same bundle and both print the same
 type - the resolution is the bytes, not the connection.
 
-## `eyg package resolve` - first contact with a stranger's package
+## `eyg cultivar resolve` - first contact with a stranger's cultivar
 
 The commands above move content that already lives on your machine: a bundle handed over in chat,
 a lockfile that pins what a resolution meant. `resolve` is the first-contact ceremony. A stranger
-was told three things - a **name**, an **anchor origin** (the site where the publisher's pointer
+was told three things - a **name**, a **directory origin** (the site where the publisher's pointer
 and record live), and the publisher's **key fingerprint** (or the key itself) - and the ceremony
-turns those three things into a verified, pinned, usable package.
+turns those three things into a verified, pinned, usable cultivar.
 
 ```sh
-eyg package resolve hello --anchor https://anchor.test --fingerprint <keyid>
+eyg cultivar resolve hello --directory https://directory.test --fingerprint <keyid>
 ```
 
 The fingerprint is the hex SHA-256 of the publisher's public key, and the publisher tells it to you
-out of band - a channel the anchor does not control. `--key <pubkey>` is the alternative form:
+out of band - a channel the directory does not control. `--key <pubkey>` is the alternative form:
 supply the key directly instead of fetching it, and the ceremony checks that the key you supplied
-hashes to the key the anchor's pointer names. The two forms are alternatives; the command refuses
+hashes to the key the directory's pointer names. The two forms are alternatives; the command refuses
 to take both, and refuses a name with neither.
 
 The order of trust is the design's whole point: **the fingerprint decides, the wire only
 transports.** The ceremony runs in this order:
 
-1. Fetch the pointer - what the anchor says the name resolves to, and which key it names.
-2. Fetch the key, from the well-known key path under the anchor
+1. Fetch the pointer - what the directory says the name resolves to, and which key it names.
+2. Fetch the key, from the well-known key path under the directory
    (`/.well-known/eyg/keys/<keyid>`), and check that it hashes to the fingerprint you were told.
    In `--key` form, check the supplied key against the pointer's key instead.
 3. Climb the resolver ladder: the pointer and the record are fetched again, and the record's
@@ -259,22 +260,22 @@ transports.** The ceremony runs in this order:
 
 Every fetch happens before every write: a refusal leaves the filesystem untouched and nothing is
 pinned. The refusals are named, never silent - a wrong fingerprint names the key the pointer
-carries against the one you were told; a key served at the anchor that does not hash to the
+carries against the one you were told; a key served at the directory that does not hash to the
 fingerprint names the lie; an existing pin refuses an overwrite unless `--force` says otherwise;
 and a name with no key at all gets a usage refusal, because the key is the one piece that cannot
 come from the wire.
 
-What lands: the record in the record store, the pin (the key, the anchor it was seen at, and the
+What lands: the record in the record store, the pin (the key, the directory it was seen at, and the
 sequence number the record was seen at - the high-water that makes every later record below it a
 rollback refusal), a last-seen entry in the witness tier, and the module in the block store under
 its CID. Later runs of the ceremony answer through the witness tier when the
-anchor no longer serves the record bytes - the last-seen record answers,
-re-verified by name and CID. A run with an unreachable anchor is refused:
-the ceremony still fetches the pointer and the key from the anchor. What
+directory no longer serves the record bytes - the last-seen record answers,
+re-verified by name and CID. A run with an unreachable directory is refused:
+the ceremony still fetches the pointer and the key from the directory. What
 does not land: a
 record-registry entry - `@hello` in a program still rides the lockfile, record-registry and hub
-ladder at the top of this page, so an app that imports the package by name still lands a bundle
-with `eyg add` (see Anchors below for the full picture).
+ladder at the top of this page, so an app that imports the cultivar by name still lands a bundle
+with `eyg add` (see Directories below for the full picture).
 
 ## Origins
 
@@ -294,26 +295,26 @@ A record landed by `eyg add` carries trust `unkeyed`: what add verified is the c
 author. The ladder's tiers are the trust order - a lockfile pin outranks a record, a record
 outranks the hub - and an unkeyed add never overwrites a record, so changing a name's resolution
 is a deliberate act, never a re-run of `add`. The signed-record tier is built and wired into
-`eyg package resolve` (first contact above) and `eyg upgrade` (re-resolving a pinned name); the
+`eyg cultivar resolve` (first contact above) and `eyg upgrade` (re-resolving a pinned name); the
 record's job on the plain `@name` ladder is still to make a name resolve without the hub. See
-Anchors below, and the trust limits in the model page ("Trust limits").
+Directories below, and the trust limits in the model page ("Trust limits").
 
-## Anchors: built; wired into `eyg package resolve` and `eyg upgrade`, not into `@name`
+## Directories: built; wired into `eyg cultivar resolve` and `eyg upgrade`, not into `@name`
 
 The ladder at the top of this page is the CLI's resolution of `@name` today:
 `eyg run @hello` goes lockfile, record registry, hub. The signed-record machinery
-built alongside it is on a different path: the anchor ladder (DNS TXT, well-known
+built alongside it is on a different path: the directory ladder (DNS TXT, well-known
 files, the HTTPS/git track, gateway carriage, domain binding, the witness tier)
-is wired into `eyg package resolve` (first contact with a stranger's package,
+is wired into `eyg cultivar resolve` (first contact with a stranger's cultivar,
 above), into `eyg upgrade`, which re-resolves a pinned name through the trust
 ceremony, and into `eyg trust`, which pins the key a name's records must be
-signed by. The witness sidecar mechanism rides `eyg package init|publish`.
+signed by. The witness sidecar mechanism rides `eyg cultivar init|publish`.
 What is not wired: `@name` references - they still ride the lockfile ->
 record registry -> hub ladder above.
 
-The model - the anchor tracks and their precedence, the authority-vs-transport
+The model - the directory tracks and their precedence, the authority-vs-transport
 taxonomy, the trust pin and its rollback and fork rules - is documented in
-[`guides/name_resolution.md`](name_resolution.md); the services an anchor operator
+[`guides/name_resolution.md`](name_resolution.md); the services a directory operator
 runs are in [`guides/running_name_services.md`](running_name_services.md).
 
 Terminology note: the older "witness tier" (the resolver's last-resort
@@ -335,7 +336,7 @@ tier. Three tiers, one rule:
 | tier | form | locator | discovery |
 | --- | --- | --- | --- |
 | local alias | `@alice/hello` | the record registry | pack and add |
-| key-derived | `@ed25519:<hash>/hello` | the key hash | anchors |
+| key-derived | `@ed25519:<hash>/hello` | the key hash | directories |
 | domain | `@hello.alice.net` | the domain's records | DNS |
 
 The parser does not carry them today: the charset after `@` is lowercase, digits and underscore,
@@ -343,7 +344,7 @@ so `@alice/hello` does not parse - this section is the decision, not the syntax.
 and were measured (the charset extension costs nothing on sources without `@`, 2.5-4% on
 reference-heavy parse wall time); the merge rides with the record schema, which must widen from
 bare names to qualified identifiers before the surface can. Under the pick, `@standard.x` becomes
-one name rather than a field selection on a package, and keywords are names after `@` - the
+one name rather than a field selection on a cultivar, and keywords are names after `@` - the
 consequences are recorded in the M1.5 report.
 
 ### Interface accepts and the upgrade rule (version B)

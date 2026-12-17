@@ -1,6 +1,6 @@
 ---
 name: Running name-resolution services
-description: The services EYG name resolution requires and how to run them - anchors (DNS TXT, well-known, git track, gateways) on the publisher side, the built-in resolver and trust pin on the consumer side, and the external-evidence services that are pointers, not operations.
+description: The services EYG name resolution requires and how to run them - directories (DNS TXT, well-known, git track, gateways) on the publisher side, the built-in resolver and trust pin on the consumer side, and the external-evidence services that are pointers, not operations.
 group: Integrations
 order: 560
 ---
@@ -9,13 +9,19 @@ order: 560
 
 ## Why this page exists
 
-A name in EYG exists only where someone runs a service. The model - what an
-anchor is, what the ladder does, what trust refuses - lives in
+A name in EYG exists only where someone runs a service. The model - what a
+directory is, what the ladder does, what trust refuses - lives in
 [`guides/name_resolution.md`](name_resolution.md); this page is the operator's
 half: every service name resolution requires, what to create for it, how to
 verify it, and where the provider-specific how-to lives. To have a name, you
-run at least one anchor. There is no service to run for resolution itself -
-the resolver is built into the CLI (section 2).
+run at least one directory. The name belongs to a **cultivar (package)** -
+EYG's word for the named, published unit other systems call a package - and
+the publisher commands below are `eyg cultivar`. There is no service to run for
+resolution itself - the resolver is built into the CLI (section 2).
+
+One naming note: the record format spec (`spec/ns_format.md`) is held for
+sign-off and still says "anchor" for what these guides call a directory. The
+rename lands with the spec's sign-off.
 
 Status discipline, as on the model page: **wired** means a CLI path calls it
 today; **mechanism only** means the code exists and tests cover it but the
@@ -27,13 +33,13 @@ the operator's to authorise.
 Each entry: what to create, how to verify it, where the provider how-to lives.
 The pointer every track carries is the same frozen document - the record's
 content identifier and the signing key, nothing else (the record format spec,
-`spec/ns_format.md`, "The anchor pointer", fixes those two fields):
+`spec/ns_format.md`, fixes those two fields):
 
 ```json
 {"rec": "<record CID>", "key": "<keyid>"}
 ```
 
-### 1.1 DNS TXT anchor
+### 1.1 DNS TXT directory
 
 **What to create.** A TXT record at `_eyg.<name>` carrying the pointer JSON,
 in a zone you control. A TXT record is a plain text record in the domain name
@@ -59,7 +65,7 @@ the API with `Fetch` and your own token instead
 ([`guides/cli_effects_reference.md`](cli_effects_reference.md), "Authenticated
 services").
 
-### 1.2 Well-known anchor
+### 1.2 Well-known directory
 
 **What to create.** Files on any static host, under the well-known prefix:
 
@@ -67,16 +73,16 @@ services").
 - `/.well-known/eyg/records/<cid>` - the record bytes themselves;
 - `/.well-known/eyg/keys/<keyid>` - the publisher's public key (PEM - the
   standard key-file format - or the hex of the raw ed25519 key bytes), which
-  `eyg package resolve` fetches and hash-checks against the fingerprint the
-  subscriber was told;
+  `eyg cultivar resolve` fetches and hash-checks against the fingerprint the
+  consumer was told;
 - `/.well-known/eyg/modules/<cid>` - each release's module bytes, which the
   resolve ceremony fetches by CID so first contact lands the module too.
 
 The first two are what resolution needs; the last two are what first contact
-(`eyg package resolve`, see `guides/publishing_modules.md`, "Serving the key:
-the publisher's duty") needs. This is the only anchor a plain static host can
-serve: it changes the anchor from "must know how to edit TXT" to "upload a
-file".
+(`eyg cultivar resolve`, see `guides/publishing_modules.md`, "Serving the key:
+the publisher's duty") needs. This is the only directory a plain static host
+can serve: it changes the directory from "must know how to edit TXT" to
+"upload a file".
 
 **How to verify.** Fetch `/.well-known/eyg/<name>` and check the response the
 way the track does: JSON content-type required, no sniffing; a body over the
@@ -89,32 +95,33 @@ bytes.
 Netlify API from an EYG script, see [`guides/netlify.md`](netlify.md) (the
 examples there run on the CLI with `Fetch` and a personal access token).
 
-### 1.3 Git-track anchor
+### 1.3 Git-track directory
 
 **What to create.** The pointer at `/_eyg/<name>` and the record bytes at
-`/records/<cid>` - URL conventions owned by the anchor module, not the spec.
+`/records/<cid>` - URL conventions owned by the directory module
+(`loam/anchor.gleam`), not the spec.
 Version A is signed records over raw https: the record's own chain of previous
 record identifiers, monotonic sequence numbers and ed25519 signatures carry
 the descent proof, so the host is transport - a compromised host can freeze or
 withhold a record but cannot forge a transition. (Version B, the full git
 protocol with descent checking, stays behind its trigger: it becomes worth
-building only if anchor hosts cannot serve raw record bytes.) The spec names
-the track as "a blob or ref in the anchor repository", with config pins for
-immutability and `git bundle` for an air-gap.
+building only if directory hosts cannot serve raw record bytes.) The spec
+names the track as "a blob or ref in the anchor repository", with config pins
+for immutability and `git bundle` for an air-gap.
 
 **How to verify.** GET the pointer, GET the record bytes, re-hash the bytes to
 the CID the pointer names. A CID mismatch is never fixed by trying another
-anchor.
+directory.
 
 **Provider how-to.** None exists in this repo, and that is the point: version
 A needs any host that serves two paths. [`guides/github.md`](github.md) is a
 GitHub API integration guide (calling the GitHub API from an EYG program), not
-an anchor-placement guide - it does not document this track.
+a directory-placement guide - it does not document this track.
 
 ### 1.4 Gateway
 
 **What to create.** Nothing, strictly: a gateway is any origin that serves
-CID-verified bytes at `/records/<cid>`, the path `eyg package publish` POSTs
+CID-verified bytes at `/records/<cid>`, the path `eyg cultivar publish` POSTs
 to. A record's `gateways` field is an ordered list of such origins - origins,
 not URLs with paths - and the CLI validates every entry at publish: strict
 https origins, a reachability probe per entry. The hub is gateway zero by
@@ -132,23 +139,24 @@ is derived from the CID's own hash at fetch time, never a schema field.
 ## 2. Consumer-side services: the resolver is not one
 
 The resolver is built into the CLI - there is no standalone resolver daemon and
-no `eyg resolve` command to deploy. The ladder is a library the CLI calls;
+no service to deploy for it (`eyg cultivar resolve` is the first-contact pin
+ceremony, not a daemon). The ladder is a library the CLI calls;
 what a consumer configures is narrow:
 
-- **The trust pin.** `eyg trust <name> <pubkey> --from <origin> [--anchor
+- **The trust pin.** `eyg trust <name> <pubkey> --from <origin> [--directory
   dns-txt|well-known|git]` is the consumer's one deliberate act: the pin is
   the only key. Trust-on-first-use is refused - a name with no pin does not
   resolve.
 - **The wired path.** `eyg upgrade <name> <src>` upgrades one pinned name and
   re-resolves it through the trust path; `eyg upgrade <src>` upgrades every
-  lockfile pin. This is the CLI caller of the anchor ladder - the one that
+  lockfile pin. This is the CLI caller of the directory ladder - the one that
   exists today (`@name` references in `eyg run`/`eval`/`check` still ride the
   lockfile -> record registry -> hub ladder; the model page says where the
   wiring stands).
 - **Reachability.** The ladder's DNS-over-HTTPS and https fetches ride the
   CLI's `Fetch` effect like any other https traffic
   ([`guides/cli_effects_reference.md`](cli_effects_reference.md)); there is no
-  resolver endpoint to stand up, only anchors to reach.
+  resolver endpoint to stand up, only directories to reach.
 - **The store.** The cache and the hint store are the CLI's own files; wiping
   the config dir must never break protection - the sequence high-water rides
   the pin, not the cache.
@@ -159,7 +167,7 @@ Two external services attach evidence beside a record. Neither is a resolution
 requirement, and neither has a client to run today.
 
 - **OpenTimestamps calendars.** The `--witness <file>` mechanism is wired on
-  `eyg package init|publish`: the proof file is read before anything is signed
+  `eyg cultivar init|publish`: the proof file is read before anything is signed
   and attached after the record lands, bound to the record CID. Verification
   against a calendar is NOT implemented - the submission wire format is
   unverified and the first real submission is operator-gated. A record is a
@@ -169,25 +177,25 @@ requirement, and neither has a client to run today.
   Package URL approval are operator decisions. Nothing here submits, verifies
   or refuses for archival.
 
-## 4. Verifying your own anchor: the self-check
+## 4. Verifying your own directory: the self-check
 
 The procedure composes commands that exist today; there is no dedicated resolve
 command. With a test name and a throwaway key:
 
-1. **Sign the record.** `eyg package init <name> --key <alias> --release
-   <token>=<cid>`; publish later releases with `eyg package publish <name>`.
+1. **Sign the record.** `eyg cultivar init <name> --key <alias> --release
+   <token>=<cid>`; publish later releases with `eyg cultivar publish <name>`.
    Gateways (`--gateway`), domain (`--domain`) and witness (`--witness`) are
    validated before anything is signed.
 2. **Place the pointer.** Write `{"rec": <record CID>, "key": <keyid>}` at
-   your chosen anchor - the TXT at `_eyg.<name>`, the well-known files, or the
-   git-track paths (sections 1.1-1.3). Both values are what the ceremony
-   printed: the `cid:` and `key:` lines of its summary; `eyg package show
+   your chosen directory - the TXT at `_eyg.<name>`, the well-known files, or
+   the git-track paths (sections 1.1-1.3). Both values are what the ceremony
+   printed: the `cid:` and `key:` lines of its summary; `eyg cultivar show
    <name>` re-renders the chain with every signature re-verified.
-3. **Pin it.** `eyg trust <name> <pubkey> --from <origin> [--anchor ...]`.
+3. **Pin it.** `eyg trust <name> <pubkey> --from <origin> [--directory ...]`.
    This is the trust-on-first-use refusal's answer: first use is a deliberate
    act.
 4. **Resolve.** `eyg upgrade <name> <src>` walks the ladder through the pin.
-   On success the record resolves through the anchor; on failure the refusal
+   On success the record resolves through the directory; on failure the refusal
    says what happened (section 5) - read it before touching the service.
 
 ## 5. Failure taxonomy: which service to fix
@@ -198,31 +206,32 @@ prose - the internal class names are an implementation detail.
 
 | what the refusal says | fall-through? | the service to fix |
 | --- | --- | --- |
-| "the anchor could not be reached" | yes - next anchor, then the witness tier | the host's health, not its content |
-| "the anchor carries no record for this name" | yes - next tier if discovery, else fail | the pointer is not placed, or is at the wrong name |
-| "the anchor's record did not verify: a signature, a name, or a threshold it did not meet" | no - hard fail | the anchor's pointer vs the record: wrong `rec`/`key`, or two distinct TXT bindings claiming the name (both shown); a zone or file that moved where the track will not vouch for |
-| "key mismatch: the anchor's record names a key other than the pinned one" | no - hard fail, named | the pin: run the `eyg trust` ceremony for this key |
+| "the directory could not be reached" | yes - next directory, then the witness tier | the host's health, not its content |
+| "the directory carries no record for this name" | yes - next tier if discovery, else fail | the pointer is not placed, or is at the wrong name |
+| "the directory's record did not verify: a signature, a name, or a threshold it did not meet" | no - hard fail | the directory's pointer vs the record: wrong `rec`/`key`, or two distinct TXT bindings claiming the name (both shown); a zone or file that moved where the track will not vouch for |
+| "key mismatch: the directory's record names a key other than the pinned one" | no - hard fail, named | the pin: run the `eyg trust` ceremony for this key |
 | "the record is stale: expired, rolled back, or forked against what was seen before" | no - hard fail | the record, not a service: a rollback against the trust file, or a fork pair persisted under `eyg/forks/` - the user chooses |
-| "the anchor's bytes are not a sound record for this name" | yes - next anchor, then hard fail | the bytes: re-hash the served bytes to the CID; well-known content-type and size discipline |
+| "the directory's bytes are not a sound record for this name" | yes - next directory, then hard fail | the bytes: re-hash the served bytes to the CID; well-known content-type and size discipline |
 
 Two refusals the taxonomy does not soften: a CID mismatch is never fixed by
-trying another anchor, and verification is not optional anywhere - there is no
-skip-verification flag.
+trying another directory, and verification is not optional anywhere - there is
+no skip-verification flag.
 
 ## 6. Where the detail lives
 
-- [`guides/name_resolution.md`](name_resolution.md) - the model: the anchor
+- [`guides/name_resolution.md`](name_resolution.md) - the model: the directory
   ladder, the taxonomy, the trust rules, the fediverse lineage. This page never
   restates it.
-- `spec/ns_format.md` - the anchor pointer, the resolver taxonomy, the ns/2
-  `gateways` and `domain` fields.
+- `spec/ns_format.md` - the pointer format, the resolver taxonomy, the ns/2
+  `gateways` and `domain` fields (the spec is held for sign-off and still says
+  "anchor").
 - Module headers (each is the authoritative account of its track), under
-  `packages/loam/src/loam/`: the anchor tracks (`anchor`, `dns_anchor`,
+  `packages/loam/src/loam/`: the directory tracks (`anchor`, `dns_anchor`,
   `well_known`), carriage (`gateway`), the error taxonomy (`ns_errors`), the
   sidecar (`witness`).
 - Tests (the behaviour, pinned): one test file per module above, under
   `packages/loam/test/`; the trust and record ceremonies in
   `packages/gleam_cli/test/eyg/cli/`.
 - Provider API guides (call the API from an EYG program; they are not
-  anchor-placement guides): [`guides/github.md`](github.md),
+  directory-placement guides): [`guides/github.md`](github.md),
   [`guides/dnsimple.md`](dnsimple.md), [`guides/netlify.md`](netlify.md).

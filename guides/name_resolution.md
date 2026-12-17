@@ -1,6 +1,6 @@
 ---
 name: Name resolution
-description: How an EYG package name is registered and resolved - the vocabulary (records, anchors, gateways, pins, witnesses), the three name tiers, the anchor ladder, the trust rules, and the fediverse lineage of the design.
+description: How an EYG cultivar (package) name is registered and resolved - the vocabulary (records, directories, gateways, pins, witnesses), the three name tiers, the directory ladder, the trust rules, and the fediverse lineage of the design.
 group: Tooling
 order: 276
 ---
@@ -12,7 +12,7 @@ order: 276
 `guides/packages.md` describes how `@name` resolves in the CLI today: lockfile,
 record registry, hub. That ladder is the surface. Under it sits the model this
 page documents: a name is registered as a signed, sequence-chained record and
-resolved through independently configured anchors - so no central name authority
+resolved through independently configured directories - so no central name authority
 is needed, and the hub is a gateway, not an authority. The design took what the
 fediverse got right about names that outlive their servers, and refused what it
 got wrong; section 4 says which is which.
@@ -28,7 +28,7 @@ The design coins or borrows a handful of words. Each earns its place by doing
 one job; section 4 says where each came from.
 
 - **Content identifier (CID)** - the fingerprint of content itself: a hash of
-  the bytes, written into the record and into every anchor that points at it.
+  the bytes, written into the record and into every directory that points at it.
   Verify the hash and you have verified the content, whoever served it. The
   CID is the proof throughout this page.
 - **Record** - the signed, sequenced statement that a name *is*: its name, a
@@ -37,15 +37,17 @@ one job; section 4 says where each came from.
   ledgers: an auditable entry, signed, chained to the entry before it. A
   name's history is the chain of records, and anyone holding an old record can
   check every claim in it. The CLI's commands for the record tier are
-  `eyg package init|publish|show` - the command speaks the user's noun, the
+  `eyg cultivar init|publish|show` - the command speaks the user's noun, the
   artifact keeps the spec's.
-- **Anchor** - a point of attachment. A name is a free-floating label: it has
-  no server and no home. An anchor is a place in a system you can query
-  independently - a DNS record, a well-known file, a repository path - that
-  holds the name's current claim in place, the way an anchor holds a floating
-  hull. The anchor carries a deliberately tiny pointer - just the current
-  record's CID and the signing key - and it says "this record is the current
-  claim." You check the anchor; it never decides for you.
+- **Directory** - a place where names are listed and served: a DNS TXT record,
+  a well-known file, a repository path. A name is a free-floating label: it has
+  no server and no home; a directory is an addressable place, queried
+  independently, that holds the name's current claim in place - the way an
+  anchor holds a floating hull, which is the design's earlier working name for
+  this tier (the spec `spec/ns_format.md`, held for sign-off, still says
+  "anchor"). The directory carries a deliberately tiny pointer - just the
+  current record's CID and the signing key - and it says "this record is the
+  current claim." You check the directory; it never decides for you.
 - **Gateway** - a door, not a decision. The name and the shape are inherited
   from FEP-ef61's portable objects, which publish a `gateways` property:
   "an ordered list of gateways where the latest version of that actor object
@@ -57,8 +59,8 @@ one job; section 4 says where each came from.
   Nothing else unlocks the name - not the hub, not a cache, not first use.
 - **Witness** - the word does two jobs here, and this page keeps them apart
   (the terminology note is in section 5.5): the **witness tier**, the
-  resolver's last resort - the last-seen record answering when every anchor has
-  fallen through - and the **witness sidecar**, external evidence carried
+  resolver's last resort - the last-seen record answering when every directory
+  has fallen through - and the **witness sidecar**, external evidence carried
   beside a record, typically an OpenTimestamps proof that someone with a
   calendar saw this version at this time. The sidecar idea is inherited from
   did:webvh, where independent witnesses co-sign each version.
@@ -69,18 +71,18 @@ one job; section 4 says where each came from.
 ## 2. The model in one paragraph
 
 A publisher registers a name by signing a record; consumers resolve the name
-through an anchor - a DNS TXT record, a well-known file, or a pinned key -
-verify the signature chain, and fetch release bytes by CID. An anchor can be
+through a directory - a DNS TXT record, a well-known file, or a pinned key -
+verify the signature chain, and fetch release bytes by CID. A directory can be
 wrong, stale or hostile; it cannot forge a record. A record can change its
 mind only by publishing a new signed record; every change is sequenced and
-visible to anyone holding the old one. An index, an anchor or a gateway can
+visible to anyone holding the old one. An index, a directory or a gateway can
 mislead you about *finding* a name, never about *verifying* its content.
 
 **The three name tiers.** The grammar decision fixes three tiers, one rule -
 a name resolves by where its locator lives: a **local alias**
 (`@alice/hello`, locator the record registry, found by pack and add), a
 **key-derived** name (`@ed25519:<hash>/hello`, locator the key hash, found
-through anchors), and a **domain** name (`@hello.alice.net`, locator the
+through directories), and a **domain** name (`@hello.alice.net`, locator the
 domain's records, found through DNS). Bare `@name` stays forever as the
 hub-legacy tier. The decision record - the grammar options, the measured spike
 costs, the merge conditions - is `guides/packages.md`, "Qualified names
@@ -91,15 +93,15 @@ not parse yet - decided, not yet syntax (section 8).
 
 ## 3. Registering a name: the publisher ceremony
 
-**Wired.** The command surface is `eyg package`: the command speaks the user's
-noun - the package you are registering - while the artifact keeps the record
-format spec's noun, a record. `eyg package init <name>` makes genesis;
-`eyg package publish <name>` extends it (the sequence number bumps, the
+**Wired.** The command surface is `eyg cultivar`: the command speaks the user's
+noun - the cultivar (package) you are registering - while the artifact keeps the record
+format spec's noun, a record. `eyg cultivar init <name>` makes genesis;
+`eyg cultivar publish <name>` extends it (the sequence number bumps, the
 release map appends):
 
 ```
-eyg package init math --key alice --release 1.0.0=<cid> \
-  [--latest <token>] [--anchor <origin>] [--token-env <VAR>] \
+eyg cultivar init math --key alice --release 1.0.0=<cid> \
+  [--latest <token>] [--directory <origin>] [--token-env <VAR>] \
   [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]
 ```
 
@@ -114,7 +116,7 @@ not land:
 The record is signed by the key the signatory store names; private keys never
 leave the store (`guides/key_custody.md`). The ceremony prints the two values
 a pointer needs - the record's CID and the signing key id - so you can place
-the anchor the moment it signs.
+the record at a directory the moment it signs.
 
 **ns/1 vs ns/2.** A record with no gateways and no domain is `eyg/ns/1` -
 the bytes that have always existed. A record that names gateways or a domain
@@ -195,15 +197,15 @@ unbuilt for years - its own discussion thread says so. That is an argument for
 building the idea where identity already is the content hash, not for adopting
 the FEP. EYG builds the shapes, not the spec.
 
-## 5. Resolving a name: the anchor ladder
+## 5. Resolving a name: the directory ladder
 
 **Wired into the library and into `eyg upgrade`; not into `@name` references.**
-The ladder climbs tagged anchors - an https anchor, a DNS-over-HTTPS anchor, a
-well-known anchor - in order. The trust ceremony is the CLI's caller:
+The ladder climbs tagged directories - an https directory, a DNS-over-HTTPS
+directory, a well-known directory - in order. The trust ceremony is the CLI's caller:
 `eyg upgrade` re-resolves a pinned name through the trust path, which builds
-the anchor list from the pin. `@name` references in `eyg run`/`eval`/`check`
+the directory list from the pin. `@name` references in `eyg run`/`eval`/`check`
 still ride the lockfile -> record registry -> hub ladder
-(`guides/packages.md` "How a name resolves"); wiring the anchor ladder into
+(`guides/packages.md` "How a name resolves"); wiring the directory ladder into
 that path is not done.
 
 The taxonomy governing the ladder is one rule: **authority failures stop,
@@ -211,7 +213,7 @@ transport failures fall through.** A refusal about what the record *says* -
 a signature that does not verify, a name that does not match, a rollback, a
 fork - is an authority failure: it stops the ladder where it stand. A failure
 about *reaching* it - a timeout, a missing record, bytes that do not hash to
-the CID - is a transport failure: it moves to the next anchor, and after the
+the CID - is a transport failure: it moves to the next directory, and after the
 last one to the witness tier (section 5.5).
 
 ### 5.1 DNS TXT track
@@ -233,9 +235,9 @@ window, DNSSEC validation status carried and displayed but never gated on.
 ### 5.2 Well-known track
 
 `/.well-known/eyg/<name>` is the binding document (the frozen pointer JSON);
-`/.well-known/eyg/records/<cid>` is the record bytes. The only anchor a plain
-static host can serve - it changes the anchor from "must know how to edit
-TXT" to "upload a file". Its discipline:
+`/.well-known/eyg/records/<cid>` is the record bytes. The only directory a
+plain static host can serve - it changes the directory from "must know how to
+edit TXT" to "upload a file". Its discipline:
 
 - JSON content-type required, **no sniffing** (a well-known document that
   claims to be JSON must say so);
@@ -256,7 +258,7 @@ not trusted. "A locator is never an authority."
 
 The two phases never mix, which is what dissolves the bootstrap circularity:
 carriage inputs (CID, record bytes) are verified, not discovered. Discovery
-stays the anchors' job - trust pin, DNS TXT, well-known, git. Precedence
+stays the directories' job - trust pin, DNS TXT, well-known, git. Precedence
 places the gateway list last: DNS TXT > `.well-known` > gateways, and in the
 precedence decision proper the gateway list **never enters at all** - it
 decides where bytes come from once the record is in hand, never what is true.
@@ -273,7 +275,7 @@ a name for a missing binding.
 
 ### 5.5 The witness tier - and a terminology note
 
-After the last anchor, the ladder falls to the **witness tier**: the last-seen
+After the last directory, the ladder falls to the **witness tier**: the last-seen
 record, if the store carries its bytes. That is offline-with-cache: not a
 cache hit in the performance sense, but the last-seen record answering when
 every mirror has fallen through.
@@ -293,7 +295,7 @@ do not collide.
 
 **Wired as a mechanism; the calendar client is not built.** The idea's lineage
 is did:webvh's witnesses (section 4): evidence outside the trust set, never a
-name authority. `--witness <file>` on `eyg package init`/`publish` attaches an
+name authority. `--witness <file>` on `eyg cultivar init`/`publish` attaches an
 OpenTimestamps-style proof beside the record:
 
 - the proof file is read **before anything is signed**, so a bad edit does not
@@ -314,10 +316,10 @@ witness, and nothing here fetches, verifies, or refuses for lack of one.
 
 ## 7. Trust: the pin is the only key
 
-**Wired.** `eyg trust <name> <pubkey> --from <origin> [--anchor
+**Wired.** `eyg trust <name> <pubkey> --from <origin> [--directory
 dns-txt|well-known|git]` pins a key at its locator; the pin stores the
-locator, the anchor kind, and the highest sequence number seen. Resolution
-uses the pin as the only key and the locator as the only anchor:
+locator, the directory kind, and the highest sequence number seen. Resolution
+uses the pin as the only key and the locator as the only directory:
 
 - **Trust-on-first-use is refused outright.** (Trusting a key the first time
   you see it - SSH's default when you first connect to a host.) A name with no
@@ -327,7 +329,7 @@ uses the pin as the only key and the locator as the only anchor:
   the CLI's trust path is the caller that refuses to: a pinless name refuses
   here, not at the cache.
 - **Key mismatch names the mismatch and never falls through.** A record signed
-  by a different key refuses by name - not through another anchor, not through
+  by a different key refuses by name - not through another directory, not through
   the hub.
 - **Sequence high-water: rollback against the trust file.** The pin carries
   the highest sequence number seen for its name (additive on read - an older
@@ -362,37 +364,39 @@ deferral without a trigger is not parked, it is lost.
   downstream broken) - a yank layer built after the incident is a eulogy, not
   a defence.
 - **A freeze is safe but invisible.** When no un-compromised key threshold
-  can sign, the name is frozen: anchors keep serving the last record and
+  can sign, the name is frozen: directories keep serving the last record and
   resolvers keep believing it until it is superseded. A frozen name serves
   stale evidence, never false evidence - that is the design - but nothing
   machine-detects it. There is no freshness oracle: nothing tells you a
-  record is current beyond the sequence chain and the anchors, and a client
+  record is current beyond the sequence chain and the directories, and a client
   that has not re-resolved cannot tell a freeze from ordinary operation
   without the out-of-band notice. The record's `expires` field is the only
   record-level gate (an online lookup of a new CID hard-fails at or past it;
-  local and team anchors omit it). **Trigger:** the first organisation that
+  local and team directories omit it). **Trigger:** the first organisation that
   needs machine-detectable freeze - that is when the expiry field and an
-  online check earn their wiring, not before.
+  online check earn their wiring, not before. Retiring a cultivar for good is
+  **deaccession** (`guides/key_custody.md` defines the term); the freeze is
+  today's practice.
 - **The DNS track is a hint, never an authority.** DNS carries the pointer -
   the small binding - never the record; the record is verified by its
-  signature on every track, and a hostile anchor cannot forge it. But DNS
+  signature on every track, and a hostile directory cannot forge it. But DNS
   caches outlive intent (time-to-live of minutes to an hour), so a DNS
   record is never a revocation channel either, and the ladder has one
   discovery route per track: disagreement between tracks is a refusal, not a
   tie to break. **Trigger:** the first real disagreement between the DNS and
   well-known tracks in the wild - that is when the precedence rule earns a
   second look; until then a tie-break would be a guess with a flag.
-- **Display discipline: anchor, name, fingerprint, age.** A tool that reports
-  trust must show what it trusted - the anchor origin, the name, the key id
+- **Display discipline: directory, name, fingerprint, age.** A tool that reports
+  trust must show what it trusted - the directory origin, the name, the key id
   (the fingerprint) - and the record's age: its sequence number, and its
-  issued time, which the record carries. `eyg package resolve` prints today:
+  issued time, which the record carries. `eyg cultivar resolve` prints today:
   the name, the source it resolved from, the record CID and its sequence, the
   key id, and the module CID; the issued time rides in the record, and a
-  re-resolve through `eyg upgrade` is how a subscriber checks freshness.
+  re-resolve through `eyg upgrade` is how a consumer checks freshness.
   A human deciding whether a record is the one they were told about compares
-  name, anchor and fingerprint first; sequence then decides freshness. A
+  name, directory and fingerprint first; sequence then decides freshness. A
   display that drops the fingerprint, or shows only the name, is the hole the
-  fingerprint closes. **Trigger:** the first time a subscriber has to guess
+  fingerprint closes. **Trigger:** the first time a consumer has to guess
   which key a tool trusted - that guess is the bug, and the missing display
   line is the fix.
 
@@ -411,13 +415,13 @@ parse yet.
 
 ## 9. Where the detail lives
 
-- `spec/ns_format.md` - the record format: the ns/2 extension, the anchor
-  pointer, anchor precedence, what ns/2 does not add.
-- `spec/lock_format.md` - the v1.1 reservation carrying the vouching anchor
-  kind.
+- `spec/ns_format.md` - the record format: the ns/2 extension, the pointer,
+  the track precedence, what ns/2 does not add (the spec is held for sign-off
+  and still says "anchor").
+- `spec/lock_format.md` - the v1.1 reservation carrying the vouching kind.
 - Module headers (each is the authoritative account of its rule), under
   `packages/loam/src/loam/`: the record (`ns`), the error taxonomy
-  (`ns_errors`), the anchor tracks (`dns_anchor`, `well_known`, `anchor`),
+  (`ns_errors`), the directory tracks (`dns_anchor`, `well_known`, `anchor`),
   carriage (`gateway`), domain binding (`domain_binding`), precedence
   (`precedence`), the ladder (`resolver`), the sidecar and fork/rollback
   rules (`witness`), the cache (`ns_cache`).

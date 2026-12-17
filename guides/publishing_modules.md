@@ -19,7 +19,7 @@ them are visible from the CLI help.
 3. What the hub stores is the CID and the IR text. It does **not** store documentation, a
    licence, the IR dialect version, or the type it inferred.
 4. The hub is a **legacy name tier, never an authority**. A name's evidence is its signed
-   **name record** at an anchor you control, produced by `eyg package` - a different command,
+   **name record** at a directory you control, produced by `eyg cultivar` - a different command,
    a different rung of the sharing ladder, and `eyg publish` neither writes nor reads it.
 
 ## Before you publish
@@ -52,7 +52,7 @@ Step by step, in the code:
 
 | step | where | what happens |
 | --- | --- | --- |
-| signatory check | `packages/gleam_cli/src/eyg/cli/publish.gleam:18-32` | exactly one local signatory, and the hub must have granted it ownership of the package name |
+| signatory check | `packages/gleam_cli/src/eyg/cli/publish.gleam:18-32` | exactly one local signatory, and the hub must have granted it ownership of the cultivar name |
 | parse | `packages/gleam_cli/src/eyg/cli/share.gleam:30-40` | default dialect; local `import` paths are read and parsed |
 | pin | `share.gleam:165-189` | every `@package` and `@package:version` is resolved against the local cache and rewritten to a fully pinned release |
 | bundle | `share.gleam:50-56`; `packages/gleam_hub/src/eyg/hub/client.gleam:177-186` | the module and its dependency modules are encoded as CAR v1 blocks, the root being the module's CID |
@@ -71,29 +71,30 @@ stricter than evaluation about holes: a module carrying a `todo` - even in a bra
 never reaches - fails `check` with "code incomplete". Fix the hole or accept that the practice
 package's suite, not `check`, is its contract.
 
-## The record tier: `eyg package`
+## The record tier: `eyg cultivar`
 
 The sharing ladder (`.ai-work/code-sharing-situations.md`) runs workspace → localhost →
-friend → team (private git anchor + key) → **stranger** (signed namespace record). The
-stranger rung is what `eyg package` implements: a **name record** is a signed, hash-chained
-document that says *this name's releases are these CIDs, and this token is the latest*,
-placed at an **anchor** - an HTTP origin the publisher controls. The record is the evidence;
-everyone can verify it without trusting the anchor or the hub.
+friend → team (private git directory + key) → **stranger** (signed namespace record). The
+stranger rung is what `eyg cultivar` implements. A **cultivar (package)** is EYG's word for
+the named, published unit other systems call a package; its **name record** is a signed,
+hash-chained document that says *this name's releases are these CIDs, and this token is the
+latest*, placed at a **directory** - an HTTP origin the publisher controls. The record is the
+evidence; everyone can verify it without trusting the directory or the hub.
 
 **The relationship to `eyg publish`, stated once.** `eyg publish` stays the hub upload
 command: it pins, bundles, uploads, and the hub gates the module. It resolves names against
-the hub's release chains, never against anchors. `eyg package publish` is **not** an alias of
+the hub's release chains, never against directories. `eyg cultivar publish` is **not** an alias of
 `eyg publish`, and `eyg publish` does not write records - the two commands share nothing but
-the signatory store. A package may live in the hub tier, the record tier, or both; the hub
-remains a convenience tier, and a record at an anchor is what a stranger can verify.
+the signatory store. A cultivar may live in the hub tier, the record tier, or both; the hub
+remains a convenience tier, and a record at a directory is what a stranger can verify.
 
 | command | what it does |
 | --- | --- |
-| `eyg package init <name> --key <alias> --release <token>=<cid>` | signs the genesis record (seq 1, at least one release is required); with `--anchor <origin>` it places the record, without it the signed bytes stay local and the output prints where they are and how to place them |
-| `eyg package publish <name> --release <token>=<cid>` | extends the chain: seq bumps, the release map appends, the successor is signed by the record's active key and placed the same way |
-| `eyg package show <name>` | renders the local chain, re-verifies every signature against the signatory store and every link with `ns.verify_transition`; a tampered chain exits 1 with the problem named |
+| `eyg cultivar init <name> --key <alias> --release <token>=<cid>` | signs the genesis record (seq 1, at least one release is required); with `--directory <origin>` it places the record, without it the signed bytes stay local and the output prints where they are and how to place them |
+| `eyg cultivar publish <name> --release <token>=<cid>` | extends the chain: seq bumps, the release map appends, the successor is signed by the record's active key and placed the same way |
+| `eyg cultivar show <name>` | renders the local chain, re-verifies every signature against the signatory store and every link with `ns.verify_transition`; a tampered chain exits 1 with the problem named |
 
-Placement is two writes, in the anchor's order: **POST the envelope bytes** to
+Placement is two writes, in the directory's order: **POST the envelope bytes** to
 `/records/<cid>` first, then **PUT the pointer** `{"rec": "<cid>", "key": "<keyid>"}` to
 `/_eyg/<name>` (`packages/loam/src/loam/anchor.gleam`). Bytes first, pointer last - a
 pointer naming bytes that are not there yet is a broken resolution, while bytes without a
@@ -110,39 +111,39 @@ by a test in `packages/gleam_cli/test/eyg/cli/record_test.gleam`):
   with the problem named, and never gets a successor.
 - **Releases are append-only.** A token the old record carried may never change CID; asking
   it to is a fork, refused at the command line before anything is signed.
-- **Anchors are hints, never authorities.** The resolver re-verifies the record's signature
-  and the chain on resolution; a wrong or hostile anchor cannot make a stranger believe a
+- **Directories are hints, never authorities.** The resolver re-verifies the record's signature
+  and the chain on resolution; a wrong or hostile directory cannot make a stranger believe a
   record it did not sign (`guides/key_custody.md` covers who holds the key).
 
 ### Serving the key: the publisher's duty
 
 Placing the record and the pointer is half of what a stranger needs. The other half is the
-publisher's public key, because `eyg package resolve` verifies the record against a key the
-subscriber chose, and the subscriber needs the key bytes to verify with. The duty, in full:
+publisher's public key, because `eyg cultivar resolve` verifies the record against a key the
+consumer chose, and the consumer needs the key bytes to verify with. The duty, in full:
 
-- Serve the public key at the well-known key path under the anchor origin -
+- Serve the public key at the well-known key path under the directory origin -
   `/.well-known/eyg/keys/<keyid>`, where `<keyid>` is the key id the record names: the hex
   SHA-256 of the ed25519 public key bytes. The bytes are text: PEM (the
   standard key-file format), or the hex of the raw key.
 - Serve each release's module at the well-known module path - `/.well-known/eyg/modules/<cid>` -
   so first contact lands the module with the record. The bytes are believed by their hash, never
   by their home.
-- Tell your subscribers the fingerprint - the key id above - out of band: a channel the anchor
+- Tell your consumers the fingerprint - the key id above - out of band: a channel the directory
   does not control. The fingerprint is what the resolve ceremony decides with; the wire only
-  transports. A fingerprint that travels through the anchor is not out of band. Mind which
+  transports. A fingerprint that travels through the directory is not out of band. Mind which
   fingerprint that is: `eyg signatory show` prints a different one - the hub tier's id over the
-  key's DER encoding - which the resolve ceremony refuses. The one subscribers need is the
+  key's DER encoding - which the resolve ceremony refuses. The one consumers need is the
   record tier's key id, the hex SHA-256 of the raw public key bytes, the same string the record
   names and the well-known key path carries.
 - Never move the private key. The ceremony signs with the signatory store and never exports;
   a second holder gets the same ceremony run on their own machine (`guides/key_custody.md`).
 
-The alternative form exists for subscribers the publisher cannot hand a fingerprint to: `--key`
-supplies the public key directly, and the ceremony checks that it hashes to the key the anchor's
+The alternative form exists for consumers the publisher cannot hand a fingerprint to: `--key`
+supplies the public key directly, and the ceremony checks that it hashes to the key the directory's
 pointer names. Either way, one piece of trust comes from outside the wire - that is the design,
 not a limitation to route around.
 
-Without `--anchor` - for an anchor the tool cannot reach, a DNS TXT record or a git repo -
+Without `--directory` - for a directory the tool cannot reach, a DNS TXT record or a git repo -
 the record is still signed and stored, and the output names the exact envelope path and the
 two writes that place it. That is the print-and-instruct path: the bytes are on disk, byte
 for byte, and the publisher performs the writes.
@@ -162,8 +163,8 @@ of [`ir-version-attribute`](../docs/world/proposed/ir-version-attribute.md),
 
 - A release is a chain entry. Version numbers come from the chain's `sequence`, not from a
   field you set - and a release joins whatever chain its `previous` entry belongs to. The hub does
-  not check that `previous` is from the same package, so a mis-linked release inherits another
-  package's version number.
+  not check that `previous` is from the same cultivar, so a mis-linked release inherits another
+  cultivar's version number.
 - A published module's CID cannot change. If the code changes, the CID changes, and the next
   release points at the new one.
 - `@name` resolves to the latest pulled release; `@name:3` and `@name:3:<cid>` are stable.
@@ -173,7 +174,7 @@ of [`ir-version-attribute`](../docs/world/proposed/ir-version-attribute.md),
 
 ## Known gaps
 
-- There is no search endpoint on the hub; you need a CID or a package name.
+- There is no search endpoint on the hub; you need a CID or a cultivar name.
 - You cannot ask the hub which releases a CID belongs to. `GET /packages/pull` returns the whole
   release chain (`packages/hub/src/hub/packages/controller.gleam:106-115`) and you search it
   yourself; there is no per-CID route (`packages/hub/src/hub/router.gleam:13-42`), and the
@@ -181,10 +182,11 @@ of [`ir-version-attribute`](../docs/world/proposed/ir-version-attribute.md),
   (`packages/untethered/src/untethered/ledger/schema.gleam:87-103`,
   `packages/hub/src/hub/packages/data.gleam:135-147`). The SQL already has the column for it -
   `package_entries.module` - it is just not exposed.
-- One CID can be released under several package names: uniqueness is on `(package, version_)`,
+- One CID can be released under several cultivar names: uniqueness is on `(package, version_)`,
   not on `module`, so the reverse lookup is a set rather than a single answer.
-- Nothing is installed. There is no `install` command - and nothing is refetched twice either:
-  what `eyg add` landed is the machine's copy, served from the block store before the hub
+- Nothing is installed on the hub's own terms. There is no `install` command - and nothing is
+  refetched twice either: what `eyg add` landed (or what `eyg cultivar procure` resolved and
+  landed) is the machine's copy, served from the block store before the hub
   (`packages/loam/src/loam/execute.gleam:365-386`), so a machine that has the bundle never needs
   the network again. Each invocation's hub cache starts empty; only the store's misses go out.
 - The gate's refusal is terse: the hub answers `422 {"reason": "unsound"}` and the CLI prints it
