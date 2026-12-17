@@ -202,6 +202,13 @@ its own wall time next to it, as the repo does for every loop.
 - **Delegate**: writes/extends task scripts, fixes, regression tests, QA
   artefacts, headless pre-passes, ledger upkeep. Never reports a pass as
   passed without the pass having run.
+- **Personas** (2026-12-17, operator instruction): a QA persona and a UAT
+  persona run as pi-harness subprocesses and take the repetitive, rule-bound
+  slice of the loop above (demo runs, task-script execution through headless
+  channels, friction logs, draft findings rows). They prepare and simulate;
+  they do not replace the operator's real-host passes or escalation rulings.
+  Build + qualification protocol (task ladder, adaptive escalation, graders,
+  pass^k promotion): `agent-personas.md`.
 
 ## 5. Competitor survey — what to take
 
