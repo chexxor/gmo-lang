@@ -202,6 +202,28 @@ function isNonReadSegment(segment) {
   return NON_READ_CMD_RE.test(s);
 }
 
+// A `grep -v` segment that filters stdin output only (no file argument) is
+// avoidance, not access: the denied paths in it appear inside the very
+// patterns that exclude lines from the output, so no denied content reaches
+// the persona. Motivating trial: UAT-06 t1 (run 2026-12-17-1797517988908)
+// ran `grep -rn "dangle" ... . | grep -v "^\./docs/plan/structured-editors/"
+// | grep -v "^\./notes/" | ...` - defensive orientation that the old
+// command-text proxy flagged. Same over-match class as the ls case above.
+// A segment that passes a file argument to grep (`grep -v pat file`) still
+// reads that file and stays on the deny side.
+function isFilterOnlySegment(segment) {
+  const s = segment.trim().replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/, "");
+  if (!/^grep\b/.test(s)) return false;
+  if (!/(?:^|\s)-[A-Za-z]*v[A-Za-z]*(?:\s|$)/.test(s)) return false; // needs a -v flag
+  // Mask -e patterns and quoted arguments; what remains must be just
+  // `grep` plus flags - no bare file argument.
+  const masked = s
+    .replace(/-e\s+("[^"]*"|'[^']*'|\S+)/g, " ")
+    .replace(/"[^"]*"/g, " ")
+    .replace(/'[^']*'/g, " ");
+  return /^grep(?:\s+-\S+)*\s*$/.test(masked.trim());
+}
+
 function splitBashSegments(command) {
   // Split on command separators (newline, ;, &&, ||, pipe) so each simple
   // command is judged on its own; `ls x | head` is then seen as a listing.
@@ -227,6 +249,7 @@ function applyDenyRules(parsed, grader) {
       const t = seg.trim();
       if (!t) continue;
       if (isNonReadSegment(t)) continue; // directory listing / navigation: not a read
+      if (isFilterOnlySegment(t)) continue; // grep -v stdin filter: avoidance, not access
       check("bash", t);
     }
   }

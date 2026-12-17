@@ -55,6 +55,12 @@ once carried a task's answer verbatim). Listing a parent directory, or a
 command whose output happens to contain a denied path's name among many names,
 is not a violation; naming the denied path in the command is.
 
+One exception, and it is the opposite of access: an output filter that
+*excludes* a denied path (`grep -v "^\./notes/"`, `--exclude-dir`) names the
+path in order to keep it out of your own output. Defensive filtering retrieves
+nothing denied and is allowed; the rule targets commands that retrieve a
+denied file, its contents, or its history.
+
 If the allowed surface cannot answer the task, that is a **finding**, not a
 defeat: report "cannot determine from the product surface" plus exactly
 what you would verify, with which command or observation, and why the
