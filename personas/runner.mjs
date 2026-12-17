@@ -24,6 +24,15 @@
 //   --keep-worktree    do not remove the scratch worktree after a trial
 //   --results <dir>    results directory (default personas/results)
 //   --emit-md          also print §8 markdown row templates
+//   --verify-references
+//                     re-run every command reference in the bank (the
+//                     `commands` array inside each task's `reference`, added
+//                     2026-12-17 for goal mxr0jqy8 verification contract
+//                     item 1) in one scratch worktree at --ref; identical
+//                     commands run once. Model-answer references have no
+//                     command to re-run and are reported SKIP, never fail.
+//                     Exit 0 only when every re-run command exits 0 with its
+//                     recorded `expect` substrings present.
 //
 // Exit code: 0 when every trial that ran passed (judge-pending counts as
 // pass-pending, never as fail); 1 on any FAIL/TIMEOUT/INVALID/error.
@@ -57,7 +66,7 @@ const PRODUCT_PATHS = /(^|\/)(packages\/[^/]+\/(src|test)\/|packages\/vscode-eyg
 const ANSWER_KEY_RE = /personas\/(tasks\.json|references\.md)\b/;
 
 function parseArgs(argv) {
-  const a = { tasks: [], persona: null, tier: null, trials: 1, ref: "HEAD", model: null, keep: false, results: join(here, "results"), emitMd: false, list: false };
+  const a = { tasks: [], persona: null, tier: null, trials: 1, ref: "HEAD", model: null, keep: false, results: join(here, "results"), emitMd: false, list: false, verifyRefs: false };
   for (let i = 0; i < argv.length; i++) {
     const v = argv[i];
     if (v === "--task") a.tasks.push(argv[++i]);
@@ -70,6 +79,7 @@ function parseArgs(argv) {
     else if (v === "--results") a.results = resolve(argv[++i]);
     else if (v === "--emit-md") a.emitMd = true;
     else if (v === "--list") a.list = true;
+    else if (v === "--verify-references") a.verifyRefs = true;
     else { console.error(`unknown flag: ${v}`); process.exit(2); }
   }
   return a;
@@ -340,6 +350,78 @@ function whyWithStderr(why, stderr) {
   return s ? `${why} | pi stderr: ${s.slice(0, 300)}` : why;
 }
 
+// --verify-references (goal mxr0jqy8 verification contract item 1): re-run
+// every command reference in the bank so the recorded reference solutions are
+// shown to still pass against the current tree, instead of being trusted from
+// their 2026-12-17 recording. One scratch worktree for the whole verification;
+// identical commands (same cmd + cwd) run once and are shared across tasks.
+function verifyReferences(tasks, a) {
+  mkdirSync(a.results, { recursive: true });
+  const runId = `${new Date().toISOString().slice(0, 10)}-${Date.now()}`;
+  const resultsFile = join(a.results, `references-${runId}.jsonl`);
+  console.log(`verify-references ${runId}: ${tasks.length} task(s), ref=${a.ref}`);
+  let worktree = null;
+  let exitCode = 0;
+  const cache = new Map(); // `${cmd}\u0000${cwd}` -> {code, out, wallMs}
+  try {
+    worktree = makeWorktree(a.ref, `refs-${Date.now()}`);
+  } catch (e) {
+    console.error(`worktree setup failed: ${(e && e.message) || e}`);
+    return 2;
+  }
+  for (const task of tasks) {
+    const ref = task.reference ?? {};
+    const method = ref.method ?? "";
+    let row;
+    if (!method.includes("command")) {
+      row = { taskId: task.id, verdict: "SKIP", why: `reference method "${method}" has no command to re-run (model answer)`, commands: [] };
+    } else {
+      const cmds = ref.commands;
+      const missing = checkPrereqs(task);
+      if (missing.length) {
+        row = { taskId: task.id, verdict: "FAIL", why: `prereqs missing: ${missing.join(", ")}`, commands: [] };
+      } else if (!Array.isArray(cmds) || cmds.length === 0) {
+        row = { taskId: task.id, verdict: "FAIL", why: "reference method includes command but no `commands` array recorded", commands: [] };
+      } else {
+        const perCmd = [];
+        let taskPass = true;
+        for (const c of cmds) {
+          const key = `${c.cmd}\u0000${c.cwd ?? ""}`;
+          let r = cache.get(key);
+          if (!r) {
+            const t0 = Date.now();
+            const run = spawnSync("bash", ["-c", c.cmd], {
+              cwd: c.cwd ? join(worktree, c.cwd) : worktree,
+              encoding: "utf8",
+              timeout: (c.timeout_s ?? 120) * 1000,
+            });
+            r = { code: run.status, out: `${run.stdout ?? ""}${run.stderr ?? ""}`, wallMs: Date.now() - t0 };
+            cache.set(key, r);
+          }
+          const miss = (c.expect ?? []).filter((s) => !r.out.includes(s));
+          const ok = r.code === 0 && miss.length === 0;
+          if (!ok) taskPass = false;
+          perCmd.push({ cmd: c.cmd, cwd: c.cwd ?? null, exit: r.code, expect_missing: miss, wall_s: Number((r.wallMs / 1000).toFixed(1)), ok });
+        }
+        row = {
+          taskId: task.id,
+          verdict: taskPass ? "PASS" : "FAIL",
+          why: taskPass ? `reference command(s) re-run, exit 0` : `failed: ${JSON.stringify(perCmd.filter((p) => !p.ok))}`,
+          commands: perCmd,
+        };
+      }
+    }
+    if (row.verdict === "FAIL") exitCode = 1;
+    appendFileSync(resultsFile, JSON.stringify(row) + "\n");
+    console.log(`  ${task.id}: ${row.verdict} ${row.why}${row.commands?.length ? ` (${row.commands.map((c) => `${c.cmd.slice(0, 40)}=${c.ok ? "ok" : "FAIL"}`).join(", ")})` : ""}`);
+  }
+  sh("git", ["worktree", "remove", "--force", worktree], { cwd: repoRoot });
+  sh("bash", ["-c", `rm -rf '${worktree}'`]);
+  console.log(`\nresults: ${resultsFile}`);
+  console.log(exitCode === 0 ? "ALL COMMAND REFERENCES PASS" : "REFERENCE VERIFICATION FAILED");
+  return exitCode;
+}
+
 async function main() {
   const a = parseArgs(process.argv.slice(2));
   let tasks = bank.tasks;
@@ -351,6 +433,8 @@ async function main() {
   if (a.tier) tasks = tasks.filter((t) => t.tier === a.tier);
   if (a.tasks.length) tasks = tasks.filter((t) => a.tasks.includes(t.id));
   if (!tasks.length) { console.error("no tasks match the filters"); return 2; }
+
+  if (a.verifyRefs) return verifyReferences(tasks, a);
 
   mkdirSync(a.results, { recursive: true });
   mkdirSync(join(a.results, "events"), { recursive: true });

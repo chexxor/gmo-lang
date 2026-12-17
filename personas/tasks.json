@@ -67,7 +67,12 @@
         "method": "command",
         "evidence": "node --check packages/vscode-eyg/extension.js -> no output, exit 0",
         "exit_code": 0,
-        "wall_s": 0.2
+        "wall_s": 0.2,
+        "commands": [
+          {
+            "cmd": "node --check packages/vscode-eyg/extension.js"
+          }
+        ]
       },
       "timeout_s": 960
     },
@@ -110,7 +115,15 @@
         "method": "command",
         "evidence": "command -v eyg -> /home/chexxor/.local/bin/eyg; eyg --version -> 'eyg dev' (rebuilt from this tree with the W3 methods; pre-W3 backup at eyg.pre-w3.bak)",
         "exit_code": 0,
-        "wall_s": 0.3
+        "wall_s": 0.3,
+        "commands": [
+          {
+            "cmd": "command -v eyg && eyg --version",
+            "expect": [
+              "eyg dev"
+            ]
+          }
+        ]
       },
       "timeout_s": 960
     },
@@ -153,7 +166,16 @@
         "method": "command",
         "evidence": "node demo/lsp_floor_demo.cjs -> 'weave M3 floor demo: PASS', exit 0 (re-verified 2026-12-17, 0.4 s wall)",
         "exit_code": 0,
-        "wall_s": 0.4
+        "wall_s": 0.4,
+        "commands": [
+          {
+            "cmd": "node demo/lsp_floor_demo.cjs",
+            "cwd": "packages/gleam_cli",
+            "expect": [
+              "weave M3 floor demo: PASS"
+            ]
+          }
+        ]
       },
       "timeout_s": 960
     },
@@ -196,7 +218,16 @@
         "method": "command",
         "evidence": "node demo/lsp_chain_demo.cjs -> 'weave M3 chain demo: PASS', exit 0 (re-verified 2026-12-17, 0.4 s wall)",
         "exit_code": 0,
-        "wall_s": 0.4
+        "wall_s": 0.4,
+        "commands": [
+          {
+            "cmd": "node demo/lsp_chain_demo.cjs",
+            "cwd": "packages/gleam_cli",
+            "expect": [
+              "weave M3 chain demo: PASS"
+            ]
+          }
+        ]
       },
       "timeout_s": 960
     },
@@ -241,7 +272,17 @@
         "method": "command",
         "evidence": "NODE_PATH=$(npm root -g) node demo/edit.cjs http://127.0.0.1:8124/index.html 04_record -> [selected]...[preview]...[applied]...[undone], 'console errors: none', 'EDIT DISCIPLINE: PASS', exit 0",
         "exit_code": 0,
-        "wall_s": 3
+        "wall_s": 3,
+        "commands": [
+          {
+            "cmd": "NODE_PATH=\"$(npm root -g)\" node demo/edit.cjs http://127.0.0.1:8124/index.html 04_record",
+            "cwd": "packages/lever",
+            "expect": [
+              "EDIT DISCIPLINE: PASS",
+              "console errors: none"
+            ]
+          }
+        ]
       },
       "timeout_s": 960
     },
@@ -293,7 +334,16 @@
         "method": "command",
         "evidence": "node demo/readonly.cjs http://127.0.0.1:8124/index.html 01_arith -> '[01_arith] canvas=\"16\" editable_leaves=0 frozen_regions=0', 'READ-ONLY: PASS', exit 0",
         "exit_code": 0,
-        "wall_s": 1.5
+        "wall_s": 1.5,
+        "commands": [
+          {
+            "cmd": "NODE_PATH=\"$(npm root -g)\" node demo/readonly.cjs http://127.0.0.1:8124/index.html 01_arith",
+            "cwd": "packages/lever",
+            "expect": [
+              "READ-ONLY: PASS"
+            ]
+          }
+        ]
       },
       "timeout_s": 960
     },
@@ -346,7 +396,17 @@
         "method": "command",
         "evidence": "cd packages/lever && gleam test -> '49 passed, no failures', exit 0, 4.7 s wall (re-verified 2026-12-17)",
         "exit_code": 0,
-        "wall_s": 4.7
+        "wall_s": 4.7,
+        "commands": [
+          {
+            "cmd": "gleam test",
+            "cwd": "packages/lever",
+            "expect": [
+              "49 passed"
+            ],
+            "timeout_s": 300
+          }
+        ]
       },
       "timeout_s": 960
     },
@@ -406,7 +466,29 @@
         "method": "command+model-answer",
         "evidence": "Build: gleam build --target javascript in packages/lattice -> 'Compiled in 0.11 s', exit 0, 0.16 s wall. Suite size: grep -rh 'pub fn.*_test()' test/ | wc -l -> 114 (20 test files). Full-suite reference run (delegate, not in-trial): gleam test --target javascript --runtime bun -> '114 passed, no failures', exit 0, 638 s wall. Recorded guide evidence ('86 passed', 2026-12-15) is stale.",
         "exit_code": 0,
-        "wall_s": 0.16
+        "wall_s": 0.16,
+        "commands": [
+          {
+            "cmd": "gleam build --target javascript",
+            "cwd": "packages/lattice",
+            "timeout_s": 300
+          },
+          {
+            "cmd": "grep -rh 'pub fn.*_test()' test/ | wc -l",
+            "cwd": "packages/lattice",
+            "expect": [
+              "114"
+            ]
+          },
+          {
+            "cmd": "gleam test --target javascript --runtime bun",
+            "cwd": "packages/lattice",
+            "expect": [
+              "114 passed"
+            ],
+            "timeout_s": 720
+          }
+        ]
       },
       "timeout_s": 960
     },
@@ -450,7 +532,17 @@
         "method": "command",
         "evidence": "cd packages/gleam_cli && gleam run --target javascript --runtime bun -- check ../../editors/corpus/small/04_record.eyg -> '{name: String}', exit 0, 0.47 s wall (re-verified 2026-12-17)",
         "exit_code": 0,
-        "wall_s": 0.47
+        "wall_s": 0.47,
+        "commands": [
+          {
+            "cmd": "gleam run --target javascript --runtime bun -- check ../../editors/corpus/small/04_record.eyg",
+            "cwd": "packages/gleam_cli",
+            "expect": [
+              "{name: String}"
+            ],
+            "timeout_s": 300
+          }
+        ]
       },
       "timeout_s": 960
     },
@@ -507,7 +599,16 @@
         "method": "command+model-answer",
         "evidence": "Task-bug revision after trial 1 TIMEOUT (run 1797490789280): the original scenario required a dirty corpus, which cannot exist in a clean scratch worktree; the persona explored 18 turns / 31 tool calls looking for a symptom that could not reproduce. Revised prompt separates reproduction-check from cause-class diagnosis. Reference answer for the revised prompt: demo PASSes in the clean worktree; git status clean; the symptom is host-state (dirty corpus - the tracer refuses the broken program, so lever shows no editable leaves); incidents #1-#3 all had this root cause; remedy: git checkout the corpus file in the colleague tree, re-run. Live evidence: git diff showed the lambda experiment saved on disk (2026-12-17); after restore, demo PASSed.",
         "exit_code": 0,
-        "wall_s": null
+        "wall_s": null,
+        "commands": [
+          {
+            "cmd": "NODE_PATH=\"$(npm root -g)\" node demo/edit.cjs http://127.0.0.1:8124/index.html 04_record",
+            "cwd": "packages/lever",
+            "expect": [
+              "EDIT DISCIPLINE: PASS"
+            ]
+          }
+        ]
       },
       "timeout_s": 960
     },
@@ -622,7 +723,16 @@
       "reference": {
         "date": "2026-12-17",
         "method": "command+model-answer",
-        "evidence": "node demo/readonly.cjs http://127.0.0.1:8124/index.html 07_binary_ops -> '[07_binary_ops] canvas=\"byte_sum1116comparedGtdecodedOk\\\"hello world\\\"size11\" editable_leaves=0 frozen_regions=0', 'READ-ONLY: PASS', exit 0 (1.2 s wall, 2026-12-17). Finding F-006: expected at M1 depth; reason-visibility fix is B6; tracer-to-builtins is B11 = operator decision (O4 option A)."
+        "evidence": "node demo/readonly.cjs http://127.0.0.1:8124/index.html 07_binary_ops -> '[07_binary_ops] canvas=\"byte_sum1116comparedGtdecodedOk\\\"hello world\\\"size11\" editable_leaves=0 frozen_regions=0', 'READ-ONLY: PASS', exit 0 (1.2 s wall, 2026-12-17). Finding F-006: expected at M1 depth; reason-visibility fix is B6; tracer-to-builtins is B11 = operator decision (O4 option A).",
+        "commands": [
+          {
+            "cmd": "NODE_PATH=\"$(npm root -g)\" node demo/readonly.cjs http://127.0.0.1:8124/index.html 07_binary_ops",
+            "cwd": "packages/lever",
+            "expect": [
+              "READ-ONLY: PASS"
+            ]
+          }
+        ]
       },
       "timeout_s": 960
     },
@@ -793,7 +903,16 @@
       "reference": {
         "date": "2026-12-17",
         "method": "command",
-        "evidence": "Same reference run as QA-05 (the walkthrough IS demo/edit.cjs): EDIT DISCIPLINE: PASS, exit 0, console errors none. Guide friction observed by the delegate: the guide's recorded output (2026-12-15) predates the code-pane check added in LR-L3; the demo now prints [code-pane-after-apply]/[code-pane-after-undo] lines the recorded output lacks."
+        "evidence": "Same reference run as QA-05 (the walkthrough IS demo/edit.cjs): EDIT DISCIPLINE: PASS, exit 0, console errors none. Guide friction observed by the delegate: the guide's recorded output (2026-12-15) predates the code-pane check added in LR-L3; the demo now prints [code-pane-after-apply]/[code-pane-after-undo] lines the recorded output lacks.",
+        "commands": [
+          {
+            "cmd": "NODE_PATH=\"$(npm root -g)\" node demo/edit.cjs http://127.0.0.1:8124/index.html 04_record",
+            "cwd": "packages/lever",
+            "expect": [
+              "EDIT DISCIPLINE: PASS"
+            ]
+          }
+        ]
       },
       "timeout_s": 960
     },
@@ -859,7 +978,16 @@
       "reference": {
         "date": "2026-12-17",
         "method": "command",
-        "evidence": "node demo/lsp_guide_demo.cjs from packages/gleam_cli -> all 8 checks PASS, 'weave guide walkthrough (04_record): PASS', exit 0 (re-verified 2026-12-17 after the corpus restore). Note: this demo FAILED earlier in the day because the corpus file was dirty (incident #3) - a UAT following the guide literally on a dirty tree would hit 'the example does not contain person.name to break'; that is environment friction, logged as such."
+        "evidence": "node demo/lsp_guide_demo.cjs from packages/gleam_cli -> all 8 checks PASS, 'weave guide walkthrough (04_record): PASS', exit 0 (re-verified 2026-12-17 after the corpus restore). Note: this demo FAILED earlier in the day because the corpus file was dirty (incident #3) - a UAT following the guide literally on a dirty tree would hit 'the example does not contain person.name to break'; that is environment friction, logged as such.",
+        "commands": [
+          {
+            "cmd": "node demo/lsp_guide_demo.cjs",
+            "cwd": "packages/gleam_cli",
+            "expect": [
+              "weave guide walkthrough (04_record): PASS"
+            ]
+          }
+        ]
       },
       "timeout_s": 960
     },
@@ -926,7 +1054,22 @@
       "reference": {
         "date": "2026-12-17",
         "method": "command+model-answer",
-        "evidence": "Build step: 'Compiled in 0.11 s', exit 0, 0.16 s wall. Full-suite reference (delegate, 2026-12-17): '114 passed, no failures', exit 0, 638 s wall - so the guide's '86 passed' is stale and a literal re-run now costs ~10 min, which the guide does not say. Friction: no currency statement, no staleness procedure, M1 DEMO line unexplained."
+        "evidence": "Build step: 'Compiled in 0.11 s', exit 0, 0.16 s wall. Full-suite reference (delegate, 2026-12-17): '114 passed, no failures', exit 0, 638 s wall - so the guide's '86 passed' is stale and a literal re-run now costs ~10 min, which the guide does not say. Friction: no currency statement, no staleness procedure, M1 DEMO line unexplained.",
+        "commands": [
+          {
+            "cmd": "gleam build --target javascript",
+            "cwd": "packages/lattice",
+            "timeout_s": 300
+          },
+          {
+            "cmd": "gleam test --target javascript --runtime bun",
+            "cwd": "packages/lattice",
+            "expect": [
+              "114 passed"
+            ],
+            "timeout_s": 720
+          }
+        ]
       },
       "timeout_s": 960
     },
@@ -993,7 +1136,17 @@
       "reference": {
         "date": "2026-12-17",
         "method": "command+model-answer",
-        "evidence": "gleam run ... check ../../editors/corpus/small/04_record.eyg -> '{name: String}', exit 0, 0.47 s (2026-12-17). Corpus file matches the guide's quote (restored 2026-12-17). Friction: guide shows the output without explaining the type syntax or the check's purpose."
+        "evidence": "gleam run ... check ../../editors/corpus/small/04_record.eyg -> '{name: String}', exit 0, 0.47 s (2026-12-17). Corpus file matches the guide's quote (restored 2026-12-17). Friction: guide shows the output without explaining the type syntax or the check's purpose.",
+        "commands": [
+          {
+            "cmd": "gleam run --target javascript --runtime bun -- check ../../editors/corpus/small/04_record.eyg",
+            "cwd": "packages/gleam_cli",
+            "expect": [
+              "{name: String}"
+            ],
+            "timeout_s": 300
+          }
+        ]
       },
       "timeout_s": 960
     },
