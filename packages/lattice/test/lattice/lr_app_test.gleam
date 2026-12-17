@@ -104,7 +104,7 @@ pub fn seed_document_opens_renders_fills_and_rerenders_test() {
     ir.Vacant -> should.be_true(True)
     other -> should.equal(string.inspect(other), "Vacant root expected")
   }
-  should.be_true(string.contains(cell.to_text(cell.editor(seed)), "?"))
+  should.be_true(string.contains(cell.to_text(cell.editor(seed)), "todo"))
 
   // Fill the root hole with an integer, through the fill panel's messages.
   let #(model, _) = app.update(model, StartFill([]))

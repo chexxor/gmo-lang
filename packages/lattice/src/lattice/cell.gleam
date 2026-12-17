@@ -12,7 +12,9 @@
 //// - `Property(lens)`  - an editable value. The lens carries the IR path the
 ////   edit patches, the literal kind so a replacement parses the same shape,
 ////   and the current value as text to prefill the editor.
-//// - `Vacant(path)`    - a hole (LR2). Renders as `?`; the path is what a
+//// - `Vacant(path)`    - a hole (LR2). Renders as `todo` (the text the
+////   language itself writes for a hole - LR10's round trip needs it); the
+////   path is what a
 ////   fill replaces (LR4). The interpreter treats evaluating a `Vacant` as a
 ////   runtime stop (`break.Reason.Vacant`) - a hole is not a value, and the
 ////   role is how the editor says so instead of rendering it as the name
@@ -160,8 +162,11 @@ fn grammar_cell(path: List(Int), node: ir.Node(Nil)) -> Cell {
     // Each is a one-line Constant - none is a hand-written editor.
     ir.Builtin(identifier) -> Constant("!" <> identifier)
     ir.Binary(_) -> Constant("<binary>")
-    // The hole gets its own role (LR2): `?`, never the text `vacant` a
-    // variable could also wear. The path is what LR4's fill replaces.
+    // The hole gets its own role (LR2): `todo`, never the text `vacant` a
+    // variable could also wear. `todo` is reserved - the parser refuses a
+    // binder or variable named `todo` - so no name collision exists, and
+    // LR10's round trip parses the rendering back to a hole. The path is
+    // what LR4's fill replaces.
     ir.Vacant -> Vacant(path)
     ir.Tail -> Constant("tail")
     ir.Cons -> Constant("cons")
@@ -179,7 +184,15 @@ fn grammar_cell(path: List(Int), node: ir.Node(Nil)) -> Cell {
     ir.NoCases -> Constant("case")
     ir.Perform(label) -> Constant("perform " <> label)
     ir.Handle(label) -> Constant("handle " <> label)
-    ir.Reference(_) -> Constant("<reference>")
+    // A relative reference IS the language's import expression - LR10's round
+    // trip parses `import "<loc>"` back to exactly this node. The other
+    // reference kinds have no corpus instance and no surface syntax here; they
+    // keep the placeholder rendering (a recorded exception if one appears).
+    ir.Reference(reference) ->
+      Constant(case reference {
+        ir.Relative(location) -> "import \"" <> location <> "\""
+        _ -> "<reference>"
+      })
     // The three core constructors never reach this editor - `editor_at`
     // dispatches them to their own editors first. The arms exist only to keep
     // this function total; they render an opaque placeholder rather than
@@ -212,7 +225,7 @@ pub fn to_text(cell: Cell) -> String {
         LabelKind -> lens.current
         _ -> lens.current
       }
-    Vacant(_) -> "?"
+    Vacant(_) -> "todo"
     Collection(children) -> string.join(list.map(children, to_text), "")
     Child(child) -> to_text(child)
   }

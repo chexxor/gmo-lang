@@ -163,17 +163,17 @@ pub fn diagram_lookup_picks_the_diagram_for_a_case_node_test() {
 pub fn spread_record_falls_through_to_text_test() {
   // The recorded fallback boundary: a record with a spread/overwrite base is
   // NOT a plain chain - the table notation does not apply (the lookup says
-  // so), and the render falls through to text and the M0 layer. Never a
-  // silent guess.
+  // so), and the render falls through to text. Never a silent guess.
   let node =
     ir.apply(ir.apply(ir.overwrite("a"), ir.integer(1)), ir.variable("base"))
   notation.lookup(notations.table_view(), node).id
   |> should.equal("text")
   let rendered = notation.render(notations.table_view(), [], node)
   let text = cell.to_text(rendered)
-  // The M0 structural form (Overwrite renders as a Constant), not rows.
-  text |> string.contains("overwrite a") |> should.be_true
-  text |> string.contains("  a: ") |> should.be_false
+  // The text notation's sugar layer renders the spread base as the source
+  // writes it (LR10) - not rows, and not the M0 `overwrite a(...)` form the
+  // parser refuses.
+  text |> should.equal("{a: 1, ..base}")
 }
 
 pub fn lens_noop_identity_in_every_view_test() {

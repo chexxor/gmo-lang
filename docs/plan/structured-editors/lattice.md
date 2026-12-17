@@ -1433,3 +1433,85 @@ the M0 evidence.
   fail=0 unverified=0 uncovered=0, 541 s wall, javascript target; the root EYG
   suite 158/0 inside it; the `catfact`/`spotless` unreferenced-package warn is
   pre-existing).
+
+- 2026-12-16, delegate (task `lattice-notation` under goal mxpodepb-7reg7t,
+  LR10): **`parse(to_text(program)) == program` holds over all 32 corpus
+  programs - the failure list is empty.** The property runs as an external
+  differential check because lattice cannot add `eyg_parser` to its
+  gleam.toml (the goal's hard constraint forbids a new dependency; the LR4
+  Review recorded the same boundary): `test/lattice/lr10_dump_test.gleam`
+  prints each program's text-notation rendering between `@@LR10` markers, and
+  `generate/lr10_roundtrip.sh` feeds every rendering to
+  `packages/gleam_cli/dist/eyg parse` - the same CLI that generated
+  `corpus_ir_snapshot.gleam`, verified byte-in-sync with it over all 32 - and
+  compares the produced dag_json against the snapshot byte for byte. The dump
+  test's markers carry a leading newline: the suite's progress dot is written
+  without one and landed on the same line as the first marker, which the
+  comparison's anchored regex cannot see (measured, fixed, re-measured).
+
+  **The failure list was the fix list.** The task inherited 23/32; the 9
+  failures were five families and every one is now fixed:
+
+  - **Method argument order** (realistic/01_team_report,
+    realistic/03_task_tracker). `peel_method` prepends each arg while walking,
+    so the accumulator already reads in application order - but a final
+    `list.reverse` flipped it, rendering `list.fold((person, acc) -> ..., 0,
+    team)` for the source `list.fold(team, 0, (person, acc) -> ...)`; the
+    reparsed IR put the lambda at the wrong curry level (92 diffs at
+    realistic/01). The reverse is gone; the doc comment records why the
+    accumulator needs none.
+  - **Named destructuring bases** (small/04_record, large/02_record). Morph
+    gathers `let base = record; let x = base.f` into a Destructure whatever
+    the base is named, but the fused `let {f} = value` desugars back to a `$`
+    base binder - faithful only when the IR's base binder IS `$` (what
+    `let {f} = expr` desugars to; small/10_destructure proves that form
+    round-trips). Fusion is now gated on `"$"`: a named base renders as the
+    separate lets it is (`let person = ...` then `let name = person.name`),
+    every binder a LabelKind lens. The walk's stop rule and consumed count are
+    unchanged - the lockstep with morph's assignment list is untouched.
+    large/02_record needed this doubly: its binders (v0..v199) differ from
+    its fields (f0..f199), which fused pattern text can never carry.
+  - **Spread-tail lists** (medium/01_word_stats, realistic/02_log_analyzer).
+    `[parts.head, ..parts.tail]` ends the cons chain at the tail expression
+    instead of the bare Tail node; `list_editor` renders `, ..tail` when the
+    projection and the IR agree on a spread (either disagreement is an Error).
+  - **Spread-base records** (medium/02_sign_counts, medium/03_record_pipeline).
+    `{age: 31, ..person}` is an Overwrite chain over a base expression;
+    `peel_overwrite` mirrors `peel_record` (same path arithmetic) and
+    `record_editor` renders `{f: v, ..base}`.
+  - **Scrutinee-less case** (medium/09_function_match). `let describe = match
+    { True(_) -> { "yes" } }` has no scrutinee for case_editor's
+    Apply(chain, top) shape, and morph wraps the naked chain in
+    `Function([Bind("$")])`; `peel_naked_case` + `naked_case_editor` render
+    the source form (probe-verified against the parser, rc=0). The peel
+    collects the LAST arm at termination - the first cut checked NoCases
+    before collecting and dropped it (15 diffs, measured).
+
+  **Table row order (the LR10 gate's third payoff).** Rows render in
+  `Record.fields` order - source order, not sorted - pinned by
+  `notations_test`'s `table_row_order_is_the_fields_order_test` (04_record's
+  `{name: "Alice", age: 30}` comes out name-then-age, exactly). The choice,
+  recorded: the table mirrors the source's field order, so a row sits where
+  the reader's eye left it in the text notation; sorting would make the table
+  a different document, not a view of this one.
+
+  **Recorded boundaries** (each an Error -> M0 fallback, never a guess):
+  `[..xs]` - a spread with no items - the parser refuses it (probe rc=1); a
+  naked case that does not end at NoCases (a naked otherwise); `list_chain` /
+  `record_chain` still refuse spread chains, so the table and diagram notations
+  apply to plain chains only (the L2.2 boundary, unchanged).
+
+  **Evidence.** 111 lattice tests pass, no failures (the task's pins:
+  `destructure_block_cell_test` rewritten for the unfused named-base form -
+  its base-binder lens is the root let, path `[]`;
+  `destructure_dollar_base_fuses_test` added for the `$` form;
+  `select_node_falls_back_to_m0_test` replaced by
+  `select_node_renders_method_test` - the M0 `.head(result)` form is text the
+  parser refuses; `destructured_leaf_edit_keeps_binder_test` pins updated to
+  the unfused rendering; `spread_record_falls_through_to_text_test` re-pinned
+  to `{a: 1, ..base}`). `bash generate/lr10_roundtrip.sh` reports
+  `32 passed, 0 failures` over the suite's own dump (2026-12-16).
+  `bin/agent/gate.sh lattice` PASS (2026-12-16): gate summary
+  `pass=2 fail=0 unverified=0 uncovered=0 in 556s` wall - the lattice
+  javascript target (111 tests, no failures) and the repository EYG suite
+  (158 passed, 0 failed).

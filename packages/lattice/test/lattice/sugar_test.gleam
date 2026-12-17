@@ -23,9 +23,10 @@ import morph/editable as e
 //    message surface do not fork.
 //
 // The recorded boundaries are pinned by tests, not just prose: the F1
-// destructuring-base rename (commit_destructuring_renames_base_test) and the
-// M0 fallback for what the sugar layer does not cover
-// (select_node_falls_back_to_m0_test).
+// destructuring-base rename (commit_destructuring_renames_base_test) and
+// LR10's round-trip boundary - a NAMED destructuring base renders as the
+// separate lets it is (destructure_block_cell_test), because the fused
+// pattern form parses back to a `$` base binder.
 
 // ---------------------------------------------------------------------------
 // Hand-built IR: one test per sugared Editable variant.
@@ -103,10 +104,11 @@ pub fn block_cell_test() {
 }
 
 pub fn function_cell_test() {
-  // fn(x, y) -> z - the curried lambda chain gathered.
+  // (x, y) -> { z } - the curried lambda chain gathered, in the language's
+  // own lambda syntax (LR10: the parser requires `{` after `->`).
   let node = ir.lambda("x", ir.lambda("y", ir.variable("z")))
   let tree = sugar.editor(node, [])
-  should.equal(cell.to_text(tree), "fn(x, y) -> z")
+  should.equal(cell.to_text(tree), "(x, y) -> { z }")
   let ls = cell.lenses(tree)
   // Each parameter is a LabelKind lens at the lambda node carrying it (LR7);
   // the body is the remaining editable leaf.
@@ -114,7 +116,13 @@ pub fn function_cell_test() {
 }
 
 pub fn case_cell_test() {
-  // match top { True -> a; False -> b }
+  // match top {
+  //   True -> a
+  //   False -> b
+  // }
+  // - newline-separated arms (LR10: the parser refuses `;`-separated arms).
+  // The branches are non-lambda hand-built values, so each arm keeps the
+  // `Tag -> value` form; a lambda branch renders `Tag(binder) -> { body }`.
   let chain =
     ir.apply(
       ir.apply(ir.case_("True"), ir.variable("a")),
@@ -122,7 +130,7 @@ pub fn case_cell_test() {
     )
   let node = ir.apply(chain, ir.variable("top"))
   let tree = sugar.editor(node, [])
-  should.equal(cell.to_text(tree), "match top { True -> a; False -> b }")
+  should.equal(cell.to_text(tree), "match top {\nTrue -> a\nFalse -> b\n}")
   let ls = cell.lenses(tree)
   // Scrutinee first, then each branch in source order as a tag LabelKind lens
   // (LR7) followed by the branch value.
@@ -136,9 +144,12 @@ pub fn case_cell_test() {
 }
 
 pub fn destructure_block_cell_test() {
-  // The fused shape morph derives from `let person = {..}; let name =
-  // person.name`: one Destructure assignment consuming two IR lets. The
-  // value maps to the base let's definition; the binder names are Constants.
+  // The shape morph derives from `let person = {..}; let name =
+  // person.name`: one Destructure assignment consuming two IR lets. The base
+  // binder is NOT `$`, so the chain renders UNFUSED (LR10): `let {name} =
+  // ...` parses back to a `$` base binder and would not round-trip. Each let
+  // is an ordinary let row with a label lens; the field value renders
+  // through the method editor (`person.name`).
   let record =
     ir.apply(ir.apply(ir.extend("name"), ir.string("Alice")), ir.empty())
   let field_let =
@@ -151,6 +162,48 @@ pub fn destructure_block_cell_test() {
   let tree = sugar.editor(node, [])
   // The field value renders quoted (LR2 injectivity); the lens still prefills
   // the raw value (pinned below).
+  should.equal(
+    cell.to_text(tree),
+    "let person = {name: \"Alice\"}\nlet name = person.name\nname",
+  )
+  let ls = cell.lenses(tree)
+  // The base binder (LR7 label lens), the record's field label (LR7) and
+  // field value, the field binder, the receiver of `person.name`, then the
+  // tail.
+  // The base binder's lens is the ROOT let (path []); the field binder is
+  // the next IR let ([1]).
+  should.equal(list.map(ls, fn(lens) { lens.path }), [
+    [],
+    [0, 0, 0],
+    [0, 0, 1],
+    [1],
+    [1, 0, 1],
+    [1, 1],
+  ])
+  should.equal(list.map(ls, fn(lens) { lens.kind }), [
+    cell.LabelKind,
+    cell.LabelKind,
+    cell.StrKind,
+    cell.LabelKind,
+    cell.VarKind,
+    cell.VarKind,
+  ])
+}
+
+pub fn destructure_dollar_base_fuses_test() {
+  // `let {name} = person` desugars to a `$` base binder: the fused pattern
+  // form is faithful there (parsing `let {name} = value` produces the same
+  // `$` base), so the chain renders fused and the binder is pattern text.
+  let record =
+    ir.apply(ir.apply(ir.extend("name"), ir.string("Alice")), ir.empty())
+  let field_let =
+    ir.let_(
+      "name",
+      ir.apply(ir.select("name"), ir.variable("$")),
+      ir.variable("name"),
+    )
+  let node = ir.let_("$", record, field_let)
+  let tree = sugar.editor(node, [])
   should.equal(cell.to_text(tree), "let {name} = {name: \"Alice\"}\nname")
   let ls = cell.lenses(tree)
   // The record's field label (LR7) and field value, then the tail. The
@@ -168,12 +221,13 @@ pub fn destructure_block_cell_test() {
   ])
 }
 
-pub fn select_node_falls_back_to_m0_test() {
-  // A field access is not one of the six sugared variants: the sugar layer
-  // falls back to the M0 editors, never forking the surface.
+pub fn select_node_renders_method_test() {
+  // LR10: a field access is the language's `receiver.field` - the method
+  // editor renders it (the M0 `.field(recv)` form is text the parser
+  // refuses, so it cannot survive a round trip).
   let node = ir.apply(ir.select("head"), ir.variable("result"))
   let tree = sugar.editor(node, [])
-  should.equal(cell.to_text(tree), ".head(result)")
+  should.equal(cell.to_text(tree), "result.head")
 }
 
 // ---------------------------------------------------------------------------
@@ -209,7 +263,8 @@ pub fn destructured_leaf_edit_keeps_binder_test() {
   let tree = sugar.editor(doc, [])
   should.equal(
     cell.to_text(tree),
-    "let {name} = {name: \"Alice\", age: 30}\n{name: name}",
+    "let person = {name: \"Alice\", age: 30}\nlet name = person.name\n"
+      <> "{name: name}",
   )
   let name_lens = lens_at(tree, [0, 0, 1])
   should.equal(name_lens.current, "Alice")
@@ -223,7 +278,8 @@ pub fn destructured_leaf_edit_keeps_binder_test() {
   let tree2 = sugar.editor(updated, [])
   should.equal(
     cell.to_text(tree2),
-    "let {name} = {name: \"Bob\", age: 30}\n{name: name}",
+    "let person = {name: \"Bob\", age: 30}\nlet name = person.name\n"
+      <> "{name: name}",
   )
 }
 

@@ -72,6 +72,37 @@ pub fn editor_with(
   node: ir.Node(Nil),
   path: List(Int),
 ) -> Cell {
+  // Method and field access first (LR10): an apply chain headed by a Select
+  // is the language's `receiver.label(args)` - `person.name`,
+  // `list.filter(f, x)`. Before this, such chains fell through the Editable
+  // dispatch to the M0 layer, which renders `.filter(list)(is_core)` - text
+  // the parser refuses.
+  case peel_method(path, node, []) {
+    Ok(#(label, recv_path, recv_node, arg_entries)) ->
+      with_fallback(
+        path,
+        node,
+        Ok(method_editor(render, label, recv_path, recv_node, arg_entries)),
+      )
+    Error(Nil) ->
+      // A scrutinee-less case chain (LR10): `match { Tag(_) -> { body } }`
+      // carries no scrutinee for case_editor's Apply(chain, top) shape, and
+      // morph wraps it in a Function([Bind("$")]) - peel it here instead.
+      case peel_naked_case(path, node, []) {
+        Ok(arms) ->
+          with_fallback(path, node, Ok(naked_case_editor(render, path, arms)))
+        Error(Nil) -> editable_dispatch(render, path, node)
+      }
+  }
+}
+
+/// The Editable dispatch: the six sugared variants over morph's projection,
+/// and the M0 layer for everything else.
+fn editable_dispatch(
+  render: fn(List(Int), ir.Node(Nil)) -> Cell,
+  path: List(Int),
+  node: ir.Node(Nil),
+) -> Cell {
   case editable_of(node) {
     e.Block(assigns, then, _) ->
       with_fallback(path, node, block_editor(render, path, node, assigns, then))
@@ -93,9 +124,71 @@ pub fn editor_with(
         node,
         case_editor(render, path, node, top, matches, otherwise),
       )
-    // Leaves, Select and anything else the sugar layer does not cover: the M0
+    // Leaves and anything else the sugar layer does not cover: the M0
     // dispatch (which is itself total).
     _ -> cell.editor_at(path, node)
+  }
+}
+
+/// Peel a method-call chain: Apply^n(Select(label), receiver) applied to the
+/// args. The receiver is the head layer's argument (child [1]); each
+/// recursion PREPENDS its arg, so the accumulator already reads in
+/// application order - `list.filter(is_core, team)` curries
+/// Apply(Apply(Apply(Select, list), is_core), team), and the walk collects
+/// team then is_core, leaving [is_core, team]: first-applied arg first.
+/// (Reversing here was LR10's first diff: it rendered the args in the wrong
+/// order, and the reparsed IR differed from the snapshot.) Error for
+/// anything not headed by a Select - a plain call chain
+/// (`describe(True({}))`, `!builtin(x)`) stays on the Editable dispatch.
+fn peel_method(
+  path: List(Int),
+  node: ir.Node(Nil),
+  args: List(#(List(Int), ir.Node(Nil))),
+) -> Result(
+  #(String, List(Int), ir.Node(Nil), List(#(List(Int), ir.Node(Nil)))),
+  Nil,
+) {
+  let #(exp, _meta) = node
+  case exp {
+    ir.Apply(#(ir.Select(label), _), recv_node) ->
+      Ok(#(label, descend(path, 1), recv_node, args))
+    ir.Apply(func_node, arg_node) ->
+      peel_method(descend(path, 0), func_node, [
+        #(descend(path, 1), arg_node),
+        ..args
+      ])
+    _ -> Error(Nil)
+  }
+}
+
+/// `receiver.label` or `receiver.label(arg, ...)`: the receiver keeps its own
+/// lens (a variable stays editable at its IR path); the label is text - the
+/// receiver's field name is not a renameable label here (LR7's label lenses
+/// are binders, params, record fields and case tags).
+fn method_editor(
+  render: fn(List(Int), ir.Node(Nil)) -> Cell,
+  label: String,
+  recv_path: List(Int),
+  recv_node: ir.Node(Nil),
+  arg_entries: List(#(List(Int), ir.Node(Nil))),
+) -> Cell {
+  let recv_cell = render(recv_path, recv_node)
+  case arg_entries {
+    [] -> cell.Collection([recv_cell, const_cell("." <> label)])
+    _ ->
+      cell.Collection(list.append(
+        [recv_cell, const_cell("." <> label <> "(")],
+        list.append(
+          join_cells(
+            list.map(arg_entries, fn(entry) {
+              let #(arg_path, arg_node) = entry
+              render(arg_path, arg_node)
+            }),
+            ", ",
+          ),
+          [const_cell(")")],
+        ),
+      ))
   }
 }
 
@@ -377,9 +470,19 @@ fn consume_assign(
               ))
           }
         // A Destructure assignment maps its value to the base let's
-        // definition and consumes the base let plus the fused field lets.
+        // definition and consumes the base let plus the field lets. LR10:
+        // the fused `let {f} = value` form parses back to a `$` base
+        // binder, so it is faithful only when the IR's base binder IS `$`
+        // (what destructuring desugars to). A named base renders as the
+        // separate lets it is - `let person = ...` then
+        // `let name = person.name` - because the fused form drops the base
+        // name and rewrites every binder to its field name (large/02_record
+        // binds v0..v199 to fields f0..f199).
         e.Destructure(_) ->
-          consume_destructure(render, path, label, definition, body)
+          case label {
+            "$" -> consume_destructure(render, path, label, definition, body)
+            _ -> consume_field_chain(render, path, label, definition, body)
+          }
       }
     _ -> Error(Nil)
   }
@@ -413,7 +516,12 @@ fn consume_destructure(
         // lets means the IR and the projection disagree.
         [] -> Error(Nil)
         [_first, ..] -> {
-          let pattern_text = "let {" <> join_strings(fields, ", ") <> "} = "
+          let names =
+            list.map(fields, fn(entry) {
+              let #(name, _let_path, _let_value) = entry
+              name
+            })
+          let pattern_text = "let {" <> join_strings(names, ", ") <> "} = "
           Ok(#(
             final_node,
             list.length(fields) + 1,
@@ -430,24 +538,107 @@ fn consume_destructure(
   }
 }
 
+/// The named-base chain, UNFUSED (LR10): one row per let - the base let, then
+/// each field let as `let <binder> = <base>.<field>`. The fused form cannot
+/// carry this chain: `let {f} = value` parses back to a `$` base binder and
+/// field-named binders, dropping the lets' own names. Same walk, same stop
+/// rule, same consumed count as the fused form - the row cells differ, the
+/// lockstep with morph's assignment list does not.
+fn consume_field_chain(
+  render: fn(List(Int), ir.Node(Nil)) -> Cell,
+  path: List(Int),
+  base_label: String,
+  base_definition: ir.Node(Nil),
+  body: ir.Node(Nil),
+) -> Result(#(ir.Node(Nil), Int, Cell), Nil) {
+  case walk_field_lets(descend(path, 1), base_label, body, []) {
+    Ok(#(fields, final_node)) ->
+      case fields {
+        // A Destructure pattern is non-empty by construction; zero field
+        // lets means the IR and the projection disagree.
+        [] -> Error(Nil)
+        [_first, ..] -> {
+          let base_row =
+            assign_row(
+              render,
+              [
+                const_cell("let "),
+                // The base binder is a label cell (LR7), exactly as the
+                // Bind branch renders it - the fused form's pattern text was
+                // a Constant; here the lets are ordinary lets again.
+                cell.Property(cell.Lens(
+                  path: path,
+                  kind: cell.LabelKind,
+                  current: base_label,
+                )),
+                const_cell(" = "),
+              ],
+              path,
+              base_definition,
+            )
+          let field_rows =
+            list.map(fields, fn(entry) {
+              let #(binder, let_path, let_value) = entry
+              assign_row(
+                render,
+                [
+                  const_cell("let "),
+                  cell.Property(cell.Lens(
+                    path: let_path,
+                    kind: cell.LabelKind,
+                    current: binder,
+                  )),
+                  const_cell(" = "),
+                ],
+                let_path,
+                let_value,
+              )
+            })
+          Ok(#(
+            final_node,
+            list.length(fields) + 1,
+            cell.Collection(list.append([base_row], field_rows)),
+          ))
+        }
+      }
+    Error(Nil) -> Error(Nil)
+  }
+}
+
+/// Walk the field lets of a destructuring base: each let whose value is a
+/// field access on the base variable. Collects the let's own binder, its IR
+/// path and its value node - the fused form needs the binder as pattern text,
+/// the unfused form needs all three (the binder may differ from the field:
+/// `let v0 = big.f0`). The walk stops at the first non-field let - exactly
+/// where morph's do_gather_destructure stops, so the consumed count stays in
+/// lockstep with the assignment list.
 fn walk_field_lets(
   path: List(Int),
   base_label: String,
   node: ir.Node(Nil),
-  acc: List(String),
-) -> Result(#(List(String), ir.Node(Nil)), Nil) {
+  acc: List(#(String, List(Int), ir.Node(Nil))),
+) -> Result(#(List(#(String, List(Int), ir.Node(Nil))), ir.Node(Nil)), Nil) {
   let #(exp, _meta) = node
   case exp {
-    ir.Let(_label, let_value, body) ->
+    ir.Let(label, let_value, body) ->
       case let_value {
         // Select(field)(Variable(base_label)) - a field access on the base.
-        #(ir.Apply(#(ir.Select(field), _), #(ir.Variable(v), _)), _) ->
+        #(ir.Apply(#(ir.Select(_field), _), #(ir.Variable(v), _)), _) ->
           case v == base_label {
-            False -> Error(Nil)
+            False -> Ok(#(list.reverse(acc), node))
             True ->
-              walk_field_lets(descend(path, 1), base_label, body, [field, ..acc])
+              walk_field_lets(descend(path, 1), base_label, body, [
+                #(label, path, let_value),
+                ..acc
+              ])
           }
-        _ -> Error(Nil)
+        // The fused chain ENDS here: this let is not a field access on the
+        // base. Stop - the walk continues with this node, exactly where
+        // morph's do_gather_destructure stops. Erroring here sank the whole
+        // block to the M0 dispatch whenever a destructuring let was followed
+        // by an ordinary one (the realistic corpus: `let {list} = import ...`
+        // then `let team = ...`).
+        _ -> Ok(#(list.reverse(acc), node))
       }
     _ -> Ok(#(list.reverse(acc), node))
   }
@@ -492,14 +683,22 @@ fn function_editor(
                 e.Destructure(_) -> const_cell("?")
               }
             })
+          // The language's lambda syntax: `(x, y) -> { body }` - the parser
+          // requires `{` after `->` (LR10's round trip measured it: `fn(x) ->`
+          // and a bare `-> x` are both refused). The body is the rendered
+          // cell, so a multi-statement block renders newline-separated
+          // inside the braces, exactly as the corpus writes them.
           Ok(
             cell.Collection(list.append(
-              [const_cell("fn(")],
+              [const_cell("(")],
               list.append(
                 join_cells(param_cells, ", "),
-                list.append([const_cell(") -> ")], [
-                  render(zeros(path, k), final_node),
-                ]),
+                list.append(
+                  [const_cell(") -> { ")],
+                  list.append([render(zeros(path, k), final_node)], [
+                    const_cell(" }"),
+                  ]),
+                ),
               ),
             )),
           )
@@ -616,39 +815,63 @@ fn record_editor(
   fields: List(#(String, e.Expression)),
   rest: Option(e.Expression),
 ) -> Result(Cell, Nil) {
-  // A spread base is a recorded boundary: M0 fallback.
+  // A spread base (`{field: value, ..base}`, LR10): the chain is Overwrite
+  // markers over a base expression instead of Extend markers over Empty.
   case rest {
-    Some(_) -> Error(Nil)
-    None ->
-      case peel_record(path, node, fields, []) {
-        Ok(#(value_entries, _tail_node)) -> {
-          let row_cells =
-            list.map2(fields, value_entries, fn(field, value) {
-              let #(label, _value) = field
-              let #(value_path, marker_path, value_node) = value
-              cell.Collection([
-                // The field label is a label cell (LR7): the lens path is the
-                // Extend marker the rename rebuilds, and the rendering text
-                // (`label: `) is unchanged - the label renders as written.
-                cell.Property(cell.Lens(
-                  path: marker_path,
-                  kind: cell.LabelKind,
-                  current: label,
-                )),
-                const_cell(": "),
-                render(value_path, value_node),
-              ])
-            })
+    Some(_) ->
+      case peel_overwrite(path, node, fields, []) {
+        Ok(#(value_entries, base_node, base_path)) ->
           Ok(
             cell.Collection(list.append(
               [const_cell("{")],
-              list.append(join_cells(row_cells, ", "), [const_cell("}")]),
+              list.append(
+                join_cells(record_rows(render, fields, value_entries), ", "),
+                list.append([const_cell(", .."), render(base_path, base_node)], [
+                  const_cell("}"),
+                ]),
+              ),
             )),
           )
-        }
+        Error(Nil) -> Error(Nil)
+      }
+    None ->
+      case peel_record(path, node, fields, []) {
+        Ok(#(value_entries, _tail_node)) ->
+          Ok(
+            cell.Collection(list.append(
+              [const_cell("{")],
+              list.append(
+                join_cells(record_rows(render, fields, value_entries), ", "),
+                [const_cell("}")],
+              ),
+            )),
+          )
         Error(Nil) -> Error(Nil)
       }
   }
+}
+
+/// The field rows of a record chain: label (a label cell, LR7 - the lens
+/// path is the marker the rename rebuilds, and the rendering text is
+/// unchanged) then value.
+fn record_rows(
+  render: fn(List(Int), ir.Node(Nil)) -> Cell,
+  fields: List(#(String, e.Expression)),
+  value_entries: List(#(List(Int), List(Int), ir.Node(Nil))),
+) -> List(Cell) {
+  list.map2(fields, value_entries, fn(field, value) {
+    let #(label, _value) = field
+    let #(value_path, marker_path, value_node) = value
+    cell.Collection([
+      cell.Property(cell.Lens(
+        path: marker_path,
+        kind: cell.LabelKind,
+        current: label,
+      )),
+      const_cell(": "),
+      render(value_path, value_node),
+    ])
+  })
 }
 
 // Peel the Extend chain: each layer is Apply(Apply(Extend(label), value),
@@ -690,6 +913,49 @@ fn peel_record(
   }
 }
 
+/// Peel an Overwrite chain (`{f: v, ..base}` - LR10): each layer is
+/// Apply(Apply(Overwrite(label), value), acc) and the chain ends at the base
+/// expression, whose node and path are returned. Same path arithmetic as
+/// peel_record: value at path+[0,1], marker at path+[0,0], chain descends
+/// with [1].
+fn peel_overwrite(
+  path: List(Int),
+  node: ir.Node(Nil),
+  fields: List(#(String, e.Expression)),
+  acc: List(#(List(Int), List(Int), ir.Node(Nil))),
+) -> Result(
+  #(List(#(List(Int), List(Int), ir.Node(Nil))), ir.Node(Nil), List(Int)),
+  Nil,
+) {
+  case fields {
+    [] -> Ok(#(list.reverse(acc), node, path))
+    [first, ..rest] -> {
+      let #(label, _value) = first
+      let #(exp, _meta) = node
+      case exp {
+        ir.Apply(func, argument) ->
+          case func {
+            #(ir.Apply(#(ir.Overwrite(field), _), value), _) ->
+              case field == label {
+                False -> Error(Nil)
+                True ->
+                  peel_overwrite(steps(path, 1), argument, rest, [
+                    #(
+                      list.append(descend(path, 0), [1]),
+                      list.append(descend(path, 0), [0]),
+                      value,
+                    ),
+                    ..acc
+                  ])
+              }
+            _ -> Error(Nil)
+          }
+        _ -> Error(Nil)
+      }
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // List: [a, b, ...] (the gathered Cons chain).
 // ---------------------------------------------------------------------------
@@ -701,27 +967,46 @@ fn list_editor(
   items: List(e.Expression),
   tail: Option(e.Expression),
 ) -> Result(Cell, Nil) {
-  // A spread tail is a recorded boundary: M0 fallback.
-  case tail {
-    Some(_) -> Error(Nil)
-    None ->
+  // A spread tail (`[item, ..rest]`, LR10): the chain ends at the tail
+  // expression instead of the bare Tail node. A spread with NO items is
+  // refused by the parser (`[..xs]` does not parse), so it stays an Error -
+  // M0 fallback.
+  case tail, items {
+    Some(_), [] -> Error(Nil)
+    _, _ ->
       case peel_cons(path, node, items, []) {
-        Ok(#(item_nodes, tail_node, _tail_path)) -> {
+        Ok(#(item_nodes, tail_node, tail_path)) -> {
           let item_cells =
             list.map(item_nodes, fn(item) {
               let #(item_path, item_node) = item
               render(item_path, item_node)
             })
-          // rest = None means the chain ends at the bare Tail node.
-          case tail_node {
-            #(ir.Tail, _) ->
+          // rest = None means the chain ends at the bare Tail node; Some means
+          // it ends at the spread tail expression. The projection and the IR
+          // must agree - either disagreement is an Error.
+          case tail, tail_node {
+            None, #(ir.Tail, _) ->
               Ok(
                 cell.Collection(list.append(
                   [const_cell("[")],
                   list.append(join_cells(item_cells, ", "), [const_cell("]")]),
                 )),
               )
-            _ -> Error(Nil)
+            Some(_), #(ir.Tail, _) -> Error(Nil)
+            Some(_), spread_node ->
+              Ok(
+                cell.Collection(list.append(
+                  [const_cell("[")],
+                  list.append(
+                    join_cells(item_cells, ", "),
+                    list.append(
+                      [const_cell(", .."), render(tail_path, spread_node)],
+                      [const_cell("]")],
+                    ),
+                  ),
+                )),
+              )
+            None, _ -> Error(Nil)
           }
         }
         Error(Nil) -> Error(Nil)
@@ -782,10 +1067,14 @@ fn case_editor(
             Some(_), #(ir.NoCases, _) -> Error(Nil)
             None, _ -> Error(Nil)
             Some(_), _ ->
-              build_case(render, path, top_node, matches, branch_nodes, [
-                const_cell("; otherwise "),
-                render(other_path, other_node),
-              ])
+              build_case(
+                render,
+                path,
+                top_node,
+                matches,
+                branch_nodes,
+                otherwise_row(render, other_path, other_node),
+              )
           }
         Error(Nil) -> Error(Nil)
       }
@@ -805,31 +1094,196 @@ fn build_case(
     list.map2(matches, branch_nodes, fn(match, branch) {
       let #(label, _value) = match
       let #(branch_path, marker_path, branch_node) = branch
-      cell.Collection([
-        // The tag is a label cell (LR7): the lens path is the Case marker the
-        // rename rebuilds, and the rendering text (`label -> `) is unchanged.
-        cell.Property(cell.Lens(
-          path: marker_path,
-          kind: cell.LabelKind,
-          current: label,
-        )),
-        const_cell(" -> "),
-        render(branch_path, branch_node),
-      ])
+      arm_row(render, label, marker_path, branch_path, branch_node)
     })
   Ok(
     cell.Collection(list.append(
       [
         const_cell("match "),
         render(descend(path, 1), top_node),
-        const_cell(" { "),
+        const_cell(" {\n"),
       ],
       list.append(
-        join_cells(row_cells, "; "),
-        list.append(otherwise_cells, [const_cell(" }")]),
+        join_cells(row_cells, "\n"),
+        list.append(otherwise_cells, [const_cell("\n}")]),
       ),
     )),
   )
+}
+
+/// One match arm. The language's arm syntax (LR10 measured the parser on it):
+/// `Tag(params) -> { body }` - a bare tag is refused, the body must be braced,
+/// and arms are newline-separated. A branch that IS a lambda chain renders in
+/// that form, its binder staying a label cell (LR7): the lens path is the
+/// lambda carrying it. A non-lambda branch (a hand-built shape the parser
+/// cannot produce) keeps the old `Tag -> value` form.
+fn arm_row(
+  render: fn(List(Int), ir.Node(Nil)) -> Cell,
+  label: String,
+  marker_path: List(Int),
+  branch_path: List(Int),
+  branch_node: ir.Node(Nil),
+) -> Cell {
+  // The tag is a label cell (LR7): the lens path is the Case marker the
+  // rename rebuilds.
+  let tag_cell =
+    cell.Property(cell.Lens(
+      path: marker_path,
+      kind: cell.LabelKind,
+      current: label,
+    ))
+  case peel_branch_lambdas(branch_path, branch_node, []) {
+    Ok(#(params, body_path, body_node)) ->
+      case params {
+        // The branch is a lambda chain: `Tag(params) -> { body }`.
+        [_first, ..] ->
+          cell.Collection(list.append(
+            [tag_cell, const_cell("(")],
+            list.append(
+              join_cells(
+                list.map(params, fn(entry) {
+                  let #(param_path, param_name) = entry
+                  cell.Property(cell.Lens(
+                    path: param_path,
+                    kind: cell.LabelKind,
+                    current: param_name,
+                  ))
+                }),
+                ", ",
+              ),
+              list.append(
+                [const_cell(") -> { ")],
+                list.append([render(body_path, body_node)], [const_cell(" }")]),
+              ),
+            ),
+          ))
+        // No params peeled: not a lambda - the old form.
+        [] ->
+          cell.Collection([
+            tag_cell,
+            const_cell(" -> "),
+            render(branch_path, branch_node),
+          ])
+      }
+    Error(Nil) ->
+      cell.Collection([
+        tag_cell,
+        const_cell(" -> "),
+        render(branch_path, branch_node),
+      ])
+  }
+}
+
+/// The default arm. The language writes `| (param) -> { body }` - LR10
+/// measured the parser on it: `; otherwise` is not syntax, and the arm is a
+/// newline-separated match clause like the rest. The binder keeps its label
+/// lens at the arm's lambda (the rename rebuilds it); a non-lambda otherwise
+/// renders as written.
+fn otherwise_row(
+  render: fn(List(Int), ir.Node(Nil)) -> Cell,
+  other_path: List(Int),
+  other_node: ir.Node(Nil),
+) -> List(Cell) {
+  case peel_branch_lambdas(other_path, other_node, []) {
+    Ok(#(params, body_path, body_node)) ->
+      case params {
+        [_first, ..] ->
+          list.append(
+            [const_cell("\n| (")],
+            list.append(
+              join_cells(
+                list.map(params, fn(entry) {
+                  let #(param_path, param_name) = entry
+                  cell.Property(cell.Lens(
+                    path: param_path,
+                    kind: cell.LabelKind,
+                    current: param_name,
+                  ))
+                }),
+                ", ",
+              ),
+              list.append(
+                [const_cell(") -> { "), render(body_path, body_node)],
+                [const_cell(" }")],
+              ),
+            ),
+          )
+        [] -> [const_cell("\n| "), render(other_path, other_node)]
+      }
+    Error(Nil) -> [const_cell("\n| "), render(other_path, other_node)]
+  }
+}
+
+/// Peel a branch's curried lambda chain: the (path, name) of each parameter
+/// and the body node with its path. The body is the first non-lambda child.
+fn peel_branch_lambdas(
+  path: List(Int),
+  node: ir.Node(Nil),
+  acc: List(#(List(Int), String)),
+) -> Result(#(List(#(List(Int), String)), List(Int), ir.Node(Nil)), Nil) {
+  let #(exp, _meta) = node
+  case exp {
+    ir.Lambda(label, body) ->
+      peel_branch_lambdas(descend(path, 0), body, [#(path, label), ..acc])
+    _ -> Ok(#(list.reverse(acc), path, node))
+  }
+}
+
+/// Peel a scrutinee-less case chain (LR10): each layer is
+/// Apply(Apply(Case(label), branch), rest) - an arm with no scrutinee to
+/// match against - and the chain ends at the bare NoCases node. The branch
+/// of arm i sits at C_i_path + [0, 1] and the Case marker - the node a tag
+/// rename rebuilds (LR7) - at C_i_path + [0, 0]; the chain descends with
+/// [1]. Error for anything else: a case WITH a scrutinee has the
+/// Apply(chain, top) shape case_editor owns, and a chain that does not end
+/// at NoCases (a naked otherwise) is a recorded M0 boundary.
+fn peel_naked_case(
+  path: List(Int),
+  node: ir.Node(Nil),
+  acc: List(#(String, List(Int), List(Int), ir.Node(Nil))),
+) -> Result(List(#(String, List(Int), List(Int), ir.Node(Nil))), Nil) {
+  let #(exp, _meta) = node
+  case exp {
+    ir.Apply(func, rest_node) ->
+      case func {
+        #(ir.Apply(#(ir.Case(label), _), branch_node), _) -> {
+          let arm = #(
+            label,
+            list.append(descend(path, 0), [0]),
+            list.append(descend(path, 0), [1]),
+            branch_node,
+          )
+          case rest_node {
+            // The LAST arm's rest is the bare NoCases node - collect the
+            // current arm too (recursion alone would drop it).
+            #(ir.NoCases, _) -> Ok(list.reverse([arm, ..acc]))
+            _ -> peel_naked_case(descend(path, 1), rest_node, [arm, ..acc])
+          }
+        }
+        _ -> Error(Nil)
+      }
+    _ -> Error(Nil)
+  }
+}
+
+/// `match { Tag(params) -> { body } }` - the scrutinee-less form (LR10): the
+/// arms render exactly as case_editor's, minus the scrutinee between
+/// `match ` and ` {`. The source of medium/09_function_match is this form,
+/// and the parser accepts it (probe-verified 2026-12-16).
+fn naked_case_editor(
+  render: fn(List(Int), ir.Node(Nil)) -> Cell,
+  _path: List(Int),
+  arms: List(#(String, List(Int), List(Int), ir.Node(Nil))),
+) -> Cell {
+  let row_cells =
+    list.map(arms, fn(arm) {
+      let #(label, marker_path, branch_path, branch_node) = arm
+      arm_row(render, label, marker_path, branch_path, branch_node)
+    })
+  cell.Collection(list.append(
+    [const_cell("match {\n")],
+    list.append(join_cells(row_cells, "\n"), [const_cell("\n}")]),
+  ))
 }
 
 // Peel the match chain: each layer is Apply(Apply(Case(label), branch), acc).

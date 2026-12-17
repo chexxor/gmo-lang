@@ -119,7 +119,7 @@ pub fn vacant_cell_is_its_own_role_test() {
     cell.Vacant([]) -> Nil
     _ -> should.equal("Vacant", "expected the Vacant role at the empty path")
   }
-  cell.to_text(cell.editor(ir.vacant())) |> should.equal("?")
+  cell.to_text(cell.editor(ir.vacant())) |> should.equal("todo")
   // A hole is not an editable leaf: filling it is LR4's Edit.Replace, not a
   // lens parse, so it contributes no lens.
   cell.lenses(cell.editor(ir.vacant())) |> should.equal([])
@@ -259,7 +259,8 @@ pub fn to_text_is_injective_over_the_corpus_test() {
   // No two structurally distinct IR nodes of the corpus render alike (LR2).
   // The break the critic verified: ir.Vacant rendered the text "vacant",
   // which ir.Variable("vacant") also rendered - a hole and a name were the
-  // same characters. The Vacant role renders "?"; this property is the gate
+  // same characters. The Vacant role renders "todo" (reserved, so no name
+  // can wear it); this property is the gate
   // that says no other pair hides in the corpus.
   let collisions =
     list.flat_map(programs, fn(entry) {
