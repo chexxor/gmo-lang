@@ -246,8 +246,7 @@ The ladder at the top of this page is the CLI's resolution of `@name` today:
 built alongside it is on a different path: the anchor ladder (DNS TXT, well-known
 files, the HTTPS/git track, gateway carriage, domain binding, the witness tier)
 is wired into `eyg upgrade`, which re-resolves a pinned name through the trust
-ceremony (`packages/gleam_cli/src/eyg/cli/upgrade.gleam:292` -> `trust.resolve`,
-`resolver.lookup` at `trust.gleam:464`), and the witness sidecar mechanism rides
+ceremony, and the witness sidecar mechanism rides
 `eyg record init|publish`. What is not wired: `@name` references - they still
 ride the lockfile -> record registry -> hub ladder above.
 
