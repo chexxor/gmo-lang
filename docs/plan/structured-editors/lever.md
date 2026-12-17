@@ -653,3 +653,14 @@ scope expansion and completes first).
   `pass=3 fail=0 unverified=0 uncovered=0 in 581s` wall - the lever
   javascript target (49 passed), the lattice javascript target (114 tests,
   no failures) and the repository EYG suite (158 passed, 0 failed).
+
+- 2026-12-17, delegate (close-out of goal mxpodepb-7reg7t): lever's
+  review-response items are complete - LR-L2 (evaluation failures name the
+  construct) + LR-L3(a) (the code pane renders the current tree) shipped in
+  e4c6509b, LR-L4 (the standing latency test) in 8fd13454, LR-L1 is the
+  recorded design note (no code); O6 marked implemented in PLAN.md §8.1.
+  Close gates: `eyg script entry.eyg` 158 passed 0 failed;
+  `bin/agent/audit.sh` exit 0; `bin/agent/gate.sh lattice lever` PASS
+  (pass=3 fail=0 in 581 s wall; the lever javascript target, 49 passed,
+  inside it). The sub-16 ms drag feedback stays future work: it needs the
+  cached value graph the source doc describes (the M0 finding, unchanged).

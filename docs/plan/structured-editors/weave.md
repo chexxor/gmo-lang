@@ -1258,3 +1258,14 @@ starts (PLAN.md §5).
 
   Task `weave-semantic` complete. The remaining goal tasks are the lattice
   series (tasks 5-9), the harness (task 10) and the close-out (task 11).
+
+- 2026-12-17, delegate (close-out of goal mxpodepb-7reg7t): the M3 command
+  surface is complete - W3.1-W3.9 all shipped (transform floor 5ba58087,
+  invariants 9ae59bd1, LSP wiring 96ad9aa4, adapter floor 2538e86f, chain
+  tier c9bf4f6d, HUD 4472f791, effects + file tier f7455a95); O5 marked
+  implemented in PLAN.md §8.1. Close gates: `eyg script entry.eyg` 158
+  passed 0 failed; `bin/agent/audit.sh` exit 0; `bin/agent/gate.sh lattice
+  lever` PASS (pass=3 fail=0 in 581 s wall - the last combined gate before
+  this entry; the weave packages' own gate, gleam_parser + gleam_cli, was
+  run and PASSed per task). The recorded M3 gaps (`split`, the perform
+  prefill, the destructuring addImport form) stay gaps with their triggers.
