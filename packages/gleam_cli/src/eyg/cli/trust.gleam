@@ -133,7 +133,7 @@ pub type Resolved {
 // the ceremony
 // ---------------------------------------------------------------------------
 
-/// `eyg trust <name> <pubkey> --from <origin> [--anchor <kind>] [--force]`:
+/// `eyg trust <name> <pubkey> --from <origin> [--directory <kind>] [--force]`:
 /// pin the key. The locator is stored alongside the key because the update
 /// path re-resolves through it; a pubkey hash alone is not enough. The
 /// anchor kind, when named, is recorded beside them (resolution 10): the

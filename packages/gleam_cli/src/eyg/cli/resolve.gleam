@@ -1,4 +1,4 @@
-//// `eyg package resolve`: the first-contact ceremony.
+//// `eyg cultivar resolve`: the first-contact ceremony.
 ////
 //// A stranger was told three things: a name, an anchor origin, and the
 //// publisher's fingerprint (or the key itself). This module turns those
@@ -31,7 +31,7 @@ import multiformats/cid/v1
 import ogre/operation
 import ogre/origin
 
-/// One `eyg package resolve` invocation: the name, the anchor origin, and
+/// One `eyg cultivar resolve` invocation: the name, the anchor origin, and
 /// the key material in one of the two forms - the fingerprint told out of
 /// band, or the key itself. The anchor is optional here and required in
 /// effect: the ceremony names the missing flag rather than guessing one.

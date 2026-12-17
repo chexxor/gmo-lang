@@ -1,8 +1,8 @@
 //// The publisher ceremony of the record tier (plan P1).
 ////
-//// `eyg package init` signs a name's genesis record and places it at the
-//// anchor; `eyg package publish` extends the chain - seq bumps, releases
-//// append - and re-signs; `eyg package show` renders the local chain and
+//// `eyg cultivar init` signs a name's genesis record and places it at the
+//// anchor; `eyg cultivar publish` extends the chain - seq bumps, releases
+//// append - and re-signs; `eyg cultivar show` renders the local chain and
 //// re-verifies every link. The record machinery is `loam/ns_record.gleam`,
 //// the anchor's URL conventions are `loam/anchor.gleam`', and this module
 //// is the CLI surface over them: the hub stays a legacy name tier, never an
@@ -45,7 +45,7 @@ import ogre/operation
 import ogre/origin
 import simplifile
 
-/// One `eyg package` invocation. `key` is the signatory alias (None: the
+/// One `eyg cultivar` invocation. `key` is the signatory alias (None: the
 /// signatory whose key the record names as active); `anchor` is where the
 /// record is placed (None: print where the signed bytes live and the
 /// placement instructions instead - the print-and-instruct path); `token_env` names the environment variable holding
@@ -93,7 +93,7 @@ const default_token_env = "EYG_ANCHOR_TOKEN"
 
 /// Sign the genesis record of `request.name` and place it at the anchor.
 /// Genesis is one-shot: a name that already has a local record is refused -
-/// `eyg package publish` extends a chain, `init` never re-mints it.
+/// `eyg cultivar publish` extends a chain, `init` never re-mints it.
 pub fn init(
   request: Request,
   config: config.Config,
@@ -705,7 +705,7 @@ fn send(
 }
 
 /// Placement, as the last lines of the summary. When the record was placed,
-/// say where. When it was not - no `--anchor`, so there is no origin to write
+/// say where. When it was not - no `--directory`, so there is no origin to write
 /// to - print where the exact signed bytes now live and the two writes that
 /// place them, in the anchor's order: the envelope bytes first at
 /// `/records/<cid>`, the pointer last at `/_eyg/<name>`. That is the
@@ -1220,7 +1220,7 @@ fn verify_links(chain: List(Stored), old: Stored) -> Result(Nil, String) {
 // ---------------------------------------------------------------------------
 
 /// The key id the record tier names a signing key with - the one derivation
-/// `eyg package` and `eyg trust` share (`internal/keyids.gleam`), so a pin
+/// `eyg cultivar` and `eyg trust` share (`internal/keyids.gleam`), so a pin
 /// always matches the record it is meant to vouch for.
 fn key_id(signatory: store.Signatory) -> String {
   keyids.of_public_key(signatory.keypair.public_key)

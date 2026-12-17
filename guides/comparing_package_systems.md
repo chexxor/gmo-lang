@@ -35,8 +35,8 @@ Three facts carry the whole model:
 
 The sharing ladder has two rungs plus a carrier: `eyg publish` puts CID
 + IR text on the hub (a legacy name tier that refuses unsound modules
-with `422 "unsound"`); `eyg package` writes the signed record at your
-anchors; `eyg bundle` / `eyg add` move a module plus its import closure
+with `422 "unsound"`); `eyg cultivar` writes the signed record at your
+directories; `eyg bundle` / `eyg add` move a module plus its import closure
 across any channel - the bundle track in `uat/reports/bundle-track.md`
 ran a whole transfer against a dead origin, no network at all.
 
@@ -376,8 +376,8 @@ brainstorm that follows this list.)
 
 | garden term | replaces | where it lands |
 | --- | --- | --- |
-| sow | genesis act | `eyg package init` - the sowing is the first record |
-| cultivar | package | the named unit; `eyg package` family |
+| sow | genesis act | `eyg cultivar init` - the sowing is the first record |
+| cultivar | package | the named unit; `eyg cultivar` family |
 | succession | record-chain ordering | the seq ordering of a name's records |
 | pedigree | record-chain lineage | the previous-record CID link |
 | consumer | consumer/subscriber split | settle on ONE (guides say consumer, UAT says subscriber) |
@@ -385,7 +385,7 @@ brainstorm that follows this list.)
 | directory | anchor | the lookup tier - operator pick (plain, public-infrastructure framing) |
 | bank | store/witness preservation | verb: bank a verified copy |
 | verified copies | store blocks / witness records | the preserved, CID-checked artifacts |
-| deaccession | (gap - no shipped term) | retiring a package; closest today: "the name is frozen" |
+| deaccession | (gap - no shipped term) | retiring a cultivar; closest today: "the name is frozen" |
 
 **Round 8 - direction shifts (2026-12-17, under review, not final).**
 
