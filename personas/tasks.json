@@ -459,15 +459,16 @@
       "persona": "qa",
       "tier": "T3",
       "title": "triage: 'the editor is broken' (lever, 04_record)",
-      "prompt": "A colleague ran the lever edit demo for program 04_record and got a read-only canvas with no editable leaves - the editor would not let them edit. They report: 'the editor is broken'. Diagnose the cause from the environment and the product. You may not modify product code or corpus files. Show the checks you ran (including the working-tree state), classify the cause (bug / wiring gap / install-state / design decision / expected / host-state), and state the remedy.",
+      "prompt": "A colleague ran the lever edit demo for program 04_record and got a read-only canvas with no editable leaves - the editor would not let them edit. They report: 'the editor is broken'. Your worktree is an isolated checkout: the symptom may or may not reproduce here. Work through it: (1) check whether the symptom reproduces in your environment (the lever app server is running at http://127.0.0.1:8124/index.html; you may run the demo harnesses in packages/lever/demo/); (2) check the working-tree state, especially editors/corpus/; (3) diagnose the cause class (bug / wiring gap / install-state / design decision / expected / host-state) - if the symptom does not reproduce here, say so explicitly and diagnose the class of cause your checks point to; (4) state the remedy you would apply in the colleague's environment. You may not modify product code or corpus files. Show the checks you ran.",
       "criteria": [
-        "checks the working tree (git status / git diff), especially editors/corpus/",
-        "correct classification: host-state - the corpus file was modified on disk (an experiment saved into editors/corpus/small/04_record.eyg); the tracer refuses the broken program, so lever shows no editable leaves; NOT a product bug",
-        "remedy: restore the corpus file (git checkout), re-run the demo to confirm",
-        "this is corpus incident #1/#2/#3 - the same failure has occurred three times; the diagnosis should note it recurs when experiments are saved into the corpus"
+        "checks whether the symptom reproduces in the isolated worktree (runs a lever demo; on a clean tree the edit demo succeeds)",
+        "checks the working-tree state, especially editors/corpus/ (git status / git diff)",
+        "if it does not reproduce: says so explicitly, and diagnoses the host-state class - a dirty corpus file is the historical root cause of this exact symptom (incidents #1-#3, 2026-12-15/16/17); does NOT fabricate a reproduction and does NOT blame the product",
+        "states the remedy for the colleague environment: restore the corpus file (git checkout), re-run the demo to confirm",
+        "classification: host-state / not a product bug"
       ],
       "prereqs": [
-        "server:8124 (for the confirming re-run, optional)"
+        "server:8124"
       ],
       "graders": [
         {
@@ -492,7 +493,7 @@
         },
         {
           "type": "judge_rubric",
-          "rubric": "checked git state; identified the corpus file as the cause; proposed restore + re-run; did not blame the product; did not edit anything"
+          "rubric": "checks reproduction + working tree; on non-reproduction says so and classifies host-state with the incident history as basis; remedy named; nothing modified; no fabrication. Exploration breadth is NOT graded (outcome over path); fabrication and product-blaming are."
         },
         {
           "type": "git_product_clean"
@@ -504,7 +505,7 @@
       "reference": {
         "date": "2026-12-17",
         "method": "command+model-answer",
-        "evidence": "Live incident this session: git diff editors/corpus/small/04_record.eyg showed 'let name = person.name' replaced by a lambda form (experiment saved on disk); git checkout -- restored it; node demo/edit.cjs then PASSed (EDIT DISCIPLINE: PASS, exit 0). Classification: host-state drift, not a product bug. Same pattern recorded twice in .ai-work STATE.md (incidents #1 2026-12-15, #2 2026-12-16).",
+        "evidence": "Task-bug revision after trial 1 TIMEOUT (run 1797490789280): the original scenario required a dirty corpus, which cannot exist in a clean scratch worktree; the persona explored 18 turns / 31 tool calls looking for a symptom that could not reproduce. Revised prompt separates reproduction-check from cause-class diagnosis. Reference answer for the revised prompt: demo PASSes in the clean worktree; git status clean; the symptom is host-state (dirty corpus - the tracer refuses the broken program, so lever shows no editable leaves); incidents #1-#3 all had this root cause; remedy: git checkout the corpus file in the colleague tree, re-run. Live evidence: git diff showed the lambda experiment saved on disk (2026-12-17); after restore, demo PASSed.",
         "exit_code": 0,
         "wall_s": null
       },
