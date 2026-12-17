@@ -84,8 +84,10 @@ function checkPrereqs(task) {
     } else if (p === "playwright global") {
       const root = sh("bash", ["-c", "npm root -g"]).out.trim();
       if (!existsSync(join(root, "playwright"))) missing.push("playwright not installed globally");
-    } else if (p.startsWith("packages/")) {
-      if (!existsSync(join(repoRoot, p))) missing.push(`missing ${p}`);
+    } else if (p === "gleam_cli built") {
+      if (!existsSync(join(repoRoot, "packages/gleam_cli/build/dev/javascript/eyg_cli/eyg_cli.mjs"))) missing.push("packages/gleam_cli not built");
+    } else if (p === "packages/lever built") {
+      if (!existsSync(join(repoRoot, "packages/lever/build/dev/javascript"))) missing.push("packages/lever not built");
     }
   }
   return missing;
