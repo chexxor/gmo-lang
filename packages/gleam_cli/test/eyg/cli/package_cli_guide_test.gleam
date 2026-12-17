@@ -1,7 +1,7 @@
 // The runnable examples of guides/packages.md, run.
 //
 // The guide's ```sh fences are the package-manager command surface: cid,
-// pack, add, add --contract, lock, lock --verify, fetch and check
+// bundle, add, add --contract, lock, lock --verify, fetch and check
 // --offline. Every block is accounted for here: each one runs through the
 // real command module in the loam sandbox and its documented behaviour is
 // asserted, or it is an explicit skip with a reason (the git configuration
@@ -52,7 +52,7 @@ import touch_grass/source
 type Kind {
   /// `eyg cid <file>` on Alice's machine.
   Cid
-  /// `eyg pack --entry <file> --out <bundle>` on Alice's machine.
+  /// `eyg bundle --entry <file> --out <bundle>` on Alice's machine.
   Pack
   /// `eyg add <bundle> --as hello` on Bob's machine.
   Add
@@ -146,7 +146,7 @@ fn package_cases(_fixture: published_fixture.Fixture) -> List(Case) {
   [
     Case(key: "eyg cid hello.eyg", skip: None, kind: Cid, expect: Success(root)),
     Case(
-      key: "eyg pack --entry hello.eyg --out hello.eygpkg",
+      key: "eyg bundle --entry hello.eyg --out hello.eygpkg",
       skip: None,
       kind: Pack,
       expect: Success(root),

@@ -19,7 +19,7 @@ them are visible from the CLI help.
 3. What the hub stores is the CID and the IR text. It does **not** store documentation, a
    licence, the IR dialect version, or the type it inferred.
 4. The hub is a **legacy name tier, never an authority**. A name's evidence is its signed
-   **name record** at an anchor you control, produced by `eyg record` - a different command,
+   **name record** at an anchor you control, produced by `eyg package` - a different command,
    a different rung of the sharing ladder, and `eyg publish` neither writes nor reads it.
 
 ## Before you publish
@@ -68,27 +68,27 @@ the first `infer` runs on the hub, in the gate above. A module that fails the ga
 after the upload round trip, with the refusal named (`HTTP 422: unsound`). Run `eyg check` before
 you publish - it runs the same inference locally, before the network.
 
-## The record tier: `eyg record`
+## The record tier: `eyg package`
 
 The sharing ladder (`.ai-work/code-sharing-situations.md`) runs workspace → localhost →
 friend → team (private git anchor + key) → **stranger** (signed namespace record). The
-stranger rung is what `eyg record` implements: a **name record** is a signed, hash-chained
+stranger rung is what `eyg package` implements: a **name record** is a signed, hash-chained
 document that says *this name's releases are these CIDs, and this token is the latest*,
 placed at an **anchor** - an HTTP origin the publisher controls. The record is the evidence;
 everyone can verify it without trusting the anchor or the hub.
 
 **The relationship to `eyg publish`, stated once.** `eyg publish` stays the hub upload
 command: it pins, bundles, uploads, and the hub gates the module. It resolves names against
-the hub's release chains, never against anchors. `eyg record publish` is **not** an alias of
+the hub's release chains, never against anchors. `eyg package publish` is **not** an alias of
 `eyg publish`, and `eyg publish` does not write records - the two commands share nothing but
 the signatory store. A package may live in the hub tier, the record tier, or both; the hub
 remains a convenience tier, and a record at an anchor is what a stranger can verify.
 
 | command | what it does |
 | --- | --- |
-| `eyg record init <name> --key <alias> --release <token>=<cid>` | signs the genesis record (seq 1, at least one release is required); with `--anchor <origin>` it places the record, without it the signed bytes stay local and the output prints where they are and how to place them |
-| `eyg record publish <name> --release <token>=<cid>` | extends the chain: seq bumps, the release map appends, the successor is signed by the record's active key and placed the same way |
-| `eyg record show <name>` | renders the local chain, re-verifies every signature against the signatory store and every link with `ns.verify_transition`; a tampered chain exits 1 with the problem named |
+| `eyg package init <name> --key <alias> --release <token>=<cid>` | signs the genesis record (seq 1, at least one release is required); with `--anchor <origin>` it places the record, without it the signed bytes stay local and the output prints where they are and how to place them |
+| `eyg package publish <name> --release <token>=<cid>` | extends the chain: seq bumps, the release map appends, the successor is signed by the record's active key and placed the same way |
+| `eyg package show <name>` | renders the local chain, re-verifies every signature against the signatory store and every link with `ns.verify_transition`; a tampered chain exits 1 with the problem named |
 
 Placement is two writes, in the anchor's order: **POST the envelope bytes** to
 `/records/<cid>` first, then **PUT the pointer** `{"rec": "<cid>", "key": "<keyid>"}` to

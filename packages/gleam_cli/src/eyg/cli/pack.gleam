@@ -1,4 +1,4 @@
-//// `eyg pack`: a module and everything it imports, in one file.
+//// `eyg bundle`: a module and everything it imports, in one file.
 ////
 //// The bundle carries the entry module's block and the blocks of its local
 //// import closure, each named by the CID its bytes hash to, plus a manifest

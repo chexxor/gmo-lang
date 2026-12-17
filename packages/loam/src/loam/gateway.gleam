@@ -16,7 +16,7 @@
 //// (spec/ns_format.md's ns/2 extension: an ordered list of URL strings,
 //// any origin serving CID-verified bytes - entries are origins, not URLs
 //// with paths), and the bytes are fetched at the record path the anchor
-//// module defines - `/records/<cid>`, the convention `eyg record publish`
+//// module defines - `/records/<cid>`, the convention `eyg package publish`
 //// POSTs to. Gateway types with a different spelling (GHCR/OCI
 //// digest-addressed blobs, IPFS pinning) are derivations that land with
 //// the first gateway of that type; the OCI digest is derived from the CID's

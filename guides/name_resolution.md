@@ -36,7 +36,9 @@ one job; section 4 says where each came from.
   content CID), and the signing keys. The word is borrowed from logs and
   ledgers: an auditable entry, signed, chained to the entry before it. A
   name's history is the chain of records, and anyone holding an old record can
-  check every claim in it.
+  check every claim in it. The CLI's commands for the record tier are
+  `eyg package init|publish|show` - the command speaks the user's noun, the
+  artifact keeps the spec's.
 - **Anchor** - a point of attachment. A name is a free-floating label: it has
   no server and no home. An anchor is a place in a system you can query
   independently - a DNS record, a well-known file, a repository path - that
@@ -89,11 +91,14 @@ not parse yet - decided, not yet syntax (section 8).
 
 ## 3. Registering a name: the publisher ceremony
 
-**Wired.** `eyg record init <name>` makes genesis; `eyg record publish <name>`
-extends it (the sequence number bumps, the release map appends):
+**Wired.** The command surface is `eyg package`: the command speaks the user's
+noun - the package you are registering - while the artifact keeps the record
+format spec's noun, a record. `eyg package init <name>` makes genesis;
+`eyg package publish <name>` extends it (the sequence number bumps, the
+release map appends):
 
 ```
-eyg record init math --key alice --release 1.0.0=<cid> \
+eyg package init math --key alice --release 1.0.0=<cid> \
   [--latest <token>] [--anchor <origin>] [--token-env <VAR>] \
   [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]
 ```
@@ -288,7 +293,7 @@ do not collide.
 
 **Wired as a mechanism; the calendar client is not built.** The idea's lineage
 is did:webvh's witnesses (section 4): evidence outside the trust set, never a
-name authority. `--witness <file>` on `eyg record init`/`publish` attaches an
+name authority. `--witness <file>` on `eyg package init`/`publish` attaches an
 OpenTimestamps-style proof beside the record:
 
 - the proof file is read **before anything is signed**, so a bad edit does not

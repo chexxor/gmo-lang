@@ -57,7 +57,7 @@ pub fn pack_a_module_with_no_imports_or_exports_test() {
   let assert [#(_, _)] = container.blocks
 }
 
-/// `eyg pack` is local: the bundle it writes is content, and nothing here
+/// `eyg bundle` is local: the bundle it writes is content, and nothing here
 /// touches the network. The tests pack real files in the sandbox and read the
 /// bundle back through the container parser, so what they prove is the shape
 /// `eyg add` will see.

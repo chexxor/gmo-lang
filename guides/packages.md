@@ -1,6 +1,6 @@
 ---
 name: packages
-description: How an EYG program finds a module by name - reference forms, the lookup ladder, moving modules between machines with pack and add, pinning resolutions with a lockfile, and what is decided but not yet wired (anchors, qualified names, interface accepts).
+description: How an EYG program finds a module by name - reference forms, the lookup ladder, moving modules between machines with bundle and add, pinning resolutions with a lockfile, and what is decided but not yet wired (anchors, qualified names, interface accepts).
 group: Tooling
 order: 275
 ---
@@ -10,7 +10,7 @@ order: 275
 This page exists because a program that imports another module by path breaks the moment the file
 moves: the path no longer resolves. EYG gives a module two durable identities - a **name** a human
 chooses and a **CID** its bytes hash to - and this page covers the whole journey: what a reference
-is, how a name resolves, how to move a module to another machine (`pack`, `add`), and how to pin
+is, how a name resolves, how to move a module to another machine (`bundle`, `add`), and how to pin
 what a resolution means (`lock`).
 
 ## References
@@ -53,7 +53,7 @@ resolution never needs the network again.
 ## `eyg cid` - the CID without the upload
 
 `eyg cid` prints the root CID of a module: the same number `eyg share` uploads under and
-`eyg pack` reports, because all three run the same loader over the same bytes. Nothing leaves the
+`eyg bundle` reports, because all three run the same loader over the same bytes. Nothing leaves the
 machine.
 
 ```sh
@@ -63,18 +63,18 @@ eyg cid hello.eyg
 An import the closure cannot resolve locally - a `@pkg` reference with no cached release - halts
 the run with the reference named; `cid` does not guess what the entry meant.
 
-## `eyg pack` - a module and everything it imports
+## `eyg bundle` - a module and everything it imports
 
 A bundle is one file: the entry module's block and the blocks of its local import closure, each
 named by the CID its bytes hash to, plus a manifest that states the spec. The hub never sees a
 bundle - a bundle is content to hand over; the hub resolves names, it does not ship bundles.
 
 ```sh
-eyg pack --entry hello.eyg --out hello.eygpkg
+eyg bundle --entry hello.eyg --out hello.eygpkg
 ```
 
 The command prints the root CID. The entry is a file, `-` for stdin, or a `#<cid>` / `@<pkg>`
-reference. A reference the closure cannot resolve locally halts the pack with the reference named.
+reference. A reference the closure cannot resolve locally halts the bundle with the reference named.
 
 A module that uses a class name where a dictionary belongs must be packed with `--classes <table>`:
 the class-dictionary pass runs before hashing, so the bundle carries the resolved selection, not the
@@ -247,7 +247,7 @@ built alongside it is on a different path: the anchor ladder (DNS TXT, well-know
 files, the HTTPS/git track, gateway carriage, domain binding, the witness tier)
 is wired into `eyg upgrade`, which re-resolves a pinned name through the trust
 ceremony, and the witness sidecar mechanism rides
-`eyg record init|publish`. What is not wired: `@name` references - they still
+`eyg package init|publish`. What is not wired: `@name` references - they still
 ride the lockfile -> record registry -> hub ladder above.
 
 The model - the anchor tracks and their precedence, the authority-vs-transport

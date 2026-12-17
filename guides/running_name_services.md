@@ -105,7 +105,7 @@ an anchor-placement guide - it does not document this track.
 ### 1.4 Gateway
 
 **What to create.** Nothing, strictly: a gateway is any origin that serves
-CID-verified bytes at `/records/<cid>`, the path `eyg record publish` POSTs
+CID-verified bytes at `/records/<cid>`, the path `eyg package publish` POSTs
 to. A record's `gateways` field is an ordered list of such origins - origins,
 not URLs with paths - and the CLI validates every entry at publish: strict
 https origins, a reachability probe per entry. The hub is gateway zero by
@@ -150,7 +150,7 @@ Two external services attach evidence beside a record. Neither is a resolution
 requirement, and neither has a client to run today.
 
 - **OpenTimestamps calendars.** The `--witness <file>` mechanism is wired on
-  `eyg record init|publish`: the proof file is read before anything is signed
+  `eyg package init|publish`: the proof file is read before anything is signed
   and attached after the record lands, bound to the record CID. Verification
   against a calendar is NOT implemented - the submission wire format is
   unverified and the first real submission is operator-gated. A record is a
@@ -165,14 +165,14 @@ requirement, and neither has a client to run today.
 The procedure composes commands that exist today; there is no dedicated resolve
 command. With a test name and a throwaway key:
 
-1. **Sign the record.** `eyg record init <name> --key <alias> --release
-   <token>=<cid>`; publish later releases with `eyg record publish <name>`.
+1. **Sign the record.** `eyg package init <name> --key <alias> --release
+   <token>=<cid>`; publish later releases with `eyg package publish <name>`.
    Gateways (`--gateway`), domain (`--domain`) and witness (`--witness`) are
    validated before anything is signed.
 2. **Place the pointer.** Write `{"rec": <record CID>, "key": <keyid>}` at
    your chosen anchor - the TXT at `_eyg.<name>`, the well-known files, or the
    git-track paths (sections 1.1-1.3). Both values are what the ceremony
-   printed: the `cid:` and `key:` lines of its summary; `eyg record show
+   printed: the `cid:` and `key:` lines of its summary; `eyg package show
    <name>` re-renders the chain with every signature re-verified.
 3. **Pin it.** `eyg trust <name> <pubkey> --from <origin> [--anchor ...]`.
    This is the trust-on-first-use refusal's answer: first use is a deliberate

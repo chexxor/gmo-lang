@@ -6,7 +6,7 @@
 //// no `..`, caps the entry count, the per-entry size and the total size, and
 //// refuses every other typeflag - symlinks, hardlinks, devices, fifos and
 //// directories are not entries of a bundle. The writer emits the same shape
-//// it accepts, so a bundle written by `eyg pack` is a bundle `eyg add` reads.
+//// it accepts, so a bundle written by `eyg bundle` is a bundle `eyg add` reads.
 ////
 //// Byte arithmetic stays in bit syntax: block bytes are not text, and a
 //// checksum is a sum of bytes, not of characters.

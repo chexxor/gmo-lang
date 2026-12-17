@@ -1,6 +1,6 @@
 //// The record tier's key naming: one derivation, two users.
 ////
-//// `eyg record` names the key a record signs with, and `eyg trust` names
+//// `eyg package` names the key a record signs with, and `eyg trust` names
 //// the key a name's records must be signed by; both must arrive at the same
 //// id for the same key, or a pin never matches a record. The derivation
 //// lives here so the two commands cannot drift.

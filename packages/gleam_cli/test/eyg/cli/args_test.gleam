@@ -492,18 +492,18 @@ pub fn declaration_flags_need_their_argument_test() {
 
 pub fn pack_file_test() {
   assert args.Pack(source.File("main.eyg"), out: "hello.eygpkg", classes: None)
-    == command(["pack", "--entry", "main.eyg", "--out", "hello.eygpkg"])
+    == command(["bundle", "--entry", "main.eyg", "--out", "hello.eygpkg"])
 }
 
 pub fn pack_stdin_test() {
   assert args.Pack(source.Stdin, out: "hello.eygpkg", classes: None)
-    == command(["pack", "--entry", "-", "--out", "hello.eygpkg"])
+    == command(["bundle", "--entry", "-", "--out", "hello.eygpkg"])
 }
 
 pub fn pack_content_reference_test() {
   let code = "#baguqeera"
   assert args.Pack(source.Code(code), out: "hello.eygpkg", classes: None)
-    == command(["pack", "--entry", code, "--out", "hello.eygpkg"])
+    == command(["bundle", "--entry", code, "--out", "hello.eygpkg"])
 }
 
 /// `--classes` is pulled out before the command is read, so it may sit on either
@@ -517,7 +517,7 @@ pub fn pack_with_classes_threads_the_table_test() {
     == command([
       "--classes",
       "monoid.json",
-      "pack",
+"bundle",
       "--entry",
       "main.eyg",
       "--out",
@@ -527,8 +527,8 @@ pub fn pack_with_classes_threads_the_table_test() {
 
 pub fn pack_without_an_output_is_usage_test() {
   let assert args.InvalidArguments(message) =
-    command(["pack", "--entry", "main.eyg"])
-  assert string.contains(message, "usage: eyg pack")
+    command(["bundle", "--entry", "main.eyg"])
+  assert string.contains(message, "usage: eyg bundle")
 }
 
 pub fn pack_is_documented_test() {

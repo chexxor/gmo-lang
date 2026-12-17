@@ -3,7 +3,7 @@
 This file freezes the format decisions that must hold **before the first block
 is written**: the hash-schema tag every block carries, the bundle manifest's
 spec version, and the policy that built content is preserved, never rehashed.
-It is spec-only at the freeze; the store, `eyg pack` and `eyg add` implement
+It is spec-only at the freeze; the store, `eyg bundle` and `eyg add` implement
 these rules in M0b.
 
 ## Blocks
@@ -53,7 +53,7 @@ paths that keep it - and the one path that does not, named as a defect.
   and the hub client recomputes the CID from the bytes it parses before it
   answers. A block that does not hash to its name is refused at both doors.
 - **A published module carries no relative reference.** `eyg share` and
-  `eyg pack` rewrite every relative import to the content reference of its
+  `eyg bundle` rewrite every relative import to the content reference of its
   dependency, and refuse an import cycle on that path: a transitive cycle is
   named, not packed (`share_fails_transitive_import_cycle_test`).
 - **The tools that resolve a local import graph refuse a cycle.** `eyg check`
@@ -102,7 +102,7 @@ layers that bind manifests to provenance.
 The manifest is a JSON object with **exactly three fields, in this order**:
 
 1. `spec` - the string `"eyg/pkg/1"`.
-2. `roots` - a non-empty array of CID strings. `eyg pack` writes exactly one
+2. `roots` - a non-empty array of CID strings. `eyg bundle` writes exactly one
    root: the entry module's CID.
 3. `blocks` - an array of block objects: the root first, then the closure's
    other blocks, in the order the manifest lists them.
@@ -149,8 +149,8 @@ hard minimum is one root delivered: a bundle exists to deliver something.
 
 | shape | layer | behaviour | pinned by |
 | --- | --- | --- | --- |
-| empty entry file | `eyg pack` | refuses: `error: unexpected end of input` - an empty file holds no program, and the pack never guesses it meant the empty term | `pack_refuses_an_empty_entry_file_test` |
-| module with no imports and no exports (the term `42`) | `eyg pack` | packs: a one-block bundle whose root is the CID of the term itself | `pack_a_module_with_no_imports_or_exports_test` |
+| empty entry file | `eyg bundle` | refuses: `error: unexpected end of input` - an empty file holds no program, and the pack never guesses it meant the empty term | `pack_refuses_an_empty_entry_file_test` |
+| module with no imports and no exports (the term `42`) | `eyg bundle` | packs: a one-block bundle whose root is the CID of the term itself | `pack_a_module_with_no_imports_or_exports_test` |
 | bundle of one block | `eyg add` | resolves: the record names the single root, the block lands under its CID; the resolver never asks whether the module exports anything | `add_resolves_a_single_block_bundle_test` |
 | bundle with no roots | `bundle.build` | refuses: `a bundle needs at least one root` | `build_refuses_a_bundle_without_roots_test` |
 | manifest naming no roots | `bundle.parse` | refuses: `the bundle manifest names no roots` | `parse_refuses_a_manifest_without_roots_test` |

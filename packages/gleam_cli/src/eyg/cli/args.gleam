@@ -237,7 +237,7 @@ pub fn parse(arguments: List(String)) -> #(Args, Format) {
 /// The commands, so a flag straight after one is a flag on the tool.
 const commands = [
   "shell", "tui", "run", "eval", "script", "check", "compile", "parse",
-  "elaborate", "share", "cid", "fetch", "diff", "show", "pack", "add", "lock",
+  "elaborate", "share", "cid", "fetch", "diff", "show", "bundle", "add", "lock",
   "upgrade", "publish", "signatory", "overlay", "help", "version",
 ]
 
@@ -393,12 +393,12 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["show", ..] -> InvalidArguments("usage: eyg show <cid>")
     ["rebuild", ..rest] -> rebuild_args(rest)
     ["attest", ..rest] -> attest_args(rest)
-    ["pack", ..rest] -> pack_args(rest, classes)
+    ["bundle", ..rest] -> pack_args(rest, classes)
     ["add", ..rest] -> add_args(rest)
     ["lock", ..rest] -> lock_args(rest)
     ["upgrade", ..rest] -> upgrade_args(rest)
     ["publish", package, file] -> Publish(package:, file:)
-    ["record", ..rest] -> record_args(rest)
+    ["package", ..rest] -> record_args(rest)
     ["blame", name] -> Blame(name:)
     ["blame", ..] -> InvalidArguments("usage: eyg blame <name>")
     ["gc", ..rest] -> gc_args(rest)
@@ -760,13 +760,13 @@ fn script_args(rest, classes) {
   }
 }
 
-// `eyg pack --entry <ref> --out <file>`: the entry is a source reference in
+// `eyg bundle --entry <ref> --out <file>`: the entry is a source reference in
 // the tool's usual forms - a file, `-` for stdin, or a `#<cid>` / `@<pkg>`
 // content reference - and the output is where the bundle is written. One form,
 // no flags in any other order: a packing command that guesses which word is
 // which is a command that writes bundles to the wrong place.
 const pack_usage =
-  "usage: eyg pack --entry <ref> --out <file.eygpkg> [--classes <table>]"
+  "usage: eyg bundle --entry <ref> --out <file.eygpkg> [--classes <table>]"
 
 fn pack_args(rest, classes) {
   case rest {
@@ -897,13 +897,13 @@ fn add_args(rest) {
   }
 }
 
-// `eyg record init|publish|show`: the publisher ceremony of the record tier.
+// `eyg bundleage init|publish|show`: the publisher ceremony of the record tier.
 // Flags may sit in any order after the subcommand and the name; `--release
 // <token>=<cid>` repeats, the other flags do not.
 const record_usage =
-  "usage: eyg record init <name> [--key <alias>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
-  <> " | eyg record publish <name> [--key <alias>] [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
-  <> " | eyg record show <name>"
+  "usage: eyg bundleage init <name> [--key <alias>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
+  <> " | eyg bundleage publish <name> [--key <alias>] [--release <token>=<cid> ...] [--latest <token>] [--anchor <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
+  <> " | eyg bundleage show <name>"
 
 type RecordFlags {
   RecordFlags(
@@ -929,7 +929,7 @@ fn gc_args(rest: List(String)) -> Args {
 fn record_args(rest: List(String)) -> Args {
   case rest {
     ["show", name] -> RecordShow(name:)
-    ["show", ..] -> InvalidArguments("usage: eyg record show <name>")
+    ["show", ..] -> InvalidArguments("usage: eyg bundleage show <name>")
     ["init", name, ..flags] ->
       case record_flags(flags) {
         Error(message) -> InvalidArguments(message)

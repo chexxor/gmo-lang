@@ -79,7 +79,7 @@ the signed record (roadmap resolution 7 - "a locator is never an
 authority").
 
 - The hub is gateway zero by convention: the publisher names the hub first
-  (`eyg record publish` defaults the list to the hub plus the publisher's
+  (`eyg package publish` defaults the list to the hub plus the publisher's
   own origin and signs it). The hub's disappearance must be a non-event -
   remove it from the list and the same build passes; the test suite pins
   exactly this.
@@ -93,7 +93,7 @@ authority").
 - The list is mutable across records, not within them: every gateway change
   is a new signed record (`seq+1`), one signature per change (decision
   12a). Gateways participate in chain verification like every other field.
-- Publish-time URL validation mitigates the typo cost: `eyg record
+- Publish-time URL validation mitigates the typo cost: `eyg package
   publish` validates every entry - a syntactic HTTPS check plus one probe
   fetch - before signing, so a bad edit does not land. Revisit trigger
   (named, per the deferral rule): the first automated mirror rotation, or
