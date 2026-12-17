@@ -257,7 +257,9 @@ broken task.
 
 ## 5. Qwen-family guidance (what the search found)
 
-Searched 2026-12-17. Honest status first: **no Qwen4- or Qwen3.8-specific
+Searched 2026-12-17. The full evidence trail - every query, every source,
+what was taken and what was deliberately not - is recorded in
+`.ai-work/structured-editors/persona-research-notes.md`. Honest status first: **no Qwen4- or Qwen3.8-specific
 published evaluation protocol was found**; the closest public material is the
 Qwen3 family's own guidance, which is what is applied here, plus the
 model-agnostic protocol above (which is deliberately built so that it does not
