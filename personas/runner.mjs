@@ -401,7 +401,7 @@ function verifyReferences(tasks, a) {
           const miss = (c.expect ?? []).filter((s) => !r.out.includes(s));
           const ok = r.code === 0 && miss.length === 0;
           if (!ok) taskPass = false;
-          perCmd.push({ cmd: c.cmd, cwd: c.cwd ?? null, exit: r.code, expect_missing: miss, wall_s: Number((r.wallMs / 1000).toFixed(1)), ok });
+          perCmd.push({ cmd: c.cmd, cwd: c.cwd ?? null, exit: r.code, expect_missing: miss, wall_s: Number((r.wallMs / 1000).toFixed(1)), ok, output_tail: ok ? undefined : r.out.slice(-600) });
         }
         row = {
           taskId: task.id,
