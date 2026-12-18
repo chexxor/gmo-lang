@@ -702,3 +702,33 @@ The reviewer's conditional signature — "with those six in, I'd sign the Review
 section as **approved; V0 may open**" — is satisfied by this disposition. A
 milestone closes only when its signal is recorded here and the Review entry is
 updated, per PLAN.md §4. Whether and when V0 opens is the operator's act.
+
+### Pre-V0 gates (2026-12-18)
+
+Recorded before V0.0 opens, per the plan's working agreement.
+
+- **Hazel re-fetch (baseline rule):** dev @
+  `0693dcafde9dfc46ef202460a4809e2e25b76f07`, committed
+  2026-12-17T16:20:17Z — re-fetched 2026-12-18 via the GitHub API
+  (read-only), unchanged from the port-spec baseline; no port-spec row needs
+  re-mapping.
+- **V0.1 port status:** **deferred-with-trigger** — the operator has not ruled
+  the port at V0 start (the goal constraint requires an explicit license
+  ruling). Trigger: an explicit operator ruling runs V0.1 per
+  `.ai-work/structured-editors/v0.1-port-spec.md` with MIT notices; until
+  then the tiles-prototype pattern proceeds.
+- **Dependency list (O-G4-A):** declared in `packages/grout/gleam.toml`:
+  gleam_stdlib, eyg_ir, eyg_parser, holes, tiles — the V0 needs (document = IR
+  with Vacants; projection; shard layer). Materialization per milestone:
+  morph at V0.0/V1 (factored printer + SelectionRange, navigation),
+  gleam_analysis at V4, lustre with the app shell (O-G1 shape). No new
+  external dependency.
+- **Skeleton:** `packages/grout/` — javascript target, pure core, package
+  shape per O-G1; registered in CONTRIBUTING.md's javascript list so
+  `bin/agent/gate.sh grout` covers it (the gate derives its matrix from that
+  list and reports unlisted packages UNCOVERED).
+- **Gate:** `bin/agent/gate.sh grout` — pass=2 fail=0 in 23 s wall
+  (2026-12-18): the grout package (format/build/test) plus the EYG suite,
+  which the gate pulls in when the branch diff touches `eyg_packages/`.
+  First run failed `format --check`; `gleam format` fixed both files; second
+  run green.
