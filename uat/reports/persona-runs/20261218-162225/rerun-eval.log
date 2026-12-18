@@ -1,0 +1,6 @@
+error: variable undefined: total
+hint: check the variable name or add a `let` binding before it is used
+
+→ in <inline>:1
+ 1 | total(monoid, steps)
+     ^^^^^

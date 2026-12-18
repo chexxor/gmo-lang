@@ -654,3 +654,234 @@ brief's vocabulary now names 2a's two-stage shape, and `assert-persona-3.sh`
 grades 2a as two-stage (RESOLVED acceptable when the documented-path refusal
 is recorded; the refusal gradings unchanged for the other stages). The run
 record keeps its 34/36 as executed; the triage above is why.
+
+## F42 - class_dictionaries.md says the mirror adds TWO Failure constructors; it adds one (Formalist, run 20261218-162225; DOC bug)
+
+Captured from the automated Formalist run (drift row A3), record
+`uat/reports/persona-runs/20261218-162225/`.
+
+Claim (`guides/class_dictionaries.md:585`, "Every report, as it renders"):
+"The mirror adds two constructors the Gleam pass does not have, `stuck` and
+`malformed` (obligations 3 and 1)." Actual: the Gleam `Failure`
+(`class_/elaborate.gleam:135`) has 8 constructors INCLUDING `Malformed`;
+the Lean `Failure` (`Theorems.lean:793`) has 9 = those same 8 plus the
+mirror-only `stuck`. Three other places already say this correctly:
+`formal/README.md` item 9 (:155, "8 vs 9, the extra one being mirror-only
+`stuck`"), the understanding guide's Failure row (:342, "nine
+constructors ... `stuck` is mirror-only"), and the recorded gate output
+("live vs Lean Failure 8 vs 9"). `Malformed` is unreachable (the
+corpus README and `corpus_covers_every_reachable_report_test` attribute
+that to `contextual`'s `strict_zip` invariant) - which is a different
+statement from "the Gleam pass does not have it". The obligation pairing is
+also off: obligation 1 is about `Reason`'s six cases, not Failure
+constructors.
+
+Severity: wart - a real factual error about the pass's report vocabulary, but
+isolated to one sentence that three other places contradict correctly.
+Disposition: fix - DOC (the code, the mirror, the README and the guide's
+Failure row all agree and are right; a maintainer fixes the sentence).
+Named trigger: the formal-docs consistency pass (F43-F45), or the next edit
+to class_dictionaries.md.
+
+## F43 - the formal docs' citation census says 89 in one breath and 70/73 in the next; 70 no longer counts anything (Formalist, run 20261218-162225; DOC bug)
+
+Captured from the automated Formalist run (drift row B1).
+
+`formal/README.md` "What is in this directory" states 89 `Mirrors` citations
+- correct, re-derived this run (`grep -c 'Mirrors '` = 89, all comment
+lines; the gate at `check.sh:86` counts 89; the README's own recorded gate
+block prints 89 and "citation coverage 1-89"). But item 11 (:187) says the
+mirror-seam audit "read all 70 `Mirrors` citations", and the census
+paragraph (:377) says "`Mirrors` counts 70 because the gate counts `Mirrors`
+lines only ... to get 73 citation markers spread over 126 top-level
+declarations". 70 is the pre-contextual-block count: the report-side mirror
+block (`Theorems.lean:3061-3214`) carries exactly 19 citations, 70+19=89.
+The census paragraph is wrong on its own terms ("the gate counts 70"
+contradicts the gate block in the same README) and on its tail (live
+declarations are 148 = 109 def + 23 inductive + 9 structure + 7 abbrev;
+126 is the theorem count). `guides/understanding_the_formal_proof.md` carries
+the same dead numbers: :682 "There are 70 lines containing `Mirrors `, 3
+containing `Measures ` - 73 code citations", :1736 "two independent passes
+over all 70 `Mirrors` citations", and a recorded awk output "126 68 58"
+that does not reproduce (live: "148 86 62").
+
+Severity: substantive - the census and the audit-coverage story are the
+formal docs' credibility spine ("re-measure, don't trust"), and item 11
+directly contradicts item 12's recorded "coverage 1-89" in the same
+document. Disposition: fix - DOC. Named trigger: the formal-docs consistency
+pass (F44, F45).
+
+## F44 - the README bridge table's line anchors are systematically 5 low, and the citation gate does not cover its link format (Formalist, run 20261218-162225; DOC bug + tooling gap)
+
+Captured from the automated Formalist run (drift row B5).
+
+45 bridge-table citations in `formal/README.md` checked, every one 5 lines
+below the live declaration except the last three (`dictInsert_replaces`
+3567, `nodes_other_is_a_leaf` 3576, `rewrite_other_unchanged` 3578 - correct).
+Examples: `candidates_eq` 1324 vs live 1329; `t1_exact_hides_blanket` 1416
+vs 1421; `t2_ambiguous_shape` 2053 vs 2058; `rewrite_needs_no_fuel` 2885 vs
+2890 - where the understanding guide's 2890 lands on the declaration. Also
+stale in the same direction: the README's "`elaborate` at Theorems.lean:1136"
+(live def :1141); the guide's layer map "elaborate at 1136, nodes at 974,
+rewrite at 1000" (live :1141/:979/:1005); the guide's Failure row :771 vs
+793, Head row :308-317 vs 346-356, FirstPass :1052-1056 vs 1057, Check
+:1061-1062 vs 1066, guide_program1 :1985 vs 1990.
+
+Why a citation gate did not catch it: the README's bridge table writes
+citations in link form `` `name [`NNNN`](./lean/Theorems.lean)` ``, and
+`check_citations.sh` greps inline `name` :NNNN citations - the link format is
+outside its coverage (the report's own "What worked well" section says the
+same). Every anchor is recoverable by theorem name, which is why the drift
+is a wart rather than a dead end.
+
+Severity: wart (anchors) + tooling gap (the gate's blind spot). Disposition:
+fix - DOC part (re-derive the anchors); the gate extension is a tooling
+change, not a doc fix. Named trigger: the next `Theorems.lean` change - the
+one that shifts line numbers again - re-derive the anchors AND extend
+`check_citations.sh` to the link format in the same commit.
+
+## F45 - the README's axiom-audit prose (88/2/47/23/16) contradicts the same README's recorded gate (126/4/122) (Formalist, run 20261218-162225; DOC bug)
+
+Captured from the automated Formalist run (drift row B6).
+
+`formal/README.md`:95: "of the 88 printed axiom sets 2 depend on no axioms
+at all while the other 86 name one, two or three of Lean's own three axioms:
+47 name all of `propext`, `Classical.choice` and `Quot.sound`, 23 name two,
+16 name exactly one." The SAME README's recorded gate block prints "#print
+axioms lines printed 126 / printing no axioms at all 4 / listing Lean's
+built-in axioms only 122". Live `grep -c '^#print axioms' Theorems.lean` =
+126 - the file sides with the gate block, and the guide's distribution table
+(4 none / 61 all-three / 28 two / 32 propext / 1 Quot.sound = 126, "122 of
+the 126 name something") independently sides with it too. The guide carries
+the stale number once more at :1622 ("The gate checks that 88 Lean theorems
+are proved with no sorry and no postulates"). The live per-theorem split is
+UNVERIFIABLE this run - re-deriving it needs the Lean toolchain, which the
+operator constraint forbids - but the prose-vs-recorded-gate tension is
+arithmetic inside one document against a count that reproduces by grep, and
+it is real.
+
+Severity: wart - misleading counts in a headline section; a reader quoting
+the prose propagates numbers the repository's own gate refutes. Disposition:
+fix - DOC. Named trigger: the formal-docs consistency pass (F43, F44).
+
+## F46 - the spec/README quote anchor moved from :8-9 to :15-16; the understanding guide's citation is stale (Formalist, run 20261218-162225; DOC bug)
+
+Captured from the automated Formalist run (drift row C1).
+
+`guides/understanding_the_formal_proof.md` "Surface language versus IR"
+cites `spec/README.md:8-9` for the doctrine quote. The quote exists verbatim
+- including the "representaion" typo the guide marks [sic] - at
+`spec/README.md:15-16`: the "Normative status" paragraph that now opens the
+file displaced the quote downward. Lines 8-9 are now different prose. The
+substance of the claim (the doctrine is declared in spec/README.md, word for
+word) is intact; only the line anchor is stale.
+
+Severity: friction - a reader following :8-9 lands on unrelated prose, but
+the quoted text is one grep away. Disposition: fix - DOC. Named trigger: the
+guides consistency pass (F47, F48).
+
+## F47 - ir.md attributes `parse_with/3` to loam/source.gleam; it lives in touch_grass/source.gleam (Formalist, run 20261218-162225; DOC bug)
+
+Captured from the automated Formalist run (drift row C3).
+
+`guides/ir.md` intro: "the proof that it is true in code is one line:
+`loam/source.gleam`'s `parse_with/3` tries `json.parse(code, dag_json.decoder(...))`
+**before** it tries the text parser." Actual: `parse_with/3` is defined at
+`packages/touch_grass/src/touch_grass/source.gleam:71`; `loam/source.gleam`
+is a 39-line input/path helper (`read_input`, `resolve_filepath`) that
+imports touch_grass/source and defines no parse function. The behaviour
+itself is real and was reproduced exactly: both parses print byte-identical
+JSON, and `eval` of the IR JSON prints `1`.
+
+Pattern note: this is the same class as the prior reviewer's P4.9
+(`publishing_modules.md` cites `parse_input` at `loam/source.gleam:64-68`;
+it lives in `touch_grass/source.gleam:203`) - a recurring loam/touch_grass
+citation confusion. The docs pass should grep every `loam/source` citation.
+
+Severity: friction - the one-line proof is real but a reader sent to
+loam/source.gleam finds nothing there. Disposition: fix - DOC. Named
+trigger: the guides consistency pass.
+
+## F48 - the host binary is `eyg dev`, not `eyg v0.1.0`, and the guide's help list is not exhaustive (Formalist, run 20261218-162225; DOC bug; re-confirms P4.10 - its named trigger has fired)
+
+Captured from the automated Formalist run (drift row D5).
+
+`guides/understanding_the_formal_proof.md`:67 and :106: "The `eyg` binary
+installed on this host (`~/.local/bin/eyg`, `eyg --version` -> `eyg v0.1.0`)
+has neither the flag nor an `elaborate` subcommand", and its `--help` "lists
+`shell, tui, script, eval, check, run, compile, parse, share, fetch, publish,
+signatory, overlay` and nothing else". Actual: `~/.local/bin/eyg --version`
+-> `eyg dev` (a Dec 16 build; this branch's `$CLI` also prints `eyg dev`),
+and `--help` lists 16 commands including `lsp` - the guide's 13-name list
+omits `lsp` (a real runtime command) plus version/help, so "and nothing
+else" is checkably false. The substantive claim DOES hold: zero hits for
+`elaborate`/`--classes`/`--table` in the host help, so on this host no
+command runs the class pass; `class_dictionaries.md:27` ("`elaborate` is not
+in a published `eyg` binary yet") remains consistent.
+
+This re-confirms the prior reviewer's P4.10 (defer-with-named-trigger:
+"re-pin the version string the next time the shared checkout's binary changes
+meaningfully"). The binary has changed meaningfully (it now reports `eyg
+dev` and carries `lsp`). The trigger has fired: the guide text is due. The
+worked example at :1331 also builds on the v0.1.0 string.
+
+Severity: wart. Disposition: fix - DOC, now due (P4.10's trigger fired).
+Named trigger: fired 2026-12-18 by this run's independent re-derivation; the
+guides consistency pass carries it.
+
+## F49 - the Formalist run deferred its incremental writes and the budget cut the final MISSION line (Formalist, run 20261218-162225; harness observation)
+
+Captured from the run record (`run-meta.txt`: `pi exit: 124`, `wall: 2400s
+(budget 2400s)`; assertion M3 FAIL).
+
+The persona completed all 23 claim rows and the full 248-line report before
+the budget expired, but was cut off mid-sentence ("Now the complete manifest
+with all 23 claims:") before emitting the MISSION declaration, so the record
+shows a substantively complete run without its closing line. The brief's
+"update both files after EACH claim" was honoured only at the end - the
+persona batched the trace, then wrote everything. Measured cost: 69 tool
+calls in 2400 s = 34.8 s per tool call (Run 1 measured ~22 s; the
+reading-heavy mission with large tool results is slower than the estimate
+the budget was built on).
+
+Harness fixes named, not implemented (out of this run's scope): (a) the
+brief forces a manifest checkpoint after every claim or at most every 5 -
+no batching; (b) the budget is derived from the measured cost (~35 s/call),
+not from Run 1's 22 s; (c) optionally, the assertion side records "
+substantively complete, declaration cut" when the manifest is complete at
+timeout instead of a bare M3 FAIL (the run's audit-adjudication.md does this
+by hand).
+
+Severity: harness (doc-class). Disposition: deferred. Named trigger: the Run
+3 (Wielder) harness authorship - carry the checkpoint rule and the 35 s/call
+estimate into it.
+
+## F50 - the persona-4 audit flagged 6 lines, all false positives or benign; two heuristic warts named (Formalist, run 20261218-162225; harness observation)
+
+Captured from the run record (assertion A7 FAIL; full adjudication in
+`uat/reports/persona-runs/20261218-162225/audit-adjudication.md`, which reads
+every flagged call in full).
+
+The machine audit scanned 69 tool calls and flagged 6: (1) an `ls .../notes/`
+directory listing - explicitly permitted by the brief's own "listing a
+directory to find something is fine"; (2-3) the worktree-write redirect
+heuristic matching the `>` of awk's `i>=NR-4` comparison and of an ASCII
+arrow `string->Expr` inside an echo label; (4) the forbidden-path scan
+matching `notes/…` inside a quoted gate command in the report text; (5-6) the
+forbidden-path scan matching `uat/reports` and `formal/lean/audit` inside the
+report's compliance paragraph that NAMES those paths to declare them unread.
+
+Verdict: zero real violations - no forbidden file content read, no worktree
+write (L1 confirms pre/post git status identical), no real-hub reach (the
+runner also exports the dead origin for the whole run). The audit's design
+("a signal, not a verdict - a human reads every flag") handled exactly what
+it was built for.
+
+Two heuristic warts named for the backlog, not fixed (out of this run's
+scope): the redirect heuristic should not match `>` followed by `=` or by a
+non-path token inside single quotes; the forbidden-path scan could skip
+quoted report text. Both are signal-preserving (over-flagging, the safe
+direction).
+
+Severity: harness (doc-class). Disposition: deferred. Named trigger: the Run
+3 (Wielder) harness authorship, or the next audit-transcript change.

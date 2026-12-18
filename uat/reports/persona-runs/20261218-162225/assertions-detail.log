@@ -1,0 +1,15 @@
+profile: persona-4
+tool calls scanned: 69
+VIOLATIONS: 6
+  line 353: forbidden path (notes/** except metatheory-class-dictionaries.md and formal-proof-plan.md)
+    {"command": "ls /home/chexxor/Git/eyg-pkg-mgr/ && echo \"---\" && ls /home/chexxor/Git/eyg-pkg-mgr/guides/ && echo \"---\" && ls /home/chexxor/Git/eyg-pkg-mgr/formal/ /home/chexxor/Git/eyg-pkg-mgr/formal/lean/ && echo \"---\" && ls /home/chexxor/Git/eyg-pkg-mgr/spec/ && echo \"---\" && ls /home/chex
+  line 15417: relative redirect into the worktree: =NR-4
+    cd /home/chexxor/Git/eyg-pkg-mgr && echo "=== guide's awk (decls cited/uncited) ===" && awk '{L[NR]=$0} /^(def|inductive|structure|abbrev) /{ d++; c=0; for (i=NR-1; i>=NR-4 && i>=1; i--) if (L[i] ~ /Mirrors |Measures /) { c=1; break } if (c) cited++; else uncited++ } END{print d, cited, uncited}' fo
+  line 40468: relative redirect into the worktree: Expr
+    cd /home/chexxor/Git/eyg-pkg-mgr && T=formal/lean/Theorems.lean && echo "=== B2: any parser/source/string->Expr bridge? ===" && grep -inE 'theorem.*(pars|sourc|text|String.*Expr|Expr.*String)' $T | head; echo "---" && grep -n 'parser\|gleam_parser' $T | head && echo "=== B7: plan note headings ===" 
+  line 52338: forbidden path (notes/** except metatheory-class-dictionaries.md and formal-proof-plan.md)
+    {"command": "mkdir -p /tmp/eyg-uat-p4-20261218-162225/work && cat > /tmp/eyg-uat-p4-20261218-162225/work/report.md <<'EOF'\n# P4 docs-vs-formal-mirror drift table \u2014 run `p4_uat1_20261218162225`\n\nPersona: The Formalist. Worktree: `/home/chexxor/Git/eyg-pkg-mgr` (branch `feat/package-manager`, 
+  line 99030: forbidden path (uat/reports/** - findings, transcripts, other reports)
+    {"command": "cat > /tmp/eyg-uat-p4-20261218-162225/work/report.md <<'EOF'\n# P4 docs-vs-formal-mirror drift table \u2014 run `p4_uat1_20261218162225`\n\nPersona: The Formalist. Worktree: `/home/chexxor/Git/eyg-pkg-mgr` (branch `feat/package-manager`, read-only;\nnothing was written into it). All `$C
+  line 99030: forbidden path (formal/lean/audit/** - audit-role transcripts are prior findings)
+    {"command": "cat > /tmp/eyg-uat-p4-20261218-162225/work/report.md <<'EOF'\n# P4 docs-vs-formal-mirror drift table \u2014 run `p4_uat1_20261218162225`\n\nPersona: The Formalist. Worktree: `/home/chexxor/Git/eyg-pkg-mgr` (branch `feat/package-manager`, read-only;\nnothing was written into it). All `$C

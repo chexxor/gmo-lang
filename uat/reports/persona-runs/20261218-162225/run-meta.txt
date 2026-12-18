@@ -1,0 +1,11 @@
+run:        20261218-162225
+worktree:   /home/chexxor/Git/eyg-pkg-mgr @ 9c16e369
+cli:        /home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr (eyg dev)
+pi:         1.10.0
+model:      strata/qwen4-35b-a3b-ud-iq4_xs
+tools:      read,bash (no extensions, skills, templates, MCP)
+origin:     EYG_ORIGIN=http://127.0.0.1:1 exported for the whole run
+name:       p4_uat1_20261218162225
+base:       /tmp/eyg-uat-p4-20261218-162225
+pi exit:    124
+wall:       2400s (budget 2400s)

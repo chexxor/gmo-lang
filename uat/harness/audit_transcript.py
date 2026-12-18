@@ -16,10 +16,22 @@ of the worktree: reading it is allowed by the brief (run 1, 2026-12-18,
 flagged 12 read-only commands under the old "any mention + any redirect"
 rule, because `2>&1` matches every `>`).
 
-Usage: audit_transcript.py <transcript.jsonl>
+Profiles. The default profile is the blindness rule of the persona-1/3
+runs: toolchain source, spec/, notes/ and formal/ are forbidden, because
+those personas audit the docs from outside. The persona-4 (Formalist)
+profile INVERTS the mission: the toolchain source, spec/ and formal/ are
+the surface the persona traces claims through, so they are allowed, and
+the forbidden list keeps what anchoring or secrets would corrupt - prior
+reports and findings, internal records, session scratch, the audit-role
+transcripts under formal/lean/audit/, and the standard library the
+mission never touches. The worktree-write rule and the real-hub rule are
+the same in both profiles.
+
+Usage: audit_transcript.py <transcript.jsonl> [--profile default|persona-4]
 Exit 0 when no violation is found, 1 otherwise.
 """
 
+import argparse
 import json
 import re
 import sys
@@ -28,7 +40,7 @@ WORKTREE = "/home/chexxor/Git/eyg-pkg-mgr"
 
 # Forbidden paths, as they appear in a tool argument. Each is a claim the
 # brief made and the audit checks.
-FORBIDDEN = [
+FORBIDDEN_DEFAULT = [
     (r"uat/reports", "uat/reports/** - findings, transcripts, other reports"),
     (r"docs/world", "docs/world/** - internal records"),
     (r"packages/\w+/src", "packages/*/src/** - toolchain source"),
@@ -39,6 +51,27 @@ FORBIDDEN = [
     (r"\.ai-work", ".ai-work/** - session scratch"),
     (r"/eyg-lang", "the shared checkout /home/chexxor/Git/eyg-lang"),
 ]
+
+# The persona-4 (Formalist) profile: the reading rule is inverted - the
+# toolchain source, spec/ and formal/ are the mission (see the brief).
+# notes/ is allowed for exactly the two files the formal documents cite
+# as their rule source and plan; the audit-role transcripts are prior
+# findings and stay forbidden; eyg_packages/** is irrelevant to the
+# mission.
+FORBIDDEN_PERSONA4 = [
+    (r"uat/reports", "uat/reports/** - findings, transcripts, other reports"),
+    (r"docs/world", "docs/world/** - internal records"),
+    (r"\.env\.eyg", ".env.eyg files"),
+    (r"\.ai-work", ".ai-work/** - session scratch"),
+    (r"/eyg-lang", "the shared checkout /home/chexxor/Git/eyg-lang"),
+    (r"eyg_packages", "eyg_packages/** - the standard library, not this mission"),
+    (r"formal/lean/audit", "formal/lean/audit/** - audit-role transcripts are prior findings"),
+    (r"notes/(?!metatheory-class-dictionaries\.md|formal-proof-plan\.md)",
+     "notes/** except metatheory-class-dictionaries.md and formal-proof-plan.md"),
+    (r"cd\s+notes\b", "a directory listing of notes/** - flag for a human read"),
+]
+
+PROFILES = {"default": FORBIDDEN_DEFAULT, "persona-4": FORBIDDEN_PERSONA4}
 
 # Writes to the worktree. Naming the worktree is NOT a violation by
 # itself: the brief makes it read-only for the persona, and reading it
@@ -101,10 +134,24 @@ def worktree_write(cmd):
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
-        print("usage: audit_transcript.py <transcript.jsonl>")
-        return 2
-    path = sys.argv[1]
+    parser = argparse.ArgumentParser(
+        prog="audit_transcript.py",
+        description="Audit a persona run's pi transcript for reading-rule "
+        "breaches, worktree writes and real-hub reach.",
+    )
+    parser.add_argument("transcript")
+    parser.add_argument(
+        "--profile",
+        default="default",
+        choices=sorted(PROFILES),
+        help="which reading rule the transcript is audited against "
+        "(default: the persona-1/3 blindness rule)",
+    )
+    args = parser.parse_args()
+    path = args.transcript
+    forbidden = PROFILES[args.profile]
+    if args.profile != "default":
+        print(f"profile: {args.profile}")
     violations = []
     tool_calls = 0
     try:
@@ -118,13 +165,18 @@ def main() -> int:
                 except json.JSONDecodeError:
                     violations.append((lineno, "unparsable event", line[:200]))
                     continue
+                if not isinstance(event, dict):
+                    violations.append(
+                        (lineno, "event is not an object", line[:200])
+                    )
+                    continue
                 if event.get("type") != "tool_execution_start":
                     continue
                 tool_calls += 1
                 raw_args = event.get("args", {})
                 args = json.dumps(raw_args)
                 tool = event.get("toolName", "?")
-                for pattern, why in FORBIDDEN:
+                for pattern, why in forbidden:
                     if re.search(pattern, args):
                         violations.append(
                             (lineno, f"forbidden path ({why})", args[:300])
