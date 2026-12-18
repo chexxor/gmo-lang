@@ -120,6 +120,23 @@ No assignment contradicts its tier:
 - **cookbook** dominates use/ (20 of 29) — the tier is defined as
   goal-oriented work, so this is the agreement, not an accident.
 
+## Stubs (added after the initial map, same phase)
+
+Four stub files register absent artefacts under use/ (orders 330-360). Each
+carries a named trigger in its body and states its status on the page; none
+pretends to be complete. Artefact classes are the intended ones, confirmed
+when a stub fills.
+
+| file | artefact | status |
+| --- | --- | --- |
+| use/changelog.md | reference | STUB - trigger: the first tagged release carrying a user-visible change |
+| use/migration_guide.md | cookbook | STUB - trigger: the first release that breaks a published program's contract |
+| use/error_index_coverage.md | reference | STUB - status page for the partly-covered error index (errors.md is corpus-only); trigger: first uncovered-diagnostic report, or stable diagnostic identifiers |
+| use/playground.md | explanation | STUB - trigger: the day the web playground ships; tree marker: packages/website/src/website/routes/documentation/view.gleam:345 |
+
+The counts above (49 files) predate the stubs; guides/ now holds 53 `.md`
+files plus PURPOSE and the advanced_effects/ example dir.
+
 ## What the placement exposes (feeds p2-stubs and the gap register)
 
 - **Absent**: changelog (no guide, no file mentioning one in guides/),
