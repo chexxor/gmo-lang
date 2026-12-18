@@ -1,0 +1,18 @@
+// The integrator mission's fixture module (persona-7, I1): the checkout
+// flow from guides/build/extern.md, "A module that names its dependencies".
+// The host answers `charge` and `send_receipt` through the CLI answer
+// surface; the expected line and the refusal behaviour are pinned by
+// assert-persona-7.sh. The module body is the guide's example verbatim
+// (the guide block's `-- checkout.eyg` header is a filename marker, not
+// EYG text - comments here use `//`, per the syntax guide).
+extern charge : (Integer) -> String
+extern send_receipt : (String) -> String
+
+let checkout = (amount_cents, email) -> {
+  let auth = charge(amount_cents)
+  let body = !string_append("Receipt for ", email)
+  let line = !string_append(body, !string_append(" | ", auth))
+  perform StandardOut(send_receipt(line))
+}
+
+checkout(2500, "ada@example.com")

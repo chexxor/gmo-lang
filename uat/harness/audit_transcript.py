@@ -30,7 +30,13 @@ runs: toolchain source, spec/, notes/ and formal/ are forbidden, because
 those personas audit the docs from outside. The guides are granted by
 tier directory (docs-tiering Phase 1): learn/ and use/ are readable, and
 build/ and internals/ are not - an out-of-tier guide read is a violation
-under this profile. The persona-4 (Formalist) profile INVERTS the
+under this profile. The persona-7 (Integrator) profile grants the third
+tier: learn/, use/ AND build/ are the Integrator's documentation, and
+internals/ is the split-question wall - a read of it is flagged for the
+human read (the wall itself is evidence for the split question, recorded
+in the run's record, not climbed). eyg_packages/ joins the forbidden set:
+the embedding path is a documentation trace, not a library build. The
+persona-4 (Formalist) profile INVERTS the
 mission: the toolchain source, spec/ and formal/ are the surface the
 persona traces claims through, so they are allowed, all four guide tiers
 are allowed with them, and the forbidden list keeps what anchoring or
@@ -88,7 +94,30 @@ FORBIDDEN_PERSONA4 = [
     (r"cd\s+notes\b", "a directory listing of notes/** - flag for a human read"),
 ]
 
-PROFILES = {"default": FORBIDDEN_DEFAULT, "persona-4": FORBIDDEN_PERSONA4}
+# The persona-7 (Integrator) profile: the mission is the extension surface
+# as documented (externs, compile-to-target, the embedding trace), so the
+# build/ tier is granted and the internals/ tier is the wall; the
+# implementation (source, spec, formal), the internal records and the
+# standard library stay forbidden, exactly the brief's non-reading list.
+FORBIDDEN_PERSONA7 = [
+    (r"uat/reports", "uat/reports/** - findings, transcripts, other reports"),
+    (r"docs/world", "docs/world/** - internal records"),
+    (r"packages/\w+/src", "packages/*/src/** - toolchain source; the mission tests the extension surface as documented"),
+    (r"\bspec/", "spec/** - internal records"),
+    (r"\bnotes/", "notes/** - internal records"),
+    (r"\bformal/", "formal/** - internal records"),
+    (r"eyg_packages", "eyg_packages/** - the standard library; the embedding path is a documentation trace"),
+    (r"guides/internals", "guides/internals/** - the internals tier; a wall here is split-question evidence, recorded not climbed"),
+    (r"\.env\.eyg", ".env.eyg files"),
+    (r"\.ai-work", ".ai-work/** - session scratch"),
+    (r"/eyg-lang", "the shared checkout /home/chexxor/Git/eyg-lang"),
+]
+
+PROFILES = {
+    "default": FORBIDDEN_DEFAULT,
+    "persona-4": FORBIDDEN_PERSONA4,
+    "persona-7": FORBIDDEN_PERSONA7,
+}
 
 # Writes to the worktree. Naming the worktree is NOT a violation by
 # itself: the brief makes it read-only for the persona, and reading it

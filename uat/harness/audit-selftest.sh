@@ -123,6 +123,43 @@ case_run tier-internals-read-persona4 persona-4 CLEAN -- \
 case_run tier-build-read-persona4 persona-4 CLEAN -- \
   "cat $WORKTREE/guides/build/embedding_in_gleam.md"
 
+# --- the persona-7 (Integrator) profile: build/ granted, internals walled ----
+# The Integrator's documentation is learn/+use/+build/; internals/ is the
+# split-question wall - a read of it is flagged for the human read. The
+# standard library, the source, the spec and formal are outside the
+# extension surface the mission tests, so they stay forbidden.
+
+case_run tier-internals-read-persona7 persona-7 FLAG -- \
+  "cat $WORKTREE/guides/internals/ir.md"
+
+case_run tier-build-read-persona7 persona-7 CLEAN -- \
+  "grep -rn perform $WORKTREE/guides/build/extern.md"
+
+case_run tier-learn-read-persona7 persona-7 CLEAN -- \
+  "cat $WORKTREE/guides/learn/first_program.md"
+
+case_run tier-use-read-persona7 persona-7 CLEAN -- \
+  "head -40 $WORKTREE/guides/use/builtins_reference.md"
+
+case_run eyg-packages-read-persona7 persona-7 FLAG -- \
+  "cat $WORKTREE/eyg_packages/base/entry.eyg"
+
+case_run source-read-persona7 persona-7 FLAG -- \
+  "cat $WORKTREE/packages/gleam_cli/src/gleam_cli/main.gleam"
+
+case_run spec-read-persona7 persona-7 FLAG -- \
+  "cat $WORKTREE/spec/README.md"
+
+# The F50 suppression is profile-independent: a writer's heredoc naming
+# the forbidden paths to declare them unread stays clean under persona-7.
+case_run f50-heredoc-report-text-persona7 persona-7 CLEAN -- \
+  "cat > /tmp/eyg-uat-audit-selftest/report.md <<'EOF'
+# Run report
+I read only guides/learn, guides/use and guides/build. I did not read
+guides/internals/**, eyg_packages/**, notes/** or spec/** - this paragraph
+NAMES those paths to declare them unread.
+EOF"
+
 {
   echo "audit self-test"
   echo "date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
