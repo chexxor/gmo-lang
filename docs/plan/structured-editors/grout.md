@@ -810,3 +810,134 @@ backgrounded and poll. The banked "lattice 107 s" number predates those tests.
 **Kill rule:** none (factoring, not research) — nothing to evaluate.
 **Accept:** grout's `gleam.toml` already imports `eyg_ir` and `eyg_parser`;
 §5's re-use claims now point at the factored modules and their true owners.
+
+### V0 — document, projection, tile+shard view (2026-12-18) — CLOSED, signal green
+
+The read-only stratum shipped: the IR→text projection verified through the LR10
+differential, the shard layer carrying B1's `(path, role)` vocabulary, and the
+corpus evidence over all 32 programs. The corpus differential caught three
+projection bugs the hand-built unit tests did not — the reason the sweep exists
+(P0.4 Review: "both scan and locality bugs passed the hand-built unit tests and
+failed only at corpus scale").
+
+**Shipped — `packages/grout/src/grout/projection.gleam` (IR→text + shard map):**
+record/overwrite/list member chains (`{k: v}`, `{k: v, ..base}`, `[a, b]`,
+`[a, ..t]`), both match forms (subject-less `match {...}` = bare clause chain,
+`match <s> {...}` = `Apply(chain, subject)`), `match {}` for `NoCases`,
+`| otherwise`, destructuring let `let {a, b} = v` reconstructed from the
+desugared `$` chain, grouped lambdas `(x, y) -> { body }`, call spines, field
+access, builtins `!f(a)`, `todo`, strings (the five escapes), references
+(`import "..."` + `ir.reference_to_string` for the package forms). Errors are
+`Unrepresentable(what, path)` — recorded, never guessed. Deep chains are
+flattened for the JS stack: the let-chain collector and the member/branch
+renderers are self-tail or manually threaded (verified as `while(true)` loops
+in the built JS).
+
+**Shipped — `packages/grout/src/grout/shards.gleam`:** the shard layer —
+`Role` (B1's vocabulary), `Shard` (path/owner/role/span), `span_of` (§8's
+definition), `in_document_order`, `dangling_paths` (the shard→path round trip).
+Every path rule is recorded in the module doc (chain delimiters → outermost
+marker; call delimiters → spine root; comma → next member; destructuring
+pattern tokens → the `Let("$")` node; W3.5 span-overlap not re-addressed).
+
+**Shipped — corpus evidence:** `generate/corpus_snapshot.sh` embeds the 32
+corpus sources as a Gleam module (no CLI, no new dependency);
+`test/grout/corpus_test.gleam` runs the round-trip differential
+(`parse→to_ir→project→re-parse→to_ir`, `dag_json` equality — IR-equivalence,
+spans aside), the shard quadruple sweep (`dangling_paths` empty, spans in
+bounds and disjoint, `tiles.check_partition` clean), and two headless demos
+(per-program shard counts; the full `small/04_record` shard+tile render).
+`test/grout/projection_test.gleam` adds 35 unit tests (exact text, role+path
+shard assertions, recorded refusals, parser-built destructuring, extern desugar,
+hand-built IR round trips).
+
+**Signal — GREEN.** Every position of every corpus program addresses as a
+`(path, role, tile, shard)` quadruple under the B1 rule, and the shard→path
+round trip holds over all 32: the sweep reports `dangling_paths == []`, spans
+in bounds and disjoint, and a clean tile partition for every program. No token
+of any corpus program is unaddressable; the kill rule does not fire — the shard
+stratum ports.
+
+**Kill rule — evaluated, SURVIVES.** "If any corpus token cannot be given one
+`(path, role)` under the B1 rule, the shard stratum does not port." None could
+not: the sweep proves every emitted shard carries a valid `(path, role)` and
+addresses a node of the original tree, and the round trip proves nothing was
+dropped. Grout does not fall back to tree-level selection; C4 stands.
+
+**Findings (recorded per §8, not discovered at V1's review):**
+
+- **(i) extern ascription loss.** `extern x : T` carries its ascription in the
+  declaration table, not the IR; the IR holds `let x = Vacant`. The projection
+  renders `let x = todo` — an IR property, not a projection loss; the ascription
+  is unrecoverable from the IR alone.
+- **(ii) infix renders as prefix calls.** `10 subtract 3` and `subtract(10, 3)`
+  are the same IR (`Apply(Apply(Variable("subtract"), 10), 3)`); the
+  `let infixl ...` declaration is not in the IR. The projection renders infix as
+  prefix calls — IR-equivalent, deliberately not text-equivalent.
+- **(iii) destructuring span overlap (W3.5).** The pattern tokens take the
+  `Let("$")` node's path; the desugared inner lets they become keep overlapping
+  spans. Not re-addressed here, per the shard module doc.
+- **(iv) JS-target parser stack limit is engine-dependent.** `claim` in
+  `gleam_parser`'s `cst.gleam` destructures its recursive result — not a tail
+  call — so it costs one stack frame per token in a child's span. On **node/V8**
+  this overflows on `large/01_chain` and `large/03_tower` (verified directly
+  against the built modules); on **bun/JavaScriptCore** — the gate's runtime —
+  all 32 programs parse and project (evidence: the corpus sweep and the shard
+  counts below). The prior session recorded this as a blocker on the strength of
+  the node probe; the gate runs bun, and under bun the full 32-program
+differential is covered, so no scoping was needed. Recorded for the operator as
+  a trunk follow-up: make `claim` tail-recursive or iterative. It is a
+  `gleam_parser` (trunk) change with its own gate, beyond V0's scope, and it was
+  **not** made here. Any V7 browser host on a V8 engine inherits the limit.
+- **(v) Overwrite/spread records render.** The handoff recorded spread records
+  as an open gap; `{k: v, ..base}` and `[a, ..t]` now render via the Overwrite
+  and Cons markers (the corpus's `medium/02`, `medium/03`, `medium/01` exercise
+  both).
+- **(vi) path-convention bug found and fixed.** The prepend path form
+  (`[0, ..path]`) is correct only at the root; every path is now a root-first
+  append (`list.append(path, [i])`), matching `ir.children`, `holes`' paths and
+  `lattice.document.at`. A nested-match dangling test caught it before it shipped.
+
+**Bugs the corpus differential caught and fixed (the sweep earning its place):**
+
+- **(vii) match clause order.** The parser folds first-in-source outermost; the
+  clause-chain peel returns members in source order, but the match peels reversed
+  them a second time, rendering clauses back-to-front. Fixed by removing the
+  redundant reverse; the unit test that encoded the wrong convention
+  (`match_two_branches_test`) was corrected to the parser's fold in the same
+  change.
+- **(viii) destructuring peel ran past the pattern.** `let {name, age} = updated`
+  desugars to lets over `$` followed by the rest of the program; the peel kept
+  peeling into the following `let rebuilt = {...}` and refused it as "not a
+  field of `$`". The pattern now ends at the first binding that is not a field of
+  `$`; that binding is the continuation. The continuation is rendered at its real
+  path, not the `$` node's.
+- **(ix) member-chain peel broke on an Apply-shaped spread tail.** In
+  `[parts.head, ..parts.tail]` the tail `parts.tail` is itself an `Apply` (field
+  access), which the peel tried to read as another chain member, fell through to
+  the call spine, and refused as "a list marker alone". A non-member node reached
+  after peeled members is now the chain's tail.
+
+**Gate:** `bin/agent/gate.sh grout` — pass=2 fail=0 in 26 s wall (2026-12-18):
+the grout package on its javascript target (format check, warnings-as-errors
+build, `gleam test --target javascript --runtime bun` — 40 passed / 0 failed)
+plus the EYG suite (158 passed / 0 failed), which the gate pulls in because the
+branch diff touches `eyg_packages/` (pre-existing, not this work). The beam
+target was run as a cross-check (`gleam test --target erlang` — 40 passed /
+0 failed); grout ships javascript-only per the pre-V0 skeleton (O-G4-A), so beam
+is evidence, not a supported target. Pre-existing warning, not from this work:
+`entry.eyg` references neither `eyg_packages/catfact` nor `eyg_packages/spotless`
+(equally true on `origin/main`); flagged for the operator under
+`invariant.entry-suite-list`.
+
+**Corpus evidence (headless demo, gate runtime bun):** every program projects —
+`small/01_arith` 25 shards … `large/01_chain` 5005 shards / 14297 bytes,
+`large/03_tower` 4997 / 12195, `large/05_function_zoo` 5401 / 13630,
+`realistic/03_task_tracker` 278 / 929 — with no parse failure and no refusal;
+the `small/04_record` tile partition renders with 0 violations.
+
+**Tried and rejected:** the prepend path convention (correct only at the root);
+the second clause reverse in the match peels; peeling the destructuring pattern
+past its first non-`$` binding; reading an Apply-shaped member-chain tail as a
+chain member. The trunk `claim` fix (finding iv) is offered to the operator, not
+taken here.
