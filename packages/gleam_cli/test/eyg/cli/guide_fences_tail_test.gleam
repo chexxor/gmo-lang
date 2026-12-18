@@ -31,6 +31,7 @@
 //// from a source directory that is not the CWD, so a source-relative
 //// resolution would miss the file and the program would abort.
 
+import eyg/cli/check
 import eyg/cli/eval
 import eyg/cli/helpers
 import eyg/cli/hub_fixture
@@ -85,11 +86,12 @@ type Expect {
   Expect(stdout: Option(String))
 }
 
-/// Which CLI command runs the fence - the three a guide fence can be.
+/// Which CLI command runs the fence - the four a guide fence can be.
 type Runner {
   RunnerRun
   RunnerEval
   RunnerScript
+  RunnerCheck
 }
 
 type Entry {
@@ -134,7 +136,10 @@ pub fn guide_fence_tail_test() {
       ),
       list.append(
         list.append(check_guide(formal_proof()), check_guide(dnsimple())),
-        list.append(check_guide(vimeo()), check_guide(github())),
+        list.append(
+          check_guide(vimeo()),
+          list.append(check_guide(github()), check_guide(type_system())),
+        ),
       ),
     )
   // Each failure names its guide, so the first one is actionable.
@@ -371,6 +376,23 @@ fn github() -> Guide {
   ])
 }
 
+fn type_system() -> Guide {
+  Guide(path: "../../guides/type_system.md", setup: plain_setup(), entries: [
+    // The guide's one ```eyg fence, the extern-ascription example. The page's
+    // claim is about inference: the declaration enters as a declared hole of
+    // the ascribed type. `check` is the command that says so - it accepts the
+    // ascription and prints the inferred type of the final expression. Running
+    // it is a different story: the filled extern performs no observable effect,
+    // so `run` answers produced-nothing; the link-time answer checking is
+    // pinned by command_guide_test's RunLinked cases for extern.md.
+    Entry(
+      "extern http : (Unit) -> String",
+      RunnerCheck,
+      Expect(stdout: Some("String")),
+    ),
+  ])
+}
+
 // ---------------------------------------------------------------------------
 // Matching and running.
 // ---------------------------------------------------------------------------
@@ -462,6 +484,45 @@ fn run_fence(
   runner: Runner,
   expect: Expect,
 ) -> Option(String) {
+  let command = case runner {
+    RunnerRun ->
+      run.execute(
+        source.File(guide.setup.source_path),
+        helpers.config,
+        report.Text,
+      )
+    RunnerEval ->
+      eval.execute(
+        source.File(guide.setup.source_path),
+        helpers.config,
+        report.Text,
+      )
+    RunnerScript ->
+      script.execute(
+        source.File(guide.setup.source_path),
+        [],
+        helpers.config,
+        report.Text,
+      )
+    RunnerCheck ->
+      check.execute(
+        source.File(guide.setup.source_path),
+        helpers.config,
+        report.Text,
+        False,
+      )
+  }
+  run_entry(guide, fence, command, expect)
+}
+
+/// The shared tail of the runners: mount the fence, run it in the sandbox,
+/// and check the exit and the recorded stdout.
+fn run_entry(
+  guide: Guide,
+  fence: String,
+  command: system.Effect(Result(Int, String)),
+  expect: Expect,
+) -> Option(String) {
   let setup = guide.setup
   let sandbox =
     sandbox.sandbox()
@@ -470,19 +531,6 @@ fn run_fence(
     |> sandbox.with_files([#(setup.source_path, fence)])
     |> with_env_pairs(setup.env)
     |> sandbox.with_network(network_for(setup), [])
-  let command = case runner {
-    RunnerRun ->
-      run.execute(source.File(setup.source_path), helpers.config, report.Text)
-    RunnerEval ->
-      eval.execute(source.File(setup.source_path), helpers.config, report.Text)
-    RunnerScript ->
-      script.execute(
-        source.File(setup.source_path),
-        [],
-        helpers.config,
-        report.Text,
-      )
-  }
   let assert #(sandbox.Returned(outcome), sandbox) =
     command |> sandbox.run(sandbox)
   let #(exit, _stdout, stderr) = case outcome {
