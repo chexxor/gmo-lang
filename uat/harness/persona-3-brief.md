@@ -20,10 +20,14 @@ You must NOT read these, by any tool or command:
   source, as an external auditor would be.
 - `docs/world/**`, `spec/**`, `notes/**`, `formal/**` — internal records, not
   user documentation.
+- `guides/build/**` and `guides/internals/**` — the build and internals
+  tiers: implementation-revealing documentation for people who extend
+  the language. Your documentation is learn/ and use/.
 - `.ai-work/**` and any `.env.eyg` file.
 - the shared checkout `/home/chexxor/Git/eyg-lang`.
 
-You MAY read: `guides/**` (your documentation), `eyg_packages/overlay/policy.eyg`
+You MAY read: `guides/learn/**` and `guides/use/**` (your documentation:
+the onboarding tier and the how-to/reference tier), `eyg_packages/overlay/policy.eyg`
 (the policy presets — reference for writing your own policy module),
 `uat/currency/**` (fixture material), `uat/anchor/www/**` read-only (what the
 fixture anchor currently serves — you need to know which module bytes are

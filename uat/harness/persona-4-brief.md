@@ -19,7 +19,10 @@ curated inventory of claims, below.
 
 You MAY read, all read-only:
 
-- `guides/**` — your documentation (the mission names the pages).
+- `guides/learn/**`, `guides/use/**`, `guides/build/**` and
+  `guides/internals/**` — all four tiers: your documentation spans the
+  user tiers down to the implementation-revealing ones (the mission names
+  the pages).
 - `formal/**` — the Lean mirror and its README. EXCEPT `formal/lean/audit/**`
   (audit-role transcripts are prior findings; reading them would anchor you).
 - `spec/**` — the IR docs and suites. READ-ONLY, never write.

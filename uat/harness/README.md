@@ -71,6 +71,14 @@ The blindness rule's other half:
   the audit enforces it after the fact. A flagged call is a signal a
   human reads before the run is scored, not a silent failure.
 
+The guides are granted by tier directory (docs-tiering Phase 1, see
+`notes/guides-tier-classification.md`): persona-1/3/5 are granted
+`guides/learn/**` + `guides/use/**`, so the default profile also flags a
+read of `guides/build/**` or `guides/internals/**`; persona-4 (Formalist)
+reads all four tiers, so its profile carries no tier ban. The mapping
+lives in `audit_transcript.py`'s profiles - one place the briefs and the
+audit both cite.
+
 ## The non-reading rule
 
 The brief (`persona-1-brief.md`) tells the persona what it must not

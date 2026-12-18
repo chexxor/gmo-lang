@@ -25,16 +25,19 @@ of the worktree: reading it is allowed by the brief (run 1, 2026-12-18,
 flagged 12 read-only commands under the old "any mention + any redirect"
 rule, because `2>&1` matches every `>`).
 
-Profiles. The default profile is the blindness rule of the persona-1/3
+Profiles. The default profile is the blindness rule of the persona-1/3/5
 runs: toolchain source, spec/, notes/ and formal/ are forbidden, because
-those personas audit the docs from outside. The persona-4 (Formalist)
-profile INVERTS the mission: the toolchain source, spec/ and formal/ are
-the surface the persona traces claims through, so they are allowed, and
-the forbidden list keeps what anchoring or secrets would corrupt - prior
-reports and findings, internal records, session scratch, the audit-role
-transcripts under formal/lean/audit/, and the standard library the
-mission never touches. The worktree-write rule and the real-hub rule are
-the same in both profiles.
+those personas audit the docs from outside. The guides are granted by
+tier directory (docs-tiering Phase 1): learn/ and use/ are readable, and
+build/ and internals/ are not - an out-of-tier guide read is a violation
+under this profile. The persona-4 (Formalist) profile INVERTS the
+mission: the toolchain source, spec/ and formal/ are the surface the
+persona traces claims through, so they are allowed, all four guide tiers
+are allowed with them, and the forbidden list keeps what anchoring or
+secrets would corrupt - prior reports and findings, internal records,
+session scratch, the audit-role transcripts under formal/lean/audit/, and
+the standard library the mission never touches. The worktree-write rule
+and the real-hub rule are the same in both profiles.
 
 Usage: audit_transcript.py <transcript.jsonl> [--profile default|persona-4]
 Exit 0 when no violation is found, 1 otherwise.
@@ -48,7 +51,9 @@ import sys
 WORKTREE = "/home/chexxor/Git/eyg-pkg-mgr"
 
 # Forbidden paths, as they appear in a tool argument. Each is a claim the
-# brief made and the audit checks.
+# brief made and the audit checks. The tier entries carry the docs-tiering
+# Phase 1 mapping: persona-1/3/5 are granted guides/learn/** and
+# guides/use/**, so the two implementation-revealing tiers are forbidden.
 FORBIDDEN_DEFAULT = [
     (r"uat/reports", "uat/reports/** - findings, transcripts, other reports"),
     (r"docs/world", "docs/world/** - internal records"),
@@ -56,6 +61,8 @@ FORBIDDEN_DEFAULT = [
     (r"\bspec/", "spec/** - internal records"),
     (r"\bnotes/", "notes/** - internal records"),
     (r"\bformal/", "formal/** - internal records"),
+    (r"guides/build", "guides/build/** - the build tier; this persona's documentation is learn/ and use/"),
+    (r"guides/internals", "guides/internals/** - the internals tier; this persona's documentation is learn/ and use/"),
     (r"\.env\.eyg", ".env.eyg files"),
     (r"\.ai-work", ".ai-work/** - session scratch"),
     (r"/eyg-lang", "the shared checkout /home/chexxor/Git/eyg-lang"),
@@ -63,10 +70,11 @@ FORBIDDEN_DEFAULT = [
 
 # The persona-4 (Formalist) profile: the reading rule is inverted - the
 # toolchain source, spec/ and formal/ are the mission (see the brief).
-# notes/ is allowed for exactly the two files the formal documents cite
-# as their rule source and plan; the audit-role transcripts are prior
-# findings and stay forbidden; eyg_packages/** is irrelevant to the
-# mission.
+# All four guide tiers are allowed: the Formalist traces claims from the
+# user docs down to the implementation-revealing ones. notes/ is allowed
+# for exactly the two files the formal documents cite as their rule source
+# and plan; the audit-role transcripts are prior findings and stay
+# forbidden; eyg_packages/** is irrelevant to the mission.
 FORBIDDEN_PERSONA4 = [
     (r"uat/reports", "uat/reports/** - findings, transcripts, other reports"),
     (r"docs/world", "docs/world/** - internal records"),

@@ -16,11 +16,16 @@ You must NOT read these, by any tool or command:
   the source, as a first-time user would be.
 - `docs/world/**`, `spec/**`, `notes/**`, `formal/**` — internal
   records, not user documentation.
+- `guides/build/**` and `guides/internals/**` — the build and internals
+  tiers: implementation-revealing documentation for people who extend
+  the language. Your documentation is learn/ and use/.
 - any `.env.eyg` file.
 
-You MAY read: `guides/**`, `uat/currency/**` (the mission package and
-its README — the package you are installing is the object, not a leak),
-and the CLI binary itself (running it is the point). Listing a directory
+You MAY read: `guides/learn/**` and `guides/use/**` (your documentation:
+the onboarding tier and the how-to/reference tier), `uat/currency/**`
+(the mission package and its README — the package you are installing is
+the object, not a leak), and the CLI binary itself (running it is the
+point). Listing a directory
 to find the guides is fine; reading what you did not mean to is not.
 The run is audited afterwards: a tool call that touches a forbidden path
 is recorded as a blindness breach, whatever you intended.
