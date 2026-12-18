@@ -64,7 +64,7 @@ And the sentence that orients everything below it, stated here so it is not buri
 function.** It is not a statement about running a program. The pass is reached from the CLI
 only under one flag, `--classes <table>`: `eyg elaborate` always runs it, and `eyg run`,
 `eyg eval` and `eyg check` run it only when they are given a table, never without one. The
-`eyg` binary installed on this host (`eyg --version` → `eyg v0.1.0`) has neither the flag nor
+`eyg` binary installed on this host (`eyg --version` → `eyg dev`) has neither the flag nor
 an `elaborate` subcommand, so on this host no command runs the pass at all.
 
 ## The layer map
@@ -103,9 +103,10 @@ without the flag they never touch it." So the proved layer is a pass that today 
 the pipeline, entering it only under the flag.
 
 Which `eyg` you type matters, and the worked example below uses the second of these two:
-the binary installed on this host (`~/.local/bin/eyg`, `eyg --version` → `eyg v0.1.0`) has no
-`elaborate` subcommand — its `--help` lists `shell, tui, script, eval, check, run, compile,
-parse, share, fetch, publish, signatory, overlay` and nothing else. The subcommand exists in
+the binary installed on this host (`~/.local/bin/eyg`, `eyg --version` → `eyg dev`) has no
+`elaborate` subcommand — its `--help` lists sixteen commands, `shell, tui, lsp, script, eval,
+check, run, compile, parse, share, fetch, publish, signatory, overlay, help, version`, and
+`elaborate` is not among them. The subcommand exists in
 this branch's source, and the way to run it from the source is
 `cd packages/gleam_cli && gleam run --target javascript --module eyg_cli -- elaborate …`.
 Everything else on this page inherits its scope from that fact: a theorem about this pass is
@@ -1327,9 +1328,9 @@ sum_pair(monoid, 1, 2)
 the in-scope dictionary. (The `append` here is a placeholder body: the pass checks a dictionary's
 *shape and types*, never its equations, so a wrong body is not what this example is about.)
 
-**3. What the parser alone produces.** The installed CLI has no `elaborate` command — `eyg`
-`v0.1.0` answers `eyg elaborate /tmp/hole.eyg` with `error: no such file: /tmp/elaborate`,
-because `elaborate` is not one of its commands. The pass is reachable from a branch-built CLI:
+**3. What the parser alone produces.** The installed CLI has no `elaborate` command — `eyg dev`
+answers `eyg elaborate /tmp/hole.eyg` with `error: no such file: <cwd>/elaborate`, because
+`elaborate` is not one of its commands: the first positional argument is taken as the script to run. The pass is reachable from a branch-built CLI:
 
 ```sh
 cat > /tmp/by_hand.eyg <<'EOF'

@@ -885,3 +885,26 @@ direction).
 
 Severity: harness (doc-class). Disposition: deferred. Named trigger: the Run
 3 (Wielder) harness authorship, or the next audit-transcript change.
+
+## F51 - the origin table in compilation_pipeline.md names variants the shipped `Origin` type does not have (delegate A' doc sweep, 2026-12-18; DOC bug)
+
+Captured while sweeping every `loam/source` citation in `guides/` for the F47 pattern note
+(the P4.9 recurrence check). The origin table in `guides/compilation_pipeline.md` section 2
+lists `Disk(path)`, `Inline`, `Pipe`, `Repl` and `Content(cid)`/`Release(package, version,
+cid)`. The shipped type at `packages/touch_grass/src/touch_grass/source.gleam:31-36` has
+exactly four variants: `Inline`, `Content(cid)`, `Release(package, version, cid)`,
+`Host(path)`.
+
+So `Disk(path)` is a stale name for `Host(path)` - the table's meaning column still describes
+`Host` correctly (relative paths resolve against its directory, via `base`) - and `Pipe`
+(stdin) and `Repl` (shell) name variants that do not exist: stdin is an `Input`
+(`Input.Stdin`, touch_grass/source.gleam:20), not an origin. What origin the CLI assigns a
+stdin or shell session was not established during this sweep; the table needs that check
+before it can be rewritten honestly, which is why it is not fixed here.
+
+The loam/source sweep itself is clean after the A' pass: the only remaining `loam/source.gleam`
+citations name what genuinely lives there (`read_input`, `resolve_filepath`).
+
+Severity: friction - a reader chasing `Disk`/`Pipe`/`Repl` in the source finds nothing.
+Disposition: fix - DOC. Named trigger: the next guides consistency pass, or the first reader
+who cannot map the table to `Origin`.

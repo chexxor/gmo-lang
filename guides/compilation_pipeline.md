@@ -43,7 +43,7 @@ flowchart TD
     A["argv: eyg run file.eyg -c ... --classes table.json"] --> B["args.parse<br/>cli/args.gleam"]
     B --> C["config.load + with_classes<br/>cli/internal/config.gleam"]
     C --> D["read_input: file, inline or stdin<br/>loam/source.gleam"]
-    D --> E["parse_with<br/>loam/source.gleam"]
+    D --> E["parse_with<br/>touch_grass/source.gleam"]
     E --> F{"is the text valid dag-json?"}
     F -->|yes| G["Node(Location)<br/>IR is already the program"]
     F -->|no| H["lex -> tokens -> expression<br/>gleam_parser"]
@@ -96,8 +96,10 @@ list before the command is read and stamped onto the config
 
 ### 2. Reading the source
 
-`loam/source.gleam` defines `Input = File | Code | Stdin`, resolves a relative file path against
-the working directory (`normalize_input`), and strips a `#!` shebang so a script can be executable.
+`touch_grass/source.gleam` defines `Input = File | Code | Stdin`, normalizes a file input against
+the working directory (`normalize_input`), and strips a `#!` shebang (`strip_shebang`) so a script can
+be executable. `loam/source.gleam` adds the local reads on top: `read_input` turns an `Input` into
+file text or stdin, and `resolve_filepath` resolves a source-relative path.
 
 The origin is remembered, because it is what error messages are rendered against later:
 
@@ -111,7 +113,7 @@ The origin is remembered, because it is what error messages are rendered against
 
 ### 3. Parsing: two parsers, one of which is not a parser
 
-`loam/source.gleam`'s `parse_with/3` is the whole of "how text becomes IR":
+`touch_grass/source.gleam`'s `parse_with/3` is the whole of "how text becomes IR":
 
 ```
 strip_shebang

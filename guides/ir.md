@@ -11,7 +11,7 @@ interpreter, the JavaScript compiler, the hub, the Lean proof — reads the repr
 directly.
 
 The declaration of this is in [`spec/README.md`](../spec/README.md), and the proof that it is
-true in code is one line: `loam/source.gleam`'s `parse_with/3` tries
+true in code is one line: `touch_grass/source.gleam`'s `parse_with/3` tries
 `json.parse(code, dag_json.decoder(...))` **before** it tries the text parser. An IR document is
 a valid EYG program in exactly the same way a text program is.
 
