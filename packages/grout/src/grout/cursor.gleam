@@ -108,8 +108,9 @@ pub fn range(shards: List(Shard), sel: Sel) -> List(Shard) {
 }
 
 /// The inclusive index range of a selection, or None when it addresses no
-/// shard.
-fn bounds(shards: List(Shard), sel: Sel) -> Option(#(Int, Int)) {
+/// shard. Public for the backpack (V3.5): pick-up surgery needs the range's
+/// index bounds, not just its shards.
+pub fn bounds(shards: List(Shard), sel: Sel) -> Option(#(Int, Int)) {
   let count = list.length(shards)
   case count == 0 {
     True -> None

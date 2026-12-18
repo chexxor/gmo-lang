@@ -724,7 +724,8 @@ fn fuzz_one(
   doc: ir.Node(Nil),
 ) -> List(FuzzViolation) {
   let #(length, actions) = fuzz_sequence(seed)
-  let start = State(doc: doc, sel: Sel(anchor: 0, focus: 0), token: "")
+  let start =
+    State(doc: doc, sel: Sel(anchor: 0, focus: 0), token: "", backpack: None)
   let #(final_state, _refusals) =
     list.fold(actions, #(start, 0), fn(acc, cmd) {
       let #(state, count) = acc
@@ -1077,6 +1078,7 @@ pub fn surface_test() {
       doc: record,
       sel: Sel(anchor: value_index, focus: value_index),
       token: "",
+      backpack: None,
     )
   case apply(state, Delete) {
     Ok(after) ->

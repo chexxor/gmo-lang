@@ -1474,3 +1474,209 @@ never open a pattern list); the block form (grouping + `in` closed the gap;
 the third ruled form stayed unneeded); weakening P2's checked property instead
 of fixing the grammar (the fuzz criterion stayed `should.equal(0)` — the
 grammar was fixed).
+
+### V3.5 — backpack (2026-12-18) — CLOSED, signal green
+
+The backpack shipped: structure-aware cut-and-paste with the paper's balance
+guidance. Pick-up vacates the maximal IR nodes the selection covers (always
+legal — I1) and holds the range's shards and cut text; the document stays a
+legal IR document at every state (the backpack is EDITOR state, never
+document state — the V4 membrane precedent, §7.3). Put-down splices the held
+text at the cursor — replacing the focus shard when its node is `Vacant` (the
+fill landing), inserting before it otherwise — gated on the partition property
+and on the re-parse that produces the new document. The guidance rule is the
+paper's, literally: a balanced backpack moves freely; an imbalanced one may
+only traverse past balanced ranges, and a refusal is recorded, never silent
+(design requirement (b) — the Fig 10 trap made visible). Both paper
+categories classify as in the paper (Fig 6a/6b/10 re-tested through the
+backpack), the three-category expressibility reproduces over the corpus, and
+every successful unload is re-checked externally (projection +
+`check_partition == []`, panic otherwise). The D3 expressiveness boundary —
+where tylr's tile-sequence document and grout's IR document diverge — is a
+recorded FINDING, not a defect.
+
+**Shipped — `packages/grout/src/grout/backpack.gleam` (new):**
+`Backpack { contents, text }` — the picked-up shard range in document order
+and its cut text (spans address the projection the range was cut from; the
+document moves on, the backpack does not). `pick_up` — the surgery: the
+maximal IR nodes whose span lies entirely inside the selected range are
+cleared to `Vacant` (`repair.clear`; covered nodes are upward-closed, so a
+covered node is maximal when its parent is not); the refusals are the empty
+selection (`Inherent`). `pick_up_prepared` — the same surgery with the
+document's projection and the coverage index already in hand, sharing one core
+(`pick_up_range`) with `pick_up` so the two can never diverge: the
+expressibility sweep picks up thousands of selections over the SAME document,
+and recomputing the projection and coverage per range is `O(shards × depth)`
+wasted work per range — it timed the beam cross-check out of the suite
+(2026-12-18). `balance` — the held contents' classification in V1's
+vocabulary: `Balanced` (no unmatched shards), `Open(n)` / `Stray(n)`
+(unmatched delimiters). `can_traverse` — the guidance rule: balanced moves
+freely; imbalanced only where the inclusive shard span between the two
+cursor positions itself classifies `Balanced`. `put_down` — the splice plus
+two gates: `tiles.check_partition == []` (the plan's signal — "unload always
+reassembles") and the re-parse that produces the new document; a position
+that fails either gate is a recorded refusal, the document untouched.
+
+**Shipped — `packages/grout/src/grout/commands.gleam`:** `PickUp` / `PutDown`
+commands; `State` gains `backpack: Option(Backpack)`; motions are
+guidance-gated — an imbalanced backpack refuses an imbalanced traversal
+(the refusal names "guided motion", never silent); the landings
+`land_after_pickup` / `land_after_putdown` and the structural/leaf/rebuild
+threads carry the backpack. `KeyPickUp` (ctrl+alt+p) / `KeyPutDown`
+(ctrl+alt+l) on V3's frozen table. `cursor.gleam`: `bounds` made public —
+pick-up surgery needs the range's index bounds, not just its shards.
+
+**Signal — unload always reassembles: green over the stated universe** (the
+32-program corpus plus the P2 fuzz generator, review N5). Two sweeps:
+
+1. **Three-category expressibility** (the tier cap of P5's precedent, cost:
+   small/ every range, medium/ every 3rd start, realistic/ every 8th, large/
+   every 32nd single-shard; range lengths capped too): term 421,
+   balanced-not-term 2685, imbalanced 5285; **picked up 8391 = 421+2685+5285
+   — every pick lands** (the sweep panics on any `pick_up` refusal:
+   expressibility is asserted, not counted). Every 3rd pick-up is unloaded at
+   the first vacated slot (the fill landing): **245 reassembled** — each
+   externally re-checked (the result projects and its text partitions cleanly,
+   panic otherwise) — and **1369 put-down refusals recorded** (the D3
+   boundary's cost, below).
+2. **Unload sweep — the corpus + fuzz universe:** 500 fuzz seeds (the P2
+   generator, byte-identical transcription — the LCG-trap guard), each final
+   state swept at 3 ranges (start, middle, count−2, length ≤ 6): **1344 picked
+   up, 150 unloaded (partition-clean, externally re-checked), 1165 refusals
+   recorded**.
+
+Put-down attempts land only where the pick-up vacated a slot; the D3
+boundary's delimiter-only selections vacate nothing, so no fill landing exists
+there. Refusals are recorded evidence of the boundary, never failures.
+
+**Signal — Fig 6a/6b/10 classify as in the paper: green.** `fig_6a` — select
+the applied function arguments of `add(3, 4)` (`3, 4`): `Balanced`; pick-up
+vacates both arguments exactly (`add(todo, todo)`, the spine intact), the
+balanced backpack moves freely where an imbalanced one is refused (Fig 10's
+contrast), and put-down at the fill landing reassembles (partition-clean).
+`fig_6b` — select `(3`: `Open(1)`; the D3 boundary visible (the covered leaf
+vacates, the chain's own `(` stays rendered — the IR has no "chain minus its
+bracket"). `fig_10` — over-selecting the opening paren flips the
+classification `Balanced` → `Open(1)`, AND the permitted movement flips with
+it: the same motion is free under the balanced hold and refused under the
+over-selected one ("guided motion").
+
+**Accept — the three tylr limitations each demonstrated absent (§7.2).**
+(1) Forms stay insertable with a non-empty backpack: `Wrap` and `Delete` land
+with the backpack held, and the hold survives — tylr's limitation 1 designed
+out (the document stays legal; the backpack does not block the insert family).
+(2) Over-selection is visible, not hidden: the classification flips on
+over-selection and the permitted movement with it (the `fig_10` test — design
+requirement (b)). (3) Move-past-closing-bracket-by-typing works while
+holding: `StepPastDelimiter` steps past the group with the backpack held
+(V1's mechanism unchanged — design requirement (c)).
+
+**36/67 reproduction — structural, with the ratio caveat stated.** The
+study's positive result: 36 of 67 backpack selections fell into the balanced
+or imbalanced category — inexpressible in a term-based editor — and drove the
+significant speedups (B-m p<0.05, D-m p<0.001). Here the three-category
+STRUCTURE reproduces: all three categories occur, all are pickable, all are
+unloadable at guidance-allowed positions. The RATIO does not match literally:
+95% of the mechanically swept ranges are non-term (7970/8391) against the
+study's 54% (36/67), because a tier-capped mechanical sweep over-samples
+delimiter-crossing ranges (small/ every start, length cap 10) where the
+study's 67 selections were task-driven and term-biased. What reproduces is
+the expressibility result — the categories a term-based editor cannot
+specify are expressible and reassemble here — not the study's exact ratio.
+Recorded as a caveat, not claimed as a numeric match.
+
+**Kill rule — evaluated; neither clause fires.** The plan's V3.5 kill: *if
+the balanced/imbalanced pairs cannot be classified from the layout, or the
+36/67 result does not reproduce, the backpack is descoped — tylr's positive
+result does not port — and selection stays menu-driven.*
+
+- Clause 1 (classification): cannot fire — V1's `classify` ships green and
+  the Fig 6a/6b/10 pairs classify as in the paper through the backpack's own
+  vocabulary (above).
+- Clause 2 (36/67 reproduction): the expressibility result reproduces — all
+  three categories present, every pick lands, every successful unload
+  reassembles (partition-clean, externally re-checked). The imbalanced
+  category's put-down reassembly is bounded by the D3 expressiveness boundary
+  and RECORDED (1369/1614 fill-landing refusals in the corpus sweep) — that
+  is the expressiveness cost of grout's IR-first document against tylr's
+  tile-sequence document, a finding, not a kill-rule failure. The ratio
+  caveat is recorded above. Within the delegated scope (design memo D3 +
+  evidence-plan item 4); no operator escalation.
+
+**Findings.**
+
+i. **Drop-first parent/prefixes.** `parent` / `go_prefixes` originally used
+`list.drop(path, 1)` — drop-FIRST — but paths are root-first (the child index
+is the LAST step; `cursor.gleam`'s `parent_path` documents this as the V1
+suite finding). Dropping the first step yields a suffix, and the coverage
+filter then admits the wrong nodes: pick-up vacated the wrong nodes (`fig_6a`
+vacated only the outer argument). Fixed with a `drop_last` helper. The V1
+convention, re-measured in V3.5 — the same trap, a second time.
+ii. **`dedup_paths` was quadratic.** The candidate dedup compared deep lists
+pairwise — latent until fix (i) removed the early panic that had kept the
+sweep away from `large/01_chain`, a 500-deep let chain whose every
+single-shard selection makes ~1000 deep-path candidates per range; the
+pairwise check was quadratic per range and the sweep ran ~16 minutes. Fixed
+with an O(n) dict dedup keyed on the path's string encoding.
+iii. **The D3 expressiveness boundary.** A delimiter shard owned by a chain
+cannot be vacated alone — the IR has no "chain minus its bracket". An
+imbalanced cut vacates the covered leaves and holds the FULL cut text; the
+document's projection keeps rendering the chain's own delimiters. This is
+where tylr's tile-sequence document and grout's IR document diverge; the
+sweep measures what ports through it — expressibility yes (pick up, guided
+motion, put down, reassemble), exact surgery only where the cut is
+node-aligned or leaf-aligned.
+iv. **`step_past_delimiter`'s last-token edge.** In `add(3, 4)` the `)` is
+the document's last token, so step-past legitimately returns None (no shard
+outside the group to land on) — the V1 mechanism's documented edge. The
+limitation-three test's source changed to `let z = add(3, 4)\nz` and the
+selection is found by role (`index_of_closer` helper + `Close` import) rather
+than by index arithmetic.
+v. **`todo` is a Gleam keyword.** A test variable named `todo` does not
+compile (keyword); renamed to `vacant_at`. A trap for any Gleam code that
+mirrors EYG's `todo` vocabulary.
+
+**Key map — V3.5 additions on top of V3's table** (V1/V2/V3 bindings
+unchanged):
+
+| key | action |
+|---|---|
+| ctrl+alt+p | pick up the selection into the backpack (vacate the covered nodes; refusals recorded) |
+| ctrl+alt+l | put the backpack down at the cursor (splice; gated on partition-clean + re-parse) |
+
+**Gate:** `bin/agent/gate.sh grout` — pass=2 fail=0 unverified=0
+uncovered=0 in 169 s wall (2026-12-18): grout on its javascript target with
+bun (**67/67**), and the EYG suite (**158/0**), which the gate pulls in
+because the branch diff touches `eyg_packages/` (pre-existing, not this work).
+The pre-refactor gate run was 566 s; `pick_up_prepared` cut it to 169 s.
+Pre-existing warning unchanged: `entry.eyg` references neither
+`eyg_packages/catfact` nor `eyg_packages/spotless` (flagged for the operator
+under `invariant.entry-suite-list`). Beam cross-check for grout green
+(`gleam test --target erlang` — **67/67**, 48.5 s wall); grout ships
+javascript-only per O-G4-A, so beam is evidence, not a supported target.
+
+**Corpus evidence:** three-category table — term 421 / balanced-not-term
+2685 / imbalanced 5285; picked 8391 = the sum (every pick lands); unloaded
+245; refusals 1369 recorded. Fuzz-universe unload sweep — states 500; picked
+1344; unloaded 150; refusals 1165 recorded. Fig 6a/6b/10 workflows green.
+Both targets: javascript+bun **67/67** (2 m 23 s wall) and the erlang
+cross-check **67/67** (48.5 s wall — the pre-refactor `pick_up` recomputed
+projection + coverage per range and timed the beam suite out;
+`pick_up_prepared` removes the recomputation and the suite passes). Probes and
+`repair_test.gleam` construct `backpack: None` at every State (the fuzz is
+unaffected — the backpack is always empty there).
+
+**Tried and rejected:** drop-first prefixes (`list.drop(path, 1)` — the wrong
+direction for root-first paths; `drop_last`); pairwise deep-list dedup
+(quadratic per range — O(n) dict dedup on string-encoded paths); `add(3, 4)`
+for the limitation-three test (the group's `)` is the document's last token —
+step-past legitimately returns None; the source changed to a let-then-
+continuation); gating the reassembly SIGNAL on parse rather than the
+partition property (design D5: well-nested ≠ parseable in EYG — a bare `,` is
+well-nested but not grammatical — and the paper's own guarantee is
+"reassembled into well-nested tiles", not parse; the plan's signal names the
+partition property, and put-down refusals are recorded evidence, not test
+failures); a single `pick_up` entry point for the sweep (the sweep calls
+`pick_up_prepared` with the projection + coverage it already holds — one
+core, `pick_up_range`, shared with the public entry point so the two cannot
+diverge).

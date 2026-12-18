@@ -34,6 +34,12 @@
 //// cursor becomes a `Vacant`, always legal) and `RemoveMember` (chain surgery
 //// with W3.5's recorded refusal classes). The bindings join V2's table in the
 //// V3 Review entry.
+////
+//// V3.5 adds the backpack family: `PickUp` (cut the selection into the
+//// backpack, vacating the covered nodes) and `PutDown` (splice the held
+//// contents at the cursor). The motions are guidance-gated while the backpack
+//// is held: balanced contents move freely, imbalanced contents only traverse
+//// past balanced ranges (tylr §3.2).
 
 import eyg/ir/tree as ir
 import gleam/int
@@ -41,24 +47,32 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
+import grout/backpack.{type Backpack}
 import grout/create.{type MemberKind, type Refusal, type WrapKind}
 import grout/cursor.{
-  type Sel, Sel, expand, move_up, next, next_vacant, prev_vacant, previous,
-  shrink, step_past_delimiter,
+  type Sel, Sel, bounds, expand, move_up, next, next_vacant, prev_vacant,
+  previous, shrink, step_past_delimiter,
 }
 import grout/projection
 import grout/repair
 import grout/shards.{type Shard, at}
 import tiles/tile.{type Kind, Brace, Paren, Square}
 
-/// The editor state: the document, the cursor, the in-progress token.
+/// The editor state: the document, the cursor, the in-progress token, and
+/// (V3.5) the backpack — editor state, never document state (the §7.3
+/// membrane precedent): the document stays a legal IR document at every state.
 pub type State {
-  State(doc: ir.Node(Nil), sel: Sel, token: String)
+  State(doc: ir.Node(Nil), sel: Sel, token: String, backpack: Option(Backpack))
 }
 
 /// The empty root hole — every build starts here (the lattice LR5 posture).
 pub fn initial() -> State {
-  State(doc: create.seed(), sel: Sel(anchor: 0, focus: 0), token: "")
+  State(
+    doc: create.seed(),
+    sel: Sel(anchor: 0, focus: 0),
+    token: "",
+    backpack: backpack.empty(),
+  )
 }
 
 /// Every command the surface applies: the V1 frozen motions, the §6b token
@@ -126,6 +140,15 @@ pub type Command {
   /// node and repair the spine; the refusals carry W3.5's classes (the `f()`
   /// class, the empty-match class).
   RemoveMember
+  /// V3.5 backpack: pick the selection up into the backpack. The maximal
+  /// covered nodes are cleared to `Vacant`; the range's shards and text go
+  /// into the backpack. Refused when the backpack already holds something.
+  PickUp
+  /// V3.5 backpack: put the held contents down at the cursor — replace the
+  /// cursor's `Vacant` shard (the fill landing), or insert before the
+  /// cursor's shard. The spliced text must partition cleanly and re-parse;
+  /// the vacated slots stay vacated (cut semantics).
+  PutDown
 }
 
 /// Apply one command. The shard layout is re-projected from the document
@@ -147,22 +170,21 @@ fn go(
   shards: List(Shard),
   cmd: Command,
 ) -> Result(State, Refusal) {
-  let State(doc: doc, sel: sel, token: token) = state
+  let State(doc: doc, sel: sel, token: token, backpack: held) = state
   case cmd {
-    // -- V1 frozen motions: the document does not move ----------------------
-    MoveNext -> Ok(State(doc: doc, sel: next(shards, sel), token: token))
-    MovePrevious ->
-      Ok(State(doc: doc, sel: previous(shards, sel), token: token))
-    MoveUp -> Ok(State(doc: doc, sel: move_up(shards, sel), token: token))
-    Expand -> Ok(State(doc: doc, sel: expand(shards, sel), token: token))
-    Shrink -> Ok(State(doc: doc, sel: shrink(shards, sel), token: token))
-    NextHole ->
-      Ok(State(doc: doc, sel: next_vacant(doc, shards, sel), token: token))
-    PrevHole ->
-      Ok(State(doc: doc, sel: prev_vacant(doc, shards, sel), token: token))
+    // -- V1 frozen motions: the document does not move. With a held backpack
+    // the guidance rule gates every motion (tylr §3.2): balanced contents move
+    // freely; imbalanced contents only traverse past balanced ranges. -------
+    MoveNext -> guided(state, text, shards, next(shards, sel))
+    MovePrevious -> guided(state, text, shards, previous(shards, sel))
+    MoveUp -> guided(state, text, shards, move_up(shards, sel))
+    Expand -> guided(state, text, shards, expand(shards, sel))
+    Shrink -> guided(state, text, shards, shrink(shards, sel))
+    NextHole -> guided(state, text, shards, next_vacant(doc, shards, sel))
+    PrevHole -> guided(state, text, shards, prev_vacant(doc, shards, sel))
     StepPastDelimiter(kind) ->
       case step_past_delimiter(text, shards, sel, kind) {
-        Some(new_sel) -> Ok(State(doc: doc, sel: new_sel, token: token))
+        Some(new_sel) -> guided(state, text, shards, new_sel)
         None -> Error(inherent("no delimiter to step past here"))
       }
     // -- §6b token rules -----------------------------------------------------
@@ -170,7 +192,7 @@ fn go(
       let path = cursor_path(shards, sel)
       case at(doc, path) {
         Ok(#(ir.Vacant, _)) ->
-          Ok(State(doc: doc, sel: sel, token: token <> char))
+          Ok(State(doc: doc, sel: sel, token: token <> char, backpack: held))
         Ok(_) -> Error(inherent("typing opens a token at a hole"))
         Error(_) -> Error(inherent("no node at the cursor"))
       }
@@ -185,63 +207,136 @@ fn go(
           })
           // The commit ends the token (§6b): the next typed character opens a
           // fresh one at whatever hole the landing rule puts the cursor on.
-          |> rebuild(land_new_hole, "")
+          |> rebuild(land_new_hole, "", held)
         }
       }
-    AbandonToken -> Ok(State(doc: doc, sel: shrink(shards, sel), token: ""))
+    AbandonToken ->
+      Ok(State(doc: doc, sel: shrink(shards, sel), token: "", backpack: held))
     // -- V2 structural commands: the cursor lands on the first new hole -----
     Wrap(kind, label) ->
-      structural(shards, sel, fn(path) { create.wrap(doc, path, kind, label) })
+      structural(held, shards, sel, fn(path) {
+        create.wrap(doc, path, kind, label)
+      })
     InsertMember(kind, label) ->
-      structural(shards, sel, fn(path) {
+      structural(held, shards, sel, fn(path) {
         create.insert_member(doc, path, kind, label)
       })
     InsertSibling(label) ->
-      structural(shards, sel, fn(path) {
+      structural(held, shards, sel, fn(path) {
         create.insert_sibling(doc, path, label)
       })
     Abstract(name) ->
-      structural(shards, sel, fn(path) { create.abstract(doc, path, name) })
+      structural(held, shards, sel, fn(path) {
+        create.abstract(doc, path, name)
+      })
     Split ->
-      structural(shards, sel, fn(path) {
+      structural(held, shards, sel, fn(path) {
         create.split(doc, path) |> result.map(fn(pair) { pair.0 })
       })
     InsertSpread ->
-      structural(shards, sel, fn(path) { create.insert_spread(doc, path) })
+      structural(held, shards, sel, fn(path) { create.insert_spread(doc, path) })
     InsertElse ->
-      structural(shards, sel, fn(path) { create.insert_else(doc, path) })
+      structural(held, shards, sel, fn(path) { create.insert_else(doc, path) })
     // -- V3 repair family: clear-on-delete and chain surgery ----------------
-    Delete -> structural(shards, sel, fn(path) { repair.clear(doc, path) })
+    Delete ->
+      structural(held, shards, sel, fn(path) { repair.clear(doc, path) })
     RemoveMember ->
-      structural(shards, sel, fn(path) { repair.remove_member(doc, path) })
+      structural(held, shards, sel, fn(path) { repair.remove_member(doc, path) })
+    // -- V3.5 backpack family ------------------------------------------------
+    PickUp ->
+      case held {
+        Some(_) -> Error(inherent("backpack already held"))
+        None ->
+          case backpack.pick_up(doc, shards, sel) {
+            Error(refusal) -> Error(refusal)
+            Ok(#(new_doc, picked)) ->
+              case projection.project(new_doc) {
+                Ok(projected_after) ->
+                  Ok(State(
+                    doc: new_doc,
+                    sel: land_after_pickup(
+                      new_doc,
+                      projected_after.shards,
+                      shards,
+                      sel,
+                    ),
+                    token: "",
+                    backpack: Some(picked),
+                  ))
+                Error(projection.Unrepresentable(what, bad_path)) ->
+                  Error(inherent(
+                    "projection refused: "
+                    <> what
+                    <> " at "
+                    <> path_text(bad_path),
+                  ))
+              }
+          }
+      }
+    PutDown ->
+      case held {
+        None -> Error(inherent("backpack empty"))
+        Some(picked) ->
+          case backpack.put_down(doc, shards, picked, sel) {
+            Error(refusal) -> Error(refusal)
+            Ok(new_doc) ->
+              case projection.project(new_doc) {
+                Ok(projected_after) ->
+                  Ok(State(
+                    doc: new_doc,
+                    sel: land_after_putdown(projected_after.shards, shards, sel),
+                    token: "",
+                    backpack: backpack.empty(),
+                  ))
+                Error(projection.Unrepresentable(what, bad_path)) ->
+                  Error(inherent(
+                    "projection refused: "
+                    <> what
+                    <> " at "
+                    <> path_text(bad_path),
+                  ))
+              }
+          }
+      }
     // -- V2 leaf family: the cursor lands on the inserted leaf ---------------
     InsertVariable(label) ->
-      leaf(shards, sel, fn(path) { create.insert_variable(doc, path, label) })
+      leaf(held, shards, sel, fn(path) {
+        create.insert_variable(doc, path, label)
+      })
     InsertInteger(value) ->
-      leaf(shards, sel, fn(path) { create.insert_integer(doc, path, value) })
+      leaf(held, shards, sel, fn(path) {
+        create.insert_integer(doc, path, value)
+      })
     InsertString(value) ->
-      leaf(shards, sel, fn(path) { create.insert_string(doc, path, value) })
+      leaf(held, shards, sel, fn(path) {
+        create.insert_string(doc, path, value)
+      })
     InsertBuiltin(identifier) ->
-      leaf(shards, sel, fn(path) {
+      leaf(held, shards, sel, fn(path) {
         create.insert_builtin(doc, path, identifier)
       })
     InsertReference(location) ->
-      leaf(shards, sel, fn(path) {
+      leaf(held, shards, sel, fn(path) {
         create.insert_reference(doc, path, location)
       })
     InsertTagged(label) ->
-      leaf(shards, sel, fn(path) { create.insert_tagged(doc, path, label) })
+      leaf(held, shards, sel, fn(path) {
+        create.insert_tagged(doc, path, label)
+      })
     InsertFieldAccess(label) ->
-      leaf(shards, sel, fn(path) {
+      leaf(held, shards, sel, fn(path) {
         create.insert_field_access(doc, path, label)
       })
     InsertOverwrite(label) ->
-      leaf(shards, sel, fn(path) { create.insert_overwrite(doc, path, label) })
+      leaf(held, shards, sel, fn(path) {
+        create.insert_overwrite(doc, path, label)
+      })
     InsertEmpty ->
-      leaf(shards, sel, fn(path) { create.insert_empty(doc, path) })
+      leaf(held, shards, sel, fn(path) { create.insert_empty(doc, path) })
     InsertNoCases ->
-      leaf(shards, sel, fn(path) { create.insert_no_cases(doc, path) })
-    InsertHole -> leaf(shards, sel, fn(path) { create.insert_hole(doc, path) })
+      leaf(held, shards, sel, fn(path) { create.insert_no_cases(doc, path) })
+    InsertHole ->
+      leaf(held, shards, sel, fn(path) { create.insert_hole(doc, path) })
   }
 }
 
@@ -252,6 +347,7 @@ fn go(
 /// A structural command: resolve the cursor's path, run the action, rebuild the
 /// state with the cursor on the first new hole.
 fn structural(
+  held: Option(Backpack),
   shards: List(Shard),
   sel: Sel,
   action: fn(List(Int)) -> Result(ir.Node(Nil), Refusal),
@@ -259,11 +355,12 @@ fn structural(
   with_path(shards, sel, fn(path) {
     result.map(action(path), fn(new_doc) { #(path, new_doc) })
   })
-  |> rebuild(land_new_hole, "")
+  |> rebuild(land_new_hole, "", held)
 }
 
 /// A leaf command: the same, but the cursor lands on the inserted leaf.
 fn leaf(
+  held: Option(Backpack),
   shards: List(Shard),
   sel: Sel,
   action: fn(List(Int)) -> Result(ir.Node(Nil), Refusal),
@@ -271,7 +368,7 @@ fn leaf(
   with_path(shards, sel, fn(path) {
     result.map(action(path), fn(new_doc) { #(path, new_doc) })
   })
-  |> rebuild(fn(_root, fresh, path) { sel_at(fresh, path) }, "")
+  |> rebuild(fn(_root, fresh, path) { sel_at(fresh, path) }, "", held)
 }
 
 /// Run `action` at the cursor's path. The action returns the new document (or
@@ -305,6 +402,7 @@ fn rebuild(
   value: Result(#(List(Int), ir.Node(Nil)), Refusal),
   land: fn(ir.Node(Nil), List(Shard), List(Int)) -> Sel,
   token: String,
+  held: Option(Backpack),
 ) -> Result(State, Refusal) {
   case value {
     Error(refusal) -> Error(refusal)
@@ -315,6 +413,7 @@ fn rebuild(
             doc: new_doc,
             sel: land(new_doc, projected.shards, path),
             token: token,
+            backpack: held,
           ))
         Error(projection.Unrepresentable(what, bad_path)) ->
           Error(inherent(
@@ -327,6 +426,74 @@ fn rebuild(
 // ---------------------------------------------------------------------------
 // cursor placement
 // ---------------------------------------------------------------------------
+
+/// A motion with the guidance rule applied (tylr §3.2, V3.5): a balanced
+/// backpack moves freely; an imbalanced one may only traverse past balanced
+/// ranges. The refusal is recorded, never silent — the Fig 10 trap made
+/// visible: over-selecting flips the classification and with it the permitted
+/// movement.
+fn guided(
+  state: State,
+  text: String,
+  shards: List(Shard),
+  to: Sel,
+) -> Result(State, Refusal) {
+  let State(doc: doc, sel: from, token: token, backpack: held) = state
+  case held {
+    None -> Ok(State(doc: doc, sel: to, token: token, backpack: None))
+    Some(picked) ->
+      case backpack.can_traverse(text, shards, picked, from, to) {
+        True ->
+          Ok(State(doc: doc, sel: to, token: token, backpack: Some(picked)))
+        False ->
+          Error(inherent(
+            "guided motion: the traversed range is imbalanced while the backpack is held",
+          ))
+      }
+  }
+}
+
+/// The landing rule after pick-up: the cursor goes to the first hole at or
+/// under the first selected shard's path — the cut's origin is the new work.
+fn land_after_pickup(
+  root: ir.Node(Nil),
+  fresh_shards: List(Shard),
+  old_shards: List(Shard),
+  old_sel: Sel,
+) -> Sel {
+  case bounds(old_shards, old_sel) {
+    None -> Sel(anchor: 0, focus: 0)
+    Some(#(lo, _hi)) ->
+      case shard_at(old_shards, lo) {
+        None -> Sel(anchor: 0, focus: 0)
+        Some(first_shard) -> land_new_hole(root, fresh_shards, first_shard.path)
+      }
+  }
+}
+
+/// The landing rule after put-down: the cursor goes to the first shard at or
+/// after the splice point — the inserted content is where the cursor goes.
+fn land_after_putdown(
+  fresh_shards: List(Shard),
+  old_shards: List(Shard),
+  old_sel: Sel,
+) -> Sel {
+  case shard_at(old_shards, old_sel.focus) {
+    None -> Sel(anchor: 0, focus: 0)
+    Some(focus_shard) -> go_land_offset(fresh_shards, focus_shard.span.0, 0)
+  }
+}
+
+fn go_land_offset(shards: List(Shard), offset: Int, index: Int) -> Sel {
+  case shards {
+    [] -> Sel(anchor: 0, focus: 0)
+    [shard, ..rest] ->
+      case shard.span.0 >= offset {
+        True -> Sel(anchor: index, focus: index)
+        False -> go_land_offset(rest, offset, index + 1)
+      }
+  }
+}
 
 /// The landing rule for structural commands: the first hole in document order
 /// at or under the action's path — the new work is where the cursor goes. When
@@ -495,6 +662,10 @@ pub type Key {
   KeyDelete
   /// ctrl+alt+minus — remove the chain member containing the cursor (V3).
   KeyRemoveMember
+  /// ctrl+alt+p — pick up the selection into the backpack (V3.5).
+  KeyPickUp
+  /// ctrl+alt+l — put the backpack down at the cursor (V3.5).
+  KeyPutDown
 }
 
 /// The binding: a keystroke becomes the command it carries. This table is the
@@ -541,6 +712,8 @@ pub fn interpret(key: Key) -> Command {
     KeyElse -> InsertElse
     KeyDelete -> Delete
     KeyRemoveMember -> RemoveMember
+    KeyPickUp -> PickUp
+    KeyPutDown -> PutDown
   }
 }
 
