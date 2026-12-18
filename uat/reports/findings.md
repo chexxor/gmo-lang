@@ -489,3 +489,16 @@ deferral was kept without recording why its trigger has not fired.
    than guides/syntax.md's "starts with a lowercase letter" wording.
    `packages/loam` is unchanged: legacy records keep resolving, and the
    loam diagnostic-vocabulary sweep (F28-style) stays a separate pass.
+
+### Residual closed (2026-12-18): the registry-conflict path is now tested
+
+Residual (c) of the F5 note above is closed. New screenplay test
+`a_previously_added_name_is_refused_unless_forced_test` in
+`packages/gleam_cli/test/eyg/cli/resolve_screenplay_test.gleam` builds the
+add-then-resolve state directly: a registry record with no pin - exactly
+what `eyg add` leaves (add.gleam `record_it` writes the record, no pin) -
+then asserts (1) resolve without `--force` refuses naming the existing
+module CID and `--force`, with the visit record empty (the refusal is a
+local fact, the wire is never asked) and the added record standing;
+(2) resolve with `--force` lands the directory's record over the added
+one and writes the pin. `gleam test`: 606 passed, no failures (was 605).

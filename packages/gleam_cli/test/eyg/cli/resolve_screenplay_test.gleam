@@ -475,6 +475,93 @@ pub fn an_impostor_key_on_the_wire_is_refused_by_the_hash_test() {
   assert pin_after(sandbox, "hello") == None
 }
 
+pub fn a_previously_added_name_is_refused_unless_forced_test() {
+  // The registry rung F5 landed has a discipline of its own: a name
+  // `eyg add` already placed is not silently replaced by a later
+  // resolve. The refusal is a local fact - it is caught before the wire
+  // is asked - and --force is the one key that opens it, landing the
+  // directory's record over the added one.
+  let alice = fresh_keypair()
+  let #(module, module_cid) = module_bytes("\"hello from a stranger\"")
+  let #(_, added_cid) = module_bytes("\"a module added first\"")
+  let record =
+    hello_record(
+      alice,
+      [#("1.0.0", ns.ReleaseEntry(cid: module_cid, accepts: []))],
+      "1.0.0",
+    )
+  let record_cid = record_cid_of(record)
+
+  // `eyg add` leaves exactly this state: a registry record, no pin.
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_cwd("/project")
+    |> sandbox.with_now(now)
+    |> sandbox.with_network(
+      alice_web(alice, hex_public_key(alice), record, record_cid, [
+        #(module_cid, module),
+      ]),
+      [],
+    )
+  let seed =
+    records.put(
+      records.open(dirs()),
+      records.Record(
+        name: "hello",
+        module: added_cid,
+        trust: records.Unkeyed,
+        added_at: now,
+      ),
+    )
+  let assert #(sandbox.Returned(Ok(Nil)), seeded) = seed |> sandbox.run(sandbox)
+  assert seeded.network_state == []
+
+  // Without --force: refused by name, before the wire, and the added
+  // record stands - the refusal did not ask the network anything.
+  let assert #(sandbox.Returned(Error(reason)), refused) =
+    resolve.execute(
+      resolve_request(
+        "hello",
+        Some("https://anchor.test"),
+        Some(keyid(alice)),
+        None,
+        False,
+      ),
+      test_config(),
+    )
+    |> sandbox.run(seeded)
+  assert string.contains(reason, "already exists")
+  assert string.contains(reason, v1.to_string(added_cid))
+  assert string.contains(reason, "--force")
+  assert refused.network_state == []
+  let stands_workflow = records.get(records.open(dirs()), "hello")
+  let assert #(sandbox.Returned(Some(stands)), _) =
+    stands_workflow |> sandbox.run(refused)
+  assert v1.to_string(stands.module) == v1.to_string(added_cid)
+
+  // With --force: the ceremony runs, the directory's record lands over
+  // the added one, and the pin is written - the refusal was a guard,
+  // not a wall.
+  let assert #(sandbox.Returned(Ok(0)), forced) =
+    resolve.execute(
+      resolve_request(
+        "hello",
+        Some("https://anchor.test"),
+        Some(keyid(alice)),
+        None,
+        True,
+      ),
+      test_config(),
+    )
+    |> sandbox.run(refused)
+  let final_workflow = records.get(records.open(dirs()), "hello")
+  let assert #(sandbox.Returned(Some(final)), _) =
+    final_workflow |> sandbox.run(forced)
+  assert v1.to_string(final.module) == v1.to_string(module_cid)
+  let assert Some(pin) = pin_after(forced, "hello")
+  assert pin.keyid == keyid(alice)
+}
+
 pub fn the_name_alone_is_not_enough_at_the_ceremony_test() {
   // The share's boundary, restated at the command: a stranger with the
   // name and nothing else gets a usage refusal - the key is the one
