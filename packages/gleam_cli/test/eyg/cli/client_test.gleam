@@ -6,11 +6,13 @@ import gleam/dict
 import gleam/http/request.{type Request}
 import gleam/http/response
 import gleam/string
+import kryptos/eddsa
 import loam/sandbox
 import midas/effect
 import multiformats/cid/v1
 import ogre/origin
 import touch_grass/source
+import untethered/keypair
 
 // The M1 verify command lives here: the same CID fetched from two hosts
 // succeeds. A CID names content, not a server, so any origin that serves the
@@ -114,5 +116,53 @@ pub fn get_module_names_every_origin_it_tried_test() {
       }
     }
     Ok(_) -> panic as "a fetch no origin served must be refused"
+  }
+}
+
+/// A network that refuses every host before any response exists: the
+/// transport is dead. The fetch-error seam of with_network, not the 404 one.
+fn dead_network(_request, acc) {
+  #(Error(effect.NetworkError("ECONNREFUSED: Unable to connect")), acc)
+}
+
+fn dead_origin_sandbox() {
+  sandbox.sandbox() |> sandbox.with_network(dead_network, [])
+}
+
+fn fresh_keypair() -> keypair.Keypair(eddsa.PrivateKey, eddsa.PublicKey) {
+  let #(private_key, public_key) = eddsa.generate_key_pair(eddsa.Ed25519)
+  keypair.Keypair(key_id: "test", private_key:, public_key:)
+}
+
+/// F40: `eyg signatory initial` under a dead origin answered "Network
+/// Error: ..." with no hub named. The refusal must name the origin it tried.
+pub fn initialise_principal_under_a_dead_origin_names_the_origin_test() {
+  let sandbox = dead_origin_sandbox()
+  let client = client.Client(origin: primary(), mirrors: [])
+  let assert #(sandbox.Returned(result), _) =
+    client.initialise_principal(fresh_keypair(), client)
+    |> sandbox.run(sandbox)
+  case result {
+    Error(reason) -> {
+      assert string.contains(reason, "primary.test")
+      assert string.contains(reason, "could not be reached")
+    }
+    Ok(_) -> panic as "a dead origin must refuse signatory initial"
+  }
+}
+
+/// The same naming on the signatory pull site: one helper, more than one
+/// call site proved.
+pub fn pull_principal_under_a_dead_origin_names_the_origin_test() {
+  let sandbox = dead_origin_sandbox()
+  let client = client.Client(origin: primary(), mirrors: [])
+  let assert #(sandbox.Returned(result), _) =
+    client.pull_principal(client) |> sandbox.run(sandbox)
+  case result {
+    Error(reason) -> {
+      assert string.contains(reason, "primary.test")
+      assert string.contains(reason, "could not be reached")
+    }
+    Ok(_) -> panic as "a dead origin must refuse the signatory pull"
   }
 }

@@ -38,6 +38,25 @@ pub type Client {
   )
 }
 
+/// A fetch to this origin failed. The refusal names the hub it tried next to
+/// the host's reason: a bare "Network Error: ..." says nothing about where
+/// the tool went, and where it went is the first question a dead-origin
+/// refusal must answer (Run-1 F40).
+fn hub_unreachable(client: Client, reason: effect.FetchError) -> String {
+  case reason {
+    effect.NetworkError(_) ->
+      "the hub at "
+      <> origin.to_string(client.origin)
+      <> " could not be reached: "
+      <> effect.describe_fetch_error(reason)
+    effect.UnableToReadBody | effect.NotImplemented ->
+      "the hub at "
+      <> origin.to_string(client.origin)
+      <> " could not serve the request: "
+      <> effect.describe_fetch_error(reason)
+  }
+}
+
 pub fn initialise_principal(keypair, client: Client) {
   let keypair.Keypair(key_id:, ..) = keypair
   let entry = signatory.first(key_id)
@@ -50,7 +69,7 @@ pub fn initialise_principal(keypair, client: Client) {
     Ok(response) ->
       client.submit_signatory_response(response)
       |> result.map_error(string.inspect)
-    Error(reason) -> Error(effect.describe_fetch_error(reason))
+    Error(reason) -> Error(hub_unreachable(client, reason))
   }
   |> system.Done
 }
@@ -63,7 +82,7 @@ pub fn pull_principal(client: Client) {
     Ok(response) ->
       client.pull_signatories_response(response)
       |> result.map_error(string.inspect)
-    Error(reason) -> Error(effect.describe_fetch_error(reason))
+    Error(reason) -> Error(hub_unreachable(client, reason))
   }
   |> system.Done
 }
@@ -96,7 +115,7 @@ fn pull_signatories_page(
     Ok(response) ->
       client.pull_signatories_response(response)
       |> result.map_error(string.inspect)
-    Error(reason) -> Error(effect.describe_fetch_error(reason))
+    Error(reason) -> Error(hub_unreachable(client, reason))
   }
   use response <- system.try(response)
   case response.entries {
@@ -143,7 +162,7 @@ pub fn share_module(
         <> ").\n"
         <> client.describe_response(response)
       })
-    Error(reason) -> Error(effect.describe_fetch_error(reason))
+    Error(reason) -> Error(hub_unreachable(client, reason))
   }
   |> system.Done
 }
@@ -244,7 +263,7 @@ pub fn submit_release(
           )
       }
     }
-    Error(reason) -> Error(effect.describe_fetch_error(reason))
+    Error(reason) -> Error(hub_unreachable(client, reason))
   }
   |> system.Done
 }
