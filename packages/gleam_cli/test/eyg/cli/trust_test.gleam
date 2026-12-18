@@ -477,6 +477,87 @@ pub fn a_record_inside_a_bundle_stays_unkeyed_test() {
 // (f) the pin stores the locator, and resolution uses it
 // ---------------------------------------------------------------------------
 
+pub fn the_ceremony_promotes_an_existing_record_to_keyed_test() {
+  // M2 trust tiers, decision C: a record that arrived by `eyg add` stays
+  // unkeyed until a ceremony confirms it. The pin lands first; then the
+  // local record rises to `keyed` - same module, same landing time - and
+  // the summary says so.
+  let kp = fresh_keypair()
+  let root = bundle_cid(bit_array.from_string("the root module"))
+  let assert Ok(bytes) =
+    bundle.build([root], [#(root, bit_array.from_string("the root module"), [])])
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_file_bits("/bundles/hello.eygpkg", bytes)
+    |> sandbox.with_now(1234)
+  let assert #(sandbox.Returned(Ok(0)), landed) =
+    add.execute("/bundles/hello.eygpkg", None, test_config())
+    |> sandbox.run(sandbox)
+
+  let assert #(sandbox.Returned(Ok(0)), trusted) =
+    trust.add(
+      add_request("hello", kp, "https://anchor.test", False),
+      test_config(),
+    )
+    |> sandbox.run(landed)
+  let output = string.join(trusted.stdout, "\n")
+  assert string.contains(output, "rose to keyed")
+
+  let workflow = records.get(records.open(dirs()), "hello")
+  let assert #(sandbox.Returned(Some(record)), _) =
+    workflow |> sandbox.run(trusted)
+  assert v1.to_string(record.module) == v1.to_string(root)
+  assert records.Keyed == record.trust
+}
+
+pub fn the_ceremony_invents_no_record_test() {
+  // A pin for a name with no local record: the pin lands, the registry
+  // stays as it was - the ceremony pins a key, it does not invent a
+  // record, and the summary says nothing about one.
+  let kp = fresh_keypair()
+  let sandbox = sandbox.sandbox() |> sandbox.with_now(1234)
+  let assert #(sandbox.Returned(Ok(0)), trusted) =
+    trust.add(
+      add_request("nowhere", kp, "https://anchor.test", False),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let output = string.join(trusted.stdout, "\n")
+  assert !string.contains(output, "rose to keyed")
+  let workflow = records.get(records.open(dirs()), "nowhere")
+  let assert #(sandbox.Returned(None), _) = workflow |> sandbox.run(trusted)
+}
+
+pub fn a_promotion_never_demotes_a_higher_level_test() {
+  // A record already above `unkeyed` stands: the promotion writes `keyed`
+  // only where the record is unkeyed, the landing time is untouched, and
+  // the summary stays silent.
+  let kp = fresh_keypair()
+  let seeded =
+    records.Record(
+      name: "hello",
+      module: cid(7),
+      trust: records.Keyed,
+      added_at: 99,
+    )
+  let seed = records.put(records.open(dirs()), seeded)
+  let assert #(sandbox.Returned(Ok(Nil)), seeded_sandbox) =
+    seed |> sandbox.run(sandbox.sandbox())
+  let assert #(sandbox.Returned(Ok(0)), trusted) =
+    trust.add(
+      add_request("hello", kp, "https://anchor.test", False),
+      test_config(),
+    )
+    |> sandbox.run(seeded_sandbox)
+  let output = string.join(trusted.stdout, "\n")
+  assert !string.contains(output, "rose to keyed")
+  let workflow = records.get(records.open(dirs()), "hello")
+  let assert #(sandbox.Returned(Some(record)), _) =
+    workflow |> sandbox.run(trusted)
+  assert records.Keyed == record.trust
+  assert record.added_at == 99
+}
+
 pub fn the_pin_stores_the_locator_and_resolution_uses_it_test() {
   let kp = fresh_keypair()
   let sandbox = offline_sandbox()

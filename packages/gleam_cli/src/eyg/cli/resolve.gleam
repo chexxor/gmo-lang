@@ -202,15 +202,17 @@ fn resolved_ceremony(
           use _pinned <- system.try(pinned)
           // The registry rung the program lookup reads (F5): the verified
           // record joins the name-keyed registry, so `eyg eval @name`
-          // resolves offline after the ceremony. Trust stays Unkeyed until
-          // M2's tiers land - the ladder reads `module`, never `trust`.
+          // resolves offline after the ceremony. The level is `Keyed`
+          // (M2 trust tiers, decision C): the ceremony just verified the
+          // record's signature against the fingerprint the subscriber was
+          // told. The ladder still reads `module`, never `trust`.
           use now <- system.then(system.now())
           use recorded <- system.then(records.put(
             records.open(dirs),
             records.Record(
               name:,
               module: module_cid,
-              trust: records.Unkeyed,
+              trust: records.Keyed,
               added_at: now,
             ),
           ))

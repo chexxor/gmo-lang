@@ -21,11 +21,19 @@ pub type Registry {
   Registry(directory: String)
 }
 
-/// The trust a record carries. M0b has one local level: content that arrived
-/// without a signature. M2's tiers (signatory, anchor-verified) land with the
-/// signed record format.
+/// The trust a record carries - the tier that produced it, never its
+/// contents (roadmap ruling §7). `Unkeyed`: CIDs verified, provenance is the
+/// channel the record arrived on (`eyg add`). `Keyed`: a key was recorded for
+/// this name and signatures verified against it - the level both `eyg resolve`
+/// (verified against the told fingerprint) and `eyg trust` (the pin ceremony)
+/// promote to. `Named`: bound to a globally resolvable name - held behind a
+/// trigger: it lands with the standing anchors (chunks c/g), when a name
+/// resolves without a told fingerprint. A promotion never demotes: a record
+/// already above `unkeyed` stands.
 pub type Trust {
   Unkeyed
+  Keyed
+  Named
 }
 
 pub type Record {
@@ -174,6 +182,8 @@ fn record_decoder() {
 fn trust_of(text: String) {
   case text {
     "unkeyed" -> Ok(Unkeyed)
+    "keyed" -> Ok(Keyed)
+    "named" -> Ok(Named)
     other -> Error("unknown trust level: " <> other)
   }
 }
@@ -200,5 +210,7 @@ fn encode(record: Record) -> String {
 fn encode_trust(trust: Trust) -> String {
   case trust {
     Unkeyed -> "unkeyed"
+    Keyed -> "keyed"
+    Named -> "named"
   }
 }

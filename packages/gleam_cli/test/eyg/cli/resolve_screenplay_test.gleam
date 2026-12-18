@@ -339,6 +339,9 @@ pub fn a_stranger_resolves_a_package_test() {
   let assert #(sandbox.Returned(Some(registry_record)), _) =
     registry_workflow |> sandbox.run(sandbox)
   assert v1.to_string(registry_record.module) == v1.to_string(module_cid)
+  // The level is `keyed` (M2 trust tiers): the ceremony verified the
+  // record's signature against the fingerprint the subscriber was told.
+  assert records.Keyed == registry_record.trust
 
   // -- Act 3: Bob, offline -------------------------------------------------
   // The second run, the network dead: the pin stands, the ceremony is
@@ -538,6 +541,8 @@ pub fn a_previously_added_name_is_refused_unless_forced_test() {
   let assert #(sandbox.Returned(Some(stands)), _) =
     stands_workflow |> sandbox.run(refused)
   assert v1.to_string(stands.module) == v1.to_string(added_cid)
+  // The refusal left the added record exactly as it was - unkeyed.
+  assert records.Unkeyed == stands.trust
 
   // With --force: the ceremony runs, the directory's record lands over
   // the added one, and the pin is written - the refusal was a guard,
@@ -558,6 +563,9 @@ pub fn a_previously_added_name_is_refused_unless_forced_test() {
   let assert #(sandbox.Returned(Some(final)), _) =
     final_workflow |> sandbox.run(forced)
   assert v1.to_string(final.module) == v1.to_string(module_cid)
+  // The forced landing replaced the unkeyed record with a verified one -
+  // `keyed`, the level the ceremony earned.
+  assert records.Keyed == final.trust
   let assert Some(pin) = pin_after(forced, "hello")
   assert pin.keyid == keyid(alice)
 }

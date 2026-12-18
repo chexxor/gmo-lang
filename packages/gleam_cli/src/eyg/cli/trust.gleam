@@ -42,6 +42,7 @@ import loam/ns_errors
 import loam/ns_record
 import loam/os
 import loam/record_store
+import loam/records
 import loam/resolver
 import loam/system
 import loam/witness
@@ -190,8 +191,18 @@ pub fn add(
                         )
                       use written <- system.then(write_pin(dirs, pin))
                       use Nil <- system.try(written)
+                      // Promotion (M2 trust tiers, decision C): the pin
+                      // records the key; a local record for this name
+                      // rises to `keyed` - confirmed against the anchor
+                      // this ceremony named. Nothing is invented: no
+                      // record, no promotion.
+                      use promoted <- system.then(promote_record(
+                        dirs,
+                        request.name,
+                      ))
+                      use rose <- system.try(promoted)
                       use Nil <- system.then(
-                        system.stdout(add_summary(request, keyid, now)),
+                        system.stdout(add_summary(request, keyid, now, rose)),
                       )
                       system.Done(Ok(0))
                     }
@@ -199,6 +210,45 @@ pub fn add(
                 }
               }
           }
+      }
+  }
+}
+
+/// Raising an existing local record to `keyed` after the pin landed. No
+/// record, no promotion; a record already above `unkeyed` stands - a
+/// promotion never demotes. A registry write that fails is reported as what
+/// happened: the key is pinned, the record did not rise.
+fn promote_record(
+  dirs: os.Directories,
+  name: String,
+) -> system.Effect(Result(Bool, String)) {
+  use existing <- system.then(records.get(records.open(dirs), name))
+  case existing {
+    None -> system.Done(Ok(False))
+    Some(record) ->
+      case record.trust {
+        records.Unkeyed -> {
+          use written <- system.then(records.put(
+            records.open(dirs),
+            records.Record(
+              name: record.name,
+              module: record.module,
+              trust: records.Keyed,
+              added_at: record.added_at,
+            ),
+          ))
+          case written {
+            Ok(Nil) -> system.Done(Ok(True))
+            Error(reason) ->
+              system.Done(Error(
+                "the key is pinned, but the local record for `"
+                <> name
+                <> "` could not be promoted: "
+                <> reason,
+              ))
+          }
+        }
+        records.Keyed | records.Named -> system.Done(Ok(False))
       }
   }
 }
@@ -222,10 +272,19 @@ fn anchor_kind_of_input(
   }
 }
 
-fn add_summary(request: Request, keyid: String, pinned_at: Int) -> String {
+fn add_summary(
+  request: Request,
+  keyid: String,
+  pinned_at: Int,
+  promoted: Bool,
+) -> String {
   let anchor_line = case request.anchor_kind {
     None -> ""
     Some(kind) -> "\n  directory: " <> kind
+  }
+  let promotion_line = case promoted {
+    True -> "\n  record: the local record for this name rose to keyed"
+    False -> ""
   }
   "trusted "
   <> request.name
@@ -236,6 +295,7 @@ fn add_summary(request: Request, keyid: String, pinned_at: Int) -> String {
   <> anchor_line
   <> "\n  pinned: "
   <> int.to_string(pinned_at)
+  <> promotion_line
   <> "\n"
 }
 
