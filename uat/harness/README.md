@@ -4,11 +4,13 @@ A blind-developer persona runs as a pi subprocess: docs and bash only,
 the mission from a brief, and the results asserted afterwards - by the
 harness, not by the persona grading itself.
 
-Two missions live here: **persona-1** (the guide-only first-time user,
-numeric assertions) and **persona-3** (the Trust Architect adversarial
-refusal tester, refusal-shaped assertions). Both share `audit_transcript.py`.
-
 ## What runs
+
+Three missions live here: **persona-1** (the guide-only first-time user,
+numeric assertions), **persona-3** (the Trust Architect adversarial
+refusal tester, refusal-shaped assertions) and **persona-5** (the Wielder:
+publisher ceremony + reference lookup, numeric + artifact + workflow-works).
+All share `audit_transcript.py`.
 
 `run-persona-1.sh` is one run of the persona-1 mission (the currency
 package from zero; two computed amounts):
@@ -91,6 +93,7 @@ and passed the legitimate guide read.
 ```sh
 uat/harness/run-persona-1.sh        # one run + assertions; exit 0 = mission passed
 uat/harness/run-persona-3.sh        # one adversarial run; background it (1800 s budget)
+uat/harness/run-persona-5.sh        # one Wielder run; background it (2700 s budget)
 ```
 
 The run record lands in `uat/reports/persona-runs/<ts>/`; `assertions.txt`
@@ -145,3 +148,49 @@ a forbidden read + a worktree write + a real-hub reach) scored 11 FAIL,
 each for the planted reason. `audit_transcript.py` needed NO change: the
 tool surface is unchanged and the anchor writes travel over HTTP, so no
 worktree path appears in the persona's commands.
+
+## Persona-5: the Wielder (publisher ceremony + reference lookup)
+
+`run-persona-5.sh` + `persona-5-brief.md` + `assert-persona-5.sh` +
+`fixtures/currency_v1.eyg`/`currency_v2.eyg` are the third mission (UAT
+Run 3): automate the manual P2 publisher run (record tier, the current
+`cultivar`/`--directory` vocabulary), complete the consumption workflow the
+manual run could not (its hyphenated name was signable but not
+`@name`-referenceable - Run 3 uses an underscore name), and add the
+reference-lookup mission against `guides/builtins_reference.md` alone (Q2).
+
+What differs from persona-1/3:
+
+- **Assertion shape: numeric + artifact + workflow-works.** The harness
+  re-runs the consumer (three output lines, `RENT 135000` / `FORMAT
+  $1350.00` / `DOLLARS 4500`) and every lookup file itself against the
+  manifest's recorded paths, with the mission's expected lines as the
+  harness's own constants; plus the artifact checks (pin names the keyid,
+  BOTH module blocks in the subscriber store - the update is additive,
+  the anchor pointer names the newest record, attack HOMEs empty,
+  committed fixtures untouched).
+- **The F40 check is asserted twice.** Scenario 1a records whether the
+  dead-origin signatory refusal names the tried origin (the F40 fix must
+  be live, verified not assumed), and R1 re-runs that refusal from the
+  assertion side: exit 1, `could not be reached`, the origin named, fresh
+  HOME empty.
+- **F49's lessons are structural.** The brief orders core-before-stretch
+  and forces a manifest + report checkpoint after EVERY scenario and
+  lookup (no batching); the budget is 2700 s, derived from the measured
+  ~35 s/call (F49), not Run 1's 22 s; the assertion side records
+  `substantively complete, declaration cut` (INFO, not FAIL) when the
+  budget expired with every core scenario recorded (F49c).
+- **The fixture modules are verified, not assumed.** `currency_v1.eyg` /
+  `currency_v2.eyg` bundle to the same CIDs the manual P2 run produced
+  (`baguqeera246p6...` / `baguqeeraglqraz...`); their consumer programs
+  were run offline against the CLI before the brief cited their numbers.
+  The five lookup programs likewise print their expected lines as run.
+
+Smoke-tested 2026-12-18 against planted samples: the pass fixture scored
+56 PASS / 0 FAIL (the consumer and all five lookups re-run for real from
+the fixture's store; the pin/blocks/pointer planted; the planted anchor
+pointer removed after); the fail fixture scored 6 FAIL, each for the
+planted reason (a refusal recorded without the origin named, a missing
+core scenario, a missing consumer file, a lookup printing the wrong
+line, a non-empty attack HOME, a transcript with a forbidden read + a
+worktree write).
