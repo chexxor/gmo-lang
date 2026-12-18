@@ -41,7 +41,7 @@ Types below are the captured, generalized schemes (`?n` = generalized var,
 | 6 (probe) | union variant renamed Error → Timeout | `fetch : ?0 → Ok(Integer) \| Error({}) \| Empty` | `fetch : ?0 → Ok(Integer) \| Timeout({}) \| ?39` | no | no | no | breaking (matchers) |
 
 Pair 1, measured not assumed: the real old fence (`git show
-e786cbe0^:guides/locate_me.md`, fence 0) fails to parse — reason
+e786cbe0^:guides/use/locate_me.md`, fence 0) fails to parse — reason
 `InsideOpen` — and the branches it wrote (`location` vs `{error: err}`)
 never unified either: the old contract was **not a type**. The change
 e786cbe0 landed moved a contract from untypecheckable to typecheckable.

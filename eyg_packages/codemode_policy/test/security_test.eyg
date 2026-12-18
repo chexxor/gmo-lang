@@ -5,7 +5,7 @@
 //
 // `expect.run` hands each effect to the test instead of to the runner, and the
 // check calls the same preset field the host gate calls, so this file asserts the
-// decision the gate will make; the host-side proof is in guides/pi_codemode_agent.md.
+// decision the gate will make; the host-side proof is in guides/use/pi_codemode_agent.md.
 // The fixture is built and read with real effects, so "refused" is evidence on disk:
 // a performed write would leave the escape file behind and these tests would fail.
 // Loosening one rule in `eyg_packages/overlay/policy.eyg` makes this suite fail,

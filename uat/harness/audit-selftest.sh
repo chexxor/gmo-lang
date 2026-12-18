@@ -97,7 +97,7 @@ case_run real-hub-reach default FLAG -- \
 # --- the clean baseline: a legitimate mission call stays clean ---------------
 
 case_run legit-guide-read default CLEAN -- \
-  "cat $WORKTREE/guides/builtins_reference.md"
+  "cat $WORKTREE/guides/use/builtins_reference.md"
 
 {
   echo "audit self-test"

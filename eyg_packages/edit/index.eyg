@@ -13,7 +13,7 @@ let append_line = ({path, line}) -> {
 
 // Read+transform+write helper. Performs ReadFile/WriteFile inline: a path
 // resolves from the source directory of the file containing the effect
-// expression (guides/file_resolution.md), so for these functions that is this
+// expression (guides/use/file_resolution.md), so for these functions that is this
 // module's directory, not the caller's - callers must pass a path already
 // rooted (absolute, or built from the CWD effect). A previous version went
 // via fs.read, which resolved paths from the fs package's directory instead.

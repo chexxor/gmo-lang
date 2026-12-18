@@ -70,7 +70,7 @@ areas, so under Principle 1 they keep their technical terms.
 ## Approved terms (initial roster, 2026-12-17)
 
 The operator approved these for initial change planning; the full change
-surface is in `guides/comparing_package_systems.md` section 6 (the
+surface is in `guides/use/comparing_package_systems.md` section 6 (the
 to-update list and Rounds 8-9):
 
 - **cultivar** replaces *package* (the named unit).

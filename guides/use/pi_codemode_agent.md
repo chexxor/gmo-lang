@@ -135,7 +135,7 @@ A program that keeps going after a refusal must check its evidence with a later
 
 `skills/eyg-codemode/SKILL.md` carries the forms the model needs (`perform` with one
 argument record, `let _ =` binding before a following expression, no infix operators).
-`guides/syntax.md` and `guides/cli_effects_reference.md` are the language and effect
+`guides/learn/syntax.md` and `guides/use/cli_effects_reference.md` are the language and effect
 reference; `eyg_packages/overlay/policy.eyg` is the policy vocabulary.
 
 `eyg_packages/codemode_policy/index.eyg` holds the presets to choose from:

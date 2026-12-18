@@ -41,8 +41,8 @@ in both runtimes
 The rule a backend is meant to follow is that a faster body may replace a definition only where it
 *refines* it - the same results, never more results - under a precondition the checker can discharge.
 That is the design in
-[`docs/world/decisions/ADR-002-ffi-two-axes.md`](../docs/world/decisions/ADR-002-ffi-two-axes.md) and
-[`docs/world/decisions/ADR-004-performance-ffi.md`](../docs/world/decisions/ADR-004-performance-ffi.md),
+[`docs/world/decisions/ADR-002-ffi-two-axes.md`](../../docs/world/decisions/ADR-002-ffi-two-axes.md) and
+[`docs/world/decisions/ADR-004-performance-ffi.md`](../../docs/world/decisions/ADR-004-performance-ffi.md),
 and part of it is built. What exists today: the emitted bodies carry the same guards the
 reference runtime carries, so a fast path does not contradict the declared definition
 (`eyg compile -c '!int_multiply(4503599627370496, 2)'` emits `Number.isSafeInteger`), and the guard is

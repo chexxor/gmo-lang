@@ -71,7 +71,7 @@ not layout.
 
 Both are opt-in. `"""` is lexed as a block only when the program is run with
 `--classes <table>`, the same flag that turns on the class-dictionary pass (see
-[class dictionaries](./class_dictionaries.md)). With the flag off, three quotes in a
+[class dictionaries](../internals/class_dictionaries.md)). With the flag off, three quotes in a
 row are still what they always were - an empty string, a literal that happens to span
 lines, and another empty string:
 
@@ -114,7 +114,7 @@ A variable is any lowercase identifier (letters, digits, and underscores, starti
 An unbound lowercase identifier is an error (`variable undefined`), except in one case
 documented separately: when its label names a class, a dictionary-selection elaboration
 can replace it with the instance for the value type at that use site. See
-[class dictionaries](./class_dictionaries.md). The pass is opt-in: it runs only when the
+[class dictionaries](../internals/class_dictionaries.md). The pass is opt-in: it runs only when the
 command is given a class table with `--classes <table>`. `eyg elaborate` always runs it; `eyg
 run`, `eyg eval` and `eyg check` run it when they are given a table and never otherwise, so
 without the flag an unbound class name still reports the plain undefined-variable error.

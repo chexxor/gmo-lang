@@ -7,8 +7,8 @@ date: 2026-12-09
 # Error reporting in EYG
 
 This page is the map for a maintainer reviewing the error-reporting work. The end-user face of it
-is [guides/reading_error_messages.md](../guides/reading_error_messages.md) (every message family,
-drift-pinned by a test) and [guides/cli.md](../guides/cli.md) (the machine form). The research
+is [guides/use/reading_error_messages.md](../guides/use/reading_error_messages.md) (every message family,
+drift-pinned by a test) and [guides/use/cli.md](../guides/use/cli.md) (the machine form). The research
 behind the design is kept out of the published tree; each section below summarises it.
 
 ## The problem

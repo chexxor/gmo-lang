@@ -1,6 +1,6 @@
 // The syntax guide's fences, accounted for.
 //
-// guides/syntax.md is a reference: most ```eyg fences are complete programs,
+// guides/learn/syntax.md is a reference: most ```eyg fences are complete programs,
 // but some are fragments that reference bindings the prose defines, and some
 // need a module or a host beyond a pure eval. Every fence is classified here:
 //
@@ -36,7 +36,7 @@ import loam/system
 import simplifile
 import touch_grass/source
 
-const guide_path = "../../guides/syntax.md"
+const guide_path = "../../guides/learn/syntax.md"
 
 type Kind {
   Runs(output: String)

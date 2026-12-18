@@ -22,13 +22,13 @@ what you cannot.
 | `Pinned` | `@standard:3:#baguqe...` | yes - cultivar, version and CID together |
 | `Relative` | `import "./lib/http.eyg"` | no - workspace-local; rewritten to `Content` when published |
 
-See [`guides/workspace_modules.md`](./workspace_modules.md) and the References section of
-[`guides/syntax.md`](./syntax.md#references).
+See [`guides/use/workspace_modules.md`](./workspace_modules.md) and the References section of
+[`guides/learn/syntax.md`](../learn/syntax.md#references).
 
 A `Package` reference names a **cultivar (package)** - EYG's word for the named, published
 unit other systems call a package. Every page that uses the term says `cultivar (package)`
 at its first use; the full mapping from the approachable words to the precise concepts is
-in [`guides/comparing_package_systems.md`](./comparing_package_systems.md).
+in [`guides/use/comparing_package_systems.md`](./comparing_package_systems.md).
 
 ## Inspect before you run
 
@@ -44,7 +44,7 @@ Two things that surprise people:
 
 - **A module can be addressable and unrunnable.** `Vacant` is a real node with a real CID, so
   unfinished code can be saved, shared and diffed. Running it aborts. That is intentional
-  (see [`guides/ir.md`](./ir.md)), but it is the reason a downloaded artifact may not run.
+  (see [`guides/internals/ir.md`](../internals/ir.md)), but it is the reason a downloaded artifact may not run.
 - **Dependencies are frozen at publish time.** When a module was published, every `@package`
   reference it contained was resolved and rewritten to a pinned release
   (`packages/gleam_cli/src/eyg/cli/share.gleam:165-189`). So what a module needs is always
@@ -68,7 +68,7 @@ Two things that surprise people:
   `GET /modules/<cid>` and `GET /packages/pull`.
 
 Those four gaps are written up as proposals in
-[`docs/world/proposed/`](../docs/world/proposed/): `ir-version-attribute`,
+[`docs/world/proposed/`](../../docs/world/proposed/): `ir-version-attribute`,
 `attestation-record`, `repository-architecture`, `publish-check-gate`, `origin-resolution`.
 
 There is also no install step on the hub's own terms: `run`, `check` and `compile` write
@@ -98,7 +98,7 @@ The hub does not accept republishing a module under the same address
 1. Start from the CID you are using, so you know exactly which code you are changing.
 2. Edit the source in your own checkout, and test it with [aok](./writing_tests_with_aok.md).
 3. Publish a new release under a cultivar you own (`eyg publish <cultivar> <file>`; see
-   [`guides/managing_signatories.md`](./managing_signatories.md) for the identity side).
+   [`guides/use/managing_signatories.md`](./managing_signatories.md) for the identity side).
 4. Say what you changed, and against which CID. That is a `fixes: #baguq...` statement in the
    pull request description - the closest thing to a structured link that exists today. Once
    the ledger can carry attestations, this becomes a machine-readable edge instead of prose.

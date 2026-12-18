@@ -53,7 +53,7 @@ point at the pass without calling it.
 Every `eyg` fence on this page is a program, and the fence records what happened when it
 was run. The gate that checks this is
 `packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam`; it reads this file and
-`guides/syntax.md`, takes each fence, and executes it. A fence on this page begins with one
+`guides/learn/syntax.md`, takes each fence, and executes it. A fence on this page begins with one
 of four mode lines:
 
 | mode | what the gate runs | what the fence records |
@@ -75,14 +75,14 @@ recorded result, fails the gate. That is the point: nothing on this page can bec
 
 A mode line may name the opt-in flag the fence was run with, written inline: `// run
 --classes []`. A fence that names it is run with `--classes`, one that does not is run
-without it - the same switch a reader gets at the command line. `guides/syntax.md` is a
+without it - the same switch a reader gets at the command line. `guides/learn/syntax.md` is a
 tour written in fragments, so there only fences that carry a mode line are executed;
 here, as always, every fence must have one.
 
 At this revision `gleam test --target javascript --runtime bun` in `packages/gleam_cli`
 prints `173 passed, no failures` and exits 0, and that line is the whole gate: 21 fences
 on this page, 21 mode lines, 30 recorded outputs, 6 recorded errors, 8 `// needs:` lines,
-plus 2 fences in `guides/syntax.md` - 2 mode lines, 2 recorded outputs, 1 recorded error.
+plus 2 fences in `guides/learn/syntax.md` - 2 mode lines, 2 recorded outputs, 1 recorded error.
 
 ## What is a class here
 
@@ -686,4 +686,4 @@ perform StandardOut(!int_to_string(use(sub)))
 - [`understanding_the_formal_proof.md`](./understanding_the_formal_proof.md) - how to read
   the proof of the rules above: the layer map, which properties are proved at which layer,
   how the Lean file is built for someone who does not write tactics, and where the proof
-  stops. The proof directory itself is [`formal/README.md`](../formal/README.md).
+  stops. The proof directory itself is [`formal/README.md`](../../formal/README.md).

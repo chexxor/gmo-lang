@@ -1,6 +1,6 @@
 // The CLI effects reference's fences, accounted for.
 //
-// guides/cli_effects_reference.md is a catalogue: one fence per effect the
+// guides/use/cli_effects_reference.md is a catalogue: one fence per effect the
 // CLI can name. The guide itself says the examples perform effects and are
 // verified with `run`, not `eval`. Every fence is classified here:
 //
@@ -31,7 +31,7 @@ import loam/system
 import simplifile
 import touch_grass/source
 
-const guide_path = "../../guides/cli_effects_reference.md"
+const guide_path = "../../guides/use/cli_effects_reference.md"
 
 type Expect {
   Expect(exit: Int, stdout_first: Option(String), stderr_first: Option(String))

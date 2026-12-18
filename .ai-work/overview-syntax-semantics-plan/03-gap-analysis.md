@@ -15,7 +15,7 @@ Derived from 01-research-positioning.md (benchmarks P1-P8, Diataxis) and 02-inve
 
 The README carries a philosophy paragraph and links; no document states what EYG is, who it is for, what a reader can do after reading it, and what EYG deliberately is not (no official syntax, no infix operators, effects-only I/O).
 Benchmark anchor: P3 - the TypeScript handbook states reader outcomes and explicit non-goals up front; the Racket Guide states its assumed audience. Diataxis explanation quadrant: understanding-oriented discussion has no home in the current set.
-Recommendation: one new page (guides/overview.md or a rewritten README section) in explanation mode: what EYG is, why effects-only, who it is for, outcomes, non-goals, and where each reader goes next.
+Recommendation: one new page (guides/learn/overview.md or a rewritten README section) in explanation mode: what EYG is, why effects-only, who it is for, outcomes, non-goals, and where each reader goes next.
 
 ### G2 - no hub page positioning the docs (OV)
 

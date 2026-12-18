@@ -12,7 +12,7 @@ import ogre/origin
 import simplifile
 import touch_grass/source
 
-// The guides/extern.md examples, run.
+// The guides/build/extern.md examples, run.
 //
 // Every labeled ```eyg block in the guide is extracted here and driven
 // through the real loader, so the guide cannot drift from what the
@@ -28,7 +28,7 @@ import touch_grass/source
 // refuses at the Vacant binding before any effect is performed, so a pure
 // evaluation pins it.
 
-const guide_path = "../../guides/extern.md"
+const guide_path = "../../guides/build/extern.md"
 
 /// The label of the module the guide demonstrates.
 const module_label = "checkout.eyg"

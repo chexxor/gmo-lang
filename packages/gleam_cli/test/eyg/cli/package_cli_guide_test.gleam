@@ -1,4 +1,4 @@
-// The runnable examples of guides/packages.md, run.
+// The runnable examples of guides/use/packages.md, run.
 //
 // The guide's ```sh fences are the package-manager command surface: cid,
 // bundle, add, add --contract, lock, lock --verify, fetch, cultivar resolve
@@ -115,8 +115,8 @@ pub fn package_cli_guide_examples_test() {
     Error(reason) -> ["the published fixture failed: " <> reason]
     Ok(fixture) ->
       list.append(
-        check_guide("../../guides/packages.md", package_cases(fixture), fixture),
-        check_eyg_fences("../../guides/packages.md"),
+        check_guide("../../guides/use/packages.md", package_cases(fixture), fixture),
+        check_eyg_fences("../../guides/use/packages.md"),
       )
   }
   // Each failure names the guide, so the first one is actionable.

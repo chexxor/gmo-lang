@@ -25,7 +25,7 @@ Short answer:
 
 | fact | where | re-check |
 | --- | --- | --- |
-| The word "macro" does not appear in the specification. In `guides/` it appears only where a guide says EYG has no macro system: the class guide sends readers here, and the proof guide explains why the pass needs no hygiene machinery. | `spec/`, `guides/class_dictionaries.md`, `guides/understanding_the_formal_proof.md` | `grep -ril macro spec \| wc -l` prints `0`; `grep -ril macro spec guides` prints `guides/class_dictionaries.md` and `guides/understanding_the_formal_proof.md` and nothing else (which is why the whole-tree count is no longer `0`) |
+| The word "macro" does not appear in the specification. In `guides/` it appears only where a guide says EYG has no macro system: the class guide sends readers here, and the proof guide explains why the pass needs no hygiene machinery. | `spec/`, `guides/internals/class_dictionaries.md`, `guides/internals/understanding_the_formal_proof.md` | `grep -ril macro spec \| wc -l` prints `0`; `grep -ril macro spec guides` prints `guides/internals/class_dictionaries.md` and `guides/internals/understanding_the_formal_proof.md` and nothing else (which is why the whole-tree count is no longer `0`) |
 | The parser is a fixed grammar: lexer, token, location, parser, one pass, 1341 lines, no extension points. | `packages/gleam_parser/src/eyg/parser/` | `wc -l packages/gleam_parser/src/eyg/parser/*.gleam \| tail -1` |
 | The IR, not syntax, is the public interface: "EYG does not have an official syntax, instead the IR is the front-end for the language tooling", and "Want your own syntax? Build a parser to target the IR". | `spec/README.md` | `grep -n 'no syntax\|Build a parser to target the IR' spec/README.md` |
 | The IR is machine-readable dag-json with a stable node table, so a front-end can be swapped without touching analysis, interpretation or compilation. | `spec/README.md`, `spec/ir_suite.json` | `test -f spec/ir_suite.json && grep -c '"0"' spec/ir_suite.json` |
@@ -73,7 +73,7 @@ is the elaborator itself. It is not the short path to anything currently wanted.
 | argument | evidence |
 | --- | --- |
 | Dictionary selection is keyed on the head constructor of the inferred type, never on a name, so no generated name can change which dictionary is chosen. | `resolve` over `isomorphic.Type` heads, `packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam` |
-| Deriving a compound instance is an ordinary function from dictionaries to dictionaries. Haskell needs `deriving via`, `newtype` and Template Haskell there because its instances are entries in a global name-indexed table; in EYG an instance is a value in scope. | the composition commands at the end of `guides/class_dictionaries.md` (`sub = {empty: coll.empty, append: coll.append, sum: 1}`, then `use(sub)` prints `1`) and the same pair in `notes/classes-as-records.md`, "Composition by row extension" |
+| Deriving a compound instance is an ordinary function from dictionaries to dictionaries. Haskell needs `deriving via`, `newtype` and Template Haskell there because its instances are entries in a global name-indexed table; in EYG an instance is a value in scope. | the composition commands at the end of `guides/internals/class_dictionaries.md` (`sub = {empty: coll.empty, append: coll.append, sum: 1}`, then `use(sub)` prints `1`) and the same pair in `notes/classes-as-records.md`, "Composition by row extension" |
 | A consumer that needs two fields accepts a dictionary carrying three, so class extension is record extension: a value operation, not generated code. | `rewrite_row` in `packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam` |
 | Resolution and law checking must not be done by source generation: both are type-directed, and before analysis they would re-implement the search that belongs inside the type system. | design decision recorded in `notes/classes-as-records.md`, "The macro boundary" |
 
@@ -84,12 +84,12 @@ not of the class design.
 
 | limit | where | re-check |
 | --- | --- | --- |
-| No in-source spelling for a hole. `vacant` is an IR node with no textual syntax; the parser only produces it when a `let` is the last line of a block. So a generated placeholder cannot be written by hand either. | `guides/syntax.md` "Vacant"; `ir.Vacant` in `packages/gleam_ir/src/eyg/ir/tree.gleam` | `grep -n 'no textual syntax' guides/syntax.md`, and `eyg eval -c 'vacant'` reports `variable undefined: vacant` - the word is an identifier, not a hole |
+| No in-source spelling for a hole. `vacant` is an IR node with no textual syntax; the parser only produces it when a `let` is the last line of a block. So a generated placeholder cannot be written by hand either. | `guides/learn/syntax.md` "Vacant"; `ir.Vacant` in `packages/gleam_ir/src/eyg/ir/tree.gleam` | `grep -n 'no textual syntax' guides/learn/syntax.md`, and `eyg eval -c 'vacant'` reports `variable undefined: vacant` - the word is an identifier, not a hole |
 | No type annotations and no type-level application: the type language has one kind, and the header comment names it - "isomorphic as the opposite of kinded, all types have the same kind". `f : Type -> Type` and associated types are inexpressible. | `packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam` | `grep -c TypeApp packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam` prints `0` |
 | Reflection over code and types exists only as a commented-out idea: `t.ast()` builds an AST type, and `capture : a -> ast`, `eval` and `serialize` are commented out with an open question about whether `eval` should be an effect. Field-name-level deriving therefore has no substrate. | `isomorphic.gleam` line 62; `contextual.gleam` line 626 | `grep -n 'pub fn ast' packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam` and `grep -n '"capture"' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` shows it commented |
 | Inference is node-for-node: analysis zips meta against the original tree, so a pass that inserts nodes must run *before* analysis, not inside it. This is why elaboration, not in-analysis rewriting, is the shape of the class work. | `contextual.gleam` lines 131 and 161 | `grep -n strict_zip packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` |
 | Nothing to check a law against: the analysis error type has no equation-shaped case and analysis never evaluates; `!fix` gives general recursion, so there is no decidable fragment to hand a prover. | `packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam` | `grep -c 'Equation\|Law' packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam` prints `0`. Do not use the constructor count as the check: `grep -c '^  [A-Z]'` on that file printed `8` before the class work and `15` after it, because a new pass adds named `Reason` variants rather than reusing a catch-all, so that count only ever grows. |
-| No control-flow syntax to wrap. EYG has no `try`, `for` or pipeline form; the answer to early exit and iteration is `!fix`, `!list_fold` and effects. A macro system would be asked to invent exactly the syntax the language deliberately omits. | `guides/syntax.md` "Recursion", "Fold", "Effects" | `grep -n 'no loop or each construct' guides/syntax.md` |
+| No control-flow syntax to wrap. EYG has no `try`, `for` or pipeline form; the answer to early exit and iteration is `!fix`, `!list_fold` and effects. A macro system would be asked to invent exactly the syntax the language deliberately omits. | `guides/learn/syntax.md` "Recursion", "Fold", "Effects" | `grep -n 'no loop or each construct' guides/learn/syntax.md` |
 
 ## Two syntax traps that any code generator will hit
 
@@ -107,12 +107,12 @@ Both were found by writing programs, and both matter for anyone emitting source 
    let x = 1
    perform StandardOut("b")'` fails.
 
-Neither rule is written down in `guides/syntax.md`, which is itself a documentation gap;
+Neither rule is written down in `guides/learn/syntax.md`, which is itself a documentation gap;
 the guide shows blocks and records separately and never their interaction.
 
 ## Unresolved: `handle` in the CLI does not match the guide
 
-`guides/advanced_effects.md` shows a handler as `handle Label(on_effect, finish)(state)`
+`guides/use/advanced_effects.md` shows a handler as `handle Label(on_effect, finish)(state)`
 where `on_effect` returns `(state) -> { resume(new_state)(value) }`. Probing the CLI
 runtime with that exact shape:
 

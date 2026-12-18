@@ -6,7 +6,7 @@ date: 2026-12-03
 
 # IR designs worth comparing to EYG's
 
-Collected while writing `guides/ir.md`, `guides/ir_backends.md` and ADR-001. Each entry is a
+Collected while writing `guides/internals/ir.md`, `guides/build/ir_backends.md` and ADR-001. Each entry is a
 precedent for a specific design choice EYG makes, so the choice can be defended by pointing at
 someone else who paid for it.
 

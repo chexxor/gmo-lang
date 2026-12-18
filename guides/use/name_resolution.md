@@ -9,7 +9,7 @@ order: 276
 
 ## Why this page exists
 
-`guides/packages.md` describes how `@name` resolves in the CLI today: lockfile,
+`guides/use/packages.md` describes how `@name` resolves in the CLI today: lockfile,
 record registry, hub. That ladder is the surface. Under it sits the model this
 page documents: a name is registered as a signed, sequence-chained record and
 resolved through independently configured directories - so no central name authority
@@ -85,7 +85,7 @@ a name resolves by where its locator lives: a **local alias**
 through directories), and a **domain** name (`@hello.alice.net`, locator the
 domain's records, found through DNS). Bare `@name` stays forever as the
 hub-legacy tier. The decision record - the grammar options, the measured spike
-costs, the merge conditions - is `guides/packages.md`, "Qualified names
+costs, the merge conditions - is `guides/use/packages.md`, "Qualified names
 (grammar A + C)"; this page names the tiers, that page owns the decision. The
 parser does not carry the qualified forms today: the charset after `@` is
 lowercase, digits and underscore, so `@alice/hello` and `@hello.alice.net` do
@@ -114,7 +114,7 @@ not land:
   outright.
 
 The record is signed by the key the signatory store names; private keys never
-leave the store (`guides/key_custody.md`). The ceremony prints the two values
+leave the store (`guides/use/key_custody.md`). The ceremony prints the two values
 a pointer needs - the record's CID and the signing key id - so you can place
 the record at a directory the moment it signs.
 
@@ -205,7 +205,7 @@ directory, a well-known directory - in order. The trust ceremony is the CLI's ca
 `eyg upgrade` re-resolves a pinned name through the trust path, which builds
 the directory list from the pin. `@name` references in `eyg run`/`eval`/`check`
 still ride the lockfile -> record registry -> hub ladder
-(`guides/packages.md` "How a name resolves"); wiring the directory ladder into
+(`guides/use/packages.md` "How a name resolves"); wiring the directory ladder into
 that path is not done.
 
 The taxonomy governing the ladder is one rule: **authority failures stop,
@@ -288,7 +288,7 @@ external-evidence sidecar of section 6. The two are unrelated:
 - **witness sidecar** (this page): publisher-carried external evidence (an
   OpenTimestamps proof) beside a record, never a resolution requirement.
 
-`guides/packages.md` carries a parenthetical pointing here so the two readings
+`guides/use/packages.md` carries a parenthetical pointing here so the two readings
 do not collide.
 
 ## 6. The witness sidecar: external evidence, mechanism only
@@ -355,7 +355,7 @@ deferral without a trigger is not parked, it is lost.
   append-only: a signature that must be retracted cannot be un-signed, only
   superseded by a new signed record and announced out of band - the human
   half of that is the key-custody page's runbook
-  (`guides/key_custody.md`). There is no revocation service and no second
+  (`guides/use/key_custody.md`). There is no revocation service and no second
   lookup path for one. The planned shape is a signed deprecated-or-unsafe
   annotation layer keyed by the module CID, with client blocklists: a yank -
   the ecosystem word for withdrawing a release - that blocks new dependency
@@ -375,7 +375,7 @@ deferral without a trigger is not parked, it is lost.
   local and team directories omit it). **Trigger:** the first organisation that
   needs machine-detectable freeze - that is when the expiry field and an
   online check earn their wiring, not before. Retiring a cultivar for good is
-  **deaccession** (`guides/key_custody.md` defines the term); the freeze is
+  **deaccession** (`guides/use/key_custody.md` defines the term); the freeze is
   today's practice.
 - **The DNS track is a hint, never an authority.** DNS carries the pointer -
   the small binding - never the record; the record is verified by its
@@ -409,7 +409,7 @@ Two more things the plan names as not built, and the tree agrees:
 Domain enforcement waits on the qualified-names grammar merge (section 5.4);
 the ns/2 spec text waits on sign-off (section 3); qualified name syntax waits
 on the same merge - the three tiers are enumerated in section 2, the decision
-record is `guides/packages.md` "Qualified names", and the charset after `@`
+record is `guides/use/packages.md` "Qualified names", and the charset after `@`
 is today lowercase, digits and underscore, so `@hello.alice.net` does not
 parse yet.
 

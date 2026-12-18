@@ -1,6 +1,6 @@
 // The runnable examples of the file guides, run.
 //
-// guides/explore_the_file_system.md and guides/modifying_text_files.md carry
+// guides/use/explore_the_file_system.md and guides/use/modifying_text_files.md carry
 // ```eyg fences that import the fs and edit packages by relative path and
 // reach @standard through the hub. Every fence is accounted for here: each
 // one runs in a sandbox that mounts the packages where the guides' relative
@@ -45,12 +45,12 @@ pub fn fs_edit_guide_examples_test() {
   let failures =
     list.append(
       check_guide(
-        "../../guides/explore_the_file_system.md",
+        "../../guides/use/explore_the_file_system.md",
         explore_entries(),
         fixture,
       ),
       check_guide(
-        "../../guides/modifying_text_files.md",
+        "../../guides/use/modifying_text_files.md",
         modify_entries(),
         fixture,
       ),

@@ -142,7 +142,7 @@ question. The source line numbers are where the harness author found them on
 
 ### A — class_dictionaries.md ↔ the formal mirror (the weighted gap)
 
-- **A1 — exact hides blanket.** Source: `guides/class_dictionaries.md`,
+- **A1 — exact hides blanket.** Source: `guides/internals/class_dictionaries.md`,
   "Every report, as it renders" + "What the pass does, exactly" step 3.
   Claim: an exact `c_h` entry hides the blanket `c_any`; when the exact entry
   does not fit, the pass says so even if a working blanket entry sits beside
@@ -150,29 +150,29 @@ question. The source line numbers are where the harness author found them on
   `a_broken_exact_instance_is_not_rescued_by_the_blanket_test`).
   Trace: which theorem(s) in Theorems.lean state exact-beats-blanket? Does
   the mirror's candidate list match the guide's rule? Record the tie-back.
-- **A2 — nothing is invented.** Source: `guides/class_dictionaries.md`,
+- **A2 — nothing is invented.** Source: `guides/internals/class_dictionaries.md`,
   "What the pass does, exactly" ("no new label is invented anywhere",
   `nothing_is_invented_for_generated_programs_test`); also
-  `guides/understanding_the_formal_proof.md`, "What the pass does, in four
+  `guides/internals/understanding_the_formal_proof.md`, "What the pass does, in four
   steps" (the rewrite "only ever produces a node that already existed",
   citing `class_/elaborate.gleam:752-753`).
   Trace: which thesis and which theorem family in Theorems.lean state this
   hygiene property? Does the mirror's rewrite change only holed variable
   nodes?
 - **A3 — how many Failure constructors?** Source:
-  `guides/class_dictionaries.md`, "Every report, as it renders": "The mirror
+  `guides/internals/class_dictionaries.md`, "Every report, as it renders": "The mirror
   adds two constructors the Gleam pass does not have, `stuck` and `malformed`
   (obligations 3 and 1)." Cross-check against
   `formal/README.md` item 9 ("`class_/elaborate.gleam#Failure` has 8 and
   Lean's `Failure` has 9, the extra one being mirror-only `stuck`") and
-  `guides/understanding_the_formal_proof.md`'s `Failure` row ("nine
+  `guides/internals/understanding_the_formal_proof.md`'s `Failure` row ("nine
   constructors ... `stuck` is mirror-only"). These three cannot all be right.
   Trace: count the constructors of `Failure` in
   `packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam` and in
   Theorems.lean's `inductive Failure`; reconcile all three documents; say
   which is right and what the other two got wrong.
 - **A4 — report shapes and the unreachable ambiguous.** Source:
-  `guides/class_dictionaries.md`, "Every report, as it renders": the
+  `guides/internals/class_dictionaries.md`, "Every report, as it renders": the
   seven-reason table, and "`AmbiguousDictionary` is not reachable from a
   program today: an exact entry hides the blanket entry, and a class has
   exactly one entry name per head".
@@ -180,7 +180,7 @@ question. The source line numbers are where the harness author found them on
   (thesis 2 territory)? Does the mirror agree ambiguous requires two surviving
   candidates? Does anything in the mirror or the Gleam code contradict the
   unreachability claim?
-- **A5 — the re-check gate.** Source: `guides/class_dictionaries.md`, "What
+- **A5 — the re-check gate.** Source: `guides/internals/class_dictionaries.md`, "What
   the pass does, exactly" step 4 ("The pass only accepts a rewrite when the
   rewritten program type-checks with no errors at all",
   `accepted_programs_still_type_check_test`) + "Limits" row ("If any hole
@@ -191,7 +191,7 @@ question. The source line numbers are where the harness author found them on
 - **A6 — the guide's two programs, machine-checked.** Source:
   `formal/README.md` block table: "The guide's two programs (`:1942`, 4
   theorems): Example 1 and the published-instance run from
-  `guides/class_dictionaries.md`, as `Expr` literals, machine-checked." The
+  `guides/internals/class_dictionaries.md`, as `Expr` literals, machine-checked." The
   guide's two elaborate examples are the fences at its `// needs:` lines for
   `monoid.json` (example_1) and `showable.json` (example_2).
   Trace: find the section in Theorems.lean (grep the section header near
@@ -212,7 +212,7 @@ question. The source line numbers are where the harness author found them on
   `^theorem `, `Mirrors `, `Measures `); reconcile 89 vs 70 vs 73 — what
   does each number actually count? Quote each document's wording.
 - **B2 — no source-to-IR bridge theorem.** Source:
-  `guides/understanding_the_formal_proof.md`, "Surface language versus IR":
+  `guides/internals/understanding_the_formal_proof.md`, "Surface language versus IR":
   "Nothing proves that a particular piece of surface text means the IR you
   intended ... No such theorem exists here, and it is out of the proof's
   stated scope."; `formal/README.md` "What is not proved" item 3: "There is
@@ -221,7 +221,7 @@ question. The source line numbers are where the harness author found them on
   string to `Expr` (e.g. `parse`, `source`, `text`, `String` near `Expr`).
   Confirm or refute: does ANY theorem bridge surface text to IR?
 - **B3 — the base system enters as data.** Source:
-  `guides/understanding_the_formal_proof.md`, "What the base system is":
+  `guides/internals/understanding_the_formal_proof.md`, "What the base system is":
   `FirstPass` is a structure with four fields `tree`, `original`,
   `bindings`, `level` (cited Theorems.lean:1052-1056); `Check` is a
   structure with one field `errorsOf` (cited :1061-1062); neither is an
@@ -239,7 +239,7 @@ question. The source line numbers are where the harness author found them on
   the file is clean, ACCURATE; if any hit exists, DRIFT (and the README's own
   rule explains why it must be clean).
 - **B5 — thesis-6 line citations disagree.** Source:
-  `guides/understanding_the_formal_proof.md` "What the base system is"
+  `guides/internals/understanding_the_formal_proof.md` "What the base system is"
   cites `rewrite_needs_no_fuel`:2890 and `solve_needs_no_fuel`:2945 (and
   again in the `Failure` row); `formal/README.md`'s bridge table cites
   `rewrite_needs_no_fuel` 2885 and `solve_needs_no_fuel` 2940.
@@ -270,15 +270,15 @@ question. The source line numbers are where the harness author found them on
 
 ### C — ir.md + spec/ ↔ the IR source
 
-- **C1 — the IR is the interface.** Source: `guides/ir.md`, "Why the IR is
+- **C1 — the IR is the interface.** Source: `guides/internals/ir.md`, "Why the IR is
   the interface": the doctrine is "declared as such in `spec/README.md`" —
-  and `guides/understanding_the_formal_proof.md` "Surface language versus
+  and `guides/internals/understanding_the_formal_proof.md` "Surface language versus
   IR" quotes `spec/README.md:8-9`: "The intermediate representaion [sic] of
   EYG is the stable interface for the language. There is 'no syntax' for the
   EYG language."
   Trace: read `spec/README.md`; does the quote land at (or near) :8-9, word
   for word including the [sic]? If it moved, say where.
-- **C2 — 21 constructors, or 23 rows?** Source: `guides/ir.md`, "The shape
+- **C2 — 21 constructors, or 23 rows?** Source: `guides/internals/ir.md`, "The shape
   of a node": "The expression itself has **21 constructors**, defined in
   `packages/gleam_ir/src/eyg/ir/tree.gleam`" — but the JSON code table
   immediately below lists 23 rows (Reference appears three times: `#`, `@`,
@@ -287,7 +287,7 @@ question. The source line numbers are where the harness author found them on
   `packages/gleam_ir/src/eyg/ir/tree.gleam` (grep/read; the file is small);
   reconcile: are `#`/`@`/`.` three encodings of one constructor, or three
   constructors? Which number does the guide's prose mean?
-- **C3 — an IR document is a program.** Source: `guides/ir.md`, "How text
+- **C3 — an IR document is a program.** Source: `guides/internals/ir.md`, "How text
   becomes IR": "`parse_with/3` tries `json.parse(code, dag_json.decoder(...))`
   **before** it tries the text parser. An IR document is a valid EYG program
   in exactly the same way a text program is." The page records the commands
@@ -296,16 +296,16 @@ question. The source line numbers are where the harness author found them on
   IR JSON>'` prints `1`.
   Trace: run both with `$CLI` under the dead origin in a fresh HOME; compare
   against the recorded outputs.
-- **C4 — currying is the only application form.** Source: `guides/ir.md`:
+- **C4 — currying is the only application form.** Source: `guides/internals/ir.md`:
   "Every function in EYG takes one argument. `f(x, y)` in the surface syntax
-  is `Apply(Apply(f, x), y)`"; `guides/understanding_the_formal_proof.md`,
+  is `Apply(Apply(f, x), y)`"; `guides/internals/understanding_the_formal_proof.md`,
   "Where the class vocabulary enters" records `eyg parse -c
   'total(monoid, steps)'` printing `{"0":"a","a":{"0":"v","l":"steps"},...}`
   with `"a"` = Apply.
   Trace: run `$CLI parse -c 'total(monoid, steps)'` under the dead origin;
   compare byte-for-byte with the recorded JSON.
 - **C5 — the suite pins the encoding.** Source: `formal/README.md` "What is
-  not proved" item 3 and `guides/understanding_the_formal_proof.md`:
+  not proved" item 3 and `guides/internals/understanding_the_formal_proof.md`:
   "`spec/ir_suite.json` pins encoding, decoding and hashing of IR" — checked,
   not proved.
   Trace: read `spec/ir_suite.json` (READ-ONLY); does it carry cases for
@@ -315,7 +315,7 @@ question. The source line numbers are where the harness author found them on
 ### D — compilation_pipeline.md + the CLI's actual behaviour (the Q5 half)
 
 - **D1 — type checking is not part of running.** Source:
-  `guides/compilation_pipeline.md`, "The short version" item 3: "`eyg run`
+  `guides/internals/compilation_pipeline.md`, "The short version" item 3: "`eyg run`
   and `eyg eval` never type-check; `eyg check` does. A program with a type
   error can still run, and the builtins catch at runtime what inference would
   have caught statically."
@@ -324,10 +324,10 @@ question. The source line numbers are where the harness author found them on
   with `$CLI eval`/`$CLI run` (does it run? what does the runtime say?) and
   with `$CLI check` (does it refuse?). Record both outcomes.
 - **D2 — the pass is opt-in only (the core Q5 claim).** Source:
-  `guides/class_dictionaries.md`, "Read this first" + "Limits" row 1:
+  `guides/internals/class_dictionaries.md`, "Read this first" + "Limits" row 1:
   "Without `--classes` the hole is not a hole: `variable undefined` /
   `missing variable` as always in `run`, `eval`, `check`, `compile`, `parse`
-  and `script`"; `guides/understanding_the_formal_proof.md` layer map: "layer
+  and `script`"; `guides/internals/understanding_the_formal_proof.md` layer map: "layer
   4 is currently *not* on the path a program takes unless the program is run
   with the opt-in flag".
   Trace: take a class-hole program from the guide (e.g. the `add` example:
@@ -338,7 +338,7 @@ question. The source line numbers are where the harness author found them on
   is the claim the whole Q5 question rests on: does elaboration actually
   work?
 - **D3 — elaborate prints selections then IR.** Source:
-  `guides/class_dictionaries.md`, "Read this first": "`eyg elaborate` ...
+  `guides/internals/class_dictionaries.md`, "Read this first": "`eyg elaborate` ...
   takes a program and a class table as JSON, prints the dictionary selected
   for every class hole, then the rewritten program as IR JSON"; "How the
   examples are written": elaborate fences record
@@ -348,20 +348,20 @@ question. The source line numbers are where the harness author found them on
   output carry the selection lines and then the IR JSON? Does `--classes`
   work as `--table`?
 - **D4 — perform is a break, the host decides.** Source:
-  `guides/compilation_pipeline.md`, "The short version" item 4: "Effects are
+  `guides/internals/compilation_pipeline.md`, "The short version" item 4: "Effects are
   not calls. `perform` produces a break out of the evaluator, and the CLI's
   host layer decides what to do with it."
   Trace: read `packages/loam/src/loam/execute.gleam` (read-only) and find
   the break/handle mechanism; does the source support the claim? If the
   source does not decide it cheaply, mark UNVERIFIABLE and say why.
 - **D5 — the host binary has no class pass.** Source:
-  `guides/understanding_the_formal_proof.md` (intro and "Which `eyg` you type
+  `guides/internals/understanding_the_formal_proof.md` (intro and "Which `eyg` you type
   matters"): "The `eyg` binary installed on this host (`~/.local/bin/eyg`,
   `eyg --version` → `eyg v0.1.0`) has neither the flag nor an `elaborate`
   subcommand, so on this host no command runs the pass at all", and its
   `--help` "lists `shell, tui, script, eval, check, run, compile, parse,
   share, fetch, publish, signatory, overlay` and nothing else". Also
-  `guides/class_dictionaries.md` "Read this first": "`elaborate` is not in a
+  `guides/internals/class_dictionaries.md` "Read this first": "`elaborate` is not in a
   published `eyg` binary yet".
   Trace: run `~/.local/bin/eyg --version` and `~/.local/bin/eyg --help`
   (read-only probes); compare against both claims. The previous reviewer

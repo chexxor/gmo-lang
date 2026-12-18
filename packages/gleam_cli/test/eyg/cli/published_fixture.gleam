@@ -1,6 +1,6 @@
 // The published-form fixture for the package guide tests.
 //
-// guides/writing_tests_with_aok.md and guides/json.md name `@aok` and
+// guides/use/writing_tests_with_aok.md and guides/use/json.md name `@aok` and
 // `@json`. A fence that names a package resolves it through the lookup
 // ladder: lockfile (none in the test config) -> records registry (none) ->
 // hub pull. The hub client performs its HTTP through `system.fetch`, and

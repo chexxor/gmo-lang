@@ -39,12 +39,12 @@ wrote. On this branch the pass is `eyg elaborate` with a class table
 class pass, so build the CLI from the branch if you need it.
 
 This is the gap recorded in
-[`docs/world/proposed/publish-dialect-parity.md`](../docs/world/proposed/publish-dialect-parity.md).
+[`docs/world/proposed/publish-dialect-parity.md`](../../docs/world/proposed/publish-dialect-parity.md).
 
 ## What `eyg publish` actually does
 
 ```sh
-eyg signatory initial personal          # once; see guides/managing_signatories.md
+eyg signatory initial personal          # once; see guides/use/managing_signatories.md
 eyg publish mypackage ./index.eyg
 ```
 
@@ -113,7 +113,7 @@ by a test in `packages/gleam_cli/test/eyg/cli/record_test.gleam`):
   it to is a fork, refused at the command line before anything is signed.
 - **Directories are hints, never authorities.** The resolver re-verifies the record's signature
   and the chain on resolution; a wrong or hostile directory cannot make a stranger believe a
-  record it did not sign (`guides/key_custody.md` covers who holds the key).
+  record it did not sign (`guides/use/key_custody.md` covers who holds the key).
 
 ### Serving the key: the publisher's duty
 
@@ -136,7 +136,7 @@ consumer chose, and the consumer needs the key bytes to verify with. The duty, i
   record tier's key id, the hex SHA-256 of the raw public key bytes, the same string the record
   names and the well-known key path carries.
 - Never move the private key. The ceremony signs with the signatory store and never exports;
-  a second holder gets the same ceremony run on their own machine (`guides/key_custody.md`).
+  a second holder gets the same ceremony run on their own machine (`guides/use/key_custody.md`).
 
 The alternative form exists for consumers the publisher cannot hand a fingerprint to: `--key`
 supplies the public key directly, and the ceremony checks that it hashes to the key the directory's
@@ -155,9 +155,9 @@ and time in `module_uploads`; the release chain in `package_entries`.
 
 Not stored, today: the documentation, the licence, the toolchain that produced the module, the
 IR dialect version, and the type the hub inferred during the gate. Those gaps are the subject
-of [`ir-version-attribute`](../docs/world/proposed/ir-version-attribute.md),
-[`attestation-record`](../docs/world/proposed/attestation-record.md) and
-[`repository-architecture`](../docs/world/proposed/repository-architecture.md).
+of [`ir-version-attribute`](../../docs/world/proposed/ir-version-attribute.md),
+[`attestation-record`](../../docs/world/proposed/attestation-record.md) and
+[`repository-architecture`](../../docs/world/proposed/repository-architecture.md).
 
 ## Maintaining a module
 

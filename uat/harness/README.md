@@ -158,7 +158,7 @@ Run 3): automate the manual P2 publisher run (record tier, the current
 `cultivar`/`--directory` vocabulary), complete the consumption workflow the
 manual run could not (its hyphenated name was signable but not
 `@name`-referenceable - Run 3 uses an underscore name), and add the
-reference-lookup mission against `guides/builtins_reference.md` alone (Q2).
+reference-lookup mission against `guides/use/builtins_reference.md` alone (Q2).
 
 What differs from persona-1/3:
 

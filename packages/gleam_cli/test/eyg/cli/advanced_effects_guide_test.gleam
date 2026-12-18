@@ -1,6 +1,6 @@
 // The advanced effects guide's fences, accounted for.
 //
-// guides/advanced_effects.md shows effect-handler installation: four fences,
+// guides/use/advanced_effects.md shows effect-handler installation: four fences,
 // two of which are complete programs that evaluate to a record (the handler
 // machinery returning its result), one that performs a custom Update effect
 // inside a computation and prints, and one that performs a host-provided Get
@@ -25,7 +25,7 @@ import loam/system
 import simplifile
 import touch_grass/source
 
-const guide_path = "../../guides/advanced_effects.md"
+const guide_path = "../../guides/use/advanced_effects.md"
 
 type Kind {
   Runs(output: String)

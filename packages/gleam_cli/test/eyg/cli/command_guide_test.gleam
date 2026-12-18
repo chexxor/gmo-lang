@@ -1,7 +1,7 @@
 // The runnable examples of the command guides, run.
 //
-// guides/first_program.md, guides/eyg_for_gleam_users.md, guides/extern.md
-// and guides/cli.md each carry ```sh blocks. Every block is accounted for
+// guides/learn/first_program.md, guides/learn/eyg_for_gleam_users.md, guides/build/extern.md
+// and guides/use/cli.md each carry ```sh blocks. Every block is accounted for
 // here: either it runs through the real command module in the loam sandbox
 // and its documented behaviour is asserted, or it is an explicit skip with a
 // reason (an installer, a usage synopsis, a shell pipeline). A guide that
@@ -75,15 +75,15 @@ pub fn command_guide_examples_test() {
     list.append(
       list.append(
         list.append(
-          check_guide("../../guides/first_program.md", first_program_cases()),
+          check_guide("../../guides/learn/first_program.md", first_program_cases()),
           check_guide(
-            "../../guides/eyg_for_gleam_users.md",
+            "../../guides/learn/eyg_for_gleam_users.md",
             gleam_users_cases(),
           ),
         ),
-        check_guide("../../guides/extern.md", extern_cases()),
+        check_guide("../../guides/build/extern.md", extern_cases()),
       ),
-      check_guide("../../guides/cli.md", cli_cases()),
+      check_guide("../../guides/use/cli.md", cli_cases()),
     )
   // Each failure names the guide, so the first one is actionable.
   assert failures == []
@@ -359,7 +359,7 @@ fn run_example(
   case_entry: Case,
 ) -> Option(String) {
   let sandbox = case guide {
-    "../../guides/extern.md" ->
+    "../../guides/build/extern.md" ->
       sandbox.with_files(sandbox.sandbox(), extern_files())
     _ -> sandbox.sandbox()
   }
@@ -526,10 +526,10 @@ fn until_fence(
   }
 }
 
-/// The inline input files of guides/extern.md: every ```eyg block whose
+/// The inline input files of guides/build/extern.md: every ```eyg block whose
 /// first line is `-- <path>`, mounted under `/` like the reading guide's.
 fn extern_files() -> List(#(String, String)) {
-  case simplifile.read("../../guides/extern.md") {
+  case simplifile.read("../../guides/build/extern.md") {
     Error(_) -> []
     Ok(guide) -> do_extern_files(string.split(guide, "\n"), [])
   }

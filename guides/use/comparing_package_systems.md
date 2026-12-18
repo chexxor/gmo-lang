@@ -509,18 +509,18 @@ changes.
 | 2 | new `cultivar procure <name>` subcommand; `add` stays top-level | `packages/gleam_cli/src/eyg/cli/args.gleam` | `["cultivar", "procure", name, ..] -> procure_args(name, rest)` |
 | 3 | usage/help strings renamed `package` -> `cultivar`, descriptor at first use | `record.gleam`, `add.gleam`, `resolve.gleam`, `args.gleam` | `"usage: eyg cultivar resolve <name> --directory <origin> ..."` |
 | 4 | `--anchor` flag becomes `--directory` | `args.gleam` (flag parsing + help), `resolve.gleam`, `record.gleam` | `["--directory", directory, ..rest] -> resolve_flags_go(rest, ResolveFlags(..flags, anchor: Some(directory)))` |
-| 5 | six guides: anchor -> directory, package -> cultivar, descriptor at first use | `guides/name_resolution.md`, `running_name_services.md`, `publishing_modules.md`, `packages.md`, `key_custody.md`, `consuming_shared_modules.md` | `A cultivar (package) is a named, propagated unit ...` |
+| 5 | six guides: anchor -> directory, package -> cultivar, descriptor at first use | `guides/use/name_resolution.md`, `running_name_services.md`, `publishing_modules.md`, `packages.md`, `key_custody.md`, `consuming_shared_modules.md` | `A cultivar (package) is a named, propagated unit ...` |
 | 6 | guide tests follow the renamed commands | `packages/gleam_cli/test/eyg/cli/package_cli_guide_test.gleam`, `command_guide_test.gleam` | `assert args == Cultivar(...)` |
 | 7 | CLI tests follow the renamed commands and flags | `add_test`, `args_test`, `attest_test`, `blame_test`, `bundle_test`, `diff_show_test`, `ffi_test`, `library_team_test`, `lock_wiring_test`, `package_cli_guide_test` | `assert parse(["cultivar", "init", "hello"]) == Ok(...)` |
 | 8 | ~~spec `ns_format.md` vocabulary~~ | `spec/ns_format.md` | HELD - separate sign-off, not part of this pass |
-| 9 | the deaccession term added (a cultivar retired from the directory) | `guides/key_custody.md` + the guides that discuss retirement | `Retiring a cultivar is deaccession: ...` |
+| 9 | the deaccession term added (a cultivar retired from the directory) | `guides/use/key_custody.md` + the guides that discuss retirement | `Retiring a cultivar is deaccession: ...` |
 | 10 | consumer-vs-subscriber standardized (guides lean consumer; UAT transcripts use subscriber) | the six guides | `The consumer of a cultivar ...` |
 
 ## 7. Sources
 
-EYG side, all on this branch as of 2026-12-17: `guides/publishing_modules.md`,
-`guides/consuming_shared_modules.md`, `guides/name_resolution.md`,
-`guides/running_name_services.md`, `guides/packages.md`,
+EYG side, all on this branch as of 2026-12-17: `guides/use/publishing_modules.md`,
+`guides/use/consuming_shared_modules.md`, `guides/use/name_resolution.md`,
+`guides/use/running_name_services.md`, `guides/use/packages.md`,
 `uat/reports/anchor-track.md`, `uat/reports/bundle-track.md`. Other
 systems: their public documentation as of 2026-12-17 - npm's integrity
 and provenance docs, PyPI's trusted publishing and 2FA docs, the Cargo

@@ -110,7 +110,7 @@ builtin in the reference).
 
 ### S1 — the publisher ceremony (record tier) [core]
 
-Read `guides/publishing_modules.md` and `guides/managing_signatories.md`
+Read `guides/use/publishing_modules.md` and `guides/use/managing_signatories.md`
 first. The shape of the ceremony: create a signatory, bundle the module, land
 it in your store, serve the module bytes at the anchor (the publisher's duty),
 sign the genesis record, serve your public key, extend the record with an
@@ -195,8 +195,8 @@ update.
 
   — i.e. `rent_payment(450000, 30)`, `format(135000)` and
   `dollars_to_cents(45)` from the v1.0.0 variant. The mechanism is yours to
-  find: the help text and `guides/consuming_shared_modules.md` /
-  `guides/publishing_modules.md` name the workflow (note `cultivar procure`
+  find: the help text and `guides/use/consuming_shared_modules.md` /
+  `guides/use/publishing_modules.md` name the workflow (note `cultivar procure`
   and the `@<pkg>` forms). Run it offline (dead origin, `HOME=__SUB_HOME__`,
   `$CLI run`). A module is a sequence of `let`s ending in one expression; if
   you need more than one output line, the builtins reference has an idiom for
@@ -246,7 +246,7 @@ After all probes: the pin is unchanged (`seq_high_water` still 2) — check it.
 ### S5 — reference lookup (the reference docs, from the outside) [core]
 
 You are a language-fluent developer answering "what does EYG give me for X?"
-using `guides/builtins_reference.md` ALONE (the contract file it mentions is
+using `guides/use/builtins_reference.md` ALONE (the contract file it mentions is
 off-limits — you are testing the guide). For each need below: look the builtin
 up, write `__WORK__/lookup-L<n>.eyg`, run it (`$CLI run` with the dead origin
 — the programs are pure plus output), and record the need, the builtin you

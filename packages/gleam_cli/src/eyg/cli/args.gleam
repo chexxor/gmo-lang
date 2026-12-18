@@ -647,7 +647,7 @@ declared flags (read from anywhere before the command's own arguments):
   --contract <file|cid>  the builtins contract the checker applies: the flag,
                          then $EYG_BUILTINS, then spec/builtins.json
   --ffi <module.mjs>     the host module a foreign-function interface (FFI)
-                         declaration is satisfied by (guides/ffi_overview.md)
+                         declaration is satisfied by (guides/build/ffi_overview.md)
   --certificate <file>   a declarations file for an FFI declaration
 environment:
   EYG_ORIGIN             override the hub origin (default: https://eyg.run)

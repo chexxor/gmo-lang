@@ -6,7 +6,7 @@
 //// re-verifies every link. The record machinery is `loam/ns_record.gleam`,
 //// the anchor's URL conventions are `loam/anchor.gleam`', and this module
 //// is the CLI surface over them: the hub stays a legacy name tier, never an
-//// authority (`guides/publishing_modules.md`).
+//// authority (`guides/use/publishing_modules.md`).
 ////
 //// Two rules shape everything below:
 ////

@@ -12,7 +12,7 @@ effect layer, or the hub that resolves a reference. This document names each sta
 that implements it, so an end user can read an error correctly and a maintainer can open the
 right package before changing anything.
 
-For the representation itself, read [`guides/ir.md`](./ir.md) first. This document is about what
+For the representation itself, read [`guides/internals/ir.md`](./ir.md) first. This document is about what
 happens to it.
 
 ---
@@ -152,8 +152,8 @@ flowchart LR
     F --> G["the rewritten IR is what run/check/compile see"]
 ```
 
-See [`guides/class_dictionaries.md`](./class_dictionaries.md) for the semantics and
-[`notes/metatheory-class-dictionaries.md`](../notes/metatheory-class-dictionaries.md) for the
+See [`guides/internals/class_dictionaries.md`](./class_dictionaries.md) for the semantics and
+[`notes/metatheory-class-dictionaries.md`](../../notes/metatheory-class-dictionaries.md) for the
 normative rules.
 
 ### 5. Type inference (optional)
@@ -277,7 +277,7 @@ consequences for anyone editing the language:
 - a change to a constructor's *meaning* changes every program that references it.
 
 `eyg share` rewrites `import "relative/path"` into content references so a program can travel
-without the local filesystem. See [`guides/publishing_modules.md`](./publishing_modules.md).
+without the local filesystem. See [`guides/use/publishing_modules.md`](../use/publishing_modules.md).
 
 ---
 
@@ -329,10 +329,10 @@ The behaviour of the language is fixed by suites, not by prose:
 
 | suite | cases | what it fixes |
 | --- | --- | --- |
-| [`spec/ir_suite.json`](../spec/ir_suite.json) | one per constructor | the dag-json encoding and the CID of each node |
-| [`spec/evaluation/core_suite.json`](../spec/evaluation/core_suite.json) | 27 | evaluation of the core constructors |
-| [`spec/evaluation/builtins_suite.json`](../spec/evaluation/builtins_suite.json) | 70 | every builtin, including edge cases |
-| [`spec/evaluation/effects_suite.json`](../spec/evaluation/effects_suite.json) | 10 | `perform` and `handle` semantics |
+| [`spec/ir_suite.json`](../../spec/ir_suite.json) | one per constructor | the dag-json encoding and the CID of each node |
+| [`spec/evaluation/core_suite.json`](../../spec/evaluation/core_suite.json) | 27 | evaluation of the core constructors |
+| [`spec/evaluation/builtins_suite.json`](../../spec/evaluation/builtins_suite.json) | 70 | every builtin, including edge cases |
+| [`spec/evaluation/effects_suite.json`](../../spec/evaluation/effects_suite.json) | 10 | `perform` and `handle` semantics |
 
 A change that passes these suites is a compatible change. `eyg script entry.eyg` from the
 repository root runs every suite in `eyg_packages/`.
@@ -345,8 +345,8 @@ out (`state.gleam:277-280`). The code is right; the spec text is a leftover.
 
 ## Related documents
 
-- [`guides/ir.md`](./ir.md) — the representation itself, and why it is the interface.
-- [`guides/ir_interpreter.md`](./ir_interpreter.md) — how the reference interpreter runs the IR.
-- [`guides/ir_backends.md`](./ir_backends.md) — the contract a second runtime or compiler must keep.
-- [`guides/syntax.md`](./syntax.md) — the surface syntax the adapter accepts.
-- [`guides/cli_effects_reference.md`](./cli_effects_reference.md) — the effects the CLI can run.
+- [`guides/internals/ir.md`](./ir.md) — the representation itself, and why it is the interface.
+- [`guides/internals/ir_interpreter.md`](./ir_interpreter.md) — how the reference interpreter runs the IR.
+- [`guides/build/ir_backends.md`](../build/ir_backends.md) — the contract a second runtime or compiler must keep.
+- [`guides/learn/syntax.md`](../learn/syntax.md) — the surface syntax the adapter accepts.
+- [`guides/use/cli_effects_reference.md`](../use/cli_effects_reference.md) — the effects the CLI can run.

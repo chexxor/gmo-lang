@@ -1,6 +1,6 @@
 ---
 name: eyg-expressions-skill
-description: Why eyg-write was retired into eyg-expressions, why skill overflow goes to references/, and the one place guides/syntax.md disagrees with the CLI.
+description: Why eyg-write was retired into eyg-expressions, why skill overflow goes to references/, and the one place guides/learn/syntax.md disagrees with the CLI.
 date: 2026-11-18
 ---
 
@@ -39,18 +39,18 @@ plus 13 artefacts. Arms now run in a detached fixture (`git worktree add --detac
 Cost: this repository's overlay agents no longer see the skill (`eyg_packages/overlay/skills.eyg`
 reads only `<root>/.agents/skills/<name>/SKILL.md`) - install the package here to get it back.
 
-## guides/syntax.md disagrees with the CLI
+## guides/learn/syntax.md disagrees with the CLI
 
-`guides/syntax.md` said `{..record}` is invalid. The CLI accepts it:
+`guides/learn/syntax.md` said `{..record}` is invalid. The CLI accepts it:
 
 ```sh
 eyg eval -c 'let r = {a: 1}
 {..r}'                      # exit 0, prints {a: 1}
 ```
 
-The guide line was the bug and it is now fixed in the tree: `guides/syntax.md:244`
+The guide line was the bug and it is now fixed in the tree: `guides/learn/syntax.md:244`
 reads "`{..record}` on its own parses and evaluates to `record` unchanged" (`git
-diff guides/syntax.md`, 3 insertions 1 deletion, 2026-11-17).
+diff guides/learn/syntax.md`, 3 insertions 1 deletion, 2026-11-17).
 
 `eyg check` on a program holding a standing `todo` answers `code incomplete`
 (exit 1) while `eyg parse` accepts it. That is why the verifier has an `eyg-parse`
@@ -61,7 +61,7 @@ fence: a `todo` is valid syntax, not an error.
 The commands above still answer as written: `eyg eval -c 'let r = {a: 1}\n{..r}'`
 exit 0 printing `{a: 1}`; `eyg check -c 'todo'` exit 1 `code incomplete`;
 `eyg parse -c 'todo'` exit 0; `grep -n '80' bin/agent/audit.sh` answers
-`budget="${SKILL_LINE_BUDGET:-80}"`; `git diff guides/syntax.md` shows the
+`budget="${SKILL_LINE_BUDGET:-80}"`; `git diff guides/learn/syntax.md` shows the
 `{..record}` correction.
 
 ## scripts/check-snippet.sh finds the CLI itself
@@ -77,7 +77,7 @@ scripts/check-snippet.sh '!int_add(1, 2)'   # cli=/home/chexxor/.local/bin/eyg, 
 ```
 
 `command -v eyg` first, else an executable `$HOME/.local/bin/eyg` (where
-`guides/install_prebuilt.md` installs the binary), else exit 127 with a message.
+`guides/learn/install_prebuilt.md` installs the binary), else exit 127 with a message.
 The fallback is one path, not a PATH entry, so it survives a stripped PATH without
 adding a directory to the caller's environment. Verified today: with
 `PATH=/usr/bin:/bin` it still answers `check=0 eval=0 run=0`, exit 0.

@@ -1,6 +1,6 @@
 // The guide's examples, run.
 //
-// Every `eyg check -c` example documented in guides/type_system.md is executed
+// Every `eyg check -c` example documented in guides/internals/type_system.md is executed
 // here through the real check module, in the loam sandbox, and the recorded
 // output is asserted. A success example records the inferred type the checker
 // prints on stdout (exit 0); a failure example records the first line of the
@@ -25,7 +25,7 @@ import loam/system
 import simplifile
 import touch_grass/source
 
-const guide_path = "../../guides/type_system.md"
+const guide_path = "../../guides/internals/type_system.md"
 
 /// One documented example: the `-c` code the guide carries and the recorded
 /// output block that follows it.

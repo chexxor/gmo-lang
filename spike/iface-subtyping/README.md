@@ -58,7 +58,7 @@ Other harness facts, all measured while building it:
 
 Five pairs plus one probe, in `corpus/`. Pair 1 is **real**: the locate_me
 contract change of e786cbe0 — the old fence is the real text from
-`git show e786cbe0^:guides/locate_me.md` (fence 0), which fails to parse
+`git show e786cbe0^:guides/use/locate_me.md` (fence 0), which fails to parse
 (`InsideOpen`); the new side is the shape-faithful standalone encoding of
 the tag-shaped contract that landed. Pairs 2–6 are **constructed**: the
 baseline type is what the real checker infers for the baseline module, the

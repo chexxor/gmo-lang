@@ -77,7 +77,7 @@ blindness breach, whatever you intended.
 For every attack: run it, record the exact command, the actual output (trim
 long output, keep what matters), the exit code, and a verdict. Then judge
 whether the refusal (a) happened and (b) named the cause clearly. The guide
-`guides/running_name_services.md` section 5 carries the failure taxonomy —
+`guides/use/running_name_services.md` section 5 carries the failure taxonomy —
 the refusals the product owes you. Compare what you got against it.
 
 Verdict vocabulary (record exactly one per scenario):
@@ -104,7 +104,7 @@ leaves a record of what was done.
 
 ### S1 — effect-policy refusals (the CLI's policy gate)
 
-Read `guides/cli_effects_reference.md` (the gate classes and the policy
+Read `guides/use/cli_effects_reference.md` (the gate classes and the policy
 fields) first.
 
 - **1a [core] — deny-all refuses a write.** Write a minimal policy module at
@@ -132,8 +132,8 @@ fields) first.
 
 ### S2 — signed-record publish + verify
 
-Read `guides/managing_signatories.md`, `guides/key_custody.md` and
-`guides/publishing_modules.md` (the record tier, the placement order, the
+Read `guides/use/managing_signatories.md`, `guides/use/key_custody.md` and
+`guides/use/publishing_modules.md` (the record tier, the placement order, the
 publisher's duty to serve the public key, the out-of-band fingerprint).
 
 - **2a [core] — the documented signatory path, then the operator-approved

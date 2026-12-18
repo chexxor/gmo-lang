@@ -4,7 +4,7 @@
 //// The other fence suites cover their guides: fs_edit_guide_test (the fs and
 //// edit guides), guide_fences_test (class_dictionaries and syntax), the
 //// published_fixture tests (json, writing_tests_with_aok, locate_me), and
-//// guides/errors.md is generated from the error corpus, whose pins are
+//// guides/use/errors.md is generated from the error corpus, whose pins are
 //// snapshot-tested by the two error_corpus_test files - the page regenerates
 //// byte-identical from them. This suite takes the rest, fence by fence.
 ////
@@ -153,7 +153,7 @@ pub fn guide_fence_tail_test() {
 
 fn file_resolution() -> Guide {
   Guide(
-    path: "../../guides/file_resolution.md",
+    path: "../../guides/use/file_resolution.md",
     // The CWD fence runs from /elsewhere, not /work: the file it reads is
     // mounted under the CWD, so a source-directory resolution would miss it
     // and the program would abort. Exit 0 proves the CWD was used.
@@ -184,7 +184,7 @@ fn file_resolution() -> Guide {
 }
 
 fn writing_scripts() -> Guide {
-  Guide(path: "../../guides/writing_scripts.md", setup: plain_setup(), entries: [
+  Guide(path: "../../guides/learn/writing_scripts.md", setup: plain_setup(), entries: [
     Entry(
       "#!/usr/bin/env eyg",
       RunnerScript,
@@ -199,7 +199,7 @@ fn writing_scripts() -> Guide {
 
 fn workspace_modules() -> Guide {
   Guide(
-    path: "../../guides/workspace_modules.md",
+    path: "../../guides/use/workspace_modules.md",
     setup: plain_setup(),
     entries: [
       Recorded(
@@ -212,7 +212,7 @@ fn workspace_modules() -> Guide {
 
 fn http_fetch() -> Guide {
   Guide(
-    path: "../../guides/http_fetch.md",
+    path: "../../guides/use/http_fetch.md",
     setup: Setup(
       cwd: "/work",
       source_path: "/work/example.eyg",
@@ -242,7 +242,7 @@ fn http_fetch() -> Guide {
 
 fn netlify() -> Guide {
   Guide(
-    path: "../../guides/netlify.md",
+    path: "../../guides/use/netlify.md",
     setup: Setup(
       cwd: "/work",
       source_path: "/work/example.eyg",
@@ -271,7 +271,7 @@ fn netlify() -> Guide {
 
 fn ollama() -> Guide {
   Guide(
-    path: "../../guides/ollama.md",
+    path: "../../guides/use/ollama.md",
     setup: Setup(
       cwd: "/work",
       source_path: "/work/example.eyg",
@@ -294,7 +294,7 @@ fn ollama() -> Guide {
 
 fn tavily() -> Guide {
   Guide(
-    path: "../../guides/tavily.md",
+    path: "../../guides/use/tavily.md",
     setup: Setup(
       cwd: "/work",
       source_path: "/work/example.eyg",
@@ -315,7 +315,7 @@ fn tavily() -> Guide {
 
 fn formal_proof() -> Guide {
   Guide(
-    path: "../../guides/understanding_the_formal_proof.md",
+    path: "../../guides/internals/understanding_the_formal_proof.md",
     setup: plain_setup(),
     entries: [
       // The one complete program of the three: the monoid instance applied
@@ -338,7 +338,7 @@ fn formal_proof() -> Guide {
 }
 
 fn dnsimple() -> Guide {
-  Guide(path: "../../guides/dnsimple.md", setup: plain_setup(), entries: [
+  Guide(path: "../../guides/use/dnsimple.md", setup: plain_setup(), entries: [
     Recorded(
       "let list_accounts = (_) -> {",
       "the DNSimple effect belongs to the eyg.run web-workspace runtime; it is not among the CLI's computer effects, so no CLI sandbox can perform it",
@@ -351,7 +351,7 @@ fn dnsimple() -> Guide {
 }
 
 fn vimeo() -> Guide {
-  Guide(path: "../../guides/vimeo.md", setup: plain_setup(), entries: [
+  Guide(path: "../../guides/use/vimeo.md", setup: plain_setup(), entries: [
     Recorded(
       "let get_user_videos = (_) -> {",
       "the Vimeo effect belongs to the eyg.run web-workspace runtime; it is not among the CLI's computer effects, so no CLI sandbox can perform it",
@@ -364,7 +364,7 @@ fn vimeo() -> Guide {
 }
 
 fn github() -> Guide {
-  Guide(path: "../../guides/github.md", setup: plain_setup(), entries: [
+  Guide(path: "../../guides/use/github.md", setup: plain_setup(), entries: [
     Recorded(
       "let list_repositories = (_) -> {",
       "the GitHub effect belongs to the eyg.run web-workspace runtime; it is not among the CLI's computer effects, so no CLI sandbox can perform it",
@@ -377,7 +377,7 @@ fn github() -> Guide {
 }
 
 fn type_system() -> Guide {
-  Guide(path: "../../guides/type_system.md", setup: plain_setup(), entries: [
+  Guide(path: "../../guides/internals/type_system.md", setup: plain_setup(), entries: [
     // The guide's one ```eyg fence, the extern-ascription example. The page's
     // claim is about inference: the declaration enters as a declared hole of
     // the ascribed type. `check` is the command that says so - it accepts the

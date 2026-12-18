@@ -11,7 +11,7 @@ order: 560
 
 A name in EYG exists only where someone runs a service. The model - what a
 directory is, what the ladder does, what trust refuses - lives in
-[`guides/name_resolution.md`](name_resolution.md); this page is the operator's
+[`guides/use/name_resolution.md`](name_resolution.md); this page is the operator's
 half: every service name resolution requires, what to create for it, how to
 verify it, and where the provider-specific how-to lives. To have a name, you
 run at least one directory. The name belongs to a **cultivar (package)** -
@@ -60,9 +60,9 @@ request, like any other.
 provider guide in this repo documents TXT editing. If you want to manage the
 zone programmatically from an EYG program, the `DNSimple` effect calls the
 DNSimple API with a managed token in the eyg.run web workspace
-([`guides/dnsimple.md`](dnsimple.md)); from a script on your computer, call
+([`guides/use/dnsimple.md`](dnsimple.md)); from a script on your computer, call
 the API with `Fetch` and your own token instead
-([`guides/cli_effects_reference.md`](cli_effects_reference.md), "Authenticated
+([`guides/use/cli_effects_reference.md`](cli_effects_reference.md), "Authenticated
 services").
 
 ### 1.2 Well-known directory
@@ -79,7 +79,7 @@ services").
   resolve ceremony fetches by CID so first contact lands the module too.
 
 The first two are what resolution needs; the last two are what first contact
-(`eyg cultivar resolve`, see `guides/publishing_modules.md`, "Serving the key:
+(`eyg cultivar resolve`, see `guides/use/publishing_modules.md`, "Serving the key:
 the publisher's duty") needs. This is the only directory a plain static host
 can serve: it changes the directory from "must know how to edit TXT" to
 "upload a file".
@@ -92,7 +92,7 @@ is corrupt; the cache holds the pointer - the hint - only, never the record
 bytes.
 
 **Provider how-to.** Any static host works. To deploy the two files with the
-Netlify API from an EYG script, see [`guides/netlify.md`](netlify.md) (the
+Netlify API from an EYG script, see [`guides/use/netlify.md`](netlify.md) (the
 examples there run on the CLI with `Fetch` and a personal access token).
 
 ### 1.3 Git-track directory
@@ -114,7 +114,7 @@ the CID the pointer names. A CID mismatch is never fixed by trying another
 directory.
 
 **Provider how-to.** None exists in this repo, and that is the point: version
-A needs any host that serves two paths. [`guides/github.md`](github.md) is a
+A needs any host that serves two paths. [`guides/use/github.md`](github.md) is a
 GitHub API integration guide (calling the GitHub API from an EYG program), not
 a directory-placement guide - it does not document this track.
 
@@ -155,7 +155,7 @@ what a consumer configures is narrow:
   wiring stands).
 - **Reachability.** The ladder's DNS-over-HTTPS and https fetches ride the
   CLI's `Fetch` effect like any other https traffic
-  ([`guides/cli_effects_reference.md`](cli_effects_reference.md)); there is no
+  ([`guides/use/cli_effects_reference.md`](cli_effects_reference.md)); there is no
   resolver endpoint to stand up, only directories to reach.
 - **The store.** The cache and the hint store are the CLI's own files; wiping
   the config dir must never break protection - the sequence high-water rides
@@ -219,7 +219,7 @@ no skip-verification flag.
 
 ## 6. Where the detail lives
 
-- [`guides/name_resolution.md`](name_resolution.md) - the model: the directory
+- [`guides/use/name_resolution.md`](name_resolution.md) - the model: the directory
   ladder, the taxonomy, the trust rules, the fediverse lineage. This page never
   restates it.
 - `spec/ns_format.md` - the pointer format, the resolver taxonomy, the ns/2
@@ -233,5 +233,5 @@ no skip-verification flag.
   `packages/loam/test/`; the trust and record ceremonies in
   `packages/gleam_cli/test/eyg/cli/`.
 - Provider API guides (call the API from an EYG program; they are not
-  directory-placement guides): [`guides/github.md`](github.md),
-  [`guides/dnsimple.md`](dnsimple.md), [`guides/netlify.md`](netlify.md).
+  directory-placement guides): [`guides/use/github.md`](github.md),
+  [`guides/use/dnsimple.md`](dnsimple.md), [`guides/use/netlify.md`](netlify.md).

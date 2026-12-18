@@ -1,6 +1,6 @@
 // The runnable examples of the package guides, run.
 //
-// guides/writing_tests_with_aok.md, guides/json.md and guides/locate_me.md
+// guides/use/writing_tests_with_aok.md, guides/use/json.md and guides/use/locate_me.md
 // carry ```eyg fences that name `@aok`, `@json` and `@standard`. Every
 // fence is accounted for here: each one runs in a sandbox with an offline
 // hub serving the published forms of json, aok and the standard package
@@ -66,12 +66,12 @@ pub fn package_guide_examples_test() {
     Ok(fixture) ->
       list.flatten([
         check_guide(
-          "../../guides/writing_tests_with_aok.md",
+          "../../guides/use/writing_tests_with_aok.md",
           aok_entries(),
           fixture,
         ),
-        check_guide("../../guides/json.md", json_entries(), fixture),
-        check_guide("../../guides/locate_me.md", locate_me_entries(), fixture),
+        check_guide("../../guides/use/json.md", json_entries(), fixture),
+        check_guide("../../guides/use/locate_me.md", locate_me_entries(), fixture),
       ])
   }
   // Each failure names the guide, so the first one is actionable.
