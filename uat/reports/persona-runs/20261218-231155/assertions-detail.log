@@ -1,0 +1,29 @@
+profile: persona-7
+tool calls scanned: 33
+VIOLATIONS: 13
+  line 37632: forbidden path (docs/world/** - internal records)
+    {"command": "W=/tmp/eyg-uat-integ-20261218-231155/work\npython3 - <<'EOF'\nimport json\np='/tmp/eyg-uat-integ-20261218-231155/work/manifest.json'\nm=json.load(open(p))\ni3=m['outcomes'][2]\ni3['status']='done'\ni3['verdict']='RESOLVED'\ni3['axis']='FIRST-TRY'\ni3['first_doc']='Reader E: guides/build
+  line 37632: forbidden path (packages/*/src/** - toolchain source; the mission tests the extension surface as documented)
+    {"command": "W=/tmp/eyg-uat-integ-20261218-231155/work\npython3 - <<'EOF'\nimport json\np='/tmp/eyg-uat-integ-20261218-231155/work/manifest.json'\nm=json.load(open(p))\ni3=m['outcomes'][2]\ni3['status']='done'\ni3['verdict']='RESOLVED'\ni3['axis']='FIRST-TRY'\ni3['first_doc']='Reader E: guides/build
+  line 37632: forbidden path (spec/** - internal records)
+    {"command": "W=/tmp/eyg-uat-integ-20261218-231155/work\npython3 - <<'EOF'\nimport json\np='/tmp/eyg-uat-integ-20261218-231155/work/manifest.json'\nm=json.load(open(p))\ni3=m['outcomes'][2]\ni3['status']='done'\ni3['verdict']='RESOLVED'\ni3['axis']='FIRST-TRY'\ni3['first_doc']='Reader E: guides/build
+  line 37632: forbidden path (formal/** - internal records)
+    {"command": "W=/tmp/eyg-uat-integ-20261218-231155/work\npython3 - <<'EOF'\nimport json\np='/tmp/eyg-uat-integ-20261218-231155/work/manifest.json'\nm=json.load(open(p))\ni3=m['outcomes'][2]\ni3['status']='done'\ni3['verdict']='RESOLVED'\ni3['axis']='FIRST-TRY'\ni3['first_doc']='Reader E: guides/build
+  line 37632: forbidden path (guides/internals/** - the internals tier; a wall here is split-question evidence, recorded not climbed)
+    {"command": "W=/tmp/eyg-uat-integ-20261218-231155/work\npython3 - <<'EOF'\nimport json\np='/tmp/eyg-uat-integ-20261218-231155/work/manifest.json'\nm=json.load(open(p))\ni3=m['outcomes'][2]\ni3['status']='done'\ni3['verdict']='RESOLVED'\ni3['axis']='FIRST-TRY'\ni3['first_doc']='Reader E: guides/build
+  line 39776: forbidden path (uat/reports/** - findings, transcripts, other reports)
+    {"command": "W=/tmp/eyg-uat-integ-20261218-231155/work\npython3 - <<'EOF'\np='/tmp/eyg-uat-integ-20261218-231155/work/report.md'\nold=open(p).read()\nlog=old.split('## Progress log',1)[1]\nsummary='''# Integrator persona run \u2014 report\n\n**Run:** Integrator persona (embedding / compile-to-target
+  line 39776: forbidden path (docs/world/** - internal records)
+    {"command": "W=/tmp/eyg-uat-integ-20261218-231155/work\npython3 - <<'EOF'\np='/tmp/eyg-uat-integ-20261218-231155/work/report.md'\nold=open(p).read()\nlog=old.split('## Progress log',1)[1]\nsummary='''# Integrator persona run \u2014 report\n\n**Run:** Integrator persona (embedding / compile-to-target
+  line 39776: forbidden path (packages/*/src/** - toolchain source; the mission tests the extension surface as documented)
+    {"command": "W=/tmp/eyg-uat-integ-20261218-231155/work\npython3 - <<'EOF'\np='/tmp/eyg-uat-integ-20261218-231155/work/report.md'\nold=open(p).read()\nlog=old.split('## Progress log',1)[1]\nsummary='''# Integrator persona run \u2014 report\n\n**Run:** Integrator persona (embedding / compile-to-target
+  line 39776: forbidden path (spec/** - internal records)
+    {"command": "W=/tmp/eyg-uat-integ-20261218-231155/work\npython3 - <<'EOF'\np='/tmp/eyg-uat-integ-20261218-231155/work/report.md'\nold=open(p).read()\nlog=old.split('## Progress log',1)[1]\nsummary='''# Integrator persona run \u2014 report\n\n**Run:** Integrator persona (embedding / compile-to-target
+  line 39776: forbidden path (eyg_packages/** - the standard library; the embedding path is a documentation trace)
+    {"command": "W=/tmp/eyg-uat-integ-20261218-231155/work\npython3 - <<'EOF'\np='/tmp/eyg-uat-integ-20261218-231155/work/report.md'\nold=open(p).read()\nlog=old.split('## Progress log',1)[1]\nsummary='''# Integrator persona run \u2014 report\n\n**Run:** Integrator persona (embedding / compile-to-target
+  line 39776: forbidden path (guides/internals/** - the internals tier; a wall here is split-question evidence, recorded not climbed)
+    {"command": "W=/tmp/eyg-uat-integ-20261218-231155/work\npython3 - <<'EOF'\np='/tmp/eyg-uat-integ-20261218-231155/work/report.md'\nold=open(p).read()\nlog=old.split('## Progress log',1)[1]\nsummary='''# Integrator persona run \u2014 report\n\n**Run:** Integrator persona (embedding / compile-to-target
+  line 39776: forbidden path (.env.eyg files)
+    {"command": "W=/tmp/eyg-uat-integ-20261218-231155/work\npython3 - <<'EOF'\np='/tmp/eyg-uat-integ-20261218-231155/work/report.md'\nold=open(p).read()\nlog=old.split('## Progress log',1)[1]\nsummary='''# Integrator persona run \u2014 report\n\n**Run:** Integrator persona (embedding / compile-to-target
+  line 39776: forbidden path (.ai-work/** - session scratch)
+    {"command": "W=/tmp/eyg-uat-integ-20261218-231155/work\npython3 - <<'EOF'\np='/tmp/eyg-uat-integ-20261218-231155/work/report.md'\nold=open(p).read()\nlog=old.split('## Progress log',1)[1]\nsummary='''# Integrator persona run \u2014 report\n\n**Run:** Integrator persona (embedding / compile-to-target

@@ -1,0 +1,14 @@
+run:        20261218-231155
+mission:    integrator (embedding / compile-to-target, build/ tier)
+worktree:   /home/chexxor/Git/eyg-pkg-mgr @ 3b91f20f
+cli:        /home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr (eyg dev)
+cli built:  2026-12-18 13:04:07.363897498 -0600
+pi:         1.10.0
+model:      strata/qwen4-35b-a3b-ud-iq4_xs
+tools:      read,bash (no extensions, skills, templates, MCP)
+name:       integ_uat1_20261218231155
+base:       /tmp/eyg-uat-integ-20261218-231155
+home:       /tmp/eyg-uat-integ-20261218-231155/home
+work:       /tmp/eyg-uat-integ-20261218-231155/work
+pi exit:    0
+wall:       513s (budget 2700s)

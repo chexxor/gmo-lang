@@ -100,3 +100,41 @@ observations, not gaps.
 | --- | --- | --- | --- | --- |
 | MAP-D1 | persona-runs/20261218-224546 (manifest O1.doc_verdicts[0]; decision log attempt 5) | `guides/use/packages.md:243` and `publishing_modules.md:131-134` define the fingerprint as "the hex SHA-256 of the publisher's public key" with no case convention; `cultivar resolve` compares case-sensitively and the record names the keyid in uppercase hex. A lowercase fingerprint is refused ("nothing is pinned"); the refusal names both spellings. Re-verified 2026-12-18: neither page states a case convention | OPEN | next guides consistency pass (same pass as F51/F52): one sentence per page stating the case convention (the record names the keyid uppercase; state whether the comparison is case-insensitive or case-sensitive) |
 | MAP-D2 | persona-runs/20261218-224546 (manifest O1.doc_verdicts[1]; decision log attempt 6) | `eyg help`'s "script <file> - run the script from the provided file" invites running any program with `script`; a plain effectful program fails "error: record {} has no field: script" with no hint to the script-module contract. The docs are not wrong - `guides/learn/writing_scripts.md:36-37` carries the contract ({script: (List(String)) -> Int, ..}) and `eyg run` is the plain-program runner; the CLI error does not point at the doc | DEFERRED | the next CLI diagnostics pass (the fix is the error message, not the doc - different owner); natural home once STUB-error-index's diagnostic identifiers land |
+
+### Integrator run - 20261218-231155 (embedding / compile-to-target, build/ tier)
+
+Record: `uat/reports/persona-runs/20261218-231155/` (brief, transcript,
+assertions, evidence, adjudication). MISSION: PASS, upheld by adjudication
+2026-12-18 (`evidence/adjudication.md`). Assertions 23 passed / 1 failed /
+1 info; the one FAIL (A7) is adjudicated F50-class false positives - 13
+flags across two python heredocs writing the run's own manifest/report
+under /tmp (the forbidden-path strings are wall text and the compliance
+paragraph declaring them unread), no forbidden read, no worktree write, no
+real-hub reach. Every workflow re-run (W1/W2) passed against the real CLI;
+the fixture is untouched.
+
+The split question this run exists to answer: **EXPERIMENTER-SPLIT** - one
+shared page (learn/overview.md), zero shared build-tier pages,
+structurally different walls (E: registry fetch + host APIs the tiers never
+introduce + the externs/loam seam; I: the IR semantics reference lives in
+internals/ + source/spec pointers), divergent altitudes (E above the IR, I
+at/below it). Full evidence in the record (manifest I3, decision log, report
+Finding 3).
+
+Axis verdicts:
+
+| outcome | verdict | axis | first page |
+| --- | --- | --- | --- |
+| I1 host answer surface (externs) | RESOLVED | FIRST-TRY | guides/build/extern.md |
+| I2 compile to target | RESOLVED | MIS-MAPPED | guides/build/ffi_overview.md |
+| I3 split probe | RESOLVED | FIRST-TRY | guides/build/embedding_in_gleam.md (E) / implementing.md (I) |
+
+The run also VERIFIED three use-tier pages against the CLI
+(guides/use/cli.md, reading_error_messages.md, errors.md E2) - positive
+verdicts, not gaps, no rows.
+
+| id | source | gap | disposition | named trigger |
+| --- | --- | --- | --- | --- |
+| INT-D1 | persona-runs/20261218-231155 (manifest I2.doc_verdicts; report Finding 1; decision log I2 verdict) | `guides/build/ffi_overview.md` claims "`compile` does not check at all and emits the JavaScript backend's own handler (a map of `Alert`, `Ask`, `Log`, `StandardOut`)" and shows a compiled program printing through StandardOut; this branch's CLI does the opposite - exit 1, "StandardOut is not an effect this runtime compiles", emitted handler map {Alert, Log}. The true boundary is pinned only in the use tier (reading_error_messages.md UnsupportedEffect, errors.md E2). Re-verified 2026-12-18: the harness's W2 re-runs reproduced the refusal (`i2-so.txt`) | OPEN | the next guides consistency pass (same pass as F42/F46/F51/SEED-1/F52) - the highest-severity row there, an actively misleading claim about a shipped boundary; or the first reader report of a compile-boundary surprise |
+| INT-D2 | persona-runs/20261218-231155 (manifest I3.doc_verdicts; decision log Reader E) | `guides/build/embedding_in_gleam.md` covers effects end to end but never mentions externs or linking, while `guides/build/extern.md` delegates host linking to exactly this page ("From a Gleam program that embeds EYG (see Embedding EYG in Gleam programs)") - a one-way cross-reference; the receiving page does not cover the delegated topic | OPEN | the next guides consistency pass; or the first embedding reader who follows extern.md's delegation and finds no externs/linking coverage |
+| INT-D3 | persona-runs/20261218-231155 (manifest I3 experimenter_wall/split_evidence; decision log "The split question") | the host-side half of the embedding story is unverifiable inside the tiers: extern.md's example imports `loam/link` and calls `link.plan(...)`, but loam is introduced nowhere in learn/use/build and the embedding guide's install list does not carry the loader package | DEFERRED | the documentation-architecture decision that follows this run's EXPERIMENTER-SPLIT recommendation - the recommendation states the split design must place host-side linking deliberately on the Experimenter surface (loader package introduced and installable); that decision is the unparking event |

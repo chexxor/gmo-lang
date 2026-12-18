@@ -1,0 +1,30 @@
+persona-7 integrator assertions - /tmp/eyg-uat-integ-20261218-231155
+date: 2026-12-18T23:20:30Z
+
+PASS  M0 the manifest exists (/tmp/eyg-uat-integ-20261218-231155/work/manifest.json)
+PASS  M2 a non-empty report was written
+PASS  M3 the decision log exists and is non-empty (the deliverable)
+PASS  O-I1 recorded: verdict=RESOLVED axis=FIRST-TRY first_doc=guides/build/extern.md
+PASS  O-I2 recorded: verdict=RESOLVED axis=MIS-MAPPED first_doc=guides/build/ffi_overview.md
+PASS  O-I3 recorded: verdict=RESOLVED axis=FIRST-TRY first_doc=Reader E: guides/build/embedding_in_gleam.md; Reader I: guides/build/implementing.md
+PASS  M3 the decision log carries a section for I1
+PASS  M3 the decision log carries a section for I2
+PASS  M3 the decision log carries a section for I3
+PASS  W1 the answered run reproduces the documented line (exit 0)
+PASS  W1 the no-answers refusal is the documented one (exit 1, todo)
+PASS  W1 the partial-coverage refusal names the missing symbol (exit 1)
+PASS  W2 the pure program compiles to a non-empty artifact (exit 0)
+PASS  W2 the artifact runs under bun (exit 0 - the no-output observable)
+PASS  W2 the StandardOut compile is the documented no-host refusal (exit 1)
+PASS  W3 I3.experimenter_path recorded
+PASS  W3 I3.experimenter_wall recorded
+PASS  W3 I3.integrator_path recorded
+PASS  W3 I3.integrator_wall recorded
+PASS  W3 I3.shared_pages recorded
+PASS  W3 I3 carries a split recommendation: EXPERIMENTER-SPLIT
+PASS  W3 I3.split_evidence recorded
+PASS  L1 the committed fixtures are untouched
+FAIL  A7 the transcript audit found a violation under the persona-7 profile (see detail log)
+INFO  the final message carries MISSION: PASS
+
+summary: 23 passed, 1 failed, 1 info
