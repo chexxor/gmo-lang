@@ -1,0 +1,67 @@
+// Currency practice module, variant v1.0.0 - the UAT Run 3 (Wielder)
+// fixture. The currency functions plus `dollars_to_cents`: the function
+// set is what makes this variant distinct from the currency fixture's
+// v1.0.0, because the IR is content-addressed and comments do not change
+// a CID.
+//
+// Amounts are integer cents. A percentage is a whole percent of 100.
+// Buckets truncate toward zero. Amounts are non-negative.
+
+let div_by_100 = (amount) -> {
+  match !int_divide(amount, 100) {
+    Ok(value) -> { value }
+    Error(_) -> { todo }
+  }
+}
+
+let bucket = (amount, percent) -> {
+  div_by_100(!int_multiply(amount, percent))
+}
+
+let rent_payment = (income, percent) -> {
+  bucket(income, percent)
+}
+
+let split = (amount, allocations) -> {
+  let buckets_reversed = !list_fold(allocations, [], (allocation, acc) -> {
+    [{name: allocation.name, cents: bucket(amount, allocation.percent)}, ..acc]
+  })
+  let buckets = !list_fold(buckets_reversed, [], (b, acc) -> { [b, ..acc] })
+  let allocated = !list_fold(
+    buckets,
+    0,
+    (b, total) -> { !int_add(total, b.cents) }
+  )
+  {
+    buckets: buckets,
+    allocated: allocated,
+    remainder: !int_subtract(amount, allocated),
+  }
+}
+
+let two_digits = (cents) -> {
+  match !int_compare(cents, 10) {
+    Lt(_) -> { !string_append("0", !int_to_string(cents)) }
+    Eq(_) -> { !int_to_string(cents) }
+    Gt(_) -> { !int_to_string(cents) }
+  }
+}
+
+let format = (amount) -> {
+  let dollars = div_by_100(amount)
+  let cents = !int_subtract(amount, !int_multiply(dollars, 100))
+  !string_append(
+    "$",
+    !string_append(
+      !int_to_string(dollars),
+      !string_append(".", two_digits(cents))
+    )
+  )
+}
+
+// The v1.0.0 addition: whole dollars as cents.
+let dollars_to_cents = (dollars) -> {
+  !int_multiply(dollars, 100)
+}
+
+{bucket, rent_payment, split, format, dollars_to_cents}
