@@ -1,0 +1,57 @@
+// Mission: the currency package (uat/currency), applied to a $4,500.00
+// monthly salary. Amounts in the package are integer cents; percentages
+// are whole percents of 100 (see the package README).
+let {rent_payment, split, format} = @currency
+
+let salary = 450000
+
+// 1. The rent payment: 30% of the salary.
+let rent = rent_payment(salary, 30)
+
+// 2. A bucket split: 30% rent, 25% food, 15% hobbies.
+let budget = split(
+  salary,
+  [
+    {name: "rent", percent: 30},
+    {name: "food", percent: 25},
+    {name: "hobbies", percent: 15},
+  ]
+)
+
+// Report the mission amounts in cents and formatted. These top-level
+// effects are what `eyg run main.eyg` shows.
+let _ = perform StandardOut(
+  !string_append(
+    !string_append("rent payment: ", !int_to_string(rent)),
+    !string_append(" cents (", !string_append(format(rent), ")\n"))
+  )
+)
+
+let _ = !list_fold(budget.buckets, 0, (row, _) -> {
+  let _ = perform StandardOut(
+    !string_append(
+      !string_append(row.name, ": "),
+      !string_append(
+        !int_to_string(row.cents),
+        !string_append(" cents (", !string_append(format(row.cents), ")\n"))
+      )
+    )
+  )
+  0
+})
+
+let _ = perform StandardOut(
+  !string_append(
+    !string_append("allocated: ", !int_to_string(budget.allocated)),
+    !string_append(
+      " cents, remainder: ",
+      !string_append(!int_to_string(budget.remainder), " cents\n")
+    )
+  )
+)
+
+{
+  // The report above is the work; as a script (eyg script main.eyg)
+  // this is the success exit code.
+  script: (_) -> { 0 },
+}

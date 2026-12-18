@@ -1,0 +1,17 @@
+Mission complete. Summary of the run:
+
+**Workflow (per `guides/packages.md`):** `eyg bundle` → `eyg add --as currency` → `main.eyg` importing via `let {rent_payment, split, format} = @currency` → `eyg lock` → run offline. All commands worked verbatim.
+
+**Results** (`/tmp/eyg-uat-persona-1/project/`, dead `EYG_ORIGIN`, exit 0 via `run`, `script`, and bare invocation):
+- Rent payment: 30% of $4,500.00 = **135000 cents ($1350.00)**
+- Split: rent **135000 ($1350.00)**, food **112500 ($1125.00)**, hobbies **67500 ($675.00)**; allocated 315000, remainder 135000
+- `eyg.lock` names `currency` (CID `baguqeera…`, provenance `local`); `lock --verify` current
+
+**Findings in `/tmp/eyg-uat-persona-1/report.md`** (21 steps, 3 findings, no blockers):
+1. *friction* — `packages.md` "Using the cultivar" only shows `eyg eval`, which refuses effectful programs; the run-vs-eval distinction is in other guides.
+2. *wart* — the "complete program" claim holds only under `eval`; `run` exits 1 and bare/`script` need a `script` field.
+3. *wart* — currency README names `eyg package resolve/publish`, which don't exist (they're `eyg cultivar …`; the CLI says so).
+
+Also verified: `cid` matches the bundle's CID, re-add refuses, `check --offline` passes, and the package's own suite passes 10/10.
+
+`MISSION: PASS`

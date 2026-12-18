@@ -527,3 +527,67 @@ Disposition: recorded, guide fix deferred to the guides-sync pass (same
 family as F1-F4: guide text vs the real surface). The tail suite records
 both fences with this reason, so the suite fails if either fence becomes
 runnable before the table is updated.
+
+### F36 - packages.md shows `eyg eval` as the way to use a cultivar and is silent on running an effectful consumer (persona 1, run 20261218-041532)
+
+Captured 2026-12-18 from the blind persona-1 run (record
+`uat/reports/persona-runs/20261218-041532/`, report steps 5-7), verified
+against the tree at `e7547635`.
+
+`guides/packages.md` "Using the cultivar" (lines 138-157) shows the
+consumer as `eyg eval app/main.eyg` and stops there. A main.eyg that
+binds `@currency` and prints via `perform StandardOut` - the shape the
+mission needs - fails under `eval`: "error: unhandled effect
+StandardOut ... hint: handle this effect or run the program in a runtime
+that supports it", exit 1. The fact the consumer needs - `eyg run`
+executes a program for its effects, `eval` is pure-only - lives in
+`guides/first_program.md` ("`eyg run` executes a program for its
+effects") and `guides/cli_effects_reference.md` ("`eyg eval` does not
+run effects"), not in the package guide a first-time user follows for
+exactly this task. The persona finished by cross-referencing those
+guides and testing (friction).
+
+Verified: packages.md:146-150 shows eval only; the persona's step-7
+output reproduces against the tree binary.
+
+Disposition: deferred to task-guides-sync - the section needs a line
+naming `eyg run` for a consumer that performs effects (same family as
+F1-F35: guide text vs the real surface).
+
+### F37 - packages.md's "complete program" claim holds only under `eval` (persona 1, run 20261218-041532)
+
+Same section, `guides/packages.md:146-153`: "Saved as `app/main.eyg`,
+that is a complete program: `eyg eval app/main.eyg`. It prints the
+cultivar's value." True for `eval` only. The same file, verified against
+the tree binary and the persona's steps 8 and 21:
+
+- `eyg run bare.eyg` -> "info: the program produced nothing", exit 1
+  (documented cli.md behaviour, but not what "complete program" implies);
+- bare `eyg bare.eyg` and `eyg script bare.eyg` -> "error: record {...}
+  has no field: script", exit 1 - the run-family entry points want
+  effects or a `script` field (`guides/writing_scripts.md`), which the
+  package guide never mentions.
+
+The wording implies the file runs, whatever the command; two of the
+three run entry points refuse it. The persona restructured its main.eyg
+because of it (wart).
+
+Disposition: deferred to task-guides-sync - scope the claim to `eval`,
+or name what the other entry points require.
+
+### F38 - the currency README names `eyg package resolve/publish`; the command family is `eyg cultivar` (persona 1, run 20261218-041532)
+
+Captured from `uat/currency/README.md` "How this package travels"
+(lines 40-43): "the anchor/record track ... `eyg package resolve` first
+contact, `eyg package publish` updates". No `package` command exists in
+this CLI: `eyg package resolve` answers "`eyg package` is now `eyg
+cultivar`: a cultivar is the package - init, publish, show, resolve,
+procure; see `eyg --help`", exit 1 (verified against the tree binary,
+2026-12-18). The README's bundle-track commands (`eyg bundle`, `eyg
+add`, `eyg lock`) are current; the anchor-track names are stale from the
+package -> cultivar rename. The persona did not need the track (the
+bundle track sufficed), so it did not block (wart; report step 19).
+
+Disposition: deferred to the guides-sync pass with the replacement named
+(`eyg cultivar resolve` / `eyg cultivar publish`) - uat material, changed
+as a record of the surface, not silently mid-goal.
