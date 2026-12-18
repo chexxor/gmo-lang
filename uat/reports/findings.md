@@ -502,3 +502,28 @@ module CID and `--force`, with the visit record empty (the refusal is a
 local fact, the wire is never asked) and the added record standing;
 (2) resolve with `--force` lands the directory's record over the added
 one and writes the pin. `gleam test`: 606 passed, no failures (was 605).
+
+### F35 - http_fetch.md's two example fences are not runnable programs (found while wiring the guide-fence tail)
+
+Captured 2026-12-18 wiring `guides/guide_fences_tail_test.gleam`
+(commit c5ee1a08), verified against the tree binary and the parser.
+
+Both ```eyg fences in `guides/http_fetch.md` end in a `let` binding with
+no final expression:
+
+- fence 1 ends `let response = result.expect(http.send(get_page("/")), ...)`:
+  `eyg run` answers `error: unexpected end of input / hint: program must
+  end with valid expression`;
+- fence 2's `post_to_example` function body also ends in a `let`, so the
+  fence does not even parse: `error: unexpected `}` at position 341; still
+  open: the function body opened at position 125`.
+
+A reader who copies either fence gets a parse or run error, not the
+fetch they came for. The fences teach the shape of a `@standard.http`
+call; the guide needs a final expression (and a body that ends in one) to
+be honest examples.
+
+Disposition: recorded, guide fix deferred to the guides-sync pass (same
+family as F1-F4: guide text vs the real surface). The tail suite records
+both fences with this reason, so the suite fails if either fence becomes
+runnable before the table is updated.
