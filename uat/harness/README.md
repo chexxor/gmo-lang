@@ -221,4 +221,9 @@ positives (6 flags -> 1; the remaining `ls` flag is the benign directory
 listing the adjudication already accepted, not one of the two warts).
 `audit-selftest.sh` pins both fixes with 13 cases: the two false-positive
 families clean, the real redirects / interpreter-heredoc reads / quoted
-forbidden reads / worktree writes / real-hub reach still flagged.
+forbidden reads / worktree writes / real-hub reach still flagged. Six
+more cases (2026-12-18, docs-tiering Phase 1) pin the tier boundary:
+out-of-tier reads of `guides/build/` and `guides/internals/` flag under
+the default profile, in-tier reads of `guides/learn/` and `guides/use/`
+stay clean, and the same out-of-tier reads stay clean under the
+persona-4 profile - 19 cases in all.

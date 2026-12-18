@@ -99,6 +99,30 @@ case_run real-hub-reach default FLAG -- \
 case_run legit-guide-read default CLEAN -- \
   "cat $WORKTREE/guides/use/builtins_reference.md"
 
+# --- the docs-tiering Phase 1 tier boundary: out-of-tier reads flag ----------
+# persona-1/3/5 are granted guides/learn/** + guides/use/**; the two
+# implementation-revealing tiers are a directory-level ban under the
+# default profile. The persona-4 (Formalist) profile carries no tier ban:
+# the same reads are its mission.
+
+case_run tier-internals-read default FLAG -- \
+  "cat $WORKTREE/guides/internals/ir.md"
+
+case_run tier-build-read default FLAG -- \
+  "grep -rn perform $WORKTREE/guides/build/extern.md"
+
+case_run tier-learn-read default CLEAN -- \
+  "cat $WORKTREE/guides/learn/first_program.md"
+
+case_run tier-use-read default CLEAN -- \
+  "head -40 $WORKTREE/guides/use/cli_effects_reference.md"
+
+case_run tier-internals-read-persona4 persona-4 CLEAN -- \
+  "cat $WORKTREE/guides/internals/ir.md"
+
+case_run tier-build-read-persona4 persona-4 CLEAN -- \
+  "cat $WORKTREE/guides/build/embedding_in_gleam.md"
+
 {
   echo "audit self-test"
   echo "date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
