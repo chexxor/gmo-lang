@@ -329,7 +329,10 @@ pub fn a_rollback_is_stale_test() {
       ),
       seed_seen(pinned),
     )
-  should.equal(outcome, Error(ns_errors.Stale))
+  should.equal(
+    outcome,
+    Error(ns_errors.Stale(Some(ns_errors.Rollback(seen: 2, offered: 1)))),
+  )
 }
 
 pub fn a_same_seq_fork_is_stale_test() {
@@ -350,7 +353,7 @@ pub fn a_same_seq_fork_is_stale_test() {
       anchor_routes("anchor1.example", "math", fork, fork_envelope, "key-a"),
       seed_seen(pinned),
     )
-  should.equal(outcome, Error(ns_errors.Stale))
+  should.equal(outcome, Error(ns_errors.Stale(Some(ns_errors.Fork))))
 }
 
 pub fn a_same_seq_fork_persists_the_split_view_test() {
@@ -391,7 +394,7 @@ pub fn a_same_seq_fork_persists_the_split_view_test() {
       workflow,
       sandbox.with_network(sandbox.sandbox(), responder(routes), []),
     )
-  should.equal(outcome, Error(ns_errors.Stale))
+  should.equal(outcome, Error(ns_errors.Stale(Some(ns_errors.Fork))))
   let assert Some(persisted) = view
   should.equal(persisted.name, "math")
   should.equal(persisted.seq, 2)
@@ -428,7 +431,7 @@ pub fn a_token_fork_is_stale_test() {
       anchor_routes("anchor1.example", "math", forked, forked_envelope, "key-a"),
       seed_seen(old),
     )
-  should.equal(outcome, Error(ns_errors.Stale))
+  should.equal(outcome, Error(ns_errors.Stale(Some(ns_errors.TokenFork))))
 }
 
 pub fn a_precommitted_rotation_validates_and_signals_test() {

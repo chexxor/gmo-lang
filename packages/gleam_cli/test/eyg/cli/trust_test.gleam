@@ -35,6 +35,7 @@ import gleam/string
 import kryptos/eddsa
 import loam/anchor
 import loam/ns
+import loam/ns_errors
 import loam/ns_record
 import loam/os
 import loam/records
@@ -954,4 +955,36 @@ pub fn the_high_water_rides_the_export_and_a_rollback_below_it_refuses_test() {
   assert string.contains(reason, "is at seq 1")
   assert string.contains(reason, "below the pinned high-water 2")
   assert string.contains(reason, "rollback against the trust file")
+}
+
+pub fn stale_rollback_refusal_names_the_condition_test() {
+  // F39: the resolver's stale refusal names the condition that fired, not
+  // just the family - seen seq and offered seq, both.
+  let text =
+    trust.class_text(
+      ns_errors.Stale(Some(ns_errors.Rollback(seen: 2, offered: 1))),
+    )
+  assert string.contains(text, "seen seq 2")
+  assert string.contains(text, "offered seq 1")
+  assert string.contains(text, "rollback against what was seen before")
+  // The class alone keeps the documented family wording.
+  assert trust.class_text(ns_errors.Stale(None))
+    == "the record is stale: expired, rolled back, or forked against what was seen before"
+  // Every named condition renders, and none falls back to the family line.
+  assert string.contains(
+    trust.class_text(ns_errors.Stale(Some(ns_errors.Expired))),
+    "expiry has passed",
+  )
+  assert string.contains(
+    trust.class_text(ns_errors.Stale(Some(ns_errors.Fork))),
+    "two records at the same seq",
+  )
+  assert string.contains(
+    trust.class_text(ns_errors.Stale(Some(ns_errors.TokenFork))),
+    "different CID than before",
+  )
+  assert string.contains(
+    trust.class_text(ns_errors.Stale(Some(ns_errors.BrokenChain))),
+    "does not name the predecessor",
+  )
 }

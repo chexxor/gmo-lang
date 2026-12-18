@@ -211,8 +211,18 @@ fn witness(
           seq: resolved.record.seq,
         ),
       ))
-      system.Done(Error(ns_errors.Stale))
+      system.Done(Error(ns_errors.Stale(Some(ns_errors.Fork))))
     }
+    Some(ns.SeqRegression), Some(s) ->
+      // The seen record and the offered record are both in hand: the
+      // refusal names what moved backwards, not just the family.
+      system.Done(
+        Error(
+          ns_errors.Stale(
+            Some(ns_errors.Rollback(seen: s.seq, offered: resolved.record.seq)),
+          ),
+        ),
+      )
     Some(problem), _ -> system.Done(Error(ns_errors.classify(problem)))
     None, _ ->
       case seen {
@@ -342,6 +352,17 @@ fn transition(
                         resolved.cid,
                       )
                     {
+                      Error(ns.SeqRegression) ->
+                        system.Done(
+                          Error(
+                            ns_errors.Stale(
+                              Some(ns_errors.Rollback(
+                                seen: old.seq,
+                                offered: resolved.record.seq,
+                              )),
+                            ),
+                          ),
+                        )
                       Error(problem) ->
                         system.Done(Error(ns_errors.classify(problem)))
                       Ok(Nil) ->

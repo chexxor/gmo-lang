@@ -384,7 +384,7 @@ pub fn two_anchors_disagree_and_bob_hears_about_it_test() {
     sandbox.sandbox() |> sandbox.with_network(responder(routes), [])
   let assert #(sandbox.Returned(#(outcome, view)), _) =
     sandbox.run(workflow, sandbox0)
-  should.equal(outcome, Error(ns_errors.Stale))
+  should.equal(outcome, Error(ns_errors.Stale(Some(ns_errors.Fork))))
   let assert Some(persisted) = view
   should.equal(persisted.name, "hello")
   should.equal(persisted.seq, 1)

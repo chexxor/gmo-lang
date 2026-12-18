@@ -10,6 +10,7 @@
 //// supplies the classes, the record-side mapping, and the one predicate that
 //// says which side of the rule a class falls on.
 
+import gleam/option.{type Option, None, Some}
 import loam/ns
 
 /// The roadmap's five classes (response §7.1). Each doc comment is the
@@ -28,10 +29,33 @@ pub type Class {
   /// evidence, and a record signed by a different key is not evidence for
   /// this name. W2's `eyg trust` refuses it by name; the ladder stops.
   KeyMismatch
-  /// Expired, seq regression, token fork → hard fail.
-  Stale
+  /// Expired, seq regression, token fork → hard fail. The optional detail
+  /// names the condition that fired when the resolver has the facts to name
+  /// it; `None` is the class alone - the wire form, and the form a condition
+  /// falls to when the facts do not survive to it.
+  Stale(Option(StaleDetail))
   /// CID mismatch → next mirror, then hard fail.
   Corrupt
+}
+
+/// The condition behind a `Stale` class, when the facts survive to name it.
+/// The class is the roadmap's; the detail is what the CLI says to the reader -
+/// one refusal family, named precisely where the resolver can.
+pub type StaleDetail {
+  /// The offered record sits below what was seen: the seen seq and the
+  /// offered seq, both, so the refusal can say what moved backwards.
+  Rollback(seen: Int, offered: Int)
+  /// The record's expiry has passed against what was seen before.
+  Expired
+  /// Two records at the same seq: a split view, persisted as a fork pair,
+  /// and use of either is refused until the user chooses.
+  Fork
+  /// A version token names a different CID than before: releases are
+  /// append-only, and a changed mapping is a fork.
+  TokenFork
+  /// The prev link does not name the predecessor: a broken chain against
+  /// what was seen before.
+  BrokenChain
 }
 
 /// The record-side mapping: every `ns.Problem` the pure rules can raise, and
@@ -42,15 +66,18 @@ pub type Class {
 pub fn classify(problem: ns.Problem) -> Class {
   case problem {
     ns.NameMismatch -> Unauthorized
-    ns.Expired -> Stale
-    ns.SeqRegression -> Stale
-    ns.TokenFork(_) -> Stale
+    ns.Expired -> Stale(Some(Expired))
+    // The seq facts live with the caller that saw them: the resolver
+    // attaches Rollback(seen, offered) where it has both; from a bare
+    // problem, the class alone is what classify can honestly say.
+    ns.SeqRegression -> Stale(None)
+    ns.TokenFork(_) -> Stale(Some(TokenFork))
     // A fork is a fork whether it shows at the same seq or in a token.
-    ns.Fork -> Stale
+    ns.Fork -> Stale(Some(Fork))
     // A broken chain is the fork shape in the prev link - a rollback or an
     // alternative chain wearing a signature - so it lands with the rollback
     // family: hard fail, no fall-through.
-    ns.BrokenChain -> Stale
+    ns.BrokenChain -> Stale(Some(BrokenChain))
     // An unannounced key change is the detectable form of an unknown key:
     // security event, no fallback.
     ns.KeyChangeWithoutCommitment -> Unauthorized
@@ -91,7 +118,7 @@ pub fn authority_failure(class: Class) -> Bool {
   case class {
     Unauthorized -> True
     KeyMismatch -> True
-    Stale -> True
+    Stale(_) -> True
     Transient -> False
     Absent -> False
     Corrupt -> False

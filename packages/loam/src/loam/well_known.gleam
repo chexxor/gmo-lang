@@ -733,7 +733,7 @@ fn class_to_wire(class: ns_errors.Class) -> String {
     ns_errors.Absent -> "absent"
     ns_errors.Unauthorized -> "unauthorized"
     ns_errors.KeyMismatch -> "key-mismatch"
-    ns_errors.Stale -> "stale"
+    ns_errors.Stale(_) -> "stale"
     ns_errors.Corrupt -> "corrupt"
   }
 }
@@ -744,7 +744,7 @@ fn class_from_wire(text: String) -> Result(ns_errors.Class, Nil) {
     "absent" -> Ok(ns_errors.Absent)
     "unauthorized" -> Ok(ns_errors.Unauthorized)
     "key-mismatch" -> Ok(ns_errors.KeyMismatch)
-    "stale" -> Ok(ns_errors.Stale)
+    "stale" -> Ok(ns_errors.Stale(None))
     "corrupt" -> Ok(ns_errors.Corrupt)
     _ -> Error(Nil)
   }

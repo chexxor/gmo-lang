@@ -675,8 +675,25 @@ pub fn class_text(class: ns_errors.Class) -> String {
       "the directory's record did not verify: a signature, a name, or a threshold it did not meet"
     ns_errors.KeyMismatch ->
       "key mismatch: the directory's record names a key other than the pinned one"
-    ns_errors.Stale ->
-      "the record is stale: expired, rolled back, or forked against what was seen before"
+    ns_errors.Stale(detail) ->
+      case detail {
+        Some(ns_errors.Rollback(seen, offered)) ->
+          "the record is a rollback against what was seen before: seen seq "
+          <> int.to_string(seen)
+          <> ", offered seq "
+          <> int.to_string(offered)
+          <> " - the name resolves nowhere else until you re-pin"
+        Some(ns_errors.Expired) ->
+          "the record is stale: its expiry has passed against what was seen before"
+        Some(ns_errors.Fork) ->
+          "the record is stale: two records at the same seq are a fork - use of either is refused until you choose"
+        Some(ns_errors.TokenFork) ->
+          "the record is stale: a version token names a different CID than before - releases are append-only"
+        Some(ns_errors.BrokenChain) ->
+          "the record is stale: the prev link does not name the predecessor - a broken chain against what was seen before"
+        None ->
+          "the record is stale: expired, rolled back, or forked against what was seen before"
+      }
     ns_errors.Corrupt ->
       "the directory's bytes are not a sound record for this name"
   }
