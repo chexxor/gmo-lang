@@ -138,3 +138,33 @@ verdicts, not gaps, no rows.
 | INT-D1 | persona-runs/20261218-231155 (manifest I2.doc_verdicts; report Finding 1; decision log I2 verdict) | `guides/build/ffi_overview.md` claims "`compile` does not check at all and emits the JavaScript backend's own handler (a map of `Alert`, `Ask`, `Log`, `StandardOut`)" and shows a compiled program printing through StandardOut; this branch's CLI does the opposite - exit 1, "StandardOut is not an effect this runtime compiles", emitted handler map {Alert, Log}. The true boundary is pinned only in the use tier (reading_error_messages.md UnsupportedEffect, errors.md E2). Re-verified 2026-12-18: the harness's W2 re-runs reproduced the refusal (`i2-so.txt`) | OPEN | the next guides consistency pass (same pass as F42/F46/F51/SEED-1/F52) - the highest-severity row there, an actively misleading claim about a shipped boundary; or the first reader report of a compile-boundary surprise |
 | INT-D2 | persona-runs/20261218-231155 (manifest I3.doc_verdicts; decision log Reader E) | `guides/build/embedding_in_gleam.md` covers effects end to end but never mentions externs or linking, while `guides/build/extern.md` delegates host linking to exactly this page ("From a Gleam program that embeds EYG (see Embedding EYG in Gleam programs)") - a one-way cross-reference; the receiving page does not cover the delegated topic | OPEN | the next guides consistency pass; or the first embedding reader who follows extern.md's delegation and finds no externs/linking coverage |
 | INT-D3 | persona-runs/20261218-231155 (manifest I3 experimenter_wall/split_evidence; decision log "The split question") | the host-side half of the embedding story is unverifiable inside the tiers: extern.md's example imports `loam/link` and calls `link.plan(...)`, but loam is introduced nowhere in learn/use/build and the embedding guide's install list does not carry the loader package | DEFERRED | the documentation-architecture decision that follows this run's EXPERIMENTER-SPLIT recommendation - the recommendation states the split design must place host-side linking deliberately on the Experimenter surface (loader package introduced and installable); that decision is the unparking event |
+
+### Key-rotation run - 20261218-233237 (Trust Architect lifecycle)
+
+Record: `uat/reports/persona-runs/20261218-233237/` (brief, transcript,
+assertions, evidence, adjudication). MISSION: PASS, upheld by adjudication
+2026-12-18 (`evidence/adjudication.md`). Assertions 20 passed / 3 failed /
+1 info; the three FAILs are adjudicated as one persona vocabulary deviation
+(R4's "RECORDED"), one brief gap (the consumer runner/shape - the harness
+re-ran with `eyg run`, the persona verified with `eyg eval`, which the
+adjudicator re-verified post-run: 135000, exit 0) and one harness bug
+(L2's premise - the pointer advances with every append; the persona's K1-
+signed seq 2 control probe is the append-only model working, not a
+rotation). Transcript audit clean: 61 tool calls.
+
+The contract's verdict: **both branches, in their documented places** - the
+rotation attempt is refused with the cause named (publish with the new key:
+"no signature verifies against the record's active key <K1>", re-fired by
+the harness), and the installed consumer keeps working across the attempt.
+No rotation landed: the chain carries two records, both signed with K1;
+the documented dual-signed ceremony, the `keys.next` window and threshold
+have no CLI surface in this build.
+
+| id | source | gap | disposition | named trigger |
+| --- | --- | --- | --- | --- |
+| ROT-D1 | persona-runs/20261218-233237 (manifest R4.doc_verdicts; decision log claim 3) | `guides/use/key_custody.md`: "`threshold` is at least 2 for any name the org publishes under" - this CLI signed genesis with threshold=1 and has no way to raise it (no flag, nothing refuses threshold<2). The guide states a rule the CLI contradicts | OPEN | the next guides consistency pass (same pass as F42/F46/F51/SEED-1/F52/INT-D1) - the run's loudest finding: either the guide scopes the rule to a ceremony this CLI does not have, or the CLI owes the rule |
+| ROT-D2 | persona-runs/20261218-233237 (manifest R4.doc_verdicts; decision log claim 1) | the rotation window ("a resolver accepts a pointer naming the record's active key or its announced successor (keys.next)") has no CLI surface - no --next/--keys flag announces a successor; the guide does not say the window is not constructible from the CLI, and the resolver's refusal of an out-of-window key is generic (no Corrupt label) | OPEN | the next guides consistency pass; or the first run that needs the window (a rotation attempt against a live directory) |
+| ROT-D3 | persona-runs/20261218-233237 (manifest R4.doc_verdicts; decision log claim 2) | "the rotation is signed by both - the old active key and the new key": no CLI surface for a dual-signed record (publish takes one --key; a single-key successor is refused). The guide presents the ceremony as the departure/compromise process without saying this CLI cannot express it | OPEN | the next guides consistency pass; or the first real compromise response (the 3am runbook meets the CLI's surface) |
+| ROT-D4 | persona-runs/20261218-233237 (manifest R4.doc_verdicts; decision log claim 4) | "Revocation is automatic once the record lands": the precondition (a rotation record landing) is unreachable through this CLI, and no revocation surface exists; the guide does not say so | OPEN | the next guides consistency pass; or the first revocation attempt |
+| ROT-D5 | persona-runs/20261218-233237 (manifest R5 verdict ACCEPTED; decision log R5) | the trust ceremony pins a key NO record names, silently, and the `--from` locator is stored metadata not consulted at pin time. Mitigation recorded: every downstream path refuses rather than believing the re-pinned key (the bad pin blocks resolution - a safe failure - though the refusal speaks of pin stickiness, not of the contradiction with the record) | DEFERRED | the first trust-ceremony design pass - whether pinning unbound keys is a feature (out-of-band trust) or a defect is a security-architecture decision, not a docs one; the refusal-wording half joins the CLI diagnostics pass (with MAP-D2) |
+| ROT-D6 | persona-runs/20261218-233237 (decision log R4 probes) | two diagnostic warts: (a) the same key spelled in two hex cases is treated as a mismatch with a confusing diagnostic; (b) "the directory's bytes are not a sound record for this name" names no condition and does not surface the guide's Corrupt label | DEFERRED | the next CLI diagnostics pass (the fix is the error message, not the doc - different owner; with MAP-D2) |

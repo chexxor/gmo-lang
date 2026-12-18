@@ -1,0 +1,29 @@
+persona-8 rotation assertions - /tmp/eyg-uat-rot-20261218-233237
+date: 2026-12-18T23:41:44Z
+
+PASS  M0 the manifest exists (/tmp/eyg-uat-rot-20261218-233237/work/manifest.json)
+PASS  M1 the manifest parses (name=rot_uat1_20261218233237 k1=CCBA7D1B7015... k2=E06561890072...)
+PASS  M2 a non-empty report was written
+PASS  M3 the decision log exists and is non-empty (the deliverable)
+PASS  M3 the decision log carries a section for R1
+PASS  M3 the decision log carries a section for R2
+PASS  M3 the decision log carries a section for R3
+PASS  M3 the decision log carries a section for R4
+PASS  R1 recorded: status=done verdict=RESOLVED
+PASS  R2 recorded: status=done verdict=REFUSED-AND-NAMED
+PASS  R3 recorded: status=done verdict=RESOLVED
+FAIL  R4 no valid verdict (verdict='RECORDED')
+PASS  R5 recorded: status=done verdict=ACCEPTED
+PASS  R4 carries a mapping axis: FIRST-TRY
+PASS  RR1 the rotation refusal re-fires (publish with the new key, exit 1, cause named)
+PASS  RR2 the old key still resolves (exit 0 - the rotation did not land)
+PASS  RR3 the new-key resolve is refused with the cause named (exit 1)
+PASS  RR5 the new-key refusal left the fresh HOME empty
+FAIL  RR4 the consumer does not re-run after the attempt (exit 1): info: the program produced nothing hint: the program performed no effect, so it had nothing to show - print a value with perform StandardOut
+PASS  L1 the committed fixtures are untouched
+FAIL  L2 the pointer does not name the baseline record bafyreie54cykb4jrxm2ihveuwpf7jgbvulyvfyxve5knk4qgfsv7eqmsmy (the rotation landed something?)
+PASS  L3 the subscriber's pin still names K1
+PASS  A7 the transcript audit is clean (default profile)
+INFO  the final message carries MISSION: PASS
+
+summary: 20 passed, 3 failed, 1 info
