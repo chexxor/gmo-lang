@@ -1,0 +1,539 @@
+//// The headless command surface (grout.md §6/§6b; the E2E task drives exactly
+//// this): one `State`, one total `apply`, one binding from keystrokes to
+//// commands.
+////
+//// The state is the holes document plus the V1 cursor plus the in-progress
+//// token — and nothing else:
+////
+//// - `doc` — the IR with Vacants (the holes model);
+//// - `sel` — the V1 cursor, `Sel(anchor_shard, focus_shard)` over the layout;
+//// - `token` — the in-progress token of §6b, `""` when none.
+////
+//// The shard layout is DERIVED, never stored: every command re-projects the
+//// document (`projection.project`), the motions run over the fresh shards, and
+//// the cursor is re-established on them. That is the V1 posture (the layout is
+//// a pure function of the document) carried into editing; the per-command
+//// projection cost is recorded for V6's metrics, not hidden.
+////
+//// The key map: V1's motions keep the frozen §6b bindings (Tab/Shift-Tab,
+//// Enter, Escape, ctrl+alt+s / ctrl+alt+up / ctrl+alt+down, arrows, typing,
+//// the closing-delimiter rule). The V2 insert family binds the commands.md
+//// vocabulary to fresh keys — the CLI TUI precedent (`v` insert_variable,
+//// `c` call_function, `r` create_record, `m` insert_case) is the model: a
+//// structural command carries its arguments the way a palette entry does, and
+//// the binding table below is recorded in the V2 Review entry. V2's
+//// keystroke script is the interaction regression net: it exercises the frozen
+//// motions and these bindings, and a key that moves afterwards stops being a
+//// regression net.
+////
+//// Every command is total over `(state, command)`: a command that does not
+//// apply at the cursor returns a `create.Refusal` with a reason, and the state
+//// is untouched (the holes posture — nothing is refused halfway).
+
+import eyg/ir/tree as ir
+import gleam/int
+import gleam/list
+import gleam/option.{type Option, None, Some}
+import gleam/result
+import gleam/string
+import grout/create.{type MemberKind, type Refusal, type WrapKind}
+import grout/cursor.{
+  type Sel, Sel, expand, move_up, next, next_vacant, prev_vacant, previous,
+  shrink, step_past_delimiter,
+}
+import grout/projection
+import grout/shards.{type Shard, at}
+import tiles/tile.{type Kind, Brace, Paren, Square}
+
+/// The editor state: the document, the cursor, the in-progress token.
+pub type State {
+  State(doc: ir.Node(Nil), sel: Sel, token: String)
+}
+
+/// The empty root hole — every build starts here (the lattice LR5 posture).
+pub fn initial() -> State {
+  State(doc: create.seed(), sel: Sel(anchor: 0, focus: 0), token: "")
+}
+
+/// Every command the surface applies: the V1 frozen motions, the §6b token
+/// rules, and the V2 insert family (the commands.md vocabulary at the cursor).
+pub type Command {
+  // V1 frozen motion map (§6b) — the keys do not move until V7.
+  /// Move to the next shard.
+  MoveNext
+  /// Move to the previous shard.
+  MovePrevious
+  /// Move up to the enclosing node's first shard.
+  MoveUp
+  /// Expand the selection to the enclosing node's span.
+  Expand
+  /// Shrink the selection.
+  Shrink
+  /// Next hole (Tab).
+  NextHole
+  /// Previous hole (Shift-Tab).
+  PrevHole
+  /// Step past a closing delimiter typed inside a group.
+  StepPastDelimiter(Kind)
+  // §6b token rules.
+  /// Type a character: opens or extends the in-progress token at the cursor's
+  /// hole. Refused when the cursor is not at a hole.
+  TypeChar(String)
+  /// Commit the in-progress token to a leaf (the lexical shape decides).
+  CommitToken
+  /// Abandon the in-progress token, then shrink to one shard (Escape).
+  AbandonToken
+  // V2 structural commands (the insert family + wrap).
+  /// Wrap at the cursor in a kind, with the kind's label.
+  Wrap(WrapKind, String)
+  /// Insert a chain member at the cursor's spine.
+  InsertMember(MemberKind, String)
+  /// Insert a sibling hole among the cursor's siblings.
+  InsertSibling(String)
+  /// Extract-let: bind the term at the cursor to a name.
+  Abstract(String)
+  /// Split: hollow out the structural term at the cursor. The snippet split
+  /// hands back has nowhere to live until V3.5's backpack — V2 records the
+  /// split and drops the snippet (the trigger is recorded, not hidden).
+  Split
+  // V2 leaf family — the producers for every corpus node shape.
+  InsertVariable(String)
+  InsertInteger(Int)
+  InsertString(String)
+  InsertBuiltin(String)
+  InsertReference(String)
+  InsertTagged(String)
+  InsertFieldAccess(String)
+  InsertOverwrite(String)
+  InsertEmpty
+  InsertNoCases
+  InsertHole
+  InsertSpread
+  /// Replace a match chain's `NoCases` terminator with a hole — the else
+  /// branch's expression takes its place (the corpus's else-terminated chain).
+  InsertElse
+}
+
+/// Apply one command. The shard layout is re-projected from the document
+/// first; a projection refusal is itself a refusal (the document is never left
+/// in a state the surface cannot see).
+pub fn apply(state: State, cmd: Command) -> Result(State, Refusal) {
+  case projection.project(state.doc) {
+    Ok(projected) -> go(state, projected.text, projected.shards, cmd)
+    Error(projection.Unrepresentable(what, path)) ->
+      Error(inherent(
+        "projection refused: " <> what <> " at " <> path_text(path),
+      ))
+  }
+}
+
+fn go(
+  state: State,
+  text: String,
+  shards: List(Shard),
+  cmd: Command,
+) -> Result(State, Refusal) {
+  let State(doc: doc, sel: sel, token: token) = state
+  case cmd {
+    // -- V1 frozen motions: the document does not move ----------------------
+    MoveNext -> Ok(State(doc: doc, sel: next(shards, sel), token: token))
+    MovePrevious ->
+      Ok(State(doc: doc, sel: previous(shards, sel), token: token))
+    MoveUp -> Ok(State(doc: doc, sel: move_up(shards, sel), token: token))
+    Expand -> Ok(State(doc: doc, sel: expand(shards, sel), token: token))
+    Shrink -> Ok(State(doc: doc, sel: shrink(shards, sel), token: token))
+    NextHole ->
+      Ok(State(doc: doc, sel: next_vacant(doc, shards, sel), token: token))
+    PrevHole ->
+      Ok(State(doc: doc, sel: prev_vacant(doc, shards, sel), token: token))
+    StepPastDelimiter(kind) ->
+      case step_past_delimiter(text, shards, sel, kind) {
+        Some(new_sel) -> Ok(State(doc: doc, sel: new_sel, token: token))
+        None -> Error(inherent("no delimiter to step past here"))
+      }
+    // -- §6b token rules -----------------------------------------------------
+    TypeChar(char) -> {
+      let path = cursor_path(shards, sel)
+      case at(doc, path) {
+        Ok(#(ir.Vacant, _)) ->
+          Ok(State(doc: doc, sel: sel, token: token <> char))
+        Ok(_) -> Error(inherent("typing opens a token at a hole"))
+        Error(_) -> Error(inherent("no node at the cursor"))
+      }
+    }
+    CommitToken ->
+      case token {
+        "" -> Error(inherent("no token in progress"))
+        _ -> {
+          let path = cursor_path(shards, sel)
+          result.map(create.token_commit(doc, path, token), fn(new_doc) {
+            #(path, new_doc)
+          })
+          // The commit ends the token (§6b): the next typed character opens a
+          // fresh one at whatever hole the landing rule puts the cursor on.
+          |> rebuild(land_new_hole, "")
+        }
+      }
+    AbandonToken -> Ok(State(doc: doc, sel: shrink(shards, sel), token: ""))
+    // -- V2 structural commands: the cursor lands on the first new hole -----
+    Wrap(kind, label) ->
+      structural(shards, sel, fn(path) { create.wrap(doc, path, kind, label) })
+    InsertMember(kind, label) ->
+      structural(shards, sel, fn(path) {
+        create.insert_member(doc, path, kind, label)
+      })
+    InsertSibling(label) ->
+      structural(shards, sel, fn(path) {
+        create.insert_sibling(doc, path, label)
+      })
+    Abstract(name) ->
+      structural(shards, sel, fn(path) { create.abstract(doc, path, name) })
+    Split ->
+      structural(shards, sel, fn(path) {
+        create.split(doc, path) |> result.map(fn(pair) { pair.0 })
+      })
+    InsertSpread ->
+      structural(shards, sel, fn(path) { create.insert_spread(doc, path) })
+    InsertElse ->
+      structural(shards, sel, fn(path) { create.insert_else(doc, path) })
+    // -- V2 leaf family: the cursor lands on the inserted leaf ---------------
+    InsertVariable(label) ->
+      leaf(shards, sel, fn(path) { create.insert_variable(doc, path, label) })
+    InsertInteger(value) ->
+      leaf(shards, sel, fn(path) { create.insert_integer(doc, path, value) })
+    InsertString(value) ->
+      leaf(shards, sel, fn(path) { create.insert_string(doc, path, value) })
+    InsertBuiltin(identifier) ->
+      leaf(shards, sel, fn(path) {
+        create.insert_builtin(doc, path, identifier)
+      })
+    InsertReference(location) ->
+      leaf(shards, sel, fn(path) {
+        create.insert_reference(doc, path, location)
+      })
+    InsertTagged(label) ->
+      leaf(shards, sel, fn(path) { create.insert_tagged(doc, path, label) })
+    InsertFieldAccess(label) ->
+      leaf(shards, sel, fn(path) {
+        create.insert_field_access(doc, path, label)
+      })
+    InsertOverwrite(label) ->
+      leaf(shards, sel, fn(path) { create.insert_overwrite(doc, path, label) })
+    InsertEmpty ->
+      leaf(shards, sel, fn(path) { create.insert_empty(doc, path) })
+    InsertNoCases ->
+      leaf(shards, sel, fn(path) { create.insert_no_cases(doc, path) })
+    InsertHole -> leaf(shards, sel, fn(path) { create.insert_hole(doc, path) })
+  }
+}
+
+// ---------------------------------------------------------------------------
+// position resolution and state rebuilding
+// ---------------------------------------------------------------------------
+
+/// A structural command: resolve the cursor's path, run the action, rebuild the
+/// state with the cursor on the first new hole.
+fn structural(
+  shards: List(Shard),
+  sel: Sel,
+  action: fn(List(Int)) -> Result(ir.Node(Nil), Refusal),
+) -> Result(State, Refusal) {
+  with_path(shards, sel, fn(path) {
+    result.map(action(path), fn(new_doc) { #(path, new_doc) })
+  })
+  |> rebuild(land_new_hole, "")
+}
+
+/// A leaf command: the same, but the cursor lands on the inserted leaf.
+fn leaf(
+  shards: List(Shard),
+  sel: Sel,
+  action: fn(List(Int)) -> Result(ir.Node(Nil), Refusal),
+) -> Result(State, Refusal) {
+  with_path(shards, sel, fn(path) {
+    result.map(action(path), fn(new_doc) { #(path, new_doc) })
+  })
+  |> rebuild(fn(_root, fresh, path) { sel_at(fresh, path) }, "")
+}
+
+/// Run `action` at the cursor's path. The action returns the new document (or
+/// a refusal); `with_path` only resolves the position.
+fn with_path(
+  shards: List(Shard),
+  sel: Sel,
+  action: fn(List(Int)) -> Result(#(List(Int), a), Refusal),
+) -> Result(#(List(Int), a), Refusal) {
+  let path = cursor_path(shards, sel)
+  action(path)
+}
+
+/// The cursor's path: the selection node, or — when the selection names no
+/// node (an unanchored selection) — the focus shard's path, the closest thing
+/// the layout has.
+fn cursor_path(shards: List(Shard), sel: Sel) -> List(Int) {
+  case cursor.selection_node(shards, sel) {
+    [] ->
+      case shard_at(shards, sel.focus) {
+        Some(shard) -> shard.path
+        None -> []
+      }
+    path -> path
+  }
+}
+
+/// Rebuild the state on a `#(path, new_doc)`: re-project, place the cursor by
+/// `land`, clear nothing but the token argument.
+fn rebuild(
+  value: Result(#(List(Int), ir.Node(Nil)), Refusal),
+  land: fn(ir.Node(Nil), List(Shard), List(Int)) -> Sel,
+  token: String,
+) -> Result(State, Refusal) {
+  case value {
+    Error(refusal) -> Error(refusal)
+    Ok(#(path, new_doc)) ->
+      case projection.project(new_doc) {
+        Ok(projected) ->
+          Ok(State(
+            doc: new_doc,
+            sel: land(new_doc, projected.shards, path),
+            token: token,
+          ))
+        Error(projection.Unrepresentable(what, bad_path)) ->
+          Error(inherent(
+            "projection refused: " <> what <> " at " <> path_text(bad_path),
+          ))
+      }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// cursor placement
+// ---------------------------------------------------------------------------
+
+/// The landing rule for structural commands: the first hole in document order
+/// at or under the action's path — the new work is where the cursor goes. When
+/// the command created no hole under the path (a leaf, or a fixed shape), the
+/// cursor stays on the action's path.
+fn land_new_hole(
+  root: ir.Node(Nil),
+  shards: List(Shard),
+  action_path: List(Int),
+) -> Sel {
+  case go_land(shards, 0, root, action_path) {
+    Some(index) -> Sel(anchor: index, focus: index)
+    None -> sel_at(shards, action_path)
+  }
+}
+
+fn go_land(
+  shards: List(Shard),
+  index: Int,
+  root: ir.Node(Nil),
+  action_path: List(Int),
+) -> Option(Int) {
+  case shards {
+    [] -> None
+    [shard, ..rest] ->
+      case
+        is_prefix(action_path, shard.path)
+        && case at(root, shard.path) {
+          Ok(#(ir.Vacant, _)) -> True
+          _ -> False
+        }
+      {
+        True -> Some(index)
+        False -> go_land(rest, index + 1, root, action_path)
+      }
+  }
+}
+
+/// The first shard whose path is exactly `path`, else the fixed point (the
+/// layout is never empty once a document has a node, and a leaf is one shard).
+fn sel_at(shards: List(Shard), path: List(Int)) -> Sel {
+  case go_sel_at(shards, 0, path) {
+    Some(index) -> Sel(anchor: index, focus: index)
+    None -> Sel(anchor: 0, focus: 0)
+  }
+}
+
+fn go_sel_at(shards: List(Shard), index: Int, path: List(Int)) -> Option(Int) {
+  case shards {
+    [] -> None
+    [shard, ..rest] ->
+      case shard.path == path {
+        True -> Some(index)
+        False -> go_sel_at(rest, index + 1, path)
+      }
+  }
+}
+
+fn shard_at(shards: List(Shard), index: Int) -> Option(Shard) {
+  case shards {
+    [] -> None
+    [shard, ..rest] ->
+      case index {
+        0 -> Some(shard)
+        _ -> shard_at(rest, index - 1)
+      }
+  }
+}
+
+/// `prefix` is a prefix of `path` (every element equal, prefix no longer).
+fn is_prefix(prefix: List(Int), path: List(Int)) -> Bool {
+  case prefix, path {
+    [], _ -> True
+    [p, ..rest_prefix], [q, ..rest_path] ->
+      p == q && is_prefix(rest_prefix, rest_path)
+    _, _ -> False
+  }
+}
+
+fn inherent(what: String) -> Refusal {
+  create.Inherent(what: what)
+}
+
+fn path_text(path: List(Int)) -> String {
+  case path {
+    [] -> "$"
+    _ ->
+      path
+      |> list.map(fn(step) { int.to_string(step) })
+      |> string.join(".")
+  }
+}
+
+// ---------------------------------------------------------------------------
+// keys: the binding table
+// ---------------------------------------------------------------------------
+
+/// A keystroke event: what a user presses. V1's motion keys keep the frozen
+/// §6b bindings; the V2 insert family binds fresh keys, arguments carried the
+/// way a palette entry carries them (the CLI TUI precedent: `v`
+/// insert_variable, `c` call_function, `r` create_record, `m` insert_case).
+pub type Key {
+  // V1 frozen motion map (§6b) — unchanged until V7.
+  /// Tab — next hole.
+  KeyTab
+  /// Shift-Tab — previous hole.
+  KeyShiftTab
+  /// Enter — commit the in-progress token.
+  KeyEnter
+  /// Escape — abandon the token, then shrink to one shard.
+  KeyEscape
+  /// ctrl+alt+s — expand.
+  KeyExpand
+  /// ctrl+alt+up — expand (weave's alternate binding).
+  KeyExpandAlt
+  /// ctrl+alt+down — shrink.
+  KeyShrink
+  /// Right arrow — next shard.
+  KeyArrowRight
+  /// Left arrow — previous shard.
+  KeyArrowLeft
+  /// Up arrow — move up.
+  KeyArrowUp
+  /// A typed character — token edit at the cursor's hole.
+  KeyChar(String)
+  /// A typed closing delimiter inside a group — step past it.
+  KeyCloseDelimiter(String)
+  // V2 insert family bindings (new; recorded in the V2 Review entry).
+  /// ctrl+alt+w — wrap at the cursor, kind + label.
+  KeyWrap(WrapKind, String)
+  /// ctrl+alt+m — insert a chain member, kind + label.
+  KeyMember(MemberKind, String)
+  /// ctrl+alt+n — insert a sibling hole.
+  KeySibling(String)
+  /// ctrl+alt+e — extract-let with a name.
+  KeyAbstract(String)
+  /// ctrl+alt+t — split.
+  KeySplit
+  /// ctrl+alt+v — insert a variable.
+  KeyVariable(String)
+  /// ctrl+alt+d — insert an integer.
+  KeyInteger(Int)
+  /// ctrl+alt+' — insert a string.
+  KeyString(String)
+  /// ctrl+alt+b — insert a builtin.
+  KeyBuiltin(String)
+  /// ctrl+alt+r — insert a reference.
+  KeyReference(String)
+  /// ctrl+alt+g — insert a tagged value.
+  KeyTagged(String)
+  /// ctrl+alt+f — insert a field access.
+  KeyFieldAccess(String)
+  /// ctrl+alt+o — insert a record update.
+  KeyOverwrite(String)
+  /// ctrl+alt+, — insert the empty record.
+  KeyEmpty
+  /// ctrl+alt+; — insert the empty match chain.
+  KeyNoCases
+  /// ctrl+alt+h — insert a hole.
+  KeyHole
+  /// ctrl+alt+. — turn a list tail into a spread.
+  KeySpread
+  /// ctrl+alt+/ — turn a match chain's NoCases into an else branch.
+  KeyElse
+}
+
+/// The binding: a keystroke becomes the command it carries. This table is the
+/// one recorded in the V2 Review entry; V1's motion keys are frozen.
+pub fn interpret(key: Key) -> Command {
+  case key {
+    KeyTab -> NextHole
+    KeyShiftTab -> PrevHole
+    KeyEnter -> CommitToken
+    KeyEscape -> AbandonToken
+    KeyExpand -> Expand
+    KeyExpandAlt -> Expand
+    KeyShrink -> Shrink
+    KeyArrowRight -> MoveNext
+    KeyArrowLeft -> MovePrevious
+    KeyArrowUp -> MoveUp
+    KeyChar(char) -> TypeChar(char)
+    KeyCloseDelimiter(char) ->
+      case char {
+        ")" -> StepPastDelimiter(Paren)
+        "}" -> StepPastDelimiter(Brace)
+        "]" -> StepPastDelimiter(Square)
+        // Any other character types literally: the closing-delimiter rule is
+        // about the three delimiters, and a stray character is a token edit.
+        _ -> TypeChar(char)
+      }
+    KeyWrap(kind, label) -> Wrap(kind, label)
+    KeyMember(kind, label) -> InsertMember(kind, label)
+    KeySibling(label) -> InsertSibling(label)
+    KeyAbstract(name) -> Abstract(name)
+    KeySplit -> Split
+    KeyVariable(label) -> InsertVariable(label)
+    KeyInteger(value) -> InsertInteger(value)
+    KeyString(value) -> InsertString(value)
+    KeyBuiltin(name) -> InsertBuiltin(name)
+    KeyReference(location) -> InsertReference(location)
+    KeyTagged(label) -> InsertTagged(label)
+    KeyFieldAccess(label) -> InsertFieldAccess(label)
+    KeyOverwrite(label) -> InsertOverwrite(label)
+    KeyEmpty -> InsertEmpty
+    KeyNoCases -> InsertNoCases
+    KeyHole -> InsertHole
+    KeySpread -> InsertSpread
+    KeyElse -> InsertElse
+  }
+}
+
+/// Run a keystroke script: fold the keys through `apply` from the empty root
+/// hole, stopping at the first refusal (a script is a sequence of events that
+/// must all land — the acceptance test's shape).
+pub fn run_script(keys: List(Key)) -> Result(State, Refusal) {
+  go_script(initial(), keys)
+}
+
+fn go_script(state: State, keys: List(Key)) -> Result(State, Refusal) {
+  case keys {
+    [] -> Ok(state)
+    [key, ..rest] ->
+      case apply(state, interpret(key)) {
+        Ok(next_state) -> go_script(next_state, rest)
+        Error(refusal) -> Error(refusal)
+      }
+  }
+}

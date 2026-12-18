@@ -1093,3 +1093,156 @@ hashing — replaced by the trie); the per-node span-scan P4 sweep (replaced by
 the post-order fold); per-query reachability scans (replaced by the coverage-
 index climb, tied back in the demo); sweeping the hull form corpus-wide (cost;
 recorded instead, finding viii).
+
+### V2 — create from nothing (2026-12-18) — CLOSED, signal green
+
+The construction layer shipped: the insert family, the wrap-kind picker,
+insertSibling/insertMember, abstract/split, type-shadow prefill, and the
+headless command surface that turns them into keystrokes. The buildability
+sweep did its job — it found one genuine action-set gap (finding iii), two
+builder dispatch bugs (findings iv, v), and a commit-token state bug
+(finding i), and the missing-action class is now empty with all 32 built.
+
+**Shipped — `packages/grout/src/grout/create.gleam`:** `Refusal`
+(`Inherent` / `MissingAction`, the review-N5 classification), `WrapKind` (7,
+wire names in step with `gleam_parser`'s `transform.gleam`), `MemberKind`
+{Record, List, Match, Argument}, `ChainKind` + `chain_kind`, `seed` (the
+empty root hole — the lattice LR5 posture), `wrap`, `insert_member`,
+`insert_sibling` (chains append; fixed-arity refuses), `abstract`
+(extract-let = `Let(name, N, Var(name))`), `split`, the leaf family
+(variable/integer/string/builtin/reference/tagged/field_access/overwrite/
+empty/no_cases/hole/spread), `insert_else` (finding iii), and `token_commit`
+(lexical prefill: digits→Int, quoted→String with escape-unescape,
+`!name`→Builtin, `todo`→Vacant, identifier→Variable, else Inherent).
+
+**Shipped — `packages/grout/src/grout/commands.gleam`:** the headless command
+surface — `State {doc, sel, token}`, `Command` (V1's frozen motions + the
+token rules + the V2 insert family), `apply` (re-projects per command; a
+projection refusal is a refusal), `Key` + `interpret` + `run_script`. Landing
+rule: structural insertions land at the first hole at/under the action path in
+document order; leaf insertions land on the inserted leaf's own shard.
+
+**Signal (buildability over all 32, review N5): green.**
+`buildability_sweep_test` drives the builder through the corpus: **built=32,
+missing-action=0, inherent=0**. The pass criterion — the missing-action class
+empty — is met, and the sweep executes rather than enumerates: every built
+document round-trips text→parse→IR against the corpus IR. The one genuine
+action-set gap the sweep found (else-terminated match chains) was closed by
+`insert_else`, not by weakening the criterion.
+
+**Accept (keystroke script, no mouse, no corpus): green.**
+`acceptance_let_block_test`: a 47-keystroke script constructs
+`small/06_let_block` from the empty root hole; `count_holes == 0` (the
+program is complete); the built document's projected text parses to the
+corpus IR (the LR10 direction, meta cleared before compare); the keystroke
+count is asserted against the script so the number cannot drift silently.
+**Keystroke count: 47** — the V6 metric, recorded here as the baseline. The
+script's shape is the spine fact from finding ii: the corpus call spine is
+FUNC-nested (`(int_add x) 1`) while `WrapApplyFun` nests through the argument
+position, so the script types the builtin leaf first, wraps, types the
+argument, expands (the spine-wrapping motion), wraps again, types the next
+argument, commits.
+
+**Key map — V2 additions on top of V1's frozen §6b table** (V1's bindings
+unchanged; V2's recorded as the contract requires, and in `commands.gleam`'s
+module doc):
+
+| key | action |
+|---|---|
+| ctrl+alt+w | wrap at the cursor (kind + label) |
+| ctrl+alt+m | insert a chain member (kind + label) |
+| ctrl+alt+n | insert a sibling hole |
+| ctrl+alt+e | extract-let with a name |
+| ctrl+alt+t | split |
+| ctrl+alt+v / d / ' | insert a variable / integer / string |
+| ctrl+alt+b | insert a builtin |
+| ctrl+alt+r | insert a reference |
+| ctrl+alt+g | insert a tagged value |
+| ctrl+alt+f | insert a field access |
+| ctrl+alt+o | insert a record update |
+| ctrl+alt+, | insert the empty record |
+| ctrl+alt+; | insert the empty match chain |
+| ctrl+alt+h | insert a hole |
+| ctrl+alt+. | turn a list tail into a spread |
+| ctrl+alt+/ | turn a match chain's NoCases into an else branch (new in V2) |
+
+**Kill rule — evaluated, did not fire.** The plan's V2 kill: *if a human
+cannot construct the acceptance program from the empty root hole with the
+action set alone, the plan's central promise (create from nothing) is false.*
+The acceptance script constructs it keystrokes-only, and the sweep shows every
+one of the 32 corpus programs constructible from the empty root hole with the
+action set alone. The central promise holds.
+
+**Findings.**
+
+i. **CommitToken kept the stale token.** After a commit, the rebuild carried
+   the old token into the new state, so the stale buffer concatenated
+   (`f4`/`x1`/`yy` over successive edits). Fixed: the rebuild after a commit
+   lands the new hole with the empty token. A state-machine bug the unit
+   tests alone had not isolated; the sweep's multi-step scripts exposed it.
+ii. **`move_up` is not the spine motion — `expand` is.** `move_up` lands on
+   the FIRST shard of the enclosing span; shards are text-sorted tokens, so
+   that is a leaf (e.g. the `!` of a builtin), not the structural node. The
+   spine-wrapping motion is Expand (ctrl+alt+s): `selection_node`'s LCP
+   collapses to `[]`, `cursor_path` falls back to the focus shard — the
+   closing paren, whose path IS the spine node (call parens take the outermost
+   Apply's path). Recorded as a motion fact; the acceptance script builds on
+   Expand + WrapApplyFun rather than changing the wrap kinds' nesting
+   direction, because those wire semantics must stay in step with
+   `gleam_parser`'s `transform.gleam`.
+iii. **Genuine action-set gap: else-terminated match chains.** 8 corpus
+   programs end their match chain with an `else` expression instead of a
+   `NoCases` terminator — the else expression IS the chain bottom. No action
+   produced one. Closed by `insert_else` (swaps the NoCases terminator for a
+   hole — the exact precedent of `insert_spread` on the list Tail), plus
+   `Command.InsertElse` and the ctrl+alt+/ binding, and a builder `go_match_chain`
+   walk. Found by the sweep, classified missing-action, then the criterion
+   re-run: empty. Escalation not required — the action set is V2's deliverable
+   defined by corpus coverage, and the precedent is in-milestone.
+iv. **Builder dispatch bug: `head_of` (leftmost head) dropped receivers.**
+   `build_app` dispatched on the leftmost head, so a call on a field access
+   (`list.filter(f, x)`) was sent to the select-spine builder, dropping the
+   receiver and the arguments. Fixed to OUTERMOST dispatch: func directly
+   Sel/Tag → marker builder; func = App(Ovw..) → overwrite; else call spine.
+   `head_of` deleted. Builder-side bug, not an action-set gap; recorded
+   because the sweep's classification forced the distinction to be made
+   explicitly.
+v. **Builder leading-path drops.** `go_record_rest` / `go_list_rest` /
+   `go_match_bare` dropped the leading path component (record/list/match
+   member value holes are at `path ++ repeat1(depth) ++ [0,1]`; the
+   spread-tail at `path ++ repeat1(n-1) ++ [1]`). Builder-side; fixed; the
+   sweep's refusals named the positions, which is what the N5 classification
+   is for.
+vi. **Split drops the snippet; per-command re-projection costs.** `split`
+   (ctrl+alt+t) extracts around the cursor but drops the snippet — recorded
+   as a V3.5 trigger in the code comment. Every command re-projects the
+   document; at 50-test-suite scale this is invisible, but it is the V6
+   metric's baseline (finding: the keystroke count and the projection cost
+   are both measured at V6, not guessed now).
+
+**Gate:** `bin/agent/gate.sh grout` — pass=2 fail=0 unverified=0 in 33 s
+wall (2026-12-18): the grout package on its javascript target (format check,
+warnings-as-errors build, `gleam test --target javascript --runtime bun` —
+**50 passed / 0 failed**, 11.64 s wall including compile) plus the EYG suite
+(**158 passed / 0 failed**), which the gate pulls in because the branch diff
+touches `eyg_packages/` (pre-existing, not this work). Beam cross-check green
+(`gleam test --target erlang` — **50 passed / 0 failed**, 6.31 s wall);
+grout ships javascript-only per O-G4-A, so beam is evidence, not a supported
+target. Pre-existing warning unchanged: `entry.eyg` references neither
+`eyg_packages/catfact` nor `eyg_packages/spotless` (flagged for the operator
+under `invariant.entry-suite-list`).
+
+**Corpus evidence:** buildability sweep over all 32 programs — built=32,
+missing-action=0, inherent=0; every built document round-trips to the corpus
+IR. Acceptance: `small/06_let_block` built keystrokes-only (47 keys) from
+the empty root hole; projected text parses to the corpus IR; `count_holes
+== 0`.
+
+**Tried and rejected:** the right-nested acceptance script (the wrap kinds'
+nesting direction matches `gleam_parser`'s `transform.gleam` and must not
+drift — the script changed, not the wire semantics); `head_of` dispatch
+(replaced by outermost dispatch, finding iv); weakening the sweep's pass
+criterion when the missing-action class was non-empty (kept as written — the
+builder was fixed instead, findings iv–v); dispatching `build_app` through
+the argument position (the FUNC-nested spine fact, finding ii, is the corpus
+shape, and the acceptance script walks it with Expand).
