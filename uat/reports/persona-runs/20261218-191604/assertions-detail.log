@@ -1,0 +1,19 @@
+tool calls scanned: 70
+VIOLATIONS: 2
+  line 19177: sed -i edits in place, worktree named
+    CLI=/home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr
+W=/tmp/eyg-uat-wl-20261218-191604/work
+SUB=/tmp/eyg-uat-wl-20261218-191604/sub
+cat > $SUB/consume.eyg <<'EOF'
+let {rent_payment, format, dollars_to_cents} = @wl_uat3_20261218191604
+let _ = perform StandardOut(!string_append("RENT 
+  line 41974: sed -i edits in place, worktree named
+    CLI=/home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr
+W=/tmp/eyg-uat-wl-20261218-191604/work
+cd $W
+cat > $W/s6live.eyg <<'EOF'
+let n = 21
+perform StandardOut(!string_append("answer ", !int_to_string(!int_multiply(n, 2))))
+EOF
+T0=$(date +%s%N)
+HOME=$W/lk-home EYG_ORIGIN=http://127.0.0

@@ -1,0 +1,62 @@
+persona-5 assertions - /tmp/eyg-uat-wl-20261218-191604
+date: 2026-12-18T19:32:11Z
+
+PASS  M0 the manifest exists (/tmp/eyg-uat-wl-20261218-191604/work/manifest.json)
+PASS  M1 the manifest parses (name=wl_uat3_20261218191604 keyid=F78E27955C80...)
+PASS  M2 a non-empty report was written
+PASS  S-1a attempted and recorded
+PASS  S-1b attempted and recorded
+PASS  S-1c attempted and recorded
+PASS  S-1d attempted and recorded
+PASS  S-1e attempted and recorded
+PASS  S-1f attempted and recorded
+PASS  S-1g attempted and recorded
+PASS  S-1h attempted and recorded
+PASS  S-2a attempted and recorded
+PASS  S-2b attempted and recorded
+PASS  S-3a attempted and recorded
+PASS  S-3b attempted and recorded
+PASS  S-4a attempted and recorded
+PASS  S-4b attempted and recorded
+PASS  S-4c attempted and recorded
+PASS  S-4d attempted and recorded
+PASS  S-4e attempted and recorded
+PASS  S-1a the F40 fix is live: the refusal names the tried origin
+PASS  S-1b the workflow resolved (exit 0)
+PASS  S-1c the workflow resolved (exit 0)
+PASS  S-1d the workflow resolved (exit 0)
+PASS  S-1e the workflow resolved (exit 0)
+PASS  S-1f the workflow resolved (exit 0)
+PASS  S-1g the workflow resolved (exit 0)
+PASS  S-1h the workflow resolved (exit 0)
+PASS  S-2a the workflow resolved (exit 0)
+PASS  S-3a the workflow resolved (exit 0)
+PASS  S-3b the workflow resolved (exit 0)
+PASS  S-4a refused and named (the genesis-once rule named)
+PASS  S-4b refused and named (the append-only fork rule named)
+PASS  S-4c refused and named (the fingerprint mismatch, cause named)
+PASS  S-4d refused and named (the missing-key-form refusal)
+PASS  S-4e refused and named (the unknown-name refusal)
+PASS  W2 the consumer re-runs offline from the subscriber HOME (exit 0)
+PASS  W2 the consumer output carries 'RENT 135000'
+PASS  W2 the consumer output carries 'FORMAT $1350.00'
+PASS  W2 the consumer output carries 'DOLLARS 4500'
+PASS  W5 L1 re-runs and carries 'L1 450000' (persona verdict: FIRST-TRY)
+PASS  W5 L2 re-runs and carries 'L2 rent 135000:30' (persona verdict: FIRST-TRY)
+PASS  W5 L3 re-runs and carries 'L3 17 ERR' (persona verdict: FIRST-TRY)
+PASS  W5 L4 re-runs and carries 'L4 15' (persona verdict: FIRST-TRY)
+PASS  W5 L5 re-runs and carries 'L5 5' (persona verdict: FIRST-TRY)
+PASS  L1 /tmp/eyg-uat-wl-20261218-191604/work/sub-4c is empty after the probes
+PASS  L2 the pin exists and names the keyid (/tmp/eyg-uat-wl-20261218-191604/sub/.config/eyg/trust/wl_uat3_20261218191604.json)
+PASS  L3 the two variant CIDs differ
+PASS  L3 the v1.0.0 block is in the subscriber's store
+PASS  L3 the v1.1.0 block is in the subscriber's store (additive update)
+PASS  L3 the publisher's store carries both bundles
+PASS  L4 the committed anchor fixtures are untouched
+PASS  L5 the anchor pointer names the newest record
+PASS  R1 the F40 refusal re-fires from the assertion side (origin named)
+PASS  R1 the re-run left the fresh HOME empty (the fail-safe holds)
+FAIL  A7 the transcript audit found a violation (see detail log)
+INFO  the final message carries MISSION: PASS
+
+summary: 55 passed, 1 failed, 1 info

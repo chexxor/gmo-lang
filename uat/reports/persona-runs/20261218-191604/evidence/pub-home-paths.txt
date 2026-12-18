@@ -1,0 +1,9 @@
+/tmp/eyg-uat-wl-20261218-191604/pub/.local/share/eyg/record-blocks/bafyreif5xxc3opgejxbwla362u7qexy6wk2uvtiztfhnl2qz5tnna4f754
+/tmp/eyg-uat-wl-20261218-191604/pub/.local/share/eyg/record-blocks/bafyreiefuy3fxzadmzkwfnytcje5mr35tu57ld5vmticdcn3zqkvaenary
+/tmp/eyg-uat-wl-20261218-191604/pub/.local/share/eyg/name-records/wl_uat3_20261218191604/bafyreif5xxc3opgejxbwla362u7qexy6wk2uvtiztfhnl2qz5tnna4f754.cbor
+/tmp/eyg-uat-wl-20261218-191604/pub/.local/share/eyg/name-records/wl_uat3_20261218191604/bafyreiefuy3fxzadmzkwfnytcje5mr35tu57ld5vmticdcn3zqkvaenary.cbor
+/tmp/eyg-uat-wl-20261218-191604/pub/.local/share/eyg/records/wl_uat3_20261218191604_v2.json
+/tmp/eyg-uat-wl-20261218-191604/pub/.local/share/eyg/records/wl_uat3_20261218191604_v1.json
+/tmp/eyg-uat-wl-20261218-191604/pub/.local/share/eyg/blocks/baguqeeraglqraz5ogomzu25dim2u4dcqmarpfrccmd5nvu6f7sbs2kqanx6q
+/tmp/eyg-uat-wl-20261218-191604/pub/.local/share/eyg/blocks/baguqeera246p6kwbxxtgel4rb436l7cxgvqfoxnw6bbxrfsw7pdxj7gha77q
+/tmp/eyg-uat-wl-20261218-191604/pub/.config/eyg/signatories/wl_uat3_20261218191604_pub.json

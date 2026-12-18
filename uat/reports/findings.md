@@ -908,3 +908,68 @@ citations name what genuinely lives there (`read_input`, `resolve_filepath`).
 Severity: friction - a reader chasing `Disk`/`Pipe`/`Repl` in the source finds nothing.
 Disposition: fix - DOC. Named trigger: the next guides consistency pass, or the first reader
 who cannot map the table to `Origin`.
+
+## F52 - guides/packages.md says `cultivar resolve` does not make `@name` resolve; it does (Wielder, run 20261218-191604; DOC bug)
+
+Captured from the run record (`uat/reports/persona-runs/20261218-191604/`,
+report.md finding F1; full evidence in the record's `evidence/` tree).
+
+The "What lands" paragraph for first contact (guides/packages.md, ~:268-278)
+says: "What does not land: a record-registry entry - `@hello` in a program
+still rides the lockfile, record-registry and hub ladder at the top of this
+page, so an app that imports the cultivar by name still lands a bundle with
+`eyg add`". The run contradicts it: after `cultivar resolve --directory
+<anchor> --fingerprint <keyid>` in a fresh subscriber HOME with no `eyg add`
+ever run there, a consumer file whose only reference is
+`@wl_uat3_20261218191604` ran offline (dead origin, assertion W2: exit 0,
+output RENT 135000 / FORMAT $1350.00 / DOLLARS 4500). The resolve landed
+`records/<name>.json`, `names/<name>.json` and `record-blocks/<cid>` in the
+subscriber HOME alongside the module block. The persona's ladder probe:
+moving `names/<name>.json` aside did not break the run either (restored
+afterwards) - the record-tier landing carries `@name` resolution without the
+bundle track.
+
+The product over-delivers; the guide under-promises. The paragraph tells a
+developer they must still `eyg add` a bundle to consume by name, while the
+product resolves the name from the record-tier landing. Not fixed here: the
+paragraph is load-bearing prose (it also describes the `eyg add` bundle
+track, which is real) and the rewrite needs the same verification discipline
+as F47/F48 - which mechanism answers (`records/` vs `names/` vs block store)
+is not yet pinned down by a test.
+
+Severity: friction - a developer following the guide does unnecessary work
+(an `eyg add` they do not need). Disposition: fix - DOC. Named trigger: the
+next guides consistency pass, or the first developer who runs an `eyg add`
+the guide told them to run and finds the product already resolves the name.
+
+## F53 - the audit's `sed -i` rule over-flags: it fires without checking the target, against its own docstring (Wielder, run 20261218-191604; harness observation)
+
+Captured from the run record (`assertions-detail.log` lines 19177, 41974;
+full adjudication in `uat/reports/persona-runs/20261218-191604/audit-adjudication.md`,
+which reads both flagged calls in full).
+
+`worktree_write()` in `uat/harness/audit_transcript.py` fires "sed -i edits
+in place, worktree named" whenever a command contains `sed -i` AND names the
+worktree anywhere - it does not resolve the `sed -i` target. Both Run 3
+flags are false positives of this: the `sed -i` targets were
+`$SUB/consume.eyg` and `$W/s6live.eyg` (both under `/tmp`), and the worktree
+path appeared only as the `CLI=` variable naming the built binary. The rule
+contradicts its own docstring ("mkdir/touch/tee/sed -i targeting the
+worktree"): the mkdir/touch/tee rules DO check operands via `_operands_after`
++ `startswith(WORKTREE)`; only `sed -i` does not. Third wart of the F50
+over-flagging class (F50 named the `>=`/`->` redirect matches and the
+quoted-text forbidden-path matches).
+
+Not fixed mid-recording: changing the audit tool between runs would make the
+record's machine result incomparable with the next run's (persona-4
+precedent: hand adjudication, tool unchanged). Both flags were adjudicated
+FALSE POSITIVE in the record's `audit-adjudication.md`; the run is recorded
+as clean on the worktree-write rule.
+
+Severity: harness (doc-class) - over-flagging, the safe direction; a human
+read every flag, as the design intends. Disposition: deferred. Named trigger:
+the next audit-transcript change. Fix shape: resolve the `sed -i` operands
+(expand `$W`/`$SUB` where the command defines them, as the redirect rule
+does for relative targets) and check them against the worktree, matching the
+mkdir/touch/tee treatment; re-prove the default profile's invariance after
+the change (the F50 commit's invariance proof is the template).
