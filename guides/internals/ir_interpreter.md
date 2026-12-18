@@ -13,7 +13,7 @@ memory — is a direct consequence of how that machine steps. This document expl
 Read it before touching `packages/gleam_interpreter`, and read it when an error message tells you
 something you cannot explain from the syntax guide.
 
-The representation being executed is described in [`guides/internals/ir.md`](./ir.md); what this document
+The representation being executed is described in [`guides/internals/ir.md`](/guides/the-eyg-intermediate-representation); what this document
 covers is execution.
 
 ---
@@ -54,9 +54,9 @@ loop(next):
 
 | register | type | what it holds |
 | --- | --- | --- |
-| control | `Control(m) = E(ir.Node(m)) \| V(Value(m))` | either an expression still to evaluate, or a value just produced |
+| control | `Control(m) = E(ir.Node(m)) | V(Value(m))` | either an expression still to evaluate, or a value just produced |
 | environment | `Env(m) = #(scope: List(#(String, Value)), builtins: Dict(String, Builtin))` | the variables in scope, and the builtins |
-| stack | `Stack(m) = Stack(Kontinue, meta, Stack) \| Empty` | the work left to do after the current value is produced |
+| stack | `Stack(m) = Stack(Kontinue, meta, Stack) | Empty` | the work left to do after the current value is produced |
 
 The machine is *explicit*: there is no host call stack. That is what makes effects and resumable
 breaks possible, and it is also why a runtime error can print a stack trace built out of the
@@ -167,7 +167,7 @@ error: unexpected term, expected: Integer got: "a"
 
 Integers must be exactly representable on the target. `int_add` checks `integer.is_safe` and
 breaks with `Unrepresentable` rather than silently rounding — see
-[`notes/integer-precision-on-javascript.md`](../../notes/integer-precision-on-javascript.md).
+[`notes/integer-precision-on-javascript.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/integer-precision-on-javascript.md).
 
 ---
 
@@ -187,7 +187,7 @@ apply body                -> push Delimit(Label, handler, env), then run body wi
 So the handler is not called when it is installed. `handle` brackets a computation, and the body is
 run as a function of one argument - the unit value - which is why every handler in the examples is
 written `(_) -> { ... }`. One label per `handle`; nest them for more than one effect. See
-[`guides/use/advanced_effects.md`](../use/advanced_effects.md).
+[`guides/use/advanced_effects.md`](/guides/advanced-effects).
 
 **Discharge an effect.** `perform Label(value)` calls the `Perform` partial, and `perform/4` walks
 the stack looking for a matching `Delimit`:
@@ -378,7 +378,7 @@ usually mirrored in the other:
 | `Resume` | the `k` continuation passed to the handler |
 | unhandled effect | `extrinsic(label, value)` in the generated `run` loop |
 
-See [`guides/build/ir_backends.md`](../build/ir_backends.md) for the contract both must keep.
+See [`guides/build/ir_backends.md`](/guides/writing-a-backend-for-the-eyg-ir) for the contract both must keep.
 
 ---
 
@@ -390,7 +390,7 @@ See [`guides/build/ir_backends.md`](../build/ir_backends.md) for the contract bo
 3. A new builtin goes in `builtin.gleam` and must be added to `all/0`, documented in
    `guides/use/builtins_reference.md`, and covered in `spec/evaluation/builtins_suite.json`.
 4. A new *node* is a compatibility event: the IR is published as CIDs. Follow
-   [`docs/world/runbooks/adding-an-ir-node.md`](../../docs/world/runbooks/adding-an-ir-node.md).
+   [`docs/world/runbooks/adding-an-ir-node.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/runbooks/adding-an-ir-node.md).
 5. Do not add I/O here. The interpreter's interface to the world is the break; the harness in
    `packages/loam/src/loam/platform/computer.gleam` is where effects live.
 
@@ -398,8 +398,8 @@ See [`guides/build/ir_backends.md`](../build/ir_backends.md) for the contract bo
 
 ## Related documents
 
-- [`guides/internals/ir.md`](./ir.md) — the representation the machine reads.
-- [`guides/internals/compilation_pipeline.md`](./compilation_pipeline.md) — the stages before and after this one.
-- [`guides/build/ir_backends.md`](../build/ir_backends.md) — writing another runtime for the same IR.
-- [`guides/use/advanced_effects.md`](../use/advanced_effects.md) — handlers as a programming pattern.
-- [`guides/use/cli_effects_reference.md`](../use/cli_effects_reference.md) — what the CLI's harness can actually do.
+- [`guides/internals/ir.md`](/guides/the-eyg-intermediate-representation) — the representation the machine reads.
+- [`guides/internals/compilation_pipeline.md`](/guides/from-text-to-a-running-program) — the stages before and after this one.
+- [`guides/build/ir_backends.md`](/guides/writing-a-backend-for-the-eyg-ir) — writing another runtime for the same IR.
+- [`guides/use/advanced_effects.md`](/guides/advanced-effects) — handlers as a programming pattern.
+- [`guides/use/cli_effects_reference.md`](/guides/cli-effects-reference) — what the CLI's harness can actually do.

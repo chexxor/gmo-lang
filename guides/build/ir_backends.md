@@ -6,9 +6,9 @@ description: How to add a second runtime or compiler: what the IR guarantees, wh
 # Writing a backend for the EYG IR
 
 A **backend** is anything that turns `Node(Expression, meta)` into something that runs. The
-language does not have a syntax ([`guides/ir.md`](../internals/ir.md)), so a backend never parses: it reads
-a DAG of nodes whose shape is fixed by [`packages/gleam_ir/src/eyg/ir/tree.gleam`](../../packages/gleam_ir/src/eyg/ir/tree.gleam)
-and tested by [`spec/`](../../spec/).
+language does not have a syntax ([`guides/ir.md`](/guides/the-eyg-intermediate-representation)), so a backend never parses: it reads
+a DAG of nodes whose shape is fixed by [`packages/gleam_ir/src/eyg/ir/tree.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_ir/src/eyg/ir/tree.gleam)
+and tested by [`spec/`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec).
 
 There are already two backends in this repository. Neither shares code with the other; both read
 the same nodes.
@@ -119,8 +119,8 @@ Measured twice, on two different targets:
 
 | spike | target | code | constructors lowered | builtins | fixtures | agreement with `eyg eval` |
 | --- | --- | --- | --- | --- | --- | --- |
-| [`spike/eyg2wasm/`](../../spike/eyg2wasm/) | WebAssembly text (wabt) | 1840 lines | 18 of 21 | 12 of 30 | 119 assembled | 40 agree, 32 mismatch, 47 refused |
-| [`spike/eyg2llvm/`](../../spike/eyg2llvm/) | LLVM IR (clang 22.1.3) | 1524 lines | 18 of 21 | 12 of 30 | 119 compiled | 68 agree, 6 mismatch, 45 refused |
+| [`spike/eyg2wasm/`](https://github.com/CrowdHailer/eyg-lang/blob/main/spike/eyg2wasm) | WebAssembly text (wabt) | 1840 lines | 18 of 21 | 12 of 30 | 119 assembled | 40 agree, 32 mismatch, 47 refused |
+| [`spike/eyg2llvm/`](https://github.com/CrowdHailer/eyg-lang/blob/main/spike/eyg2llvm) | LLVM IR (clang 22.1.3) | 1524 lines | 18 of 21 | 12 of 30 | 119 compiled | 68 agree, 6 mismatch, 45 refused |
 
 The same three constructors are refused on both, for the same reasons:
 
@@ -196,4 +196,4 @@ achieved.
 Adding a constructor is a compatibility event: published modules are content addresses of IR, so
 old documents remain valid, but every consumer that pattern-matches on `Expression(m)` —
 `gleam_analysis`, `gleam_interpreter`, `gleam_compiler`, `morph`, `website` — has to handle the
-new case. The step-by-step is in [`docs/world/runbooks/adding-an-ir-node.md`](../../docs/world/runbooks/adding-an-ir-node.md).
+new case. The step-by-step is in [`docs/world/runbooks/adding-an-ir-node.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/runbooks/adding-an-ir-node.md).

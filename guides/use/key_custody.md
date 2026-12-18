@@ -19,7 +19,7 @@ ceremony's team rung (P1): the ceremony must not launch without a stated
 answer for teams.
 
 The hub tier's key material is a different, older story - see
-[Managing signatories](./managing_signatories.md). This page is about the
+[Managing signatories](/guides/managing-signatories). This page is about the
 keys the record tier signs with.
 
 ## What the machinery already enforces

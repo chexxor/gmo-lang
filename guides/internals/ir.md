@@ -10,7 +10,7 @@ that representation; everything else in the toolchain — the editor, the type c
 interpreter, the JavaScript compiler, the hub, the Lean proof — reads the representation
 directly.
 
-The declaration of this is in [`spec/README.md`](../../spec/README.md), and the proof that it is
+The declaration of this is in [`spec/README.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/README.md), and the proof that it is
 true in code is one line: `touch_grass/source.gleam`'s `parse_with/3` tries
 `json.parse(code, dag_json.decoder(...))` **before** it tries the text parser. An IR document is
 a valid EYG program in exactly the same way a text program is.
@@ -27,7 +27,7 @@ Node(m) = #(Expression(m), m)
 
 `m` is whatever the consumer needs: a `source.Location` for the CLI, a type for inference,
 nothing at all for the hub. The expression itself has **21 constructors**, defined in
-[`packages/gleam_ir/src/eyg/ir/tree.gleam`](../../packages/gleam_ir/src/eyg/ir/tree.gleam).
+[`packages/gleam_ir/src/eyg/ir/tree.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_ir/src/eyg/ir/tree.gleam).
 
 There is no statement form. A program is one root expression.
 
@@ -89,7 +89,7 @@ That has three consequences that are easy to miss:
    Anyone working on a program works through these, not through a syntax tree of their own.
 3. **Type inference and the formal proof operate on the IR.** `packages/gleam_analysis` and
    `formal/lean/Theorems.lean` mirror `Expression(m)` directly. See
-   [`guides/internals/understanding_the_formal_proof.md`](./understanding_the_formal_proof.md).
+   [`guides/internals/understanding_the_formal_proof.md`](/guides/understanding-the-formal-proof).
 
 ---
 
@@ -121,7 +121,7 @@ eyg eval -c '{"0":"l","l":"x","v":{"0":"i","v":1},"t":{"0":"v","l":"x"}}'
 The first two print the same JSON: an IR document is a program. The third prints `1` — the IR
 written by hand, evaluated. Note that the nested `let` in EYG surface syntax is `let x = 1 x`
 (value then continuation), not `let x = 1 in x`; see
-[`guides/learn/syntax.md`](../learn/syntax.md#let-bindings).
+[`guides/learn/syntax.md`](/guides/eyg-syntax-guide).
 
 ---
 
@@ -135,7 +135,7 @@ The two hardest things to read at first:
 - **Effects are nodes.** `Perform` and `Handle` are ordinary expressions in the tree. A runtime
   that cannot express delimited continuations cannot run a program that contains them; this is
   the boundary any backend has to confront (see
-  [`guides/build/ir_backends.md`](../build/ir_backends.md)).
+  [`guides/build/ir_backends.md`](/guides/writing-a-backend-for-the-eyg-ir)).
 - **`Vacant` is a real constructor.** It is a hole in a program that still has a CID, so an
   editor can save, share and diff unfinished code. Running it aborts.
 
@@ -143,8 +143,8 @@ The two hardest things to read at first:
 
 ## Where to go next
 
-- The machine-readable node table and conformance suites: [`spec/README.md`](../../spec/README.md),
-  [`spec/ir_suite.json`](../../spec/ir_suite.json), [`spec/evaluation/`](../../spec/evaluation/).
-- Writing a second runtime or compiler: [`guides/build/ir_backends.md`](../build/ir_backends.md).
+- The machine-readable node table and conformance suites: [`spec/README.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/README.md),
+  [`spec/ir_suite.json`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/ir_suite.json), [`spec/evaluation/`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/evaluation).
+- Writing a second runtime or compiler: [`guides/build/ir_backends.md`](/guides/writing-a-backend-for-the-eyg-ir).
 - The effect surface available to a program run by the CLI:
-  [`guides/use/cli_effects_reference.md`](../use/cli_effects_reference.md).
+  [`guides/use/cli_effects_reference.md`](/guides/cli-effects-reference).

@@ -41,8 +41,8 @@ in both runtimes
 The rule a backend is meant to follow is that a faster body may replace a definition only where it
 *refines* it - the same results, never more results - under a precondition the checker can discharge.
 That is the design in
-[`docs/world/decisions/ADR-002-ffi-two-axes.md`](../../docs/world/decisions/ADR-002-ffi-two-axes.md) and
-[`docs/world/decisions/ADR-004-performance-ffi.md`](../../docs/world/decisions/ADR-004-performance-ffi.md),
+[`docs/world/decisions/ADR-002-ffi-two-axes.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/decisions/ADR-002-ffi-two-axes.md) and
+[`docs/world/decisions/ADR-004-performance-ffi.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/decisions/ADR-004-performance-ffi.md),
 and part of it is built. What exists today: the emitted bodies carry the same guards the
 reference runtime carries, so a fast path does not contradict the declared definition
 (`eyg compile -c '!int_multiply(4503599627370496, 2)'` emits `Number.isSafeInteger`), and the guard is
@@ -66,7 +66,7 @@ Conventions:
 
 | Builtin     | Signature                    | Notes                                                  |
 |-------------|------------------------------|--------------------------------------------------------|
-| `!equal`    | `(a, a) -> True({}) \| False({})` | Returns `True({})` or `False({})`.                     |
+| `!equal`    | `(a, a) -> True({}) | False({})` | Returns `True({})` or `False({})`.                     |
 | `!fix`      | `((self) -> self) -> self`, where `self` is `(a) -> b` | Y-combinator. Use for self-recursive closures. The constructor is passed the function it builds, so it has to return a function. |
 | `!never`    | `(Never) -> a`               | Conventionally used with `!never(perform Abort(msg))`.         |
 
@@ -77,10 +77,10 @@ Conventions:
 | `!int_add`       | `(Integer, Integer) -> Integer`      |                                             |
 | `!int_subtract`  | `(Integer, Integer) -> Integer`      |                                             |
 | `!int_multiply`  | `(Integer, Integer) -> Integer`      |                                             |
-| `!int_divide`    | `(Integer, Integer) -> Ok(Integer) \| Error({})`      | Integer division.                           |
+| `!int_divide`    | `(Integer, Integer) -> Ok(Integer) | Error({})`      | Integer division.                           |
 | `!int_absolute`  | `(Integer) -> Integer`           |                                             |
-| `!int_compare`   | `(Integer, Integer) -> Lt({}) \| Eq({}) \| Gt({})`      | |
-| `!int_parse`     | `(String) -> Ok(Integer) \| Error({})` | Returns `Error({})` on bad input.      |
+| `!int_compare`   | `(Integer, Integer) -> Lt({}) | Eq({}) | Gt({})`      | |
+| `!int_parse`     | `(String) -> Ok(Integer) | Error({})` | Returns `Error({})` on bad input.      |
 | `!int_to_string` | `(Integer) -> String`        |                                             |
 
 ## Strings
@@ -91,19 +91,19 @@ Conventions:
 | `!string_length`        | `(String) -> Integer`                                                | Length in graphemes.                                                                   |
 | `!string_uppercase`     | `(String) -> String`                                             |                                                                                        |
 | `!string_lowercase`     | `(String) -> String`                                             |                                                                                        |
-| `!string_starts_with`   | `(String, String) -> True({}) \| False({})`                                        |                                                               |
-| `!string_ends_with`     | `(String, String) -> True({}) \| False({})`                                        |                                                               |
+| `!string_starts_with`   | `(String, String) -> True({}) | False({})`                                        |                                                               |
+| `!string_ends_with`     | `(String, String) -> True({}) | False({})`                                        |                                                               |
 | `!string_replace`       | `(String, String, String) -> String`                             | `!string_replace(input, from, to)`.                                                    |
 | `!string_split`         | `(String, String) -> {head: String, tail: List(String)}`         | Note the record shape: `head` is the first piece, `tail` is the rest as a flat list.   |
-| `!string_split_once`    | `(String, String) -> Ok({pre: String, post: String}) \| Error({})`    | Splits on first occurrence; `Error({})` if the separator is absent.                    |
+| `!string_split_once`    | `(String, String) -> Ok({pre: String, post: String}) | Error({})`    | Splits on first occurrence; `Error({})` if the separator is absent.                    |
 | `!string_to_binary`     | `(String) -> Binary`                                             | UTF-8 encode.                                                                          |
-| `!string_from_binary`   | `(Binary) -> Ok(String) \| Error({})`                                 | UTF-8 decode; `Error({})` if the binary isn't valid UTF-8.                             |
+| `!string_from_binary`   | `(Binary) -> Ok(String) | Error({})`                                 | UTF-8 decode; `Error({})` if the binary isn't valid UTF-8.                             |
 
 ## Lists
 
 | Builtin       | Signature                              | Notes                                                                                                 |
 |---------------|----------------------------------------|-------------------------------------------------------------------------------------------------------|
-| `!list_pop`   | `(List(a)) -> Ok({head: a, tail: List(a)}) \| Error({})` | `Error({})` for the empty list.                                                  |
+| `!list_pop`   | `(List(a)) -> Ok({head: a, tail: List(a)}) | Error({})` | `Error({})` for the empty list.                                                  |
 | `!list_fold`  | `(List(a), b, (a, b) -> b) -> b`       | Standard left-fold. There is no `map` or `each` builtin; map and each are written as a fold, as shown under Common idioms.          |
 
 ## Binaries
@@ -112,7 +112,7 @@ Conventions:
 |--------------------------|------------------------------------------|----------------------------------------------------------------------|
 | `!binary_size`           | `(Binary) -> Integer`                        | Size in bytes.                                                       |
 | `!binary_concat`         | `(Binary, Binary) -> Binary`             |                                                                      |
-| `!binary_compare`        | `(Binary, Binary) -> Lt({}) \| Eq({}) \| Gt({})` | Byte-wise comparison.                                      |
+| `!binary_compare`        | `(Binary, Binary) -> Lt({}) | Eq({}) | Gt({})` | Byte-wise comparison.                                      |
 | `!binary_from_integers`  | `(List(Integer)) -> Binary`                  | Each int must be 0..255.                                             |
 | `!binary_fold`           | `(Binary, b, (Integer, b) -> b) -> b`        | Byte-by-byte left fold.                                              |
 

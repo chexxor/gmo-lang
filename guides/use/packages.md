@@ -314,8 +314,8 @@ record registry -> hub ladder above.
 
 The model - the directory tracks and their precedence, the authority-vs-transport
 taxonomy, the trust pin and its rollback and fork rules - is documented in
-[`guides/use/name_resolution.md`](name_resolution.md); the services a directory operator
-runs are in [`guides/use/running_name_services.md`](running_name_services.md).
+[`guides/use/name_resolution.md`](/guides/name-resolution); the services a directory operator
+runs are in [`guides/use/running_name_services.md`](/guides/running-name-resolution-services).
 
 Terminology note: the older "witness tier" (the resolver's last-resort
 last-seen record, part of the cache) is not the "witness sidecar" of
