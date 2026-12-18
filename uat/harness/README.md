@@ -94,6 +94,7 @@ and passed the legitimate guide read.
 uat/harness/run-persona-1.sh        # one run + assertions; exit 0 = mission passed
 uat/harness/run-persona-3.sh        # one adversarial run; background it (1800 s budget)
 uat/harness/run-persona-5.sh        # one Wielder run; background it (2700 s budget)
+uat/harness/audit-selftest.sh       # the audit's heuristics, pinned (13 cases)
 ```
 
 The run record lands in `uat/reports/persona-runs/<ts>/`; `assertions.txt`
@@ -194,3 +195,22 @@ planted reason (a refusal recorded without the origin named, a missing
 core scenario, a missing consumer file, a lookup printing the wrong
 line, a non-empty attack HOME, a transcript with a forbidden read + a
 worktree write).
+
+## The audit's F50 fixes
+
+`audit_transcript.py` carries the two F50 heuristic fixes (run
+20261218-162225): the redirect heuristic skips comparisons (`>=`) and
+arrows (`->`), and the forbidden-path scan skips heredoc bodies that a
+writer command (cat/tee/echo/printf) writes - report text that names the
+forbidden paths to declare them unread is not a read. Interpreter
+heredocs stay scanned; quoted read arguments stay flagged. Both fixes
+are signal-preserving (the safe direction is over-flagging).
+
+Re-proved 2026-12-18: the default profile's output is IDENTICAL on all
+three prior default-profile transcripts (20261218-035244, -041532,
+-065706); the persona-4 transcript drops exactly the five recorded false
+positives (6 flags -> 1; the remaining `ls` flag is the benign directory
+listing the adjudication already accepted, not one of the two warts).
+`audit-selftest.sh` pins both fixes with 13 cases: the two false-positive
+families clean, the real redirects / interpreter-heredoc reads / quoted
+forbidden reads / worktree writes / real-hub reach still flagged.

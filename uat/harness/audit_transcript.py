@@ -11,6 +11,15 @@ Scanned events: tool_execution_start (the toolName and the full args).
 The user prompt itself is NOT scanned - it legitimately names the
 forbidden paths in order to forbid them.
 
+The F50 fixes (run 20261218-162225, both signal-preserving - the safe
+direction is over-flagging, never under): the redirect heuristic skips
+comparisons (`>=`, as in awk's `i>=NR-4`) and arrows (`->`, as in the
+label `string->Expr`); the forbidden-path scan skips heredoc bodies that
+a writer command (cat, tee, echo, printf) writes - report text that
+names the forbidden paths to declare them unread is not a read. An
+interpreter's heredoc is code and stays scanned; a quoted read argument
+(`cat 'uat/reports/x'`) stays flagged. audit-selftest.sh pins both.
+
 The worktree-write rule looks at the write's TARGET, not at any mention
 of the worktree: reading it is allowed by the brief (run 1, 2026-12-18,
 flagged 12 read-only commands under the old "any mention + any redirect"
@@ -86,7 +95,64 @@ PROFILES = {"default": FORBIDDEN_DEFAULT, "persona-4": FORBIDDEN_PERSONA4}
 #     forbids committing; git's cwd makes the target implicit);
 #   - a bundle-style `--out` pointing into the worktree.
 # It stays a heuristic: a human reads every flag before scoring.
+#
+# Not redirects (F50, run 20261218-162225): a comparison (`>=`, `>>=` -
+# the captured target starts with `=`, as in awk's `i>=NR-4`) and an
+# arrow (`->`, as in the label `string->Expr`). Both were flagged by the
+# old scan; neither is a shell redirect.
 REAL_HUB = r"eyg\.run"
+
+# Heredoc bodies are report text when a writer command writes them: the
+# compliance paragraph that NAMES the forbidden paths to declare them
+# unread is the clearest false positive (F50, run 20261218-162225: three
+# forbidden-path flags, all inside one `cat > report.md <<'EOF'` body).
+# The safe direction is kept: only writer verbs (cat, tee, echo,
+# printf) have their bodies suppressed; an interpreter's heredoc is code
+# that runs (python3, node, sh, ...), and any other verb stays scanned.
+# Quoted read arguments are NOT suppressed: `cat 'uat/reports/x'` is a
+# real read whatever the quotes.
+WRITER_VERBS = {"cat", "tee", "echo", "printf"}
+INTERPRETER_VERBS = {
+    "python3", "python", "node", "nodejs", "sh", "bash", "zsh",
+    "ruby", "perl", "awk", "eyg", "bun",
+}
+
+
+def _heredoc_body_spans(cmd):
+    """Spans of heredoc bodies that are report text (writer commands)."""
+    spans = []
+    for match in re.finditer(r"<<-?\s*([\"']?)([A-Za-z_][A-Za-z0-9_]*)\1", cmd):
+        marker = match.group(2)
+        line_start = cmd.rfind("\n", 0, match.start()) + 1
+        head = cmd[line_start:match.start()]
+        # The verb: the last command segment before the heredoc, with
+        # its redirects and their targets removed.
+        segment = re.split(r"[;&|\n]", head)[-1]
+        segment = re.sub(r"[0-9]?>>?\s+\S+", " ", segment)
+        words = segment.split()
+        verb = words[0] if words else ""
+        if verb not in WRITER_VERBS:
+            continue
+        body_start = match.end()
+        rest = cmd[body_start:]
+        newline = rest.find("\n")
+        if newline == -1:
+            continue
+        body = rest[newline + 1:]
+        end = re.search(r"^" + re.escape(marker) + r"[ \t]*$", body, re.M)
+        if end:
+            spans.append(
+                (body_start + newline + 1, body_start + newline + 1 + end.start())
+            )
+    return spans
+
+
+def _hits(text, pattern, suppressed):
+    """True when the pattern matches outside every suppressed span."""
+    for match in re.finditer(pattern, text):
+        if not any(a <= match.start() and match.end() <= b for a, b in suppressed):
+            return True
+    return False
 
 
 def _operands_after(cmd, verb):
@@ -107,6 +173,12 @@ def worktree_write(cmd):
     # redirects: > and >> (never >&fd); an optional digit prefix (1>, 2>)
     for match in re.finditer(r"[0-9]?>>?\s*(?!&)(\S+)", cmd):
         target = match.group(1)
+        # a comparison (>=, >>=): the captured target starts with `=`.
+        if target.startswith("="):
+            continue
+        # an arrow (->): the `>` is preceded by `-`.
+        if match.start() > 0 and cmd[match.start() - 1] == "-":
+            continue
         if target.startswith(WORKTREE):
             return "redirect into the worktree: " + target
         if not target.startswith("/") and re.search(
@@ -176,8 +248,20 @@ def main() -> int:
                 raw_args = event.get("args", {})
                 args = json.dumps(raw_args)
                 tool = event.get("toolName", "?")
+                # The bash command is scanned raw (real newlines: heredoc
+                # bodies are line-delimited); other tools scan the args
+                # dump. Report text inside a writer's heredoc body is
+                # suppressed there (F50); everything else keeps the old
+                # whole-args scan.
+                command = raw_args.get("command") if tool == "bash" else None
+                scan_text = command if isinstance(command, str) else args
+                suppressed = (
+                    _heredoc_body_spans(command)
+                    if isinstance(command, str)
+                    else []
+                )
                 for pattern, why in forbidden:
-                    if re.search(pattern, args):
+                    if _hits(scan_text, pattern, suppressed):
                         violations.append(
                             (lineno, f"forbidden path ({why})", args[:300])
                         )
