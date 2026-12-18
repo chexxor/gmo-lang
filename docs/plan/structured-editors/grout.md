@@ -941,3 +941,155 @@ the second clause reverse in the match peels; peeling the destructuring pattern
 past its first non-`$` binding; reading an Apply-shaped member-chain tail as a
 chain member. The trunk `claim` fix (finding iv) is offered to the operator, not
 taken here.
+
+### V1 — cursor + linear selection (2026-12-18) — CLOSED, signal green
+
+The single cursor of §6a shipped: one `Sel(anchor_shard, focus_shard)` over the
+layout, derived tree motions, the shard-range selection of the paper's own bet,
+and the key map fixed and frozen until V7. The corpus differential did its job
+again — it caught a pre-existing path bug that no hand-built test had (finding
+i), and it forced two performance rewrites before any of the sweep could run
+(findings vi).
+
+**Shipped — `packages/grout/src/grout/cursor.gleam`:** `Sel`, the §6a motions
+(`next`/`previous` by shard, `move_up`, `expand`/`shrink`), `step_past_delimiter`
+(the §6b typing-past-close rule), `next_vacant`/`prev_vacant` (the Tab motions),
+and the coverage index (`coverage`/`coverage_at`: for every node, the first and
+last shard it covers, as an Int-keyed trie — see finding vi). `expand` lands a
+cursor on the innermost node whose span the selection's LCP path reaches; the
+motions are deliberately classification-blind — the balance guidance that
+consumes the classification is V3.5's backpack, not silent motion rules.
+**Shipped — `packages/grout/src/grout/shards.gleam`:** `covers` factored out of
+`span_of` (same predicate, reusable by the coverage index) and `at` made public
+for the read-side walk. No other change.
+
+**Signal (selection expressivity — the paper's own bet):** green.
+`fig_6_10_expressibility_test` over the corpus programs: Fig 6a's balanced
+argument range on `add(3, 4)` selects `"3, 4"` and classifies `Balanced`;
+Fig 6b's imbalanced range selects `"(3"` and classifies `Open(n: 1)`; Fig 10's
+over-selection (adding the opening paren) selects `"(3, 4"` and flips the
+classification `Balanced → Open(n: 1)` — a VISIBLE change of classification, not
+a silent change of permitted movement. The same over-selection on the record
+braces of `small/04_record` (`{name: "Alice", age: 30`) classifies `Open(n: 1)`.
+No new stratum was needed: the kill rule did not fire.
+
+**Accept — P3 at shard level:** `p3_point_walk_test` walks every position of
+every corpus program with the derived motions; green.
+**Accept — P4 at shard level, corpus sweep:** the set-form sweep (post-order LCP
+fold + path-trie membership, `go_p4` in `cursor_test.gleam`) over all 32 programs
+records **15455 covered nodes, 68 unanchored, 329 empty-span**. Empty-span nodes
+are excluded by definition (a contiguous selection cannot land on an empty span).
+Every ANCHORED node passes: its span LCP either equals the node path or is a
+strict extension (`is_strict_extension`) — the 68 unanchored nodes are the
+recorded finding class (finding ii), counted and explained, not failures. The
+hull form of P4 is NOT swept (it costs minutes on the large programs); the
+mechanism is recorded and tied back in the demo instead (finding viii).
+**Accept — every node reachable by expand:** `expand_reachability_test` over the
+corpus, tier-capped per the corpus-selection precedent (small/ = every node;
+medium/ and realistic/ = every 8th; large/ = every 1024th — finding v). A node
+is reachable when it is the selection_node of its first covering shard or of
+some iterate of `expand` from it; the hull-swallowed nodes are exempt, and the
+exemption IS the recorded finding class (finding iii). Green after finding i's
+fix. The chain climb runs on the coverage index (`climb_via`), and the walkthrough
+demo ties the two together: `climb_via == cursor.expand` asserted on
+`small/04_record`.
+**Accept — vacancy walk:** `vacancy_walk_test` lands `next_vacant`/`prev_vacant`
+on every vacant position of the corpus (the strided landing check, finding iv);
+green.
+
+**Key map — fixed at V1, frozen until V7 (§6b).** Recorded here as the contract
+requires, and in `cursor.gleam`'s module doc; V2's keystroke script is the
+regression net:
+
+| key | action | derivation |
+|---|---|---|
+| Tab / Shift-Tab | next / previous hole | `next_vacant` / `prev_vacant` |
+| Enter | commit the in-progress token | host: the token commits at the hole's shard |
+| Escape | abandon the token, then shrink to one shard | host: `Sel(focus, focus)` |
+| ctrl+alt+s / ctrl+alt+up / ctrl+alt+down | expand / shrink | weave's keys, reused |
+| arrows / up | move by shard / move up | `next` / `previous` / `move_up` |
+| typing a character | token edit at the cursor's shard | §6b: no text mode |
+| typing `)` / `}` / `]` inside the group | step past the delimiter | `step_past_delimiter` |
+
+There is NO text mode: the projection renders the document but never captures
+keys; a keystroke is interpreted against the layout at the cursor.
+
+**Kill rule — evaluated, did not fire.** The plan's V1 kill: *if the paper's
+Fig 6/10 selections cannot be expressed without a new stratum, tylr's premise
+does not port, and the backpack and shard layer are descoped.* Fig 6a/6b/10 are
+all expressible as contiguous shard ranges with the existing vocabulary; the
+tylr premise ports.
+
+**Findings.**
+
+i. **`parent_path` dropped the first step, not the last** (pre-existing, found
+   by the reachability sweep, fixed this session). Paths are root-first, but the
+   parent computation recursed on the SUFFIX, so `parent_of([1,0,0])` returned
+   `[0,0]` instead of `[1,0]`. Consequences before the fix: `expand(Sel(7, 7))`
+   on `small/01_arith` climbed the suffix tree and landed shard 3 instead of the
+   `[1,0,0]` hull `(7, 10)`; ~100 reachability nodes failed; `move_up` and
+   `expand` were both wrong wherever depth ≥ 2 mattered. Fixed to a tail-dropping
+   recursion in `cursor.gleam` and the test-local `parent_of`; post-fix verified
+   (`expand(Sel(7,7)) = (7,10)`, `expand(Sel(9,9)) = (4,14)` on 01_arith) and the
+   full suite green. The bug predates this session's work — recorded as a V1
+   suite finding, not a V1 regression.
+ii. **Unanchored structural nodes** (~68 corpus-wide): no shard exists at the
+    node's own path and its span does not branch (e.g. the record-desugaring
+    `Apply` wrapper). Their span LCP is a strict extension of the node path.
+    Under the plan's span definition the LCP always extends the node, so
+    extension is the only failure class; the sweep counts unanchored nodes as
+    the recorded finding and fails on anything else. The reachability exemption
+    structure (finding iii) anticipates the class.
+iii. **Hull-swallowed nodes** are exempt from reachability: when the contiguous
+    `Sel(anchor, focus)` of a node's coverage span selects a DIFFERENT node
+    (the hull swallows the node), the selection cannot land on it by construction.
+    The exemption is the finding, not a hole in the proof.
+iv. **`next_vacant` rebuilds the vacancy set per call** — fine for the walk
+    (1 s corpus-wide with the strided landing check) but not for keystroke use.
+    Trigger recorded for V2: a cached vacancy set before Tab becomes a keystroke
+    motion.
+v. **Suite-cost scoping:** the reachability and P4 sweeps are tier-capped
+    (small/ every node; medium/ + realistic/ every 8th; large/ every 1024th),
+    per the corpus-selection precedent. Uncapped P4 was >300 s and FAILING before
+    the rewrites below; capped and rewritten it is 2.5 s and passing.
+vi. **Performance rewrites, measured:** (a) the coverage index was a
+    `Dict(List(Int), ..)` — whole-key hashing per operation made
+    `large/01_chain` coverage 118 s; rewritten as an Int-keyed trie (`CovNode`),
+    0.6 s, whole-corpus prepared+coverage 2.9 s. (b) The P4 sweep was a
+    per-node span scan; rewritten as the post-order LCP fold, >300 s and failing
+    → 2.5 s and passing. (c) `vacancy_walk` >90 s → 1 s (tier-strided landing
+    check). API unchanged in all three.
+vii. **The walkthrough demo** (`cursor_walkthrough_demo_test`) renders
+    `small/04_record` end to end: projection, shard selection, `selection_node`,
+    the expand chain, and the `climb_via == cursor.expand` tie-back.
+viii. **Hull-form P4 not swept:** the hull (the minimal subtree containing a
+    selection) is the right object for the delete/repair stratum, but sweeping
+    it corpus-wide costs minutes on the large programs; the mechanism is
+    recorded in the test module doc and tied back via the demo. Trigger for a
+    future sweep: V3's delete/repair needs it at the hull level anyway.
+
+**Gate:** `bin/agent/gate.sh grout` — pass=2 fail=0 in 33 s wall (2026-12-18):
+the grout package on its javascript target (format check, warnings-as-errors
+build, `gleam test --target javascript --runtime bun` — 46 passed / 0 failed,
+10.92 s wall including compile) plus the EYG suite (158 passed / 0 failed),
+which the gate pulls in because the branch diff touches `eyg_packages/`
+(pre-existing, not this work). Beam cross-check green (`gleam test --target
+erlang` — 46 passed / 0 failed); grout ships javascript-only per O-G4-A, so
+beam is evidence, not a supported target. Pre-existing warning unchanged:
+`entry.eyg` references neither `eyg_packages/catfact` nor
+`eyg_packages/spotless` (flagged for the operator under
+`invariant.entry-suite-list`).
+
+**Corpus evidence (P4 sweep, gate runtime bun):** covered / unanchored /
+empty-span per program — `small/01_arith` 15/0/0, `small/06_let_block` 16/0/0,
+`small/07_two_arg` 15/0/0, `small/10_destructure` 19/4/8,
+`medium/08_oldest_person` 115/8/12, `large/01_chain` 3003/0/0,
+`large/02_record` 2207/2/202, `large/03_tower` 2573/0/0,
+`large/05_function_zoo` 2999/1/1, `realistic/01_team_report` 118/7/16,
+`realistic/03_task_tracker` 176/8/23; totals 15455/68/329 over 32 programs.
+
+**Tried and rejected:** the `Dict(List(Int), ..)` coverage index (O(depth²)
+hashing — replaced by the trie); the per-node span-scan P4 sweep (replaced by
+the post-order fold); per-query reachability scans (replaced by the coverage-
+index climb, tied back in the demo); sweeping the hull form corpus-wide (cost;
+recorded instead, finding viii).

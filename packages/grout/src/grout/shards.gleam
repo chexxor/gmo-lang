@@ -94,14 +94,18 @@ pub type Shard {
   Shard(path: List(Int), owner: List(Int), role: Role, span: #(Int, Int))
 }
 
-/// The plan's `span(node)` (grout.md §8 V0): every shard whose path IS the
-/// node or descends from it, plus every shard the node OWNS — so a chain's
-/// delimiters belong to the chain without being nodes of it.
+/// True when `shard` belongs to the node at `node_path`: its path IS the node
+/// or descends from it, or the node OWNS the shard — so a chain's delimiters
+/// belong to the chain without being nodes of it (the plan's `span(node)`,
+/// grout.md §8 V0, as a predicate).
+pub fn covers(node_path: List(Int), shard: Shard) -> Bool {
+  let Shard(path: path, owner: owner, ..) = shard
+  path == node_path || is_descendant(node_path, path) || owner == node_path
+}
+
+/// The plan's `span(node)`: every shard the node covers (see `covers`).
 pub fn span_of(node_path: List(Int), shards: List(Shard)) -> List(Shard) {
-  list.filter(shards, fn(shard) {
-    let Shard(path: path, owner: owner, ..) = shard
-    path == node_path || is_descendant(node_path, path) || owner == node_path
-  })
+  list.filter(shards, fn(shard) { covers(node_path, shard) })
 }
 
 /// True when `child` is `parent` plus one or more steps (strict descent).
@@ -146,7 +150,7 @@ pub fn dangling_paths(root: ir.Node(Nil), shards: List(Shard)) -> List(Shard) {
 
 /// Walk a child-index path down `root` (the read-side walk; the same steps
 /// lattice's `document.at` uses). `Err` when the path runs off the tree.
-fn at(root: ir.Node(Nil), path: List(Int)) -> Result(ir.Node(Nil), Nil) {
+pub fn at(root: ir.Node(Nil), path: List(Int)) -> Result(ir.Node(Nil), Nil) {
   case path {
     [] -> Ok(root)
     [step, ..rest] -> descend(root, step, rest)
