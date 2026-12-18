@@ -27,7 +27,11 @@ protocol in `clean-install-checklist.md`, and the V7 script skeleton G1–G7 in
 `v7-scripts.md`); the bounded first work item is specced at
 `.ai-work/structured-editors/v0.1-port-spec.md`. The §4 rule still binds: no
 work item starts before this plan exists **and** its Review section is filled
-in — the expert project review is the next step and fills Review. Before V0
+in — the expert project review arrived 2026-12-18 (verdict: approve with
+changes; four blocking items B1–B4, all plan text, no re-ruling required).
+All six of its minimum edits plus the N1–N7 items are applied per the Review
+disposition below, so the §4 condition is now satisfied: the Review section is
+filled in, and V0 may open (the operator's act). Before V0
 additionally needs (memo, "after ruling"): the hazel tree re-fetch (baseline
 rule), the V0.1 port decision (mapping §9.1, MIT notices), and the O-G4
 dependency list. Work items will be tracked in the goal task list; commit
@@ -92,18 +96,18 @@ time".
 | | commitment | where it already lives | what grout adds |
 |---|---|---|---|
 | **C1** | the editable value is a term with holes; `Hole` is a constructor at *every* position, not just leaves | `ir.Vacant` is exactly this; the holes prototype's document; lattice renders `Vacant` as `?` (LR2) | nothing — do not rebuild it |
-| **C2** | every state is typeable; an insertion whose type is inconsistent goes *inside* a hole (a membrane) rather than being rejected | the checker classifies every state with no new pass (holes `classify`: Todo reports are exactly the document's holes); mismatch reports carry the requirement origin — what the position needed before the value supplied (`gleam_analysis`) | surfacing expectations at every hole + membrane fill (V4) |
-| **C3** | the cursor is part of the state; the action semantics is a total function `(state, action) → state` | morph's `#(focus, zoom)` projection + navigation, property-tested (navigation-spec.md: up-then-down identity, no dead ends, no unreachable nodes); the buffer rule: edits clear analysis, navigation keeps it (LR5/LR11) | shard-level cursor + selection ranges (V1); totality of every action over the Replace channel |
+| **C2** | every state is typeable; an insertion whose type is inconsistent goes *inside* a hole (a membrane) rather than being rejected | the checker classifies every state with no new pass (holes `classify`: Todo reports are exactly the document's holes); mismatch reports carry the requirement origin — what the position needed before the value supplied (`gleam_analysis`) | surfacing expectations at every hole + membrane fill (V4); the membrane is editor state, ephemeral, classified by one named function (§7.3) |
+| **C3** | the cursor is part of the state; the action semantics is a total function `(state, action) → state` | morph's `#(focus, zoom)` projection + navigation, property-tested (navigation-spec.md: up-then-down identity, no dead ends, no unreachable nodes); the buffer rule: edits clear analysis, navigation keeps it (LR5/LR11) | shard-level cursor + selection ranges (V1) — one cursor, tree motions derived (§6a); totality of every action over the Replace channel |
 | **C4** | a selection may cut anywhere in the linear shard sequence; terms disassemble into tiles to meet it | the tiles prototype: total scan, partition invariant, locality | the shard layer over the tree projection + disassembly on selection (V0/V1) — this is the paper's own contribution and the genuinely new stratum |
-| **C5** | every state is evaluable; evaluation goes *around* holes | the interpreter stops at holes with a break; lever's pipeline runs the pure slice (`run.gleam`: text → IR → value) | V5, option A or B (decision O-G3) |
+| **C5** | every state is evaluable; evaluation goes *around* holes | the interpreter stops at holes with a break; lever's pipeline runs the pure slice (`run.gleam`: text → IR → value) | V5 option A (O-G3 ruled 2026-12-18; B is the escalation path) |
 
 ## 4. Invariants I1–I5 (what is already proven vs what is new)
 
 | | invariant | status |
 |---|---|---|
 | **I1** | every slot a constructor requires exists; an unfilled one is `Vacant`, never "absent" | **proven by the type** — IR constructors are total over `Expression`; there is no absent slot. lattice LR2 measured the render collisions (~250 Extend/Variable pairs + 3 String) and fixed them; injectivity is a corpus property |
-| **I2** | hole ids unique within a state; filling never creates a hole except via repair | **new for grout, small** — the holes prototype fills *named* declared holes via `ir.link.fill`; grout's anonymous Vacants need an id namespace (the draft's `IDGen`) |
-| **I3** | analysis always returns infer + expect per node; a mismatch is a membrane, not ⊥ | **the inference half exists** (the checker); the expect map is one table over constructor shapes (~a dozen cases — weave's type-shadow ordering for prefill, `packages/gleam_parser/src/eyg/parser/transform.gleam:81,335`, is the precedent) |
+| **I2** | hole ids unique within a state; filling never creates a hole except via repair | **new for grout — not small** (review N6): `Vacant` carries no id, so hole identity is editor state — a sidecar map in the editor state, remapped by every structural edit. Path-derived ids would change on every wrap, breaking hole order and P7. It couples with `Edit.Replace`'s signature (which addresses by path, not hole id). Budget: ~a day in V1. The holes prototype's named declared holes (`ir.link.fill`) do not have this problem; grout's anonymous Vacants do |
+| **I3** | analysis always returns infer + expect per node; a mismatch is a membrane, not ⊥ | **the inference half exists** (the checker); the expect map is one table over constructor shapes (~a dozen cases — weave's type-shadow ordering for prefill, `packages/gleam_parser/src/eyg/parser/transform.gleam:81,335`, is the precedent). The membrane half is editor state classified by one named function, `classifyMembrane(hole, body)` (§6) — *not* a new checker pass: `classify` over the document sees a membrane-clad hole as `Vacant` and would never surface the body's type error (review B2) |
 | **I4** | the document always encodes and parses as a program | **proven**: LR6 `open(encode(x)) == x` and LR10 `parse(to_text(p)) == p`, both over all 32 |
 | **I5** | layout is injective: two different terms never render to the same shards | **proven over `to_text`** (LR2); the shard layout adds path + side, so P6 re-states it at shard level |
 
@@ -129,6 +133,13 @@ No new external dependency: `lustre`, `gleam_json`, `gleam_stdlib` are already
 used in-repo; every in-repo dependency follows the P0.3/P0.4 package-shape rule
 (a new *external* dependency is an escalation, not a detail).
 
+**Prototype ownership boundary (O-G4-A, review's smaller item):** `holes/` and
+`tiles/` stay owned by their existing property suites, which are gates. grout
+depends on their interfaces; the changes grout needs land as additions that
+keep those gates green, not as refactors for grout's convenience. If a
+prototype must change shape, its own Review entry records the change in the
+same commit.
+
 ## 6. Action map
 
 The draft's ~20 actions, all total over `(state, action) → state`, mapped to
@@ -147,20 +158,61 @@ not redefine it.
 | insert sibling hole | reuse weave `insertSibling` (screen-order position) |
 | insert member (field/element/arm/argument) | reuse lattice `insert_member` / the weave chain tier |
 | abstract (extract let) / split | reuse morph `assign` / holes `split` (commands.md records the morph split gap; holes fills it) |
-| fill (hole ← term or shape) | reuse lattice `fill` + the weave type-shadow prefill; **membrane is new** (V4) |
+| fill (hole ← term or shape) | reuse lattice `fill` + the weave type-shadow prefill; **membrane is new** (V4): one new function `classifyMembrane(hole, body)` attaches the verdict to the hole; the membrane itself is editor state, ephemeral, never in the document (§7.3) |
 | case-split / decompose | reuse the morph insert family: `make_case`, `make_open_case`, `make_tagged`, `make_record` — all analysis-aware |
 | suggest | **new** (V4): terms from scope whose inferred type matches the hole's expect — the checker already produces the infer map |
-| backpack pick-up / put-down | **new** (V3) |
+| backpack pick-up / put-down | **new** (V3.5) |
 | undo / redo | reuse the buffer; extend to restore the selection too (P7) |
+
+### 6a. One cursor (review B3 resolution)
+
+**One cursor, not two.** The state carries a single selection, `Sel(anchor_shard,
+focus_shard)` — a shard range over the layout. Every tree motion is *derived*
+from it: `move_up` selects the enclosing node's first shard; `next_vacant`
+scans the layout for `role=Hole` shards in document order; expand/shrink run
+over shard spans via the `span(node)` definition of §8 V0. morph's navigation
+property suite is re-stated over these derived motions, not kept alongside them
+— a second, app-local cursor beside a tested one is exactly the failure mode of
+the last build (the §2 posture). V1 builds the derived motions and the property
+suite over them; nothing else moves.
+
+### 6b. Input-mode model and key map (review B4 resolution) — fixed at V1
+
+**No text mode.** Typing is always "token edit at the shard cursor": the text
+projection renders the document but never captures keys — the conventional view
+stays one glance away (Barista's rule, quality.md §5.5) but it is not an edit
+surface. A keystroke is interpreted against the layout at the cursor, never
+against a character buffer.
+
+- **Typing in a hole:** the first character opens a token at the hole's shard
+  (kind hinted by the expect map from V4 onward; neutral before that). The
+  token commits when the cursor leaves the hole or on Enter; deleting the
+  in-progress token restores the hole to `Vacant` (I2).
+- **Closing-delimiter typing:** typing `)` while inside `f(4` moves past the
+  delimiter — the cursor steps outside the call. This is tylr limitation 3's
+  requirement (task C-t), and it is a *typing* rule: implemented as a layout
+  motion, not as text surgery.
+- **Enter** commits the in-progress token. **Tab / Shift-Tab** = next /
+  previous hole (the `next_vacant` derivation of §6a). **Escape** abandons the
+  in-progress token, then shrinks the selection to a single shard.
+- **Expand / shrink** reuse weave's key bindings (`ctrl+alt+s` / `ctrl+alt+up`
+  / `down` family — the algebra is reused, the keys are not invented); they
+  carry into V7 as-is unless a V7 finding re-cuts them.
+
+The key map is **fixed at V1 and frozen until V7**: V2's keystroke script is
+the interaction regression net, and a key that moves afterwards stops being a
+regression net. A V7 finding that demands a key change re-cuts V2's script in
+the same pass.
 
 ## 7. What is genuinely new
 
 1. **The shard layer over the tree** (V0). Tiles derived from chain shapes
    (weave's `chain_at` classification is the precedent — 169/169 members
    resolved over the corpus); shards = tokens of the sugar rendering.
-   `shards(term)` carries path + side per shard, which is what makes C4 and
-   disassembly-on-selection one structure instead of two.
-2. **Linear selection + the backpack** (V1/V3). Selection as a range over the
+   `shards(term)` carries a `(path, role)` pair per shard under the B1 rule of
+   §8 V0, which is what makes C4 and disassembly-on-selection one structure
+   instead of two.
+2. **Linear selection + the backpack** (V1; backpack V3.5). Selection as a range over the
    shard sequence; pick-up/put-down with balance guidance — balanced contents
    allow free movement, imbalanced contents only traversal past balanced ranges
    (tylr §3.2). The paper's three limitations are design *requirements*: forms
@@ -172,6 +224,16 @@ not redefine it.
    the hole, not at the file. tylr §5 names exactly this as future work; this
    is where grout goes past the paper, with Hazelnut's membrane rule as the
    spec.
+   A membrane is **editor state, not document state** (review B2): `Vacant` has
+   no child slot, so the membrane record lives in the editor state
+   `Ed = { doc: ir.Node, membranes: Map(HoleId, Term), sel, history }` and the
+   document stays raw IR. Three consequences, decided now: (1) **ephemeral** —
+   save writes IR only; the membrane body is not persisted (the `.eyg.json`
+   format is not ours to extend); (2) **classified by one named function** —
+   `classifyMembrane(hole, body)` (§6) attaches its verdict to the hole, because
+   `classify` over the document sees a membrane-clad hole as `Vacant` and would
+   never surface the body's type error; (3) **undo moves both** — term and
+   membrane together, P7's business (a state pair, not a term edit).
 4. **The visual surface** (every V). Terms as convex hexagon outlines (tylr
    Fig 4a); tiles with convex/concave tips (Fig 4b); holes as hexagons with
    `? : T` on hover; the backpack visible at the cursor; the cursor info strip
@@ -185,45 +247,139 @@ signal, its acceptance evidence, and its gate (`bin/agent/gate.sh grout`, plus
 corpus evidence committed per D6). Sequential; each closes with a Review entry
 here before the next starts (§4 rule).
 
+### V0.0 — factoring (review N1; bounded)
+
+O-G5-A leaves three assets without an owner: the sugar printer (`to_text`),
+weave's SelectionRange algebra, and `document.encode/open`. P1/P4/P8 say
+"inherited" — true only once someone factors them. This item factors them and
+moves the evidence with the code:
+
+- `document.encode/open` → `gleam_ir` (the O-G5 option "ask lattice to factor
+  it into `gleam_ir`"), with the LR6 round trip over all 32 as its gate;
+- the sugar printer (`to_text`, LR10 direction) and the SelectionRange algebra
+  → `morph` (which already ships projection + navigation), with LR10 and the
+  anchored round trip 30/30 as their gates;
+- lattice/weave keep thin calls into the factored modules; no behaviour change,
+  no new dependency (all in-repo).
+
+- **Signal:** `bin/agent/gate.sh` green on every touched package; the LR6/LR10
+  suites pass in their new homes.
+- **Kill:** none — factoring, not research.
+- **Accept:** grout's first dependency list imports the factored modules, and
+  §5's "re-use" claims point at them.
+
 ### V0 — document, projection, tile+shard view (read-only)
 Document = IR with Vacants (the holes model). Projection = the sugar/text layer
 with the LR10 round trip inherited. Tiles + shards per §7.1. No editing.
+
+**Shard addressing is a `(path, role)` map, not a bijection (review B1).** The
+sugar rendering is order-changing and many-to-one at the spine: `user.name` is
+`Apply(Select("name"), Variable("user"))`, whose leaf tokens appear in reverse
+tree order; record/list/case delimiters belong to the *chain*, not to any
+single node; `{}`/`[]` render `Empty` *instead of* a token; `f()` is a spine
+with a slot and no token (the W3.5 refusal class). So a shard is not "a token
+at a path" — it is a `(path, role)` pair. The rule that makes every token land
+somewhere: **a token's path is the innermost node or chain whose structure
+requires the token; its role says which structural feature the token realises.**
+Delimiters are chain properties (roles `Open`/`Close`/`Sep`/`Key`), never
+nodes. Worked decomposition (the five rows the review requires):
+
+| source | token | tile | shard path (shape) |
+|---|---|---|---|
+| `{name: "A", age: 31}` | `{` | record-open | `(path=outer Extend, role=Open)` |
+| | `age` | field key | `(path=inner Extend, role=Key("age"))` |
+| | `31` | leaf | `(path=inner Extend.value, role=Leaf)` |
+| | `,` | separator | `(path=inner Extend, role=Sep)` |
+| `f()` | `(` / `)` | call | `(path=Apply, role=Open/Close)`, zero inner shards |
+
+From this, `span(node) = { s : s.path == node or s.path descends from node } ∪
+{ s : s.owner-path == node }` — the shards owned by the chain are included
+without pretending the chain's delimiters are nodes. This is the only
+definition that makes P4 well-posed. Any token that genuinely cannot be given
+one `(path, role)` under this rule is a **V0 finding** — recorded here, not
+discovered at V1's review.
 - **Signal:** every position of every corpus program addresses as a
-  (path, tile, shard) triple; shard→path round trip over all 32.
+  `(path, role, tile, shard)` quadruple under the B1 rule above; shard→path
+  round trip over all 32.
 - **Accept:** headless demo over all 32 programs; tile partition rendered; zero
   unaddressable positions.
+- **Kill:** if any corpus token cannot be given one `(path, role)` under the B1
+  rule, the shard stratum does not port; grout falls back to tree-level
+  selection and C4 is descoped.
 
 ### V1 — cursor + linear selection
-The morph projection cursor; expand/shrink; shard-range selection;
-move-past-delimiter-by-typing.
+The single cursor of §6a (`Sel(anchor_shard, focus_shard)` over the layout);
+expand/shrink; shard-range selection; move-past-delimiter-by-typing (§6b). The
+key map is **fixed here and frozen until V7** (§6b), because V2's keystroke
+script is the interaction regression net.
 - **Signal (selection expressivity — the paper's own bet):** every shard range
   used in the paper's Fig 6/10 examples is expressible, and an over-selection
   visibly changes the selection's tile classification instead of silently
   changing permitted movement.
 - **Accept:** P3/P4 at shard level over the corpus; every node reachable by
-  expand from some shard (the draft's M1 acceptance, re-cut).
+  expand from some shard (the draft's M1 acceptance, re-cut). P3 is proved on
+  the *derived* motions of §6a, not kept alongside morph's own navigation.
+- **Kill:** if the paper's Fig 6/10 selections cannot be expressed without a
+  new stratum, tylr's premise does not port, and the backpack and shard layer
+  are descoped.
 
 ### V2 — create from nothing ← the acceptance test the prior attempts lacked
 Root-hole seed (the lattice LR5 posture); the insert family + wrap kind picker
 + insertSibling/insertMember + abstract/split; type-shadow prefill.
 - **Signal:** can every corpus program be built from the empty root hole with
   the action set alone? Measure buildability over all 32; record each refusal
-  with its reason.
+  with its reason. Every refusal is then classified **inherent-language** or
+  **missing-action** (review N5), and the pass criterion is: the
+  missing-action class is empty. A buildability number with unclassified
+  refusals proves nothing.
 - **Accept (keystroke script, no mouse, no corpus):** construct
   `small/06_let_block.eyg` from empty; the constructed document's text parses
   to the corpus IR (the LR10 direction). Keystroke count recorded as the V6
   metric.
+- **Kill:** if a human cannot construct the acceptance program from the empty
+  root hole with the action set alone, the plan's central promise (create from
+  nothing) is false; stop and re-scope before V3.
 
-### V3 — delete & grout + backpack
+### V3 — delete, grout & repair
 Clear-on-delete; chain removal with recorded refusals; Vacant collapse after a
-fill; the backpack with balance guidance.
-- **Signal:** P5 (grout idempotent); backpack unload always reassembles
-  (partition property, tiles precedent); P2 — 10,000 random action sequences of
+fill. The backpack is split out into V3.5 (review N3): the riskiest new thing
+(all three tylr limitations are backpack findings) no longer rides with the
+most necessary (delete + repair + P5/P2), so a backpack failure cannot take
+down the repair gate.
+
+**Infix operators (review N2).** Correction #3 reduces grout to `Vacant`,
+which is right for node slots but not for the surface's infix operators:
+deleting `+` from `x + y` would leave a `Builtin` with a dropped argument
+slot — the concave-grout analogue. Rule: a builtin whose argument slot is
+vacated becomes `Vacant` *in the argument slot*, spine intact. Recorded under
+the existing refusal taxonomy — adjacent to, but not the same as, the `f()`
+class (which is a spine with a slot and no token).
+
+- **Signal:** P5 (grout idempotent); P2 — 10,000 random action sequences of
   {move, expand, shrink, insert-char, delete, wrap, insertMember} each leave a
   state satisfying I1–I5 with `classify` returning.
 - **Accept:** the draft §6 worked-example table re-cut to EYG shapes — the
   `f(4)`/`[1,2,3]`/`{name: "A", age: 31}` rows map to apply spines, cons
   chains, extend chains; the empty-document row is V2's seed.
+- **Kill:** if the grouter is not idempotent at any corpus position, or P2's
+  fuzz leaves one state violating I1–I5, "every state is legal" fails and the
+  tylr model does not port to EYG IR; stop.
+
+### V3.5 — backpack (split from V3, review N3)
+The backpack with balance guidance: pick-up/put-down; balanced contents allow
+free movement, imbalanced contents only traversal past balanced ranges
+(tylr §3.2; the paper's three limitations are design requirements — §7.2).
+- **Signal:** unload always reassembles (partition property, tiles precedent)
+  over a stated universe — the 32-program corpus plus the P2 fuzz generator
+  (review N5); Fig 10's balanced/imbalanced range pairs classify as in the
+  paper, and the 36/67 expressiveness result reproduces.
+- **Accept:** the tylr study's three limitations are each demonstrated absent
+  in the app: forms insertable with a non-empty backpack (or a shown refusal),
+  over-selection visibly changes classification, move-past-closing-bracket-by-
+  typing works (§6b).
+- **Kill:** if the balanced/imbalanced pairs cannot be classified from the
+  layout, or the 36/67 result does not reproduce, the backpack is descoped —
+  tylr's positive result does not port — and selection stays menu-driven.
 
 ### V4 — types at holes
 The expect map (one table over constructor shapes over the checker); hole
@@ -234,7 +390,17 @@ case-split/decompose/suggest.
   classifies.
 - **Accept:** a 12-program fixture with a hand-written expected-type golden
   table; the membrane acceptance per the draft M5 (the error names the
-  mismatch; undo removes both the term and the membrane).
+  mismatch; undo removes both the term and the membrane — P7: a state pair).
+  **Reanalysis policy (review N4):** the expect map is recomputed at every
+  hole after every edit while the buffer rule clears analysis on edit — so
+  reanalysis runs at edit-end, debounced, and the ceiling is ≤16 ms on the
+  medium tier. Perf is not deferrable to V6: a 200 ms reanalysis breaks the
+  interaction model whatever V6 measures. The cursor info strip doubles as the
+  "where am I" breadcrumb (review's smaller item; node kind + expected +
+  inferred + scope).
+- **Kill:** if the expect map cannot be built as one table over constructor
+  shapes — i.e. it needs per-node code — lattice M0's datum is wrong for holes
+  and the typed-hole surface is descoped to inference-only.
 
 ### V5 — evaluation around holes (decided: option A — O-G3 ruled 2026-12-18)
 - **Decided — option A (no language change):** catch `break.Vacant`;
@@ -247,6 +413,9 @@ case-split/decompose/suggest.
   either way (the draft's own position: "can wait for a paper").
 - **Signal (A):** `let x = ? -> int_add(x, 1)` shows a meaningful stop reason,
   not a raw error; a filled program evaluates unchanged.
+- **Kill:** if `break.Vacant` carries no position that maps back to a hole,
+  option A cannot show a stop location; O-G3 escalates to option B (operator
+  decision — the escalation path of the ruling).
 
 ### V6 — persistence, history, measurement
 encode/open (LR6 reuse); undo/redo extended to the selection (P7); save/load
@@ -258,6 +427,9 @@ timings per tier.
   quality.md's D9 end-user quality phase** — deferral with trigger: that phase
   opens; confirmed by the O-G2 ruling, 2026-12-18 (the draft's M8-style user
   benchmark lives in V7 / quality.md's D9 phase, not inside the plan).
+- **Kill:** if medium-tier interaction latency exceeds the V4 ceiling (≤16 ms)
+  by more than 2× after the measurement pass, the visual surface is not
+  interactive; stop and re-scope toward a read-mostly tool.
 
 ### V7 — end-user UX/UI pass (added 2026-12-17 per operator instruction)
 
@@ -298,7 +470,7 @@ supersedes the V6 deferral *for grout*).
 | **P4** | selection of a node's shard span yields that node | weave's anchored round trip 30/30 exists; extended to shard level |
 | **P5** | the grouter is idempotent | new (small) |
 | **P6** | shard layout is injective | `to_text` injectivity proven (LR2); shard-level new |
-| **P7** | undo restores (document, selection) exactly | the buffer rule exists; the Sel extension is new |
+| **P7** | undo restores (document, selection, membrane state) exactly | the buffer rule exists; the Sel extension is new; a membrane is a state pair that moves together (review B2) |
 | **P8** | `decode(encode(doc)) == doc` | **proven** (LR6) — inherited |
 
 Plus keystroke-script tests (the draft's regression net for the interaction
@@ -342,7 +514,191 @@ effort), local commits only; gates per PLAN.md §3/§7.
 
 ## Review
 
-*(empty — the expert project review is the next step (2026-12-18) and fills
-this section; a milestone closes only when its signal is recorded here and
-the Review entry is updated, per PLAN.md §4. No work item starts before this
-section is filled in, per the §4 rule.)*
+### 2026-12-18 — expert project review (verdict: approve with changes)
+
+The review below is reproduced as written, for the record; its six minimum
+edits and the N1–N7 items are resolved in the plan text above (disposition at
+the end).
+
+I read the whole plan. Verdict up front: **approve with changes — four blocking
+items must be settled before V0 opens, none of them fatal.** The corrections
+table (§2) is the most valuable thing in the document and would have caught the
+last build's failure. What follows is written to be pasted into the empty
+**Review** section.
+
+#### Verdict
+
+| | Finding |
+|---|---|
+| **Substance** | Sound. The reuse inventory is real, not aspirational, and every "proven" claim points at evidence I can trace to a prior prototype's Review entry. |
+| **Restructuring** | The inversion of my draft (IR canonical, no new `Term` type) is the right call for EYG and shrinks the work materially. |
+| **Blocking** | B1–B4 below. Two are internal contradictions between a commitment and the IR ruling; two are missing models the milestones silently depend on. |
+| **Condition** | None of B1–B4 requires re-ruling. All four are plan text. Resolve, then V0 opens. |
+
+#### Blocking
+
+**B1 — The shard→path map is not a bijection, and V0's signal assumes it is.**
+Correction #1 makes the document raw IR and the surface a sugar rendering. That
+rendering is *order-changing* and *many-to-one at the spine*:
+
+- `user.name` in text is `Apply(Select("name"), Variable("user"))` — the leaf
+  tokens appear in the reverse of tree order.
+- `{name: "A", age: 31}` is a right-nested `Extend` chain; `[1, 2, 3]` is a
+  `Cons` chain; `match x { L -> 1 }` is a `Case`/`NoCases` chain. The `{`, `}`,
+  `[`, `]`, `,`, and the arm delimiters belong to **no single node** — they are
+  properties of the chain.
+- `{}` and `[]` stand for `Empty`, which has no token of its own; the
+  delimiters render *instead of* the node.
+- `f(a, b)` is an `Apply` spine; the comma sits between the two `Apply`s, and
+  `f()` is the refusal class (`29` of them recorded in weave W3.5) where the
+  spine has a slot and no token.
+
+So "shard carries path + side" is not yet a definition, and V0's signal ("zero
+unaddressable positions; shard→path round trip over all 32") cannot be
+evaluated until it is. V1's "selection of a node's shard span yields that node"
+depends on the same definition.
+
+*Required before V0 opens:* add a worked decomposition to §8 V0 with at least
+these five rows, and a rule that makes every token land somewhere (table as
+reproduced in §8 V0 above), then define `span(node)` — the only thing that
+makes P4 well-posed, and it lets delimiters belong to their chain without
+pretending they are nodes. If a token genuinely cannot be given one path under
+this rule, that is the finding — and you want it at V0, not V1's review.
+
+**B2 — Membranes have nowhere to live.** C2 says "the term becomes the hole's
+body." Correction #1 says the document is raw IR with `Vacant`. **`Vacant` has
+no child slot** (`#(Vacant, Nil)`). So a membrane cannot be a document state.
+It has to be editor state — `Ed = { doc: ir.Node, membranes: Map(HoleId, Term),
+sel, history }` — and that decision has three consequences the plan should
+state now: (1) **Persistence drops membranes.** Save writes IR; the membrane
+body is lost unless you also write a sidecar (and the `.eyg.json` format is not
+yours to extend). Decide: ephemeral, and say so in V4. (2) **"No new pass" is
+not quite true.** `classify` sees the document; a membrane-clad hole is `Vacant`
+to it, so its body's type error never surfaces. You need either a small
+elaboration or a per-membrane classification call whose verdict is attached to
+the hole. One function, but name it in §6 rather than discovering it in V4.
+(3) **Undo must move both.** V4's accept already says "undo removes both the
+term and the membrane" — good; make it P7's business, since it is a state-pair,
+not a term edit.
+
+**B3 — Two cursors, or one. Pick now.** §6 lists "the morph projection cursor"
+and "shard-range selection" as separate rows. C3 says *the* cursor is part of
+the state. If both exist they will disagree — which is exactly the failure mode
+of the last build (an app-local model beside a tested, unused buffer). State
+the reduction: **one cursor, `Sel(anchor_shard, focus_shard)` over the layout.**
+Then derive every tree motion from it — `move_up` = select the enclosing node's
+first shard; `next_vacant` = scan the layout for `role=Hole` shards in document
+order; morph's navigation property suite is re-stated *over these derived
+motions*, not kept alongside them. (The alternative — morph's `#(focus, zoom)`
+canonical, shard index derived — is also fine, but P3 must then be proved on
+the derived index, and expansion needs the layout anyway.) Either way, write
+the sentence. Without it, V1 builds the second cursor and V2's keystroke script
+encodes whichever one came first.
+
+**B4 — The input mode model is missing.** §6 has "insert char (token edit at a
+leaf) | reuse … text surface" and the refusal list has "keyboard-first plus
+icons/menus", but nothing states how typing and structure interact. V2's
+acceptance is a keystroke script, and a keystroke script cannot be written
+without this. Decide, in one paragraph, before V1 closes: is there a *text mode*
+at all, or is typing always "token edit at the shard cursor"? Typing in a hole:
+does the first character open a token? Does it commit on space/close-delimiter?
+Does typing `)` while inside `f(4` move past the delimiter? (V1 lists this as
+tylr's third limitation as a requirement; it is a *typing* rule and has no
+structural analogue.) What do `Enter`, `Tab`, `Escape` do? Which key is
+"expand" and which is "shrink", and do they survive the V7 pass?
+**Fix the key map in V1, not V7.** V2's script is the interaction regression
+net; if the keys change afterwards, the net has to be rewritten and stops being
+a regression net.
+
+#### Non-blocking, but should be text before the relevant milestone
+
+| # | Issue | Fix |
+|---|---|---|
+| **N1** | O-G5 leaves three things without an owner: the text printer (`to_text`), weave's SelectionRange algebra, and `document.encode`. P1/P4/P8 say "inherited" — true only once someone factors them into `morph`/`gleam_ir`. | Add a bounded V0.0: *factor printer + SelectionRange + encode into [package]; move LR6/LR10 evidence with the code.* Otherwise grout reimplements them and "re-use" is false. |
+| **N2** | Correction #3 reduces grout to "`Vacant`", which is right for nodes but not for the surface's **infix operators**. Deleting `+` from `x + y` leaves a `Builtin` with a dropped argument slot — the concave-grout analogue. | One paragraph in V3: a builtin whose argument slot is vacated becomes `Vacant` in the argument slot, spine intact; record it under the existing refusal taxonomy (it is adjacent to, but not the same as, the `f()` class). |
+| **N3** | V3 bundles the riskiest new thing (backpack: all three tylr limitations are backpack findings) with the most necessary (delete + repair + P5/P2). A backpack failure then takes down the repair gate. | Split: **V3 = delete, grout, repair** (P5, P2). **V3.5 = backpack**, signal: Fig 10's balanced/imbalanced range pairs classify as in the paper; 36/67 imbalanced selections expressible. |
+| **N4** | V4 needs the expect map *at every hole* after every edit, while the buffer rule clears analysis on edit. Perf is deferred to V6 — too late; a 200 ms reanalysis breaks the interaction model whatever V6 measures. | Put the reanalysis policy (on edit-end, debounced) and a ceiling in **V4's accept** (e.g. ≤16 ms medium tier). |
+| **N5** | Two signals are not falsifiable. V2: "measure buildability over all 32; record refusals" — any number passes. V3: "unload always reassembles" — over what universe? | V2 pass: *every refusal is classified inherent-language or missing-action, and the missing-action class is empty.* V3: state the universe (corpus + fuzz generator). |
+| **N6** | I2 calls hole ids "new, small". They are neither: `Vacant` carries no id, so identity is sidecar or path-derived, and path-derived id changes on every wrap — which breaks hole order and P7. | Say what an id *is* (editor state, remapped by every structural edit) and note it couples with `Edit.Replace`'s signature. Roughly a day in V1. |
+| **N7** | §8 preamble promises "learn-or-kill signal"; every signal below is an acceptance criterion. | Add one kill sentence per milestone — e.g. V1 kill: *if Fig 6/10 selections cannot be expressed without a new stratum, tylr's premise does not port and the backpack and shard layer are descoped.* |
+
+Smaller: the plan has no "where am I" breadcrumb separate from the cursor-info
+strip (the strip covers node kind, which is close enough — optional); and
+dependency on the `holes` prototype (O-G4 A) means grout's needs will push
+changes into a prototype whose suite is a gate — write the ownership boundary
+down.
+
+#### What to keep exactly as written
+
+- **§2, the corrections table.** Seven items, each one changing a milestone.
+  This is what makes the plan executable rather than a wish, and it is the part
+  that should be quoted back at the next retro.
+- **"`Vacant` is already the hole; do not rebuild it."** Correct, and it is
+  why grout is smaller than my draft implied.
+- **V2's acceptance** — build `small/06_let_block.eyg` from the empty root
+  hole, keystrokes only, no mouse, no corpus. That is the gate the last build
+  failed, and it is stated correctly (root-hole seed, action set alone).
+- **Refusals-with-reasons carried from weave W3.5.** Turns buildability into a
+  measurement instead of a pass/fail.
+- **§10's six refusals** — all correct, and the effect/import boundary from the
+  earlier rounds survives intact.
+- **V7 with UAT scripts written now and re-cut at each milestone**, as the
+  closure gate. Correct sequencing: the human is in the loop at the end of every
+  milestone, not only at the end of the project.
+- **Operator decisions verbatim in §11.** Good practice; the O-G3 option-A/B
+  escalation path is the right shape for "escalate, do not guess".
+
+#### Minimum edits to make the Review section non-empty
+
+1. §8 V0: add the five-row decomposition table + the `span(node)` definition
+   (B1).
+2. §6 or a new §6a: one paragraph — *one cursor, tree motions derived* (B3).
+3. New §6b: the input-mode model and the key map, fixed before V2's script
+   (B4).
+4. C2 / I3 / §7.3: membranes are editor state, ephemeral, classified by one
+   named function, and undo moves both (B2).
+5. A V0.0 factoring item for printer / SelectionRange / encode (N1).
+6. Split V3; add the missing-action pass criterion and the kill sentences
+   (N3, N5).
+
+Everything else can be appended as it becomes relevant. With those six in, I'd
+sign the Review section as **approved; V0 may open.**
+
+---
+
+**Disposition (delegate, 2026-12-18).** All six minimum edits are applied; every
+blocker and every non-blocking item is resolved in plan text (the verdict
+required no re-ruling):
+
+1. **B1** — §8 V0 now carries the worked five-row decomposition, the `(path,
+   role)` rule ("a token's path is the innermost node or chain whose structure
+   requires the token"), the `span(node)` definition, and the rule that an
+   unassignable token is a V0 finding; V0's signal is re-cut to the `(path,
+   role, tile, shard)` quadruple; §7.1 follows.
+2. **B3** — new §6a: one cursor, `Sel(anchor_shard, focus_shard)` over the
+   layout; every tree motion derived; morph's property suite re-stated over the
+   derived motions; V1's accept names it.
+3. **B4** — new §6b: no text mode; typing is token edit at the shard cursor;
+   hole-typing, closing-delimiter typing (C-t), Enter/Tab/Escape, expand/shrink
+   keys; the key map is fixed at V1 and frozen until V7.
+4. **B2** — §7.3: membrane = editor state (`Ed`), ephemeral, classified by one
+   named function `classifyMembrane(hole, body)` (named in §6 and I3), undo
+   moves both (P7 re-cut); the C2 row points at it.
+5. **N1** — new V0.0 factoring item: encode/open → `gleam_ir`, printer +
+   SelectionRange → `morph`, LR6/LR10 evidence moves with the code.
+6. **N3/N5** — V3 split into V3 (delete, grout, repair) and V3.5 (backpack);
+   V2's pass criterion is the empty missing-action class; V3.5 states its
+   universe (corpus + fuzz generator).
+
+Non-blocking: **N2** (infix-operator grout paragraph in V3), **N4** (reanalysis
+at edit-end, debounced, ≤16 ms medium-tier ceiling in V4's accept), **N6** (I2
+rewritten: hole identity is editor state, remapped by structural edits, coupled
+with `Edit.Replace`, ~a day in V1), **N7** (a kill sentence per milestone
+V0.0–V6), the prototype ownership boundary (§5), and the breadcrumb note (V4).
+What the review said to keep exactly as written is untouched (§2, V2's
+acceptance, the refusals-with-reasons posture, §10, V7, §11).
+
+The reviewer's conditional signature — "with those six in, I'd sign the Review
+section as **approved; V0 may open**" — is satisfied by this disposition. A
+milestone closes only when its signal is recorded here and the Review entry is
+updated, per PLAN.md §4. Whether and when V0 opens is the operator's act.
