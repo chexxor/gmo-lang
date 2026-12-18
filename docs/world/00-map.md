@@ -17,6 +17,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 | guides/ | Human documentation: syntax, effects, CLI, installation and embedding guides. |
 | notes/ | Design notes recording trade-offs the code and guides do not make obvious. |
 | packages/ | Gleam packages: the toolchain (ir, parser, analysis, interpreter, cli), runtimes (loam, unixfs), the hub and the website. |
+| personas/ | The QA/UAT persona bank for the structured editors (phase E0): persona system prompts, the task bank with graders and recorded reference runs, and the qualification evidence - consumed by the E0b trial runner, described in docs/plan/structured-editors/agent-personas.md. |
 | pi-eyg-codemode/ | pi-eyg-codemode/: a pi package that gives a pi agent EYG instead of JavaScript as its coding tool, so its only channel to the outside world is the EYG effects the host policy gate allows. |
 | pi-simple-world-model/ | The pi package that implements the world model: bin CLIs, lib parser, one extension, one skill, one prompt, templates. |
 | scripts/ | scripts/: executable proofs that run the suites against deliberate mutations, so a committed rule is shown to be necessary rather than claimed. |
@@ -61,7 +62,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 
 ## Where to look for a claim
 
-- entities: 14 · invariants: 9 · decisions: 5 · runbooks: 2 · traps: 17
+- entities: 14 · invariants: 9 · decisions: 5 · runbooks: 2 · traps: 18
 - suspect right now: ADR-007-one-report-two-encodings, agent.tooling, overlay.policy-gate
 - re-check everything: `npm run world` · gate: `npm run world:lint` · regenerate this index: `npm run world:map`
 <!-- END GENERATED -->

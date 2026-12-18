@@ -72,3 +72,7 @@ records the move (`notes/porting-modula-world-model.md`) stays local to `error-r
 - 2026-12-16 — `git stash` on a clean tree is a no-op, but a following `git stash pop` pops an OLD
   unrelated stash (this worktree popped the 2026-12-14 externs rescue); recover with `git reset --hard HEAD`.
   Never stash pop to test - `mv` untracked files aside. verify: `git stash list | grep -q 'rescue: mystery worktree state'`
+
+- 2026-12-18 — the lattice suite now takes ~8 minutes (the LR4/LR5 corpus chain tests added 2026-12-16 dominate),
+  so a foreground `bin/agent/gate.sh gleam_ir lattice` exceeds a 600 s tool ceiling (killed at 480 s; full gate
+  733 s backgrounded). Run it backgrounded (nohup + log) and poll. verify: `grep -q 'insert_member_every_chain_member_test' packages/lattice/test/lattice/commands_test.gleam`

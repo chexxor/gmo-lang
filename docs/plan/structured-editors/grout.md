@@ -119,14 +119,15 @@ point, and the property the leaf-only attempts lacked.
 | asset | provides to grout |
 |---|---|
 | `morph` | projection + navigation (`next_vacant` = gotoHole, `move_up/down/left/right`, screen-order `next/previous`, `increase/decrease`); transformations (assign = extract-let, wrap family, delete, extend); the analysis-aware insert family (12 commands incl. `make_case`, `make_open_case`, `make_tagged`, `make_record`, `perform`, `insert_builtin`); buffer + its edit rule; picker; **lustre bindings** |
-| `gleam_ir` | `Vacant`; `link.fill`; IR as the canonical document |
-| `gleam_parser` | lossless CST; the lexer token stream (shard source); `transform.gleam` — the command floor: clear / insertSibling / wrapKinds / chain insertMember / removeMember / moveUp / moveDown, plus the kind list the type-shadow orders |
+| `gleam_ir` | `Vacant`; `link.fill`; IR as the canonical document; `document.encode/open/new` — the LR6 cycle, factored out of lattice at V0.0 (2026-12-18), evidence in both homes |
+| `gleam_parser` | lossless CST; the lexer token stream (shard source); `transform.gleam` — the command floor: clear / insertSibling / wrapKinds / chain insertMember / removeMember / moveUp / moveDown, plus the kind list the type-shadow orders, and the refusals-with-reasons posture; `selection.gleam` — the SelectionRange algebra (expand/shrink/select_at/enclosing), evidence in `selection_test.gleam` + `corpus_selection_test.gleam` |
+| `gleam_cli` | the LSP wiring: `eyg/selectNode`, `eyg/selectionChain`, `eyg/wrapKinds` with the type-shadow ordering (`wrap_class`, `type_checks` via the checker the diagnostics run) |
 | `gleam_analysis` | the one checker: Todo verdicts at Vacants, declared-hole typing (`contextual.gleam`: a declared hole takes its declared type, no Todo verdict), mismatch with requirement origin. No second checker, no new pass (holes precedent) |
 | `gleam_interpreter` | evaluation of the filled slice; `break.Vacant` as the stop-at-hole signal (V5) |
 | `holes` | document operations: `classify`, `all_paths`, `node_at`, `replace_at`, `fill`, `abstract`, `split`, `fill_by_name`; the round-trip evidence posture |
 | `tiles` | the shard layer: total scan (unmatched delimiters become `Opener`s/`Mismatch`es — the tile paradigm's incomplete state), partition invariant (`check_partition`), locality; the byte-fidelity precedent |
-| `lattice` | sugar chains (record/list/case), `document.encode/open/new`, the seed document, undo/redo posture, `Vacant`-as-`?` rendering, the LR10 text round trip — re-used **by pattern**, not as a package dependency (O-G5 ruled 2026-12-18: A) |
-| `weave` | the SelectionRange algebra (expand/shrink, anchored round trip 30/30); the HUD-as-one-transform-table pattern; refusals-with-reasons posture |
+| `lattice` | sugar chains (record/list/case), the seed-document posture, undo/redo posture, `Vacant`-as-`?` rendering, the LR10 text round trip — re-used **by pattern**, not as a package dependency (O-G5 ruled 2026-12-18: A). (`document.encode/open/new`, once listed here, are `gleam_ir`'s since V0.0; lattice delegates.) |
+| `weave` | host of the selection/transform surface, not its owner: the vscode adapter and its LSP client consume gleam_parser's algebra and gleam_cli's wiring (the 30/30 anchored round trip was measured in weave W1.4; the code and tests are gleam_parser's, and grout depends on gleam_parser directly); the HUD-as-one-transform-table pattern (extension-side) |
 | trunk | the 32-program corpus (incl. `small/06_let_block.eyg`, `small/09_hole.eyg`); navigation-spec properties; the commands.md vocabulary; `editors/perf` |
 
 No new external dependency: `lustre`, `gleam_json`, `gleam_stdlib` are already
@@ -151,14 +152,14 @@ not redefine it.
 |---|---|
 | move by shard / by tile / up / down | reuse morph navigation + the V1 shard layer |
 | next / previous hole | reuse `navigation.next_vacant` (loops at the top) |
-| expand / shrink / select term | reuse the weave SelectionRange algebra |
+| expand / shrink / select term | reuse the gleam_parser SelectionRange algebra (`eyg/parser/selection.gleam`; weave consumes it over LSP, grout depends on gleam_parser directly) |
 | insert char (token edit at a leaf) | reuse the lattice sugar editors / text surface |
 | delete → hole, never orphan | reuse `clear` semantics (Vacant always fits); chain removal via `transform.gleam` with recorded refusal classes (weave W3.5 posture) |
 | wrap (kind picker) / unwrap | reuse lattice wrap (7 kinds) / morph transformations; unwrap = replace with the selected child |
-| insert sibling hole | reuse weave `insertSibling` (screen-order position) |
-| insert member (field/element/arm/argument) | reuse lattice `insert_member` / the weave chain tier |
+| insert sibling hole | reuse `transform.insertSibling` (gleam_parser; screen-order position) |
+| insert member (field/element/arm/argument) | reuse lattice `insert_member` / the gleam_parser chain tier (`transform.gleam`) |
 | abstract (extract let) / split | reuse morph `assign` / holes `split` (commands.md records the morph split gap; holes fills it) |
-| fill (hole ← term or shape) | reuse lattice `fill` + the weave type-shadow prefill; **membrane is new** (V4): one new function `classifyMembrane(hole, body)` attaches the verdict to the hole; the membrane itself is editor state, ephemeral, never in the document (§7.3) |
+| fill (hole ← term or shape) | reuse lattice `fill` + the type-shadow ordering (gleam_cli's `wrapKinds`); **membrane is new** (V4): one new function `classifyMembrane(hole, body)` attaches the verdict to the hole; the membrane itself is editor state, ephemeral, never in the document (§7.3) |
 | case-split / decompose | reuse the morph insert family: `make_case`, `make_open_case`, `make_tagged`, `make_record` — all analysis-aware |
 | suggest | **new** (V4): terms from scope whose inferred type matches the hole's expect — the checker already produces the infer map |
 | backpack pick-up / put-down | **new** (V3.5) |
@@ -207,7 +208,8 @@ the same pass.
 ## 7. What is genuinely new
 
 1. **The shard layer over the tree** (V0). Tiles derived from chain shapes
-   (weave's `chain_at` classification is the precedent — 169/169 members
+   (the `chain_at` classification in gleam_parser's `transform.gleam` is the
+   precedent — 169/169 members
    resolved over the corpus); shards = tokens of the sugar rendering.
    `shards(term)` carries a `(path, role)` pair per shard under the B1 rule of
    §8 V0, which is what makes C4 and disassembly-on-selection one structure
@@ -250,15 +252,29 @@ here before the next starts (§4 rule).
 ### V0.0 — factoring (review N1; bounded)
 
 O-G5-A leaves three assets without an owner: the sugar printer (`to_text`),
-weave's SelectionRange algebra, and `document.encode/open`. P1/P4/P8 say
-"inherited" — true only once someone factors them. This item factors them and
-moves the evidence with the code:
+the SelectionRange algebra (the review text said "weave's"; the tree reading
+of 2026-12-18 found it is gleam_parser's), and `document.encode/open`.
+P1/P4/P8 say "inherited" — true only once someone factors them. The bullets
+below were cut before that reading; each now carries its resolution, and the
+Review entry of 2026-12-18 records the full disposition:
 
-- `document.encode/open` → `gleam_ir` (the O-G5 option "ask lattice to factor
-  it into `gleam_ir`"), with the LR6 round trip over all 32 as its gate;
-- the sugar printer (`to_text`, LR10 direction) and the SelectionRange algebra
-  → `morph` (which already ships projection + navigation), with LR10 and the
-  anchored round trip 30/30 as their gates;
+- `document.encode/open` → `gleam_ir` — **done**: factored into
+  `packages/gleam_ir/src/eyg/ir/document.gleam` (the O-G5 option "ask lattice
+  to factor it into `gleam_ir`"); lattice keeps thin calls into it, and new
+  toolchain-level LR6 evidence lives in
+  `packages/gleam_ir/test/eyg/ir/document_test.gleam`; lattice's corpus sweep
+  (LR6 over all 32) now runs through the delegation unchanged.
+- SelectionRange algebra → **no move needed**: it is gleam_parser's
+  (`eyg/parser/selection.gleam`, evidence `selection_test.gleam` +
+  `corpus_selection_test.gleam`), not weave's, and grout already depends on
+  gleam_parser. §5/§6/§7/§9 attributions corrected in the same commit.
+- sugar printer (`to_text`, LR10 direction) → **factoring rejected as
+  unbounded**: the printer is lattice's notation chain (`notation.gleam`,
+  `notations.gleam`, `cell.to_text`), coupled to lattice's Cell view model,
+  and `morph` has no `eyg_parser` dependency to receive it cleanly. grout V0
+  ships its own thin IR→text projection, verified through the LR10 differential
+  harness pattern (dump out, `eyg parse` back). Switch trigger: lattice ever
+  factors its notation into a package.
 - lattice/weave keep thin calls into the factored modules; no behaviour change,
   no new dependency (all in-repo).
 
@@ -467,7 +483,7 @@ supersedes the V6 deferral *for grout*).
 | **P1** | projection round trip (`to_ir(from_ir(x)) == x`) | **proven as LR6 + LR10 over all 32** — inherited by depending on the same projection, not re-proved |
 | **P2** | random action sequences preserve I1–I5 | new (fuzz; the holes 15,849+8,282 sweep is the precedent shape) |
 | **P3** | move forward then back is identity | tree-level proven (navigation-spec); shard-level new (V1) |
-| **P4** | selection of a node's shard span yields that node | weave's anchored round trip 30/30 exists; extended to shard level |
+| **P4** | selection of a node's shard span yields that node | gleam_parser's anchored round trip exists (measured 30/30 in weave W1.4; code `eyg/parser/selection.gleam`, evidence `corpus_selection_test.gleam`); extended to shard level |
 | **P5** | the grouter is idempotent | new (small) |
 | **P6** | shard layout is injective | `to_text` injectivity proven (LR2); shard-level new |
 | **P7** | undo restores (document, selection, membrane state) exactly | the buffer rule exists; the Sel extension is new; a membrane is a state pair that moves together (review B2) |
@@ -732,3 +748,65 @@ Recorded before V0.0 opens, per the plan's working agreement.
   which the gate pulls in when the branch diff touches `eyg_packages/`.
   First run failed `format --check`; `gleam format` fixed both files; second
   run green.
+
+### V0.0 — factoring (2026-12-18) — CLOSED, signal green
+
+N1's three assets were resolved by reading the tree first; two of the plan's
+three moves turned out to be wrong in ways only the code could show. This
+entry records what shipped, what was rejected, and the two corrections.
+
+**Shipped — `document.encode/open` → `gleam_ir`:**
+
+- New `packages/gleam_ir/src/eyg/ir/document.gleam`: the dag_json cycle
+  (`open`/`encode`/`new`), factored out of lattice with no behaviour change;
+  the module doc records the N1 provenance and the path-convention boundary
+  (paths belong to the consumers; only the storage cycle is shared).
+- `packages/lattice/src/lattice/document.gleam` keeps thin calls into it;
+  the two imports that went with the factoring are removed; no behaviour
+  change — lattice's own suite (114 tests, including the LR6 corpus sweep
+  over all 32) passes through the delegation unchanged.
+- New toolchain-level LR6 evidence: `packages/gleam_ir/test/eyg/ir/document_test.gleam`
+  (4 tests: let-tree round trip, lambda-with-hole round trip, the Vacant seed
+  opens and round-trips, garbage refused). gleam_ir suite: 52 passed on both
+  beam and javascript (48 before + the 4 new; the 53rd grep hit in
+  `car_test.gleam` is a commented-out declaration, not a test).
+
+**Correction 1 — the SelectionRange algebra is gleam_parser's, not weave's.**
+`eyg/parser/selection.gleam` (Path, all_paths, node_at, span_at, expand,
+shrink, select_at, enclosing), evidence `selection_test.gleam` +
+`corpus_selection_test.gleam`; weave's `selection.js` is the client-side LSP
+controller that consumes it over the wire, and gleam_cli's lsp wiring is the
+other consumer. No move was needed — grout already depends on gleam_parser.
+The plan attributed it to weave in §5 (weave + gleam_parser rows), §6
+(expand/shrink, insertSibling, insert-member, fill rows), §7.1 (chain_at
+precedent) and §9 (P4); all are corrected in this commit, and the V0.0
+section carries the resolution inline.
+
+**Correction 2 — printer factoring rejected as unbounded.** The plan sent the
+sugar printer (`to_text`, LR10 direction) to `morph`. Reading the tree:
+the printer is lattice's notation chain (`notation.gleam`, `notations.gleam`,
+`cell.to_text`), coupled to lattice's Cell view model, and `morph` has no
+`eyg_parser` dependency — factoring it would have dragged the view layer
+along or forked it, both unbounded. Resolution: grout V0 ships its own thin
+IR→text projection, verified through the LR10 differential harness pattern
+(dump out, `eyg parse` back). Switch trigger: lattice ever factors its
+notation into a package. This supersedes the pre-V0 entry's dependency note
+("morph at V0.0/V1 (factored printer + SelectionRange, navigation)").
+
+**Gate:** `bin/agent/gate.sh gleam_ir lattice` — pass=3 fail=0 in 733 s wall
+(2026-12-18): gleam_ir 52 passed on beam + javascript, lattice 114 passed on
+javascript, EYG suite 158 passed / 0 failed. Pre-existing warning, not from
+this work: `entry.eyg` references neither `eyg_packages/catfact` nor
+`eyg_packages/spotless` — equally true on `origin/main` (both landed
+unwired in a3327d21); flagged for the operator under
+`invariant.entry-suite-list`, not acted on here.
+
+**Trap recorded:** the lattice suite now takes ~8 minutes (the LR4/LR5 corpus
+chain tests added 2026-12-16 dominate), so a foreground `gate.sh` over
+ gleam_ir + lattice exceeds the 600 s tool ceiling — first attempt killed at
+480 s mid-suite; the full run measured 733 s backgrounded. Run it
+backgrounded and poll. The banked "lattice 107 s" number predates those tests.
+
+**Kill rule:** none (factoring, not research) — nothing to evaluate.
+**Accept:** grout's `gleam.toml` already imports `eyg_ir` and `eyg_parser`;
+§5's re-use claims now point at the factored modules and their true owners.

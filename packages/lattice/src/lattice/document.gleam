@@ -32,10 +32,9 @@
 //// tools read, which is what makes `open(encode(x)) == x` a property (LR6) -
 //// and unblocks write-back to `.eyg.json`, layout persistence and diff.
 
-import eyg/ir/dag_json
+import eyg/ir/document as ir_document
 import eyg/ir/tree as ir
 import gleam/int
-import gleam/json
 import gleam/result
 import gleam/string
 import lattice/cell.{type Kind}
@@ -56,8 +55,7 @@ pub type EditError {
 /// toolchain change to investigate, not data to drop (the same reading as
 /// `coverage.decode`).
 pub fn open(document: String) -> Result(ir.Node(Nil), Nil) {
-  json.parse(document, dag_json.decoder(Nil))
-  |> result.map_error(fn(_) { Nil })
+  ir_document.open(document)
 }
 
 /// Encode the tree back into the dag_json document `open` reads (LR6). One
@@ -65,7 +63,7 @@ pub fn open(document: String) -> Result(ir.Node(Nil), Nil) {
 /// property over the corpus and a `.eyg.json` written from a lattice session
 /// is a document the rest of the toolchain reads.
 pub fn encode(node: ir.Node(Nil)) -> String {
-  dag_json.to_string(node)
+  ir_document.encode(node)
 }
 
 /// The seed document (LR3): a single `Vacant` root - the lattice document
@@ -74,7 +72,7 @@ pub fn encode(node: ir.Node(Nil)) -> String {
 /// The L0.3 storage rule is unchanged: IR-only, no text round trip is
 /// introduced here (that is LR6/LR10).
 pub fn new() -> ir.Node(Nil) {
-  #(ir.Vacant, Nil)
+  ir_document.new()
 }
 
 /// One edit, in the vocabulary LR1 fixed and LR8 ratified:
