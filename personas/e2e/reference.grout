@@ -1,0 +1,6 @@
+# Reference solution — delegate-authored, 2026-12-18, known to pass.
+# Build: the string "hello world" via the token (type the quoted text,
+# commit it). This is ONE valid build, not the only one; the grader checks
+# the outcome (parse + check + eval), not the path.
+char "hello world"
+enter
