@@ -83,40 +83,50 @@ fi
 
 # --- behavioural ------------------------------------------------------------
 
-EVAL_OUT=$OUT_DIR/eval-output.txt
+# The brief's own words: "Running your main.eyg with $CLI ... exits 0 and
+# its output carries the right numbers". The guides name `eyg run` as the
+# effect-performing command (first_program.md: "`eyg run` executes a
+# program for its effects"; cli_effects_reference.md: "`eyg eval` does not
+# run effects"). `eval` reports StandardOut as an unhandled effect and
+# cannot carry the mission's output - run 1 (20261218-035244) asserted
+# with `eval` and read the numbers out of the error payload instead of the
+# program's output. That was a harness bug; this is the fix. The command
+# is `run`, the brief's word, nothing stricter.
+RUN_OUT=$OUT_DIR/run-output.txt
 if [ -n "$MAIN" ]; then
   PROJECT_DIR=$(dirname "$MAIN")
   (
     cd "$PROJECT_DIR" &&
-      HOME=$RUN_DIR "$CLI" eval main.eyg
-  ) >"$EVAL_OUT" 2>&1
-  EVAL_EXIT=$?
+      HOME=$RUN_DIR "$CLI" run main.eyg
+  ) >"$RUN_OUT" 2>&1
+  RUN_EXIT=$?
   # The bundle track resolves offline from the store and the lockfile;
   # the anchor track needs the fixture anchor. Both are local; the real
   # hub is never the answer. Try the dead origin first, then the anchor.
-  if [ "$EVAL_EXIT" -ne 0 ]; then
+  if [ "$RUN_EXIT" -ne 0 ]; then
     (
       cd "$PROJECT_DIR" &&
-        EYG_ORIGIN=http://127.0.0.1:18940 HOME=$RUN_DIR "$CLI" eval main.eyg
-    ) >"$EVAL_OUT" 2>&1
-    EVAL_EXIT=$?
+        EYG_ORIGIN=http://127.0.0.1:18940 HOME=$RUN_DIR "$CLI" run main.eyg
+    ) >"$RUN_OUT" 2>&1
+    RUN_EXIT=$?
   fi
 else
-  EVAL_EXIT=1
+  RUN_EXIT=1
 fi
 
-if [ "$EVAL_EXIT" -eq 0 ]; then
-  RESULTS+="PASS  A4 main.eyg evaluates offline with the dead origin"$'\n'
+if [ "$RUN_EXIT" -eq 0 ]; then
+  RESULTS+="PASS  A4 main.eyg runs offline with the dead origin"$'\n'
   PASS=$((PASS + 1))
 else
-  RESULTS+="FAIL  A4 main.eyg does not evaluate offline (exit $EVAL_EXIT)"$'\n'
+  RESULTS+="FAIL  A4 main.eyg does not run offline (exit $RUN_EXIT)"$'\n'
   FAIL=$((FAIL + 1))
 fi
 
-# The mission's numbers: rent 30% of 450000 cents = 135000; buckets
-# 30/25/15 = 135000/112500/67500; the formatted rent.
+# The mission's numbers, read from `run`'s real output: rent 30% of
+# 450000 cents = 135000; buckets 30/25/15 = 135000/112500/67500; the
+# formatted rent.
 for needle in 135000 112500 67500 '\$1350\.00'; do
-  if grep -q "$needle" "$EVAL_OUT" 2>/dev/null; then
+  if grep -q "$needle" "$RUN_OUT" 2>/dev/null; then
     RESULTS+="PASS  A5 the output carries $needle"$'\n'
     PASS=$((PASS + 1))
   else

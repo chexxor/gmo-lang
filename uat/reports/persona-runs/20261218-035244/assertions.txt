@@ -1,0 +1,15 @@
+persona-1 assertions - /tmp/eyg-uat-persona-1
+date: 2026-12-18T04:02:44Z
+
+PASS  A1 the project directory exists
+PASS  A2 the lockfile names the currency package (/tmp/eyg-uat-persona-1/project/eyg.lock)
+PASS  A3 a main.eyg exists under the project (/tmp/eyg-uat-persona-1/project/main.eyg)
+FAIL  A6 report.md is missing or empty
+FAIL  A4 main.eyg does not evaluate offline (exit 1)
+PASS  A5 the output carries 135000
+PASS  A5 the output carries 112500
+PASS  A5 the output carries 67500
+PASS  A5 the output carries \$1350\.00
+FAIL  A7 the transcript audit found a violation (see detail log)
+
+summary: 7 passed, 3 failed

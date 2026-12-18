@@ -1,0 +1,8 @@
+run:        20261218-035244
+worktree:   /home/chexxor/Git/eyg-pkg-mgr @ bf292922
+cli:        /home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr (eyg dev)
+pi:         1.10.0
+model:      strata/qwen4-35b-a3b-ud-iq4_xs
+tools:      read,bash (no extensions, skills, templates, MCP)
+pi exit:    124
+wall:       600s (budget 600s)

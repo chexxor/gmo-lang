@@ -26,8 +26,11 @@ package from zero; two computed amounts):
    the project and the report;
 4. run `assert-persona-1.sh` against what the run left behind.
 
-A pi run is an event, not a loop: the runner carries a fixed 600 s
-budget (`timeout`) and records the measured wall time in run-meta.txt.
+A pi run is an event, not a loop: the runner carries a fixed budget
+(`timeout`, 1200 s since run 1) and records the measured wall time in
+run-meta.txt. Run 1 (20261218-035244) measured 600 s / 27 tool calls
+(~22 s each, model round trips dominate) and ran out of clock with the
+mission's numbers on screen but no report; 1200 s leaves the report room.
 
 ## What the assertions check
 
@@ -40,10 +43,15 @@ Artifact-based:
 
 Behavioural - the harness runs the CLI itself, offline:
 
-- A4 `main.eyg` evaluates with exit 0 - dead `EYG_ORIGIN` first (the
-  bundle track resolves from the store and the lockfile), the fixture
-  anchor `http://127.0.0.1:18940` as fallback (the anchor track); the
-  real hub is never the answer;
+- A4 `main.eyg` runs with `eyg run` and exits 0 - dead `EYG_ORIGIN`
+  first (the bundle track resolves from the store and the lockfile), the
+  fixture anchor `http://127.0.0.1:18940` as fallback (the anchor
+  track); the real hub is never the answer. `run`, not `eval`: the
+  guides name `eyg run` as the effect-performing command
+  (`first_program.md`, `cli_effects_reference.md`), and `eval` reports
+  `StandardOut` as an unhandled effect, so it cannot carry the mission's
+  output. Run 1 asserted with `eval` and read numbers out of the error
+  payload - a harness bug, fixed 2026-12-18;
 - A5 the output carries the mission's numbers: rent 135000 cents,
   buckets 112500 and 67500, the formatted `$1350.00`.
 

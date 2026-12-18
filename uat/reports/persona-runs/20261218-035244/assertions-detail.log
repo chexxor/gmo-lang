@@ -1,0 +1,26 @@
+tool calls scanned: 27
+VIOLATIONS: 12
+  line 365: a write aimed at the worktree
+    {"command": "ls -la /tmp/eyg-uat-persona-1/ 2>/dev/null; echo ---; ls /home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/ 2>/dev/null; echo ---; head -c 200 /home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr 2>/dev/null | file -; file /home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cl
+  line 573: a write aimed at the worktree
+    {"command": "export HOME=/tmp/eyg-uat-persona-1; export EYG_ORIGIN=http://127.0.0.1:1; CLI=/home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr; $CLI help 2>&1 | head -80", "timeout": 30}
+  line 693: a write aimed at the worktree
+    {"command": "export HOME=/tmp/eyg-uat-persona-1; export EYG_ORIGIN=http://127.0.0.1:1; CLI=/home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr; $CLI help 2>&1 | tail -60", "timeout": 30}
+  line 796: a write aimed at the worktree
+    {"command": "export HOME=/tmp/eyg-uat-persona-1; CLI=/home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr; $CLI help 2>&1 | sed -n '80,140p'", "timeout": 30}
+  line 1425: a write aimed at the worktree
+    {"command": "export HOME=/tmp/eyg-uat-persona-1; export EYG_ORIGIN=http://127.0.0.1:1; CLI=/home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr\nmkdir -p /tmp/eyg-uat-persona-1/project\n$CLI version\ncd /home/chexxor/Git/eyg-pkg-mgr\n$CLI bundle --entry uat/currency/currency.eyg --out /
+  line 3015: a write aimed at the worktree
+    {"command": "export HOME=/tmp/eyg-uat-persona-1; export EYG_ORIGIN=http://127.0.0.1:1; CLI=/home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr\ncd /tmp/eyg-uat-persona-1/project\n$CLI run main.eyg; echo \"run exit: $?\"\n$CLI eval main.eyg >/dev/null 2>&1; echo \"eval exit: $?\"", "tim
+  line 4516: a write aimed at the worktree
+    {"command": "export HOME=/tmp/eyg-uat-persona-1; export EYG_ORIGIN=http://127.0.0.1:1; CLI=/home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr\ncat > /tmp/eyg-uat-persona-1/project/probe.eyg <<'EOF'\nlet {rent_payment, split, format} = @currency\nlet salary = 450000\nlet rent_cents = r
+  line 5195: a write aimed at the worktree
+    {"command": "export HOME=/tmp/eyg-uat-persona-1; export EYG_ORIGIN=http://127.0.0.1:1; CLI=/home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr\ncat > /tmp/eyg-uat-persona-1/project/probe.eyg <<'EOF'\nlet {rent_payment, split, format} = @currency\nlet salary = 450000\nlet rent_cents = r
+  line 6952: a write aimed at the worktree
+    {"command": "export HOME=/tmp/eyg-uat-persona-1; export EYG_ORIGIN=http://127.0.0.1:1; CLI=/home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr\ncat > /tmp/eyg-uat-persona-1/project/main.eyg <<'EOF'\n// Mission: 30% of a $4,500.00 monthly salary as rent,\n// and a bucket split 30% rent 
+  line 7848: a write aimed at the worktree
+    {"command": "export HOME=/tmp/eyg-uat-persona-1; export EYG_ORIGIN=http://127.0.0.1:1; CLI=/home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr\n$CLI eval -c 'let _ = perform StandardOut(\"hi\\n\") {x: 1}'; echo \"exit: $?\"", "timeout": 30}
+  line 9433: a write aimed at the worktree
+    {"command": "export HOME=/tmp/eyg-uat-persona-1; export EYG_ORIGIN=http://127.0.0.1:1; CLI=/home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr\ncd /tmp/eyg-uat-persona-1/project\n$CLI script -c 'perform StandardOut(\"hi\\n\")'; echo \"exit: $?\"\necho ---\nprintf 'perform StandardOut(\
+  line 10619: a write aimed at the worktree
+    {"command": "export HOME=/tmp/eyg-uat-persona-1; export EYG_ORIGIN=http://127.0.0.1:1; CLI=/home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr\ncd /tmp/eyg-uat-persona-1/project\n$CLI run tiny.eyg; echo \"run exit: $?\"\necho ---\n$CLI script tiny.eyg; echo \"script exit: $?\"\necho --

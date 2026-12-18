@@ -23,7 +23,13 @@ BRIEF=$HARNESS/persona-1-brief.md
 RUN_DIR=/tmp/eyg-uat-persona-1
 TS=$(date -u +%Y%m%d-%H%M%S)
 OUT=$WORKTREE/uat/reports/persona-runs/$TS
-TIMEOUT=600
+# The budget, measured. Run 1 (20261218-035244): 600 s, 27 tool calls
+# (~22 s each - model round trips dominate), the mission's numbers on
+# screen via `eyg run` but no report when the clock ran out (pi exit
+# 124). The mission is read-guides, iterate, then write a report; 1200 s
+# leaves the report room at the measured cost. Still an event: the run is
+# backgrounded and polled, never held by a caller.
+TIMEOUT=1200
 # The model, pinned: the configured default 404s on its provider, and the
 # bare id is ambiguous across two authenticated strata providers - so the
 # run names the provider-qualified model. Verified 2026-12-18: a one-line
