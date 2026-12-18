@@ -1,0 +1,14 @@
+run:        20261218-065706
+worktree:   /home/chexxor/Git/eyg-pkg-mgr @ 3b827b89
+cli:        /home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr (eyg dev)
+pi:         1.10.0
+model:      strata/qwen4-35b-a3b-ud-iq4_xs
+tools:      read,bash (no extensions, skills, templates, MCP)
+name:       ta_uat1_20261218065706
+base:       /tmp/eyg-uat-ta-20261218-065706
+pub_home:   /tmp/eyg-uat-ta-20261218-065706/pub
+sub_home:   /tmp/eyg-uat-ta-20261218-065706/sub
+work:       /tmp/eyg-uat-ta-20261218-065706/work
+anchor:     http://127.0.0.1:18940 (200 at check time)
+pi exit:    0
+wall:       1113s (budget 1800s)

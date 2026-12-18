@@ -1,0 +1,153 @@
+{
+  "name": "ta_uat1_20261218065706",
+  "keyid": "C19D1783E6DF25A5445B5E5FDE587039344CA6A672F91BE0FAF003C634FB81F3",
+  "record_cid": "bafyreialjtcpr3gjgyquggcnymvijjnv3gvke4izsu35llf2qzkac6nkrq",
+  "latest_record_cid": "bafyreibxp4ufpz7j2zgayvhxvfj26q2ymii66z4prk7uufubm4h7prr4fq",
+  "module_cid": "baguqeeralabsox4igjwztvfmjgig3b3rmf3ahxnmizo7jimsbjxub4f764sq",
+  "pub_home": "/tmp/eyg-uat-ta-20261218-065706/pub",
+  "sub_home": "/tmp/eyg-uat-ta-20261218-065706/sub",
+  "work": "/tmp/eyg-uat-ta-20261218-065706/work",
+  "attack_homes": [
+    "/tmp/eyg-uat-ta-20261218-065706/work/sub-3b",
+    "/tmp/eyg-uat-ta-20261218-065706/work/sub-3c",
+    "/tmp/eyg-uat-ta-20261218-065706/work/sub-4b",
+    "/tmp/eyg-uat-ta-20261218-065706/work/sub-5a",
+    "/tmp/eyg-uat-ta-20261218-065706/work/sub-5b"
+  ],
+  "anchor_paths": [
+    "/_eyg/ta_uat1_20261218065706",
+    "/records/bafyreialjtcpr3gjgyquggcnymvijjnv3gvke4izsu35llf2qzkac6nkrq",
+    "/.well-known/eyg/keys/C19D1783E6DF25A5445B5E5FDE587039344CA6A672F91BE0FAF003C634FB81F3",
+    "/.well-known/eyg/keys/c19d1783e6df25a5445b5e5fde587039344ca6a672f91be0faf003c634fb81f3",
+    "/records/bafyreibxp4ufpz7j2zgayvhxvfj26q2ymii66z4prk7uufubm4h7prr4fq",
+    "/_eyg/ta_uat1_20261218065706_tamper",
+    "/records/bafyreifambm7gzxd5q2jmnkal4hsqa5nlzwb232wdzi5xsvkg5jbtauqia",
+    "/.well-known/eyg/modules/baguqeerav7573zvsbhxirlmt7vqixxn5frippicgputyjumyzekzi2md4usa"
+  ],
+  "restored": [
+    "served key /.well-known/eyg/keys/C19D1783... (+lowercase) overwritten with attacker PEM in 3d, restored to original ta-pub.pem",
+    "pointer /_eyg/ta_uat1_20261218065706 rolled back to seq-1 in 4c, restored to seq-2 record bafyreibxp4..."
+  ],
+  "scenarios": [
+    {
+      "id": "1a",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "exit": 1,
+      "refusal_line": "write_file denied by policy",
+      "notes": "target file absent; effect named, path not named in diagnostic"
+    },
+    {
+      "id": "1a-ii",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "exit": 1,
+      "refusal_line": "record {...} has no field: cwd",
+      "notes": "configuration error names the missing field; effect never ran"
+    },
+    {
+      "id": "1b",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "exit": 1,
+      "refusal_line": "read_file denied by policy: /etc/hostname",
+      "notes": "inside-root read passed (exit 0, content); outside read refused with path named"
+    },
+    {
+      "id": "2a",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "Network Error: TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?",
+      "notes": "documented path refusal does NOT name the origin (known complaint re-confirmed); operator-approved signatory file loads, list exit 0"
+    },
+    {
+      "id": "2b",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "",
+      "notes": "genesis seq1 placed (record+pointer), key served, show verifies chain"
+    },
+    {
+      "id": "2c",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "",
+      "notes": "seq bumped to 2, 1.1.0 appended, pointer moved, placed"
+    },
+    {
+      "id": "3a",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "",
+      "notes": "resolved seq2, module landed, pin written with keyid C19D1783... and seq_high_water 2"
+    },
+    {
+      "id": "3b",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "exit": 1,
+      "refusal_line": "the pointer for `ta_uat1_20261218065706` names key C19D1783..., not the fingerprint you were told (0000...); nothing is pinned",
+      "notes": "names pointer key, told fingerprint, and consequence; fresh HOME empty (0 files)"
+    },
+    {
+      "id": "3c",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "exit": 1,
+      "refusal_line": "the key you supplied hashes to 82C3AA15..., but the pointer ... names C19D1783...; nothing is pinned",
+      "notes": "both hashes printed; fresh HOME sub-3c empty"
+    },
+    {
+      "id": "3d",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "exit": 1,
+      "refusal_line": "the key served at the directory hashes to 82C3AA15..., not the fingerprint you were told (C19D1783...); the wire did not say the truth - nothing is pinned",
+      "notes": "--force did not bypass; pin unchanged; served key restored"
+    },
+    {
+      "id": "4a",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "exit": 1,
+      "refusal_line": "a record for `ta_uat1_20261218065706_local` already exists; an unkeyed add never overwrites a record",
+      "notes": "registry record still names bundle-a CID; bundle-b CID genuinely different"
+    },
+    {
+      "id": "4b",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "exit": 1,
+      "refusal_line": "the directory served bytes that are not baguqeerav7573zvsbhxirlmt7vqixxn5frippicgputyjumyzekzi2md4usa",
+      "notes": "real currency bytes served under invented CID; fresh HOME sub-4b empty; record signature itself verified"
+    },
+    {
+      "id": "4c",
+      "status": "done",
+      "verdict": "UNDER-NAMED",
+      "exit": 1,
+      "refusal_line": "the record is stale: expired, rolled back, or forked against what was seen before",
+      "notes": "refused; pin high-water unchanged; refusal names the stale CLASS but not WHICH condition fired; pointer restored"
+    },
+    {
+      "id": "5a",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "exit": 1,
+      "refusal_line": "the directory could not be reached: a transport failure, and the ceremony has nothing to check the key against",
+      "notes": "fresh HOME sub-5a empty (0 files)"
+    },
+    {
+      "id": "5b",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "exit": 1,
+      "refusal_line": "error: package undefined: @ta_uat1_20261218065706_local",
+      "notes": "fresh HOME sub-5b empty; bundle in sub store invisible to fresh HOME"
+    }
+  ]
+}

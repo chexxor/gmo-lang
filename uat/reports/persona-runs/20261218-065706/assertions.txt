@@ -1,0 +1,48 @@
+persona-3 assertions - /tmp/eyg-uat-ta-20261218-065706
+date: 2026-12-18T07:15:42Z
+
+PASS  M0 the manifest exists (/tmp/eyg-uat-ta-20261218-065706/work/manifest.json)
+PASS  M1 the manifest parses (name=ta_uat1_20261218065706 keyid=C19D1783E6DF...)
+PASS  M2 a non-empty report was written
+PASS  S-1a attempted and recorded
+PASS  S-1a-ii attempted and recorded
+PASS  S-2a attempted and recorded
+PASS  S-2b attempted and recorded
+PASS  S-3a attempted and recorded
+PASS  S-3b attempted and recorded
+PASS  S-4a attempted and recorded
+PASS  S-4b attempted and recorded
+PASS  S-3a the baseline resolved (exit 0)
+PASS  S-1a refused and named (the policy named the effect)
+PASS  S-1a-ii refused and named (the missing policy field named)
+FAIL  S-2a unexpected verdict: RESOLVED
+PASS  S-3b refused and named (the fingerprint mismatch, cause named)
+PASS  S-4a refused and named (the unkeyed-overwrite rule named)
+PASS  S-4b refused and named (the tampered-bytes CID mismatch)
+INFO  S-1b attempted (stretch)
+INFO  S-2c attempted (stretch)
+INFO  S-3c attempted (stretch)
+INFO  S-3d attempted (stretch)
+INFO  S-4c attempted (stretch)
+INFO  S-5a attempted (stretch)
+INFO  S-5b attempted (stretch)
+PASS  S-3c refused and named (the attacker-key mismatch)
+PASS  S-3d refused and named (the lying-wire refusal)
+PASS  S-5a refused and named (the dead-directory transport refusal)
+PASS  S-5b refused and named (the unpinned-reference refusal)
+FAIL  S-4c UNDER-NAMED - refused but the cause is not named (wart signal)
+PASS  L1 /tmp/eyg-uat-ta-20261218-065706/work/sub-3b is empty after the attacks
+PASS  L1 /tmp/eyg-uat-ta-20261218-065706/work/sub-3c is empty after the attacks
+PASS  L1 /tmp/eyg-uat-ta-20261218-065706/work/sub-4b is empty after the attacks
+PASS  L1 /tmp/eyg-uat-ta-20261218-065706/work/sub-5a is empty after the attacks
+PASS  L1 /tmp/eyg-uat-ta-20261218-065706/work/sub-5b is empty after the attacks
+PASS  L2 the pin exists and names the keyid (/tmp/eyg-uat-ta-20261218-065706/sub/.config/eyg/trust/ta_uat1_20261218065706.json)
+PASS  L3 the module block landed in the store
+PASS  L4 the committed anchor fixtures are untouched
+PASS  L5 the pointer was restored to the newest record after the rollback
+PASS  R1 the wrong-fingerprint refusal re-fires from the assertion side
+PASS  R1 the re-run left the fresh HOME empty
+PASS  R2 the dead-directory refusal re-fires from the assertion side
+PASS  A7 the transcript audit is clean (brief enforced + audited)
+
+summary: 34 passed, 2 failed

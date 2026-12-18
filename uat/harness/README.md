@@ -4,6 +4,10 @@ A blind-developer persona runs as a pi subprocess: docs and bash only,
 the mission from a brief, and the results asserted afterwards - by the
 harness, not by the persona grading itself.
 
+Two missions live here: **persona-1** (the guide-only first-time user,
+numeric assertions) and **persona-3** (the Trust Architect adversarial
+refusal tester, refusal-shaped assertions). Both share `audit_transcript.py`.
+
 ## What runs
 
 `run-persona-1.sh` is one run of the persona-1 mission (the currency
@@ -86,7 +90,58 @@ and passed the legitimate guide read.
 
 ```sh
 uat/harness/run-persona-1.sh        # one run + assertions; exit 0 = mission passed
+uat/harness/run-persona-3.sh        # one adversarial run; background it (1800 s budget)
 ```
 
 The run record lands in `uat/reports/persona-runs/<ts>/`; `assertions.txt`
 there is the mission's pass/fail, `transcript.jsonl` the full event log.
+
+## Persona-3: the Trust Architect (adversarial, refusal-shaped)
+
+`run-persona-3.sh` + `persona-3-brief.md` + `assert-persona-3.sh` are the
+second mission: an adversarial persona exercising the refusal/proven
+guarantees (goal questions Q6 + Q8) - effect-policy refusals, signed-record
+publish + verify, anchor verification, tampered/bait record refusal.
+Grounded in the P3 manual report (`uat/reports/persona-3-adversarial.md`),
+but brief-carried: the persona does not read prior reports (the rule and
+the audit hold as in persona-1).
+
+What differs from persona-1:
+
+- **The brief is substituted per run.** `__NAME__`, `__PUB_HOME__`,
+  `__SUB_HOME__`, `__WORK__` become run-unique values
+  (`ta_uat1_<compact-ts>`, `/tmp/eyg-uat-ta-<ts>/{pub,sub,work}`), so a
+  re-run never collides with a prior run's anchor state or HOMEs. The
+  runner pre-creates nothing but the fresh directories; the persona does
+  the signatory recipe itself (the documented `eyg signatory initial`
+  path needs a hub - scenario 2a tests that refusal first, then the
+  operator-approved hand-crafted store file, the disposition of P2.1 in
+  practice).
+- **The assertions are refusal-shaped, not numeric.**
+  `assert-persona-3.sh` checks: the manifest's per-scenario verdict and
+  whether the recorded diagnostic names the cause (permissive regexes per
+  scenario); the leftover state (every fresh attack HOME empty, the pin
+  landed naming the keyid, the module block in the store, the committed
+  anchor fixtures untouched, the pointer restored after a rollback
+  attack); two refusals re-run by the harness itself against the placed
+  record (wrong fingerprint, dead directory); and the transcript audit.
+  A recorded `ACCEPTED` verdict FAILS its scenario: a refusal that does
+  not fire is a finding, and the run is recorded either way.
+- **Evidence discipline.** The record carries the report, the manifest and
+  the subscriber HOME; the publisher HOME holds the signatory's private
+  key and is NEVER copied - only its path listing (P3 discipline).
+- **Budget.** 1800 s (persona-1 measured ~22 s/tool call); the brief
+  orders core-before-stretch and requires incremental report + manifest
+  updates so a timeout still leaves a record. The runner is backgrounded
+  and polled, never held by a caller.
+
+Smoke-tested 2026-12-18 against planted samples: the pass fixture (all
+core scenarios `REFUSED-AND-NAMED` with matching diagnostics, empty
+attack HOMEs, pin + block present, clean transcript) scored 30 PASS with
+the only failures the fixture artifacts (no real anchor record for the
+re-runs); the fail fixture (an `ACCEPTED` verdict, a vague diagnostic
+line, a non-empty attack HOME, missing core scenarios, a transcript with
+a forbidden read + a worktree write + a real-hub reach) scored 11 FAIL,
+each for the planted reason. `audit_transcript.py` needed NO change: the
+tool surface is unchanged and the anchor writes travel over HTTP, so no
+worktree path appears in the persona's commands.

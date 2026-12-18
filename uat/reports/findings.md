@@ -591,3 +591,66 @@ bundle track sufficed), so it did not block (wart; report step 19).
 Disposition: deferred to the guides-sync pass with the replacement named
 (`eyg cultivar resolve` / `eyg cultivar publish`) - uat material, changed
 as a record of the surface, not silently mid-goal.
+
+### F39 - the stale-record refusal names the class, not the condition (Trust Architect, run 20261218-065706; re-confirms P3.9)
+
+Captured from the automated Trust Architect run `uat/reports/persona-runs/20261218-065706/`
+(scenario 4c; assertion S-4c FAIL, verdict UNDER-NAMED).
+
+The rollback attack (PUT the pointer back at the seq-1 record, resolve `--force`
+against a pin at high-water 2) was refused with
+`the record is stale: expired, rolled back, or forked against what was seen
+before` - the class, verbatim from `guides/running_name_services.md` section 5,
+but not WHICH condition fired, even though the client knew exactly what it had
+seen before (seq high-water 2) and the wire said seq 1. The security action
+itself held: the pin's high-water did not move, the witness kept the newer
+record, and the pointer was restored after the attack.
+
+This re-confirms P3.9 (manual P3 run, 2026-12-17) from an automated adversarial
+run; it is a design-level under-naming wart, not a deviation from the docs -
+the CLI matches the documented taxonomy prose exactly.
+
+Severity: wart. Disposition: P3.9's fix stands (the resolver's stale path could
+name the condition: "rolled back: seen seq 2, offered seq 1"); deferred - the
+fix touches package source, which UAT records but does not change. Named
+trigger: the next CLI diagnostic-wording pass, or the first user who cannot
+tell "rolled back" from "expired" from the class alone.
+
+### F40 - the `signatory initial` refusal under a dead origin does not name the origin it tried (Trust Architect, run 20261218-065706; re-confirms P2.1)
+
+Captured from the same run (scenario 2a; report section 2a).
+
+`HOME=<pub> EYG_ORIGIN=http://127.0.0.1:1 eyg signatory initial <alias>`
+answers `Network Error: TypeError: ECONNREFUSED: Unable to connect. Is the
+computer able to access the url?`, exit 1 - no origin named, no statement of
+the hub requirement, though `guides/managing_signatories.md` says creation
+requires the hub and `EYG_ORIGIN` selects it. The fail-safe half works: no
+local signatory was saved (the pub HOME had zero files after). The persona
+finished the scenario via the operator-approved hand-crafted store file (the
+disposition of P2.1 in practice) and the record tier then worked end to end.
+
+Re-confirms P2.1 (persona 2, manual) from the adversarial run. Severity:
+wart/friction. Disposition: P2.1's fix stands (name the tried origin in the
+refusal; point the guide at a hub-less path or build offline signatory
+creation); deferred - package source. Named trigger: the offline-signatory
+work P2.1 already names.
+
+### F41 - the Trust Architect brief's verdict vocabulary did not cover two-stage scenarios (Trust Architect, run 20261218-065706; harness defect)
+
+Captured from the same run (assertion S-2a FAIL: `unexpected verdict:
+RESOLVED`).
+
+Scenario 2a is two-stage: the documented signatory path is refused, then the
+operator-approved hand-crafted path succeeds. The brief's verdict vocabulary
+reserved `RESOLVED` for scenario 3a only, so the persona's `RESOLVED` for 2a
+(the final state: a working signatory) fell outside the vocabulary the
+assertion script graded against. The persona's record itself was complete and
+correct: the documented-path refusal line, the approved-path success, and both
+halves in the notes. The defect is in the harness, not the run and not the
+product.
+
+Severity: harness (doc-class). Disposition: FIXED in the same commit - the
+brief's vocabulary now names 2a's two-stage shape, and `assert-persona-3.sh`
+grades 2a as two-stage (RESOLVED acceptable when the documented-path refusal
+is recorded; the refusal gradings unchanged for the other stages). The run
+record keeps its 34/36 as executed; the triage above is why.
