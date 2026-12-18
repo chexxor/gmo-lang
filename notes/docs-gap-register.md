@@ -72,5 +72,31 @@ in the same columns, with the run record path as the source citation. The
 final audit re-reads this section and confirms every verdict from the three
 records under `uat/reports/persona-runs/` has a row with a disposition.
 
-(empty at seed time - the mapping, Integrator and key-rotation runs have not
-executed yet)
+### Mapping run - 20261218-224546 (outcome-only Wielder, publisher direction)
+
+Record: `uat/reports/persona-runs/20261218-224546/` (brief, transcript,
+assertions, evidence, adjudication). MISSION: PASS, upheld by adjudication
+2026-12-18 (`evidence/adjudication.md`). Assertions 17 passed / 2 failed /
+1 info; the two FAILs (W3 S1/S2) are adjudicated schema artifacts - the
+manifest's `lookups[].file` named the reference page and the program sat in a
+separate `program` field, and the harness re-ran the page as a program; the
+adjudicator re-ran both program files under the harness's exact conditions
+(exit 0, exact expected lines). Transcript audit clean: 48 tool calls, no
+forbidden path, no worktree write, no real-hub reach.
+
+Axis verdicts (the run's deliverable):
+
+| outcome | verdict | axis | first page |
+| --- | --- | --- | --- |
+| O1 publish + stranger install | RESOLVED | AFTER-DEAD-END | guides/use/packages.md (fingerprint-case dead end, one-attempt recovery, refusal named both spellings) |
+| O2 trust answers | RESOLVED | FIRST-TRY | guides/use/publishing_modules.md |
+| O3 reference lookups | RESOLVED | FIRST-TRY | guides/use/builtins_reference.md |
+
+Note: the run's decision log numbers its own findings F1-F4; those are not
+this register's ids. F1 = MAP-D1, F2 = MAP-D2; F3/F4 are positive
+observations, not gaps.
+
+| id | source | gap | disposition | named trigger |
+| --- | --- | --- | --- | --- |
+| MAP-D1 | persona-runs/20261218-224546 (manifest O1.doc_verdicts[0]; decision log attempt 5) | `guides/use/packages.md:243` and `publishing_modules.md:131-134` define the fingerprint as "the hex SHA-256 of the publisher's public key" with no case convention; `cultivar resolve` compares case-sensitively and the record names the keyid in uppercase hex. A lowercase fingerprint is refused ("nothing is pinned"); the refusal names both spellings. Re-verified 2026-12-18: neither page states a case convention | OPEN | next guides consistency pass (same pass as F51/F52): one sentence per page stating the case convention (the record names the keyid uppercase; state whether the comparison is case-insensitive or case-sensitive) |
+| MAP-D2 | persona-runs/20261218-224546 (manifest O1.doc_verdicts[1]; decision log attempt 6) | `eyg help`'s "script <file> - run the script from the provided file" invites running any program with `script`; a plain effectful program fails "error: record {} has no field: script" with no hint to the script-module contract. The docs are not wrong - `guides/learn/writing_scripts.md:36-37` carries the contract ({script: (List(String)) -> Int, ..}) and `eyg run` is the plain-program runner; the CLI error does not point at the doc | DEFERRED | the next CLI diagnostics pass (the fix is the error message, not the doc - different owner); natural home once STUB-error-index's diagnostic identifiers land |

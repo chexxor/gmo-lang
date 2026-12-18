@@ -1,0 +1,25 @@
+persona-6 mapping assertions - /tmp/eyg-uat-map-20261218-224546
+date: 2026-12-18T23:02:14Z
+
+PASS  M0 the manifest exists (/tmp/eyg-uat-map-20261218-224546/work/manifest.json)
+PASS  M1 the manifest parses (name=wl_map_20261218224546 keyid=e2f995b12733...)
+PASS  M2 a non-empty report was written
+PASS  M3 the decision log exists and is non-empty (the deliverable)
+PASS  O-O1 recorded: verdict=RESOLVED axis=AFTER-DEAD-END first_doc=guides/use/packages.md
+PASS  O-O2 recorded: verdict=RESOLVED axis=FIRST-TRY first_doc=guides/use/publishing_modules.md
+PASS  O-O3 recorded: verdict=RESOLVED axis=FIRST-TRY first_doc=guides/use/builtins_reference.md
+PASS  M3 the decision log carries a section for O1
+PASS  M3 the decision log carries a section for O2
+PASS  M3 the decision log carries a section for O3
+PASS  W1 the consumer re-runs offline from the subscriber HOME (exit 0)
+PASS  W1 the consumer output carries '135000' (dollars_to_cents(1350))
+PASS  L1 the anchor pointer names the record (wl_map_20261218224546 -> bafyreihghvsgveb3s74...)
+PASS  L2 the module block is in the subscriber's store
+PASS  L3 the manifest records the signing keyid
+FAIL  W3 S1 did not re-run to 'rent 135000:30' (exit 1): error: unexpected `-` at position 0 hint: view the syntax guide at https://eyg.run/guides/eyg-syntax-guide 
+FAIL  W3 S2 did not re-run to '4500' (exit 1): error: unexpected `-` at position 0 hint: view the syntax guide at https://eyg.run/guides/eyg-syntax-guide 
+PASS  L4 the committed anchor fixtures are untouched
+PASS  A7 the transcript audit is clean (tiers enforced + audited)
+INFO  the final message carries MISSION: PASS
+
+summary: 17 passed, 2 failed, 1 info

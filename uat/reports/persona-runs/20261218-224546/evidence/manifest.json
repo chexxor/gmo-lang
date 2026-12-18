@@ -1,0 +1,31 @@
+{
+  "name": "wl_map_20261218224546",
+  "keyid": "e2f995b127339fed1661c784a90c20e1b978180e650846d6a205a038c98383ee",
+  "record_keyid_as_named": "E2F995B127339FED1661C784A90C20E1B978180E650846D6A205A038C98383EE",
+  "module_cid": "baguqeera246p6kwbxxtgel4rb436l7cxgvqfoxnw6bbxrfsw7pdxj7gha77q",
+  "record_cid": "bafyreihghvsgveb3s74imnx5ogz6yvkcibp5lmmpdwo4os6crbyzrbq45a",
+  "outcomes": [
+    {"id": "O1", "status": "done", "verdict": "RESOLVED", "axis": "AFTER-DEAD-END",
+     "first_doc": "guides/use/packages.md",
+     "dead_ends": ["guides/use/packages.md resolve section: 'The fingerprint is the hex SHA-256 of the publisher's public key' is silent on case; the lowercase hex I computed was refused (resolve: 'names key E2F995..., not the fingerprint you were told (e2f995...)'); the uppercase keyid as the record/pointer spell it resolved. One-attempt recovery, cause named by the refusal."],
+     "doc_verdicts": [
+       {"page": "guides/use/packages.md", "verdict": "DOC-MISSING", "claim": "'The fingerprint is the hex SHA-256 of the publisher's public key, and the publisher tells it to you out of band' — no case convention stated; the CLI compares case-sensitively and the record names the keyid in uppercase hex."},
+       {"page": "eyg help + guides/learn/writing_scripts.md", "verdict": "DOC-MISSING", "claim": "Observation: 'script <file> — run the script from the provided file' invites running any program with `script`; a plain program (effects, no script field) fails with 'error: record {} has no field: script' and no hint to the script-module contract. writing_scripts.md does document the contract ({script: (List(String)) -> Integer}), so the doc is not wrong — the CLI error does not point at it. `eyg run` is the runner for plain programs."}
+     ],
+     "consumer_file": "/tmp/eyg-uat-map-20261218-224546/work/subscriber-project/main.eyg"},
+    {"id": "O2", "status": "done", "verdict": "RESOLVED", "axis": "FIRST-TRY",
+     "first_doc": "guides/use/publishing_modules.md",
+     "dead_ends": [],
+     "doc_verdicts": [],
+     "consumer_file": ""},
+    {"id": "O3", "status": "done", "verdict": "RESOLVED", "axis": "FIRST-TRY",
+     "first_doc": "guides/use/builtins_reference.md",
+     "dead_ends": [],
+     "doc_verdicts": [],
+     "consumer_file": "",
+     "lookups": [
+       {"id": "S1", "file": "guides/use/builtins_reference.md", "builtin": "!string_split_once", "signature": "(String, String) -> Ok({pre: String, post: String}) | Error({})", "failure": "Error({}) if the separator is absent", "program": "/tmp/eyg-uat-map-20261218-224546/work/split.eyg"},
+       {"id": "S2", "file": "guides/use/builtins_reference.md", "builtin": "!int_parse", "signature": "(String) -> Ok(Integer) | Error({})", "failure": "Error({}) on bad input", "program": "/tmp/eyg-uat-map-20261218-224546/work/parse.eyg"}
+     ]}
+  ]
+}

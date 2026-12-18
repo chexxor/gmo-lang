@@ -1,0 +1,3 @@
+/tmp/eyg-uat-map-20261218-224546/pub/.local/share/eyg/record-blocks/bafyreihghvsgveb3s74imnx5ogz6yvkcibp5lmmpdwo4os6crbyzrbq45a
+/tmp/eyg-uat-map-20261218-224546/pub/.local/share/eyg/name-records/wl_map_20261218224546/bafyreihghvsgveb3s74imnx5ogz6yvkcibp5lmmpdwo4os6crbyzrbq45a.cbor
+/tmp/eyg-uat-map-20261218-224546/pub/.config/eyg/signatories/wl_map_20261218224546_pub.json
