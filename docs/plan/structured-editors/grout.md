@@ -1,7 +1,7 @@
 # grout — a tile-based visual editor with typed holes (milestone plan)
 
-Level 2 of 3 (PLAN.md §4). This plan owns the work items of the editor working
-name `grout` (O-G1): a visual editor following the tile-based editing model of
+Level 2 of 3 (PLAN.md §4). This plan owns the work items of the editor named
+`grout` (O-G1, ruled 2026-12-18): a visual editor following the tile-based editing model of
 **tylr** [Moon, Blinn, Omar, TyDe '22 — local copy
 `~/Downloads/tiny-tylr-tyde2022.pdf`] together with the typed-hole model of
 **Hazelnut** [Omar et al., POPL '17], built by re-using the trio and the two
@@ -9,18 +9,29 @@ prototypes rather than rebuilding them. It digests the operator's "five
 commitments" implementation draft; §2 records the corrections that draft needed
 before it could be executed here.
 
-**Status: DRAFT 2026-12-17 — operator review pending.** A fourth editor is a
-scope addition beyond the trio + two prototypes (PLAN.md §6), so per §4 it goes
-to the operator before any work item starts; the open decisions in §11 carry the
-rulings that shape it. 2026-12-17 updates: **V7 (end-user UX/UI pass) added per
-operator instruction and confirmed same day**; hazel-repo license/reuse mapping
-recorded at `.ai-work/structured-editors/hazel-reuse-mapping.md` — operator
-reviewed and approved 2026-12-17 (reference-only license mode; baseline
-`dev @ 0693dcaf`; port deferred to bounded work item V0.1 at V0 start;
-derive-synthesized-holes as the V0/V3 design default). Nothing from hazel has
-entered the tree. The §4 rule binds: no work item starts before this plan
-exists **and** its Review section is filled in. Work items will be tracked in
-the goal task list; commit messages name their item id (V0.1, ...).
+**Status: DRAFT 2026-12-18 — O-G1–O-G5 ruled by the operator; expert project
+review pending.** A fourth editor is a scope addition beyond the trio + two
+prototypes (PLAN.md §6), so per §4 it goes to the operator before any work item
+starts. 2026-12-17: **V7 (end-user UX/UI pass) added per operator instruction
+and confirmed same day**; hazel-repo license/reuse mapping recorded at
+`.ai-work/structured-editors/hazel-reuse-mapping.md` — operator reviewed and
+approved 2026-12-17 (reference-only license mode; baseline `dev @ 0693dcaf`;
+port deferred to bounded work item V0.1 at V0 start; derive-synthesized-holes
+as the V0/V3 design default). Nothing from hazel has entered the tree.
+2026-12-18: **the operator ruled all five open decisions** — §11 records the
+ruling text verbatim; every ruling follows the delegate recommendation, with one
+nuance noted there (O-G1 ruled the name only; its package-shape half stands as
+recommended unless the review objects). UAT preparation landed the same day
+(commit `2d24ace3`: trio task scripts in `uat-scripts.md`, the clean-install
+protocol in `clean-install-checklist.md`, and the V7 script skeleton G1–G7 in
+`v7-scripts.md`); the bounded first work item is specced at
+`.ai-work/structured-editors/v0.1-port-spec.md`. The §4 rule still binds: no
+work item starts before this plan exists **and** its Review section is filled
+in — the expert project review is the next step and fills Review. Before V0
+additionally needs (memo, "after ruling"): the hazel tree re-fetch (baseline
+rule), the V0.1 port decision (mapping §9.1, MIT notices), and the O-G4
+dependency list. Work items will be tracked in the goal task list; commit
+messages name their item id (V0.1, ...).
 
 ## 1. Why this exists
 
@@ -110,7 +121,7 @@ point, and the property the leaf-only attempts lacked.
 | `gleam_interpreter` | evaluation of the filled slice; `break.Vacant` as the stop-at-hole signal (V5) |
 | `holes` | document operations: `classify`, `all_paths`, `node_at`, `replace_at`, `fill`, `abstract`, `split`, `fill_by_name`; the round-trip evidence posture |
 | `tiles` | the shard layer: total scan (unmatched delimiters become `Opener`s/`Mismatch`es — the tile paradigm's incomplete state), partition invariant (`check_partition`), locality; the byte-fidelity precedent |
-| `lattice` | sugar chains (record/list/case), `document.encode/open/new`, the seed document, undo/redo posture, `Vacant`-as-`?` rendering, the LR10 text round trip — re-used **by pattern**, not as a package dependency (O-G5) |
+| `lattice` | sugar chains (record/list/case), `document.encode/open/new`, the seed document, undo/redo posture, `Vacant`-as-`?` rendering, the LR10 text round trip — re-used **by pattern**, not as a package dependency (O-G5 ruled 2026-12-18: A) |
 | `weave` | the SelectionRange algebra (expand/shrink, anchored round trip 30/30); the HUD-as-one-transform-table pattern; refusals-with-reasons posture |
 | trunk | the 32-program corpus (incl. `small/06_let_block.eyg`, `small/09_hole.eyg`); navigation-spec properties; the commands.md vocabulary; `editors/perf` |
 
@@ -225,14 +236,15 @@ case-split/decompose/suggest.
   table; the membrane acceptance per the draft M5 (the error names the
   mismatch; undo removes both the term and the membrane).
 
-### V5 — evaluation around holes (decision O-G3)
-- **Option A (recommended first, no language change):** catch `break.Vacant`;
+### V5 — evaluation around holes (decided: option A — O-G3 ruled 2026-12-18)
+- **Decided — option A (no language change):** catch `break.Vacant`;
   the result panel shows the stop location plus the partial result, in lever's
   pipeline posture.
-- **Option B (escalated):** `Unknown` propagation in `gleam_interpreter` — a
-  language-semantics change requiring operator approval (AGENTS.md: escalate,
-  do not guess). Fill-and-resume stays out of scope either way (the draft's own
-  position: "can wait for a paper").
+- **Escalation path — option B:** `Unknown` propagation in
+  `gleam_interpreter` — a language-semantics change requiring a further
+  operator decision, escalated only if A's signal fails at V5 acceptance
+  (AGENTS.md: escalate, do not guess). Fill-and-resume stays out of scope
+  either way (the draft's own position: "can wait for a paper").
 - **Signal (A):** `let x = ? -> int_add(x, 1)` shows a meaningful stop reason,
   not a raw error; a filled program evaluates unchanged.
 
@@ -244,7 +256,8 @@ asserted on stress tiers). Keystroke metrics: the V2 count, render/analysis
 timings per tier.
 - **Accept:** one-page finding per D6. The 10-task user benchmark **defers to
   quality.md's D9 end-user quality phase** — deferral with trigger: that phase
-  opens.
+  opens; confirmed by the O-G2 ruling, 2026-12-18 (the draft's M8-style user
+  benchmark lives in V7 / quality.md's D9 phase, not inside the plan).
 
 ### V7 — end-user UX/UI pass (added 2026-12-17 per operator instruction)
 
@@ -264,12 +277,16 @@ supersedes the V6 deferral *for grout*).
   and restore it with undo *including the selection*; construct
   `small/06_let_block.eyg` from empty (V2's acceptance, run by a human);
   evaluate around a hole and read the stop reason (V5 option A); carry a
-  selection across a delete without losing it (V1/V3).
+  selection across a delete without losing it (V1/V3). The skeleton has
+  landed: `v7-scripts.md` (G1–G7, commit `2d24ace3`, 2026-12-18) — each
+  script gated on the milestone that makes it executable, re-cut with concrete
+  keys when the milestone lands, results recorded in its pass table.
 - **Benchmark references:** build.hazel.org/dev (a working typed-hole editor:
   cursor inspector, explain-this, exercises with test feedback, command
   palette) plus the shipped lattice/lever browser UX.
-- **Gate:** V7 passes before the grout plan closes (O-G2); a failure blocks
-  closure exactly as a missed milestone signal does.
+- **Gate:** V7 passes before the grout plan closes (O-G2 ruled 2026-12-18:
+  depth A, closed by V7); a failure blocks closure exactly as a missed
+  milestone signal does.
 
 ## 9. Properties P1–P8 (reuse notes)
 
@@ -302,15 +319,22 @@ model): V2's acceptance is the first.
 - **No custom diff** — post-grout.
 - **No new external dependency** — the P0.3/P0.4 package-shape rule.
 
-## 11. Open operator decisions
+## 11. Operator decisions — ruled 2026-12-18
 
-| id | decision | delegate recommendation |
+All five ruled by the operator 2026-12-18. Every ruling follows the delegate
+recommendation that framed it in the decision memo
+(`.ai-work/structured-editors/grout-decision-memo.md`); the ruling text is
+recorded verbatim. One nuance: O-G1 ruled the name only — the recommendation's
+package-shape half was not separately ruled and stands as recorded below
+unless the expert review objects.
+
+| id | decision | ruling (operator, 2026-12-18) |
 |---|---|---|
-| **O-G1** | name + package shape | working name `grout` (the paper's own coinage for the repair system); one package following the lattice pattern — pure core + Lustre app shell, javascript target, in-repo deps only |
-| **O-G2** | depth | V0–V4 + V5 option A + V6. The draft's M8-style user benchmark defers to quality.md's D9 phase. This is a scope addition, so this plan *is* the §4 review artifact |
-| **O-G3** | evaluation around holes | A first (catch the break; no language change); B is an escalated language decision if A's signal disappoints |
-| **O-G4** | relation to the prototypes | depend on `holes/` + `tiles/` as packages (in-repo-dependency precedent; their property suites stay alive as gates); absorb their code later only if a prototype is declared dead |
-| **O-G5** | lattice reuse boundary | depend on `morph` + `gleam_parser/transform.gleam` directly; port lattice's `document.encode` or ask lattice to factor it into `gleam_ir`; do **not** depend on the lattice package (it is an app, not a library) |
+| **O-G1** | name + package shape | **Name: `grout`.** Package shape stands as recommended unless the review objects: one package following the lattice pattern — pure core + Lustre app shell, javascript target, in-repo deps only. |
+| **O-G2** | depth | **A (recommended).** V0–V4 + V5 option A + V6, closed by V7 (end-user UX/UI pass, operator-confirmed 2026-12-17). The draft's M8-style user benchmark lives in V7 / quality.md's D9 phase rather than inside the plan. |
+| **O-G3** | evaluation around holes | **A (recommended first).** Catch `break.Vacant`; the result panel shows the stop location plus the partial result, in lever's pipeline posture. No language change. Signal: `let x = ? -> int_add(x, 1)` shows a meaningful stop reason, not a raw error; a filled program evaluates unchanged. |
+| **O-G4** | relation to the prototypes | **A (recommended).** Depend on both as packages (the in-repo-dependency precedent); their property suites stay alive as gates. Absorb their code later only if a prototype is declared dead. |
+| **O-G5** | lattice reuse boundary | **A (recommended).** Depend on `morph` + `gleam_parser/transform.gleam` directly; port lattice's `document.encode` or ask lattice to factor it into `gleam_ir`; do **not** depend on the lattice package — it is an app, not a library. |
 
 Working agreement once ruled: worktree `/home/chexxor/Git/eyg-structured-editors`,
 branch `feat/structured-editors` (PLAN.md §3 — one branch for the whole
@@ -318,5 +342,7 @@ effort), local commits only; gates per PLAN.md §3/§7.
 
 ## Review
 
-*(empty — filled in when work starts; a milestone closes only when its
-signal is recorded here and the Review entry is updated, per PLAN.md §4.)*
+*(empty — the expert project review is the next step (2026-12-18) and fills
+this section; a milestone closes only when its signal is recorded here and
+the Review entry is updated, per PLAN.md §4. No work item starts before this
+section is filled in, per the §4 rule.)*
