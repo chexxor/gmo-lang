@@ -29,6 +29,7 @@
 import eyg/cli/internal/bundle
 import eyg/cli/internal/config
 import eyg/cli/internal/contract
+import eyg/cli/internal/names
 import eyg/cli/internal/requirements
 import filepath
 import gleam/int
@@ -349,17 +350,13 @@ fn stem_of(file: String) -> String {
   }
 }
 
-/// The record's name rules - the same ones the registry enforces before any
-/// file is written - so the refusal names the name, not the file system.
+/// The surface name rule - a name the `@` grammar can spell - so the refusal
+/// names the name, not the file system, and lands here rather than on a
+/// consumer's machine (UAT findings F12/F30).
 fn valid_name(name: String) -> Result(String, String) {
-  let has_separator = string.contains(name, "/") || string.contains(name, "\\")
-  let has_parent = string.contains(name, "..")
-  case name, has_separator, has_parent {
-    "", _, _ -> Error("a cultivar name cannot be empty")
-    _, True, _ ->
-      Error("a cultivar name cannot contain a path separator: " <> name)
-    _, _, True -> Error("a cultivar name cannot contain '..': " <> name)
-    _, _, _ -> Ok(name)
+  case names.surface_problem(name) {
+    Some(reason) -> Error(reason)
+    None -> Ok(name)
   }
 }
 

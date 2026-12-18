@@ -23,6 +23,7 @@ import loam/ns
 import loam/ns_cache
 import loam/os
 import loam/record_store
+import loam/records
 import loam/resolver
 import loam/store
 import loam/system
@@ -92,8 +93,8 @@ pub fn execute(
 }
 
 /// The ceremony behind the flags: refuse an overwrite of an existing pin
-/// without `--force`, exactly as the trust ceremony does, then first
-/// contact.
+/// or local record without `--force`, exactly as the trust ceremony does,
+/// then first contact.
 fn resolve_ceremony(
   dirs: os.Directories,
   site: origin.Origin,
@@ -103,6 +104,7 @@ fn resolve_ceremony(
   force: Bool,
 ) -> system.Effect(Result(Int, String)) {
   use existing <- system.then(trust.read_pin(dirs, name))
+  use existing_record <- system.then(records.get(records.open(dirs), name))
   case existing, force {
     Some(pin), False ->
       system.Done(Error(
@@ -112,7 +114,18 @@ fn resolve_ceremony(
         <> pin.keyid
         <> "; resolve will not overwrite a pin - pass --force to overwrite it",
       ))
-    _, _ -> first_contact(dirs, site, name, fingerprint, public_key_text)
+    _, _ ->
+      case existing_record, force {
+        Some(record), False ->
+          system.Done(Error(
+            "a local record for `"
+            <> name
+            <> "` already exists (module "
+            <> v1.to_string(record.module)
+            <> ", landed by `eyg add` or an earlier resolve); resolve will not replace it - pass --force to land the directory's record",
+          ))
+        _, _ -> first_contact(dirs, site, name, fingerprint, public_key_text)
+      }
   }
 }
 
@@ -187,6 +200,21 @@ fn resolved_ceremony(
             resolved.record.seq,
           ))
           use _pinned <- system.try(pinned)
+          // The registry rung the program lookup reads (F5): the verified
+          // record joins the name-keyed registry, so `eyg eval @name`
+          // resolves offline after the ceremony. Trust stays Unkeyed until
+          // M2's tiers land - the ladder reads `module`, never `trust`.
+          use now <- system.then(system.now())
+          use recorded <- system.then(records.put(
+            records.open(dirs),
+            records.Record(
+              name:,
+              module: module_cid,
+              trust: records.Unkeyed,
+              added_at: now,
+            ),
+          ))
+          use _recorded <- system.try(recorded)
           use stored <- system.then(store.put(
             store.open(dirs),
             module_cid,

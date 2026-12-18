@@ -167,6 +167,19 @@ pub fn add_records_under_the_given_name_test() {
   assert v1.to_string(record.module) == v1.to_string(sample_root())
 }
 
+/// F12/F30: the `--as` name is held to the surface rule - a name the `@`
+/// grammar cannot spell is refused here, not on a consumer's machine.
+pub fn add_refuses_an_unspellable_as_name_test() {
+  let bytes = sample_bundle()
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_file_bits("/bundles/hello.eygpkg", bytes)
+  let assert #(sandbox.Returned(Error(reason)), _) =
+    add.execute("/bundles/hello.eygpkg", Some("greeting-pkg"), test_config())
+    |> sandbox.run(sandbox)
+  assert string.contains(reason, "not a name the language can spell")
+}
+
 /// H5: a bundle of one block resolves like any other. The record names the
 /// single root, the block lands under its CID, and nothing in the resolver asks
 /// whether the module exports anything - a bundle is a module and its closure,

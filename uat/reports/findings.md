@@ -464,3 +464,28 @@ deferral was kept without recording why its trigger has not fired.
    (loosen the surface). F12's original disposition already said
    "escalate if the intended fix is to widen the @ grammar"; both
    directions are language decisions, so both are escalated.
+
+### Operator decisions (2026-12-17) - both escalations resolved as A
+
+1. F5 - **Decision 1: operator approved A.** `eyg resolve` now writes the
+   verified record into the name-keyed registry: the resolution ceremony
+   checks for an existing record first (refusal on conflict unless
+   `--force`, mirroring the pin ceremony) and after the pin write lands
+   `records.Record(name:, module: module_cid, trust: records.Unkeyed,
+   added_at: now)`. Residuals, recorded deliberately: (a) `trust` stays
+   `Unkeyed` - it is the only constructor until M2, and no consumer reads
+   `.trust` today (the ladder in execute.gleam reads only `record.module`);
+   (b) the hub-path procure lands no registry entry by design - there is no
+   signed record to store, and `eyg lock` is the answer for hub names;
+   (c) the registry-conflict/`--force` path has no dedicated test - it
+   mirrors the tested pin discipline; a dedicated test needs an
+   add-then-resolve fixture.
+2. F12 + F30 - **Decision 2: operator approved A.** The tightening lives
+   at the CLI boundary: `cultivar init` and `add --as` refuse names the
+   `@` grammar cannot spell, via a shared rule in
+   `packages/gleam_cli/src/eyg/cli/internal/names.gleam`
+   (`[a-z_][a-z0-9_]*`). The charset follows the lexer (ground truth:
+   `@_pkg` parses, `@1pkg` and `@MyPkg` do not), which is slightly wider
+   than guides/syntax.md's "starts with a lowercase letter" wording.
+   `packages/loam` is unchanged: legacy records keep resolving, and the
+   loam diagnostic-vocabulary sweep (F28-style) stays a separate pass.

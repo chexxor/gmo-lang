@@ -45,6 +45,7 @@ import loam/anchor
 import loam/ns
 import loam/ns_record
 import loam/os
+import loam/records
 import loam/sandbox
 import loam/sandbox/fs
 import loam/store
@@ -329,6 +330,15 @@ pub fn a_stranger_resolves_a_package_test() {
     )
   assert bit_array.base16_encode(stored_module)
     == bit_array.base16_encode(module)
+
+  // The registry rung the program lookup reads (F5): the verified record
+  // joined the name-keyed registry, so a later `eyg eval @hello` resolves
+  // offline after first contact - the ceremony landed the name, not just
+  // the bytes.
+  let registry_workflow = records.get(records.open(dirs()), "hello")
+  let assert #(sandbox.Returned(Some(registry_record)), _) =
+    registry_workflow |> sandbox.run(sandbox)
+  assert v1.to_string(registry_record.module) == v1.to_string(module_cid)
 
   // -- Act 3: Bob, offline -------------------------------------------------
   // The second run, the network dead: the pin stands, the ceremony is

@@ -22,6 +22,7 @@
 
 import eyg/cli/internal/config
 import eyg/cli/internal/keyids
+import eyg/cli/internal/names
 import eyg/cli/internal/store
 import filepath
 import gleam/bit_array
@@ -99,9 +100,10 @@ pub fn init(
   config: config.Config,
 ) -> system.Effect(Result(Int, String)) {
   let config.Config(dirs:, ..) = config
-  case ns.name_problem(request.name) {
-    Some(reason) -> system.Done(Error(reason))
-    None -> {
+  case ns.name_problem(request.name), names.surface_problem(request.name) {
+    Some(reason), _ -> system.Done(Error(reason))
+    _, Some(reason) -> system.Done(Error(reason))
+    None, None -> {
       // The gateway list and the domain field are validated before anything
       // is signed: a bad edit does not land (roadmap resolution 12a).
       use validated <- system.then(validate_gateways(request.gateways))

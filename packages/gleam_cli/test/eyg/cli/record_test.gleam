@@ -248,6 +248,28 @@ pub fn genesis_and_a_transition_form_a_chain_the_record_rules_accept_test() {
   assert prev_cid == first.0
 }
 
+/// F12/F30: the surface rule. A hyphen cannot be written as `@name`, so the
+/// refusal lands on the publisher's machine, not a consumer's. The rule is
+/// the lexer's, not tighter: a leading underscore is referenceable
+/// (`@_pkg` parses), so genesis succeeds for it.
+pub fn init_refuses_a_name_the_language_cannot_spell_test() {
+  let kp = fresh_keypair()
+  let sandbox = project(kp)
+  let assert #(sandbox.Returned(Error(reason)), _) =
+    record.init(
+      init_request("my-pkg", [#("1.0.0", v1.to_string(cid(1)))]),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  assert string.contains(reason, "not a name the language can spell")
+  let assert #(sandbox.Returned(Ok(0)), _) =
+    record.init(
+      init_request("_pkg", [#("1.0.0", v1.to_string(cid(1)))]),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+}
+
 pub fn the_stored_genesis_is_exactly_the_signed_record_the_rules_cover_test() {
   let kp = fresh_keypair()
   let sandbox = project(kp)
