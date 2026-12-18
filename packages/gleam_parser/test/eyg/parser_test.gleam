@@ -214,6 +214,49 @@ pub fn let_test() -> Nil {
   ))
 }
 
+pub fn let_in_test() {
+  // `in` delimits a let's continuation: the value stops at the keyword, so a
+  // continuation starting with `(` is not swallowed as an application. The
+  // layout spelling stays the corpus's; `in` is the delimiter the projection
+  // emits when the layout would re-associate.
+  let assert Ok(source) = parser.all_from_string("let x = 5 in x")
+  assert ir.let_("x", ir.integer(5), ir.variable("x"))
+    == ir.clear_annotation(source)
+
+  // The family-1 shape: a lambda continuation after a value. Without `in`,
+  // `let x = todo (y) -> {y}` re-parses with `(y)` applied to `todo`.
+  let assert Ok(source) = parser.all_from_string("let x = todo in (y) -> { y }")
+  assert ir.let_("x", ir.vacant(), ir.lambda("y", ir.variable("y")))
+    == ir.clear_annotation(source)
+
+  // A let-headed spine as the continuation: `in` keeps the group from being
+  // absorbed into the value.
+  let assert Ok(source) =
+    parser.all_from_string("let x = todo in (let y = todo todo)(todo)")
+  assert ir.let_(
+      "x",
+      ir.vacant(),
+      ir.apply(ir.let_("y", ir.vacant(), ir.vacant()), ir.vacant()),
+    )
+    == ir.clear_annotation(source)
+
+  // Nested: each `in` delimits its own let.
+  let assert Ok(source) = parser.all_from_string("let x = 1 in let y = 2 in x")
+  assert ir.let_(
+      "x",
+      ir.integer(1),
+      ir.let_("y", ir.integer(2), ir.variable("x")),
+    )
+    == ir.clear_annotation(source)
+}
+
+pub fn let_in_dangling_test() {
+  // `in` with nothing after it is an incomplete let — the continuation is
+  // required, exactly as a missing layout body is.
+  parser.all_from_string("let x = 5 in") |> should.be_error()
+  Nil
+}
+
 pub fn let_record_test() -> Nil {
   "let {x: a, y: _} = rec
    a"

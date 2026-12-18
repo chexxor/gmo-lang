@@ -164,6 +164,23 @@ pub fn do_patterns(tokens, acc) {
   }
 }
 
+/// `( expr )`: the grouping. The node is the inner expression's; the span
+/// covers the whole group, parens included, so the CST claims every token
+/// inside it and a surgical edit addresses the group, not just its contents.
+fn grouped_expression(tokens, ops, open_at) {
+  let me = Open(kind: "grouping", opener: "(", span: open_at)
+  use #(inner, rest) <- try(open_child(me, expression(tokens, ops, 0)))
+  let #(exp, _inner_span) = inner
+  case rest {
+    [#(t.RightParen, close), ..tail] -> {
+      let span = #(open_at.0, close.1)
+      Ok(#(#(exp, span), tail))
+    }
+    [] -> Error(UnclosedBracket("grouping", "(", open_at))
+    [#(token, at), ..] -> Error(open_wrap(me, UnexpectedToken(token, at)))
+  }
+}
+
 pub fn destructured(matches: List(Match), term: #(ir.Expression(_), Span)) {
   list.fold(matches, term, fn(acc, pair) {
     let #(field, assign) = pair
@@ -210,8 +227,14 @@ fn do_block(tokens, ops: List(Infix), declarations: List(Declaration)) {
       // A declaration is in scope for the body, not for its own value: the
       // name is not an operand of itself.
       let ops = extend_ops(ops, declared)
-      case do_block(rest, ops, declarations) {
-        Ok(#(then, rest, declarations)) -> {
+      // `in` delimits the continuation when the layout spelling would
+      // re-associate: a continuation starting with `(` glues onto the value
+      // as an application (`let x = todo\n(y) -> {…}` re-parses with `(y)`
+      // applied to `todo`). With `in` the value stops at the keyword and the
+      // continuation is a single expression.
+      case rest {
+        [#(t.In, _), ..after_in] -> {
+          use #(then, rest) <- try(expression(after_in, ops, 0))
           let #(_, #(_start, end)) = then
           let span = #(span.0, end)
           let exp = case pattern {
@@ -223,19 +246,34 @@ fn do_block(tokens, ops: List(Infix), declarations: List(Declaration)) {
           }
           Ok(#(exp, rest, declarations))
         }
-        Error(UnexpectEnd) -> {
-          let span = #(span.0, span.0)
-          let then = #(ir.Vacant, #(0, 0))
-          let exp = case pattern {
-            Assign(label) -> #(ir.Let(label, value, then), span)
-            Destructure(matches) -> #(
-              ir.Let("$", value, destructured(matches, then)),
-              span,
-            )
+        _ ->
+          case do_block(rest, ops, declarations) {
+            Ok(#(then, rest, declarations)) -> {
+              let #(_, #(_start, end)) = then
+              let span = #(span.0, end)
+              let exp = case pattern {
+                Assign(label) -> #(ir.Let(label, value, then), span)
+                Destructure(matches) -> #(
+                  ir.Let("$", value, destructured(matches, then)),
+                  span,
+                )
+              }
+              Ok(#(exp, rest, declarations))
+            }
+            Error(UnexpectEnd) -> {
+              let span = #(span.0, span.0)
+              let then = #(ir.Vacant, #(0, 0))
+              let exp = case pattern {
+                Assign(label) -> #(ir.Let(label, value, then), span)
+                Destructure(matches) -> #(
+                  ir.Let("$", value, destructured(matches, then)),
+                  span,
+                )
+              }
+              Ok(#(exp, rest, declarations))
+            }
+            Error(other) -> Error(other)
           }
-          Ok(#(exp, rest, declarations))
-        }
-        Error(other) -> Error(other)
       }
     }
     // `extern <name> : <type>` declares a named dependency without saying
@@ -342,17 +380,36 @@ pub fn expression(tokens, ops: List(Infix), min_prec: Int) {
       // A declaration is in scope for the body, not for its own value: the
       // name is not an operand of itself.
       let ops = extend_ops(ops, declared)
-      use #(then, rest) <- try(expression(rest, ops, min_prec))
-      let #(_, #(_start, end)) = then
-      let span = #(span.0, end)
-      let exp = case pattern {
-        Assign(label) -> #(ir.Let(label, value, then), span)
-        Destructure(matches) -> #(
-          ir.Let("$", value, destructured(matches, then)),
-          span,
-        )
+      // `in` delimits the continuation, as in the block rule: without it a
+      // continuation starting with `(` glues onto the value as an application.
+      case rest {
+        [#(t.In, _), ..after_in] -> {
+          use #(then, rest) <- try(expression(after_in, ops, min_prec))
+          let #(_, #(_start, end)) = then
+          let span = #(span.0, end)
+          let exp = case pattern {
+            Assign(label) -> #(ir.Let(label, value, then), span)
+            Destructure(matches) -> #(
+              ir.Let("$", value, destructured(matches, then)),
+              span,
+            )
+          }
+          Ok(#(exp, rest))
+        }
+        _ -> {
+          use #(then, rest) <- try(expression(rest, ops, min_prec))
+          let #(_, #(_start, end)) = then
+          let span = #(span.0, end)
+          let exp = case pattern {
+            Assign(label) -> #(ir.Let(label, value, then), span)
+            Destructure(matches) -> #(
+              ir.Let("$", value, destructured(matches, then)),
+              span,
+            )
+          }
+          Ok(#(exp, rest))
+        }
       }
-      Ok(#(exp, rest))
     }
     // `extern <name> : <type>` desugars to a Vacant binding exactly as the
     // block rule does (PROPOSAL.md §2); the ascription is carried by the
@@ -365,37 +422,60 @@ pub fn expression(tokens, ops: List(Infix), min_prec: Int) {
       Ok(#(#(ir.Let(name, #(ir.Vacant, at), then), span), rest))
     }
     t.LeftParen -> {
-      use #(patterns_reversed, rest) <- try(do_patterns(rest, []))
-      use #(rest, brace_at) <- try(case rest {
-        [#(t.RightArrow, _), #(t.LeftBrace, brace_at), ..rest] ->
-          Ok(#(rest, brace_at))
-        // `->` present but `{` missing — point to the token where `{` was expected
-        [#(t.RightArrow, _), #(_, at), ..] -> Error(MissingArrow(at))
-        [#(t.RightArrow, arrow)] -> Error(MissingArrow(#(arrow.1, arrow.1)))
-        [#(_, at), ..] -> Error(MissingArrow(at))
-        [] -> Error(UnexpectEnd)
-      })
-      use #(body, rest) <- try(open_child(
-        Open(kind: "function body", opener: "{", span: brace_at),
-        expression(rest, ops, 0),
-      ))
-      use #(rest, close) <- try(case rest {
-        [#(t.RightBrace, close), ..rest] -> Ok(#(rest, close))
-        _ -> Error(UnclosedFunctionBody(brace_at))
-      })
-      let span = #(span.0, close.1)
-      let exp =
-        list.fold(patterns_reversed, body, fn(body, pattern) {
-          case pattern {
-            Assign(label) -> #(ir.Lambda(label, body), span)
-            Destructure(matches) -> #(
-              ir.Lambda("$", destructured(matches, body)),
-              span,
-            )
+      // A parenthesised group is either a lambda `(pats) -> { body }` or a
+      // grouping `( expr )` — the grouping is the grammar's only delimiter,
+      // and what lets a nested let or a compound match subject be written
+      // where the flat spelling would re-associate on re-parse. The patterns
+      // decide: parse them, and a `->` after them makes it a lambda.
+      case do_patterns(rest, []) {
+        // Not a pattern list at all — `(let x = 1\n2)`, `(1)` and the like:
+        // a grouping around one expression. Two exceptions keep the lambda's
+        // diagnostics: when the grouping fails, the pattern error explains
+        // the input (`()` blames the `)`); and when a `->` follows the group,
+        // the input was a lambda attempt — `(todo) -> { todo }` blames the
+        // binder, not the trailing arrow.
+        Error(pattern_error) ->
+          case grouped_expression(rest, ops, span) {
+            Ok(#(_, [#(t.RightArrow, _), ..])) -> Error(pattern_error)
+            Ok(grouped) -> Ok(grouped)
+            Error(_) -> Error(pattern_error)
           }
-        })
+        Ok(#(patterns_reversed, after_patterns)) ->
+          case after_patterns {
+            [#(t.RightArrow, _), #(t.LeftBrace, brace_at), ..rest] -> {
+              use #(body, rest) <- try(open_child(
+                Open(kind: "function body", opener: "{", span: brace_at),
+                expression(rest, ops, 0),
+              ))
+              use #(rest, close) <- try(case rest {
+                [#(t.RightBrace, close), ..rest] -> Ok(#(rest, close))
+                _ -> Error(UnclosedFunctionBody(brace_at))
+              })
+              let span = #(span.0, close.1)
+              let exp =
+                list.fold(patterns_reversed, body, fn(body, pattern) {
+                  case pattern {
+                    Assign(label) -> #(ir.Lambda(label, body), span)
+                    Destructure(matches) -> #(
+                      ir.Lambda("$", destructured(matches, body)),
+                      span,
+                    )
+                  }
+                })
 
-      Ok(#(exp, rest))
+              Ok(#(exp, rest))
+            }
+            // `->` present but `{` missing — point to the token where `{` was expected
+            [#(t.RightArrow, _), #(_, at), ..] -> Error(MissingArrow(at))
+            [#(t.RightArrow, arrow)] -> Error(MissingArrow(#(arrow.1, arrow.1)))
+            // Patterns, then `{`: a lambda missing its arrow keeps the arrow
+            // diagnostic (`(x) { x }` blames the `{`).
+            [#(t.LeftBrace, at), ..] -> Error(MissingArrow(at))
+            // Patterns and nothing arrow-shaped: a grouping around one
+            // expression — re-parse from the open paren.
+            _ -> grouped_expression(rest, ops, span)
+          }
+      }
     }
     t.Integer(raw) -> {
       let assert Ok(value) = int.parse(raw)
@@ -567,8 +647,8 @@ fn after_expression(exp, rest, ops, min_prec) {
     }
     // An operator between operands: a `Name` that a declaration made an
     // operator, at a precedence the current level admits, and not the head of
-    // a prefix application - EYG has no parenthesised expressions, so `name(`
-    // is the call spelling, never the infix one. Anything else - an
+    // a prefix application - a grouping paren opens an expression and never
+    // follows one, so `name(` is the call spelling, never the infix one. Anything else - an
     // undeclared name, or an operator below the minimum - is not a
     // continuation: the operator name goes back to the caller untouched, so
     // the tail is named `more` and `rest` keeps pointing at the name.

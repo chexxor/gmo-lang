@@ -15,6 +15,11 @@ pub type Token {
   Import
   Todo
   Extern
+  /// The `in` that delimits a let's continuation: `let x = v in body`. It
+  /// keeps a continuation that starts with `(` from gluing onto the value as
+  /// an application (`let x = todo\n(y) -> {…}` re-parses with `(y)` applied
+  /// to `todo`). Optional: the layout spelling `let x = v\nbody` is unchanged.
+  In
   // Having keyword token instead of using name prevents keywords used as names
   Equal
   Comma
@@ -63,7 +68,17 @@ pub fn drop_comments(tokens) {
 /// against at parse time (`nearby.nearby`): the words a mistyped keyword
 /// produces as a `Name`.
 pub fn keywords() {
-  ["let", "match", "perform", "deep", "handle", "import", "todo", "extern"]
+  [
+    "let",
+    "match",
+    "perform",
+    "deep",
+    "handle",
+    "import",
+    "todo",
+    "extern",
+    "in",
+  ]
 }
 
 pub fn to_string(token) {
@@ -82,6 +97,7 @@ pub fn to_string(token) {
     Import -> "import"
     Todo -> "todo"
     Extern -> "extern"
+    In -> "in"
     // Having keyword token instead of using name prevents keywords used as names
     Equal -> "="
     Comma -> ","

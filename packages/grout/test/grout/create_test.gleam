@@ -74,6 +74,29 @@ fn program(name: String) -> String {
 // unit tests — the action set
 // ---------------------------------------------------------------------------
 
+pub fn match_tag_refusal_test() {
+  // A match tag is a constructor: the grammar's clause rule reads an
+  // Uppername in tag position (`Ok(n) -> …`), so a lowercase label could never
+  // parse back. The action refuses it instead of creating a document the
+  // projection cannot render — the language's own boundary, an `Inherent`
+  // refusal (the V2 pass criterion's classification).
+  case create.insert_member(#(ir.NoCases, Nil), [], create.MemberMatch, "ok") {
+    Error(create.Inherent(_)) -> Nil
+    _ -> panic as "expected an Inherent refusal for a lowercase tag"
+  }
+
+  // An empty label has no constructor name either.
+  case create.insert_member(#(ir.NoCases, Nil), [], create.MemberMatch, "") {
+    Error(create.Inherent(_)) -> Nil
+    _ -> panic as "expected an Inherent refusal for an empty tag"
+  }
+
+  // An uppercase tag lands: the refusal is about the first grapheme's case.
+  create.insert_member(#(ir.NoCases, Nil), [], create.MemberMatch, "Ok")
+  |> ok_doc()
+  Nil
+}
+
 pub fn create_unit_test() {
   // The seed: the empty root hole.
   seed() |> ir_text |> should.equal(ir_text(#(ir.Vacant, Nil)))

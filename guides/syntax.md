@@ -105,6 +105,16 @@ In expression position (nested), `let` takes two expressions: the value and the 
 let x = 5 x
 ```
 
+The continuation can also be delimited with the `in` keyword:
+
+```eyg
+let x = 5 in x
+```
+
+`in` is optional - both spellings parse to the same program. Use the `in` form when the
+continuation starts with `(` or `.`, which would otherwise be read as part of the value
+expression.
+
 ### Destructuring Records
 
 `let` can destructure a record into its fields. Each field is extracted by name.

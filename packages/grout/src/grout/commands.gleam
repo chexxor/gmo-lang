@@ -29,6 +29,11 @@
 //// Every command is total over `(state, command)`: a command that does not
 //// apply at the cursor returns a `create.Refusal` with a reason, and the state
 //// is untouched (the holes posture — nothing is refused halfway).
+////
+//// V3 adds the repair family: `Delete` (clear-on-delete — the node at the
+//// cursor becomes a `Vacant`, always legal) and `RemoveMember` (chain surgery
+//// with W3.5's recorded refusal classes). The bindings join V2's table in the
+//// V3 Review entry.
 
 import eyg/ir/tree as ir
 import gleam/int
@@ -42,6 +47,7 @@ import grout/cursor.{
   shrink, step_past_delimiter,
 }
 import grout/projection
+import grout/repair
 import grout/shards.{type Shard, at}
 import tiles/tile.{type Kind, Brace, Paren, Square}
 
@@ -112,6 +118,14 @@ pub type Command {
   /// Replace a match chain's `NoCases` terminator with a hole — the else
   /// branch's expression takes its place (the corpus's else-terminated chain).
   InsertElse
+  /// V3 repair family: clear-on-delete — the node at the cursor becomes a
+  /// `Vacant`, in place. Always legal (the holes posture): a builtin's
+  /// argument slot holds the hole, the spine intact (N2's rule).
+  Delete
+  /// V3 repair family: remove the chain member that contains the cursor's
+  /// node and repair the spine; the refusals carry W3.5's classes (the `f()`
+  /// class, the empty-match class).
+  RemoveMember
 }
 
 /// Apply one command. The shard layout is re-projected from the document
@@ -196,6 +210,10 @@ fn go(
       structural(shards, sel, fn(path) { create.insert_spread(doc, path) })
     InsertElse ->
       structural(shards, sel, fn(path) { create.insert_else(doc, path) })
+    // -- V3 repair family: clear-on-delete and chain surgery ----------------
+    Delete -> structural(shards, sel, fn(path) { repair.clear(doc, path) })
+    RemoveMember ->
+      structural(shards, sel, fn(path) { repair.remove_member(doc, path) })
     // -- V2 leaf family: the cursor lands on the inserted leaf ---------------
     InsertVariable(label) ->
       leaf(shards, sel, fn(path) { create.insert_variable(doc, path, label) })
@@ -473,6 +491,10 @@ pub type Key {
   KeySpread
   /// ctrl+alt+/ — turn a match chain's NoCases into an else branch.
   KeyElse
+  /// delete — clear-on-delete: the node at the cursor becomes a hole (V3).
+  KeyDelete
+  /// ctrl+alt+minus — remove the chain member containing the cursor (V3).
+  KeyRemoveMember
 }
 
 /// The binding: a keystroke becomes the command it carries. This table is the
@@ -517,6 +539,8 @@ pub fn interpret(key: Key) -> Command {
     KeyHole -> InsertHole
     KeySpread -> InsertSpread
     KeyElse -> InsertElse
+    KeyDelete -> Delete
+    KeyRemoveMember -> RemoveMember
   }
 }
 

@@ -267,8 +267,9 @@ fn spine_edit(
 
 /// Collect the members of a spine: at every `App(member, rest)` the member
 /// sits at the FUNC position and the rest at the ARGUMENT position, until the
-/// terminator. A node that is not such a spine is `None` — the caller turns
-/// that into a refusal.
+/// terminator. A FUNC position that is not a proper member of the terminator's
+/// kind stops the walk — a node that is not such a spine is `None`, the caller
+/// turns that into a refusal.
 fn go_spine(
   node: ir.Node(Nil),
   terminator: ir.Node(Nil),
@@ -276,12 +277,31 @@ fn go_spine(
 ) -> Option(List(ir.Node(Nil))) {
   case node {
     #(ir.Apply(func, argument), _) ->
-      go_spine(argument, terminator, [func, ..acc])
+      case proper_member(func, terminator) {
+        True -> go_spine(argument, terminator, [func, ..acc])
+        False -> None
+      }
     _ ->
       case node == terminator {
         True -> Some(list.reverse(acc))
         False -> None
       }
+  }
+}
+
+/// The member shape of the terminator's kind: a record member (`Empty`
+/// terminator) applies the `Extend` marker, a list member (`Tail`) applies
+/// `Cons`, a match member (`NoCases`) applies `Case`. Without this gate the
+/// walk descends through a member whose VALUE is an application chain ending
+/// in the terminator — `{admin: True({})}` collects `[Extend admin, Tag True]`
+/// as its own spine — and V3's surgery then removes the marker instead of the
+/// member (the V3 P5 project-refusal class).
+fn proper_member(func: ir.Node(Nil), terminator: ir.Node(Nil)) -> Bool {
+  case func {
+    #(ir.Apply(#(ir.Extend(_), _), _), _) -> terminator == #(ir.Empty, Nil)
+    #(ir.Apply(#(ir.Cons, _), _), _) -> terminator == #(ir.Tail, Nil)
+    #(ir.Apply(#(ir.Case(_), _), _), _) -> terminator == #(ir.NoCases, Nil)
+    _ -> False
   }
 }
 
@@ -297,12 +317,54 @@ fn rebuild(
   })
 }
 
+/// The members of a spine: every `App(member, rest)` chain down the ARGUMENT
+/// position to `terminator`. `None` when the node is not such a spine — the
+/// repair layer (V3) and the chain dispatch share this one walk.
+pub fn spine_members(
+  node: ir.Node(Nil),
+  terminator: ir.Node(Nil),
+) -> Option(List(ir.Node(Nil))) {
+  go_spine(node, terminator, [])
+}
+
+/// Rebuild a spine from its members and terminator: `App(m1, App(m2, ... ))`.
+pub fn rebuild_spine(
+  members: List(ir.Node(Nil)),
+  terminator: ir.Node(Nil),
+) -> ir.Node(Nil) {
+  rebuild(members, [], terminator)
+}
+
 /// Add a match arm to the chain at `node`: `App(Case(label), todo)` before the
 /// `NoCases` terminator. Three shapes arrive here: a pure chain (members down
 /// the argument chain, `NoCases` terminator), a bare empty chain (the
 /// `NoCases` leaf alone), and a subject match (`App(chain, subject)` — the
 /// arms go into the chain part, the subject is untouched).
 fn add_clause(
+  node: ir.Node(Nil),
+  label: String,
+) -> Result(ir.Node(Nil), Refusal) {
+  // A match tag is a constructor: the clause rule reads an `Uppername` in
+  // tag position (`Ok(n) -> …`), so a label that does not open with an
+  // uppercase letter could never parse back. Refuse at the action instead of
+  // creating a document the projection cannot render — the language's own
+  // boundary, recorded as an `Inherent` refusal.
+  case string.to_graphemes(label) {
+    [] -> Error(Inherent(what: "a match tag needs a name"))
+    [first, ..] ->
+      case is_upper_char(first) {
+        True -> add_clause_spine(node, label)
+        False ->
+          Error(Inherent(
+            what: "a match tag is a constructor and opens with an uppercase letter, not `"
+            <> label
+            <> "`",
+          ))
+      }
+  }
+}
+
+fn add_clause_spine(
   node: ir.Node(Nil),
   label: String,
 ) -> Result(ir.Node(Nil), Refusal) {

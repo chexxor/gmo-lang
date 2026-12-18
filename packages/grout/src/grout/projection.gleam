@@ -300,10 +300,18 @@ fn render_let(
       // chain's final body - one stack frame per block, not one per link.
       use collected <- result.try(collect_let_chain(node, path, []))
       let #(levels, tail, tail_path) = collected
-      // render_let_levels ends the chain with its final newline: the body
-      // follows it directly.
-      use emitted <- result.try(render_let_levels(out, levels))
-      render_node(tail, tail_path, emitted)
+      // A tail that opens with `(` glues onto the value as an application
+      // unless `in` delimits it: `let x = todo\n(y) -> {…}` re-parses with
+      // `(y)` applied to `todo`, and `let x = todo\n(let y = …)(f)` swallows
+      // the whole spine into the value. The tail renders into a
+      // self-contained region first (the acc is reverse-ordered), so the
+      // delimiter decision reads the text, not a guess about it; the region
+      // then goes to the head of the acc, where the text's later tokens
+      // live. `render_let_levels` ends the chain with the separator.
+      use tail_region <- result.try(render_node(tail, tail_path, []))
+      let delimited = opens_with_delimiter(tail_region)
+      use emitted <- result.try(render_let_levels(out, levels, delimited))
+      Ok(list.append(tail_region, emitted))
     }
     _ -> Error(Unrepresentable("not a let", path))
   }
@@ -340,10 +348,18 @@ fn collect_let_chain(
 fn render_let_levels(
   out: List(Emitted),
   levels: List(#(String, ir.Node(Nil), List(Int))),
+  delimited: Bool,
 ) -> Result(List(Emitted), ProjectionError) {
   case levels {
     [] -> Ok(out)
     [#(label, definition, level_path), ..rest] -> {
+      // The last link's separator is the body's: `in` when the body opens
+      // with `(`/`.` (the value would otherwise swallow it as an
+      // application), the newline otherwise - the corpus's layout spelling.
+      let separator = case rest, delimited {
+        [], True -> " in "
+        _, _ -> "\n"
+      }
       let head = trivia(emit(out, "let", shards.KeywordLet, level_path), " ")
       let binder = emit(head, label, shards.Binder(label), level_path)
       let before_equals = trivia(binder, " ")
@@ -352,9 +368,24 @@ fn render_let_levels(
       case render_node(definition, list.append(level_path, [0]), equals) {
         Error(error) -> Error(error)
         Ok(definition_out) ->
-          render_let_levels(trivia(definition_out, "\n"), rest)
+          render_let_levels(trivia(definition_out, separator), rest, delimited)
       }
     }
+  }
+}
+
+/// Does the rendered tail open with `(` or `.`? The acc is reverse-ordered:
+/// the text's first token is the region's last entry, so the region is
+/// reversed to read its head. A tail opening with either would glue onto the
+/// value - an application after `(`, a field access after `.` - and `in`
+/// delimits it; the newline is the corpus's spelling everywhere else.
+fn opens_with_delimiter(region: List(Emitted)) -> Bool {
+  case list.reverse(region) {
+    [first, ..] -> {
+      let #(fragment, _core) = first
+      string.starts_with(fragment, "(") || string.starts_with(fragment, ".")
+    }
+    [] -> False
   }
 }
 
@@ -380,8 +411,14 @@ fn render_destructuring_let(
   let before_equals = trivia(close, " ")
   let equals = trivia(emit(before_equals, "=", shards.Equals, path), " ")
   use value_out <- result.try(render_node(value, list.append(path, [0]), equals))
-  let newline = trivia(value_out, "\n")
-  render_node(tail, tail_path, newline)
+  // The same delimiter rule as the chain rule: a tail opening with `(`/`.`
+  // needs `in`, the newline is the corpus's spelling everywhere else.
+  use tail_region <- result.try(render_node(tail, tail_path, []))
+  let separator = case opens_with_delimiter(tail_region) {
+    True -> " in "
+    False -> "\n"
+  }
+  Ok(list.append(tail_region, trivia(value_out, separator)))
 }
 
 fn emit_pattern_fields(
@@ -654,8 +691,93 @@ fn render_subject(
 ) -> Result(List(Emitted), ProjectionError) {
   case subject {
     None -> Ok(out)
-    Some(#(node, node_path)) -> render_node(node, node_path, trivia(out, " "))
+    Some(#(node, node_path)) ->
+      // Two subjects collide with the match's own `{`: a let-headed subject
+      // takes the match's `{` as its body (`match let y = 1\n2 {…}` re-parses
+      // with the clauses read as the let's body), and a record or `{}`
+      // subject makes `match {` the subject-less form (`match {x: z} {…}`
+      // re-parses with `{x: z}` opening the clauses). The grouping delimits
+      // both: `match (let y = 1\n2) {…}`, `match ({x: z}) {…}`. The subject
+      // renders into a self-contained region first — the acc is reverse-
+      // ordered and a region's parens must meet the region's own start, not
+      // the incoming acc's tail — and the collision reads the region's first
+      // token, so the rule follows the text, not a guess about the node.
+      case render_node(node, node_path, []) {
+        Error(error) -> Error(error)
+        Ok(region) ->
+          case opens_a_clause(region) {
+            False -> Ok(list.append(region, trivia(out, " ")))
+            True ->
+              Ok(list.append(
+                subject_parens(region, node_path),
+                trivia(out, " "),
+              ))
+          }
+      }
   }
+}
+
+/// The grouping around a colliding subject. A `let`-headed subject takes one
+/// pair: `let` is not a pattern, so `do_patterns` fails and the group is the
+/// only reading. A `{`-headed subject (a record or `{}`) takes two: `{x: z}`
+/// is also a destructuring pattern, so `({x: z})` reads as a lambda's pattern
+/// list and the match's `{` after it as a lambda missing its arrow. The outer
+/// pair closes the group first — a `(` can never open a pattern list, so the
+/// record reading is the only one left.
+fn subject_parens(region: List(Emitted), path: List(Int)) -> List(Emitted) {
+  case subject_opens_a_record(region) {
+    True -> wrap_parens(wrap_parens(region, path), path)
+    False -> wrap_parens(region, path)
+  }
+}
+
+/// Does the rendered subject open with a `{`? The acc is reverse-ordered:
+/// the text's first token is the region's last entry.
+fn subject_opens_a_record(region: List(Emitted)) -> Bool {
+  case list.reverse(region) {
+    [first, ..] -> {
+      let #(fragment, _core) = first
+      string.starts_with(fragment, "{")
+    }
+    [] -> False
+  }
+}
+
+/// Does the rendered subject open with the `let` keyword or a `{`? Those are
+/// the two heads the match's `{` would swallow (see render_subject). A
+/// variable named `letters` opens with `letters`, not `let`, and is left
+/// alone; `let` itself is a keyword and can never be a variable's name.
+fn opens_a_clause(region: List(Emitted)) -> Bool {
+  case list.reverse(region) {
+    [first, ..] -> {
+      let #(fragment, _core) = first
+      fragment == "let" || string.starts_with(fragment, "{")
+    }
+    [] -> False
+  }
+}
+
+/// Does this node's head render as a let? A let in a delimiter-less position
+/// — a spine head, a match subject — is swallowed by its own greedy body or
+/// takes the following `{` as a record; the projection wraps those in the
+/// grouping parens the grammar now carries.
+fn let_headed(node: ir.Node(Nil)) -> Bool {
+  let #(exp, _) = node
+  case exp {
+    ir.Let(_, _, _) -> True
+    _ -> False
+  }
+}
+
+/// Wrap rendered output in grouping parens. The parens take the wrapped
+/// node's path (B1: a delimiter belongs to the node it delimits). The
+/// accumulator is reverse-ordered (`project` reverses it before assembly):
+/// the closing paren goes to its head, so it lands last in the text, and
+/// the opening paren to its tail, so it lands first.
+fn wrap_parens(out: List(Emitted), path: List(Int)) -> List(Emitted) {
+  let closed = emit([], ")", shards.Close, path)
+  let opened = emit([], "(", shards.Open, path)
+  list.append(list.append(closed, out), opened)
 }
 
 fn render_branches(
@@ -976,8 +1098,21 @@ fn render_spine(
   // The call's delimiters all take the spine root's path (B1's `f()` row);
   // each argument keeps its own node path.
   let #(head, head_path, args) = collect_spine(node, path, [])
-  use head_out <- result.try(render_node(head, head_path, out))
-  let open = emit(head_out, "(", shards.Open, path)
+  // The head renders into a self-contained region (empty starting acc): the
+  // acc is reverse-ordered, and a region's parens must meet the region's own
+  // start, not the incoming acc's tail.
+  use head_only <- result.try(render_node(head, head_path, []))
+  // A let-headed head is swallowed by its own greedy body: the flat spelling
+  // `let y = 1\n2(f)` re-parses with `(f)` applied to `2`, not to the let.
+  // The grouping delimits it: `(let y = 1\n2)(f)`.
+  let head_region = case let_headed(head) {
+    True -> wrap_parens(head_only, head_path)
+    False -> head_only
+  }
+  // The head region precedes the spine's delimiters in the text: it goes to
+  // the head of the list, the incoming acc after it.
+  let with_head = list.append(head_region, out)
+  let open = emit(with_head, "(", shards.Open, path)
   use args_out <- result.try(render_args(args, open, path))
   Ok(emit(args_out, ")", shards.Close, path))
 }

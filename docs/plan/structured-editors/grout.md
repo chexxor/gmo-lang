@@ -1246,3 +1246,231 @@ criterion when the missing-action class was non-empty (kept as written — the
 builder was fixed instead, findings iv–v); dispatching `build_app` through
 the argument position (the FUNC-nested spine fact, finding ii, is the corpus
 shape, and the acceptance script walks it with Expand).
+
+### V3 — delete, grout & repair (2026-12-18) — CLOSED, signal green
+
+The repair layer shipped: clear-on-delete, chain removal with recorded
+refusal classes, and the repair pass `grout` proved idempotent at every
+corpus position. The milestone's P2 fuzz fired the kill rule on its letter
+mid-session (1,477 states violated I4); the cause was located, escalated, and
+ruled option A (surface-grammar extension) by the operator, which landed
+inside this closure — the fuzz is green at 0 and the kill rule no longer
+fires under either clause.
+
+**Shipped — `packages/grout/src/grout/repair.gleam`:** the grouter as `Vacant`
+surgery over EYG IR (plan §2, correction 3). `clear` — clear-on-delete: the
+node at a path becomes `Vacant` in place; always legal (`Vacant` fits any
+slot, I1), including the root (the document returns to its seed) and a
+builtin's argument slot (the spine stays intact — the N2 infix rule is this
+operation's consequence, not a special case). `remove_member` — removes one
+member of a record/list/match/argument spine and rebuilds the spine with the
+remaining members and its terminator; the innermost member wins at any depth;
+the refusals carry the classes weave W3.5 measured: the `f()` class (removing
+a call's sole argument leaves `f()`, which EYG refuses), the empty-match class
+(`NoCases` has no arms to remove) and the else-terminated class (no known
+terminator to rebuild under). `grout` — the repair pass, identity on every
+state the surface produces and a fixed point everywhere. Every operation is
+total over `(doc, path)`: an edit that cannot apply returns a
+`create.Refusal` and the document is untouched (the holes posture — nothing
+is refused halfway).
+
+**Shipped — `packages/grout/src/grout/commands.gleam`:** `Delete` and
+`RemoveMember` commands with `KeyDelete` (delete) and `KeyRemoveMember`
+(ctrl+alt+minus) bindings on V2's frozen table.
+
+**Signal — P5 (the plan's clause): green.** The sweep over all 32 corpus
+programs (small/medium/realistic at EVERY position, large every 64th — the
+tier cap, cost): positions=1834, refusals=800 (recorded classes, not
+failures), P5 failures=0, project failures=0, grout-identity failures=0. The
+391 identity failures of the intermediate state are resolved: they were
+finding iii's symptom (malformed surgery results the grouter "repaired",
+breaking identity), not a too-strong self-assertion; the identity claim
+stands, the assertion kept.
+
+**Signal — P2 fuzz: green, after the grammar extension.** 10,000 random action
+sequences over {move, expand, shrink, insert-char, delete, wrap, insertMember}
+— 5,000 from the empty root hole, 5,000 corpus-seeded (non-large) — each
+leaves a state where classify returns and `parse(to_text(doc)) == doc`:
+violations 0. The repair surgery is not in the fuzz's violation path (the
+fuzz's Delete routes to `repair.clear`, verified at every corpus position by
+P5; remove_member is not in the action set): the violating shapes were
+produced by wrap/insertMember/expand/type-char over holes.
+
+**Accept (worked-example table re-cut to EYG shapes): green.**
+`worked_example_test` re-cuts the draft §6 rows: the empty-document row is
+V2's seed (clear/grout/project on the seed all stay `todo`); the `f(4)` row is
+the apply spine (clear the argument → `Vacant` in place, spine intact; remove
+the sole argument → the `f()` class refuses); the `[1,2,3]` row is the cons
+chain (clear the middle value → `Vacant` in place; remove the middle member →
+the chain shrinks to `[1, 3]`); the `{name: "A", age: 31}` row is the extend
+chain.
+
+**Kill rule — evaluated; neither clause fires on the final state.** The plan's
+V3 kill: *if the grouter is not idempotent at any corpus position, or P2's
+fuzz leaves one state violating I1–I5, "every state is legal" fails and the
+tylr model does not port to EYG IR; stop.*
+
+- P5 clause: never fired — 0 failures at every corpus position (above).
+- P2 clause: fired on its letter 2026-12-18 — 1,477 of 10,000 states violated
+  I4 (headline I4b = `parse(to_text) == doc`: 1,295 silent mis-renders + 182
+  parse failures + 0 refused + 0 noIR). 1,474 of the 1,477 contain `Vacant`;
+  the 3 that do not are the same family. Root-caused the same session: not
+  the surgery — every final state was legal IR (I1–I3 held; the failure was
+  the TEXT layer). The grammar had no grouping and no `in`, so `Apply(Let, …)`
+  and a let-body-then-continuation had NO unambiguous surface form; the
+  projection emitted the best flat rendering it could and it could not
+  round-trip. Escalated per the operator constraint ("escalate, do not
+  guess"). The research agent withdrew their §3 ("B is not executable because
+  I5 fails") after the T1/T2 shard-collision probe and the pairwise probe
+  refuted its premise (the layout carries the path; `f(x)` sits at
+  `(body, Apply)` in T1, `(fn, Apply)` in T2); they re-ruled A as a bounded
+  task. The operator ruled option A 2026-12-18, recorded in the task tree's
+  ruling annotation, within the three forms the task named (grouping / `in` /
+  block form).
+- After the extension: I4b violations **0**; I5-T text collisions **21 → 0**
+  (distinct IRs 5563 == distinct texts 5563 — `to_text` is injective over the
+  whole fuzz-reachable set); genuine ambiguity 0; the 175 layout-sharing groups
+  are benign (the layout excludes leaf text; their texts differ). The clause
+  no longer fires. The feared failure — the model does not port — was absent
+  from the first principles (the IR states were always well-formed), and the
+  surface gap that hid it is closed, not papered over.
+
+**Surface-grammar extension (the kill-rule fix, option A).** Two of the three
+ruled forms landed; the block form was not needed:
+
+1. **Grouping parens** (`packages/gleam_parser`): `expression`'s LeftParen
+   case is now lambda-or-grouping — `do_patterns` fails → grouping fallback
+   (the group error is masked by the pattern error unless a `->` follows the
+   group, so `(todo) -> { todo }` still blames the binder). Closed the
+   func/argument-position family: 1,477 → 230.
+2. **`in` let-continuation delimiter** (gleam_parser lexer/token/parser +
+   grout printer): `let x = v in b` — an OPTIONAL delimiter; the value stops
+   at the keyword (`t.In` is not a `(`/`.`/infix continuation) and the
+   continuation is one expression. The layout spelling `let x = v ⏎ b` is
+   unchanged, so every existing program parses identically (309 parser tests,
+   zero snapshot changes). The printer emits `in` only when the tail region
+   opens with `(`/`.` (`opens_with_delimiter`), so corpus text is unchanged.
+   Closed the remaining 230: proved printer-unfixable by hand-trace — the
+   newline-blind `after_expression` glues a `(` onto the value as an
+   application (`V⏎((y) -> …)` still parses `Apply(V, Lambda)`), so no
+   rendering of a flat layout-let avoids the glue; only a token that stops
+   `after_expression` between value and continuation works. `in` is a new
+   keyword; zero `in`-as-identifier uses in corpus/eyg_packages (grep
+   verified), so the reserved-word risk is hypothetical. Documented in
+   `guides/syntax.md` (Let Bindings).
+3. **Printer subject grouping** (`projection.gleam`): `render_subject` groups
+   colliding subjects — let-headed subjects get single parens; record/`{}`-
+   headed subjects get DOUBLE parens (`({x: z})` would read as a
+   destructuring-lambda pattern list; the outer `(` can never open a pattern
+   list). Two further families surfaced behind the `(` glue: `match {x: z} {…}`
+   (`match {` is the subject-less form) and lowercase match tags.
+4. **Constructor-tag refusal** (`create.gleam`): `add_clause` refuses a
+   non-constructor tag (first grapheme not uppercase, or empty) as `Inherent`
+   — the grammar's clause rule reads an `Uppername`; capitalizing the tag
+   would change its identity, so the refusal is the language's own boundary,
+   not a missing action. The fuzz's MemberMatch generator draws uppercase tags
+   (`tag_at`), the same LCG draw as before, only the label's case differs.
+
+Convergence (logs `grammar_run1-5.log`, `in_run1-4.log`): 1,477 → (grouping)
+230 → (`in`) 23 → (tag refusal + subject grouping) 1 → (double parens) **0**.
+
+**Findings.**
+
+i. **`spine_at` misclassification — descend the head, not the argument.**
+`create.go_spine` descends the ARGUMENT position, so a call spine whose last
+argument ends in Empty/Tail/NoCases was collected as a record spine. Fixed:
+`spine_at` gates on `create.chain_kind(node)` — the leftmost head decides (V2
+convention).
+ii. **Spread records are not calls.** `{age: 31, ..person}` is
+`Apply(App(Overwrite(age), 31), person)` — the old peeler read it as a 2-arg
+call. Fixed with a `callee_head` gate.
+iii. **`go_spine` member-shape gate.** `go_spine` collected the FUNC position
+at every level as a member without checking its shape: a record member whose
+value is an application chain ending in the terminator (`{admin: True({})}`)
+was re-collected as its own spine, and innermost-wins surgery then removed the
+MARKER, leaving the value's head in the member slot — "a record chain tail
+that is not empty" at projection. Fixed with `proper_member`: a FUNC position
+is collected only if it is the terminator's kind member (Extend/Empty,
+Cons/Tail, Case/NoCases); anything else stops the walk. This one bug family
+accounted for the 2 project refusals AND all 391 grout-identity failures;
+refusals went 798 → 800 because two degenerate positions that previously
+"succeeded" with malformed output now refuse honestly (inside `True({})`
+value internals, not chain members — a well-formed spine's every FUNC is a
+proper member by definition, so no legitimate member removal is newly refused).
+iv. **Subject-match dispatch.** `App(chain, subject)` is the one node whose
+match arms live in the chain part, not the subject: a member removal targeting
+the subject's subtree descends into the chain to find the arm that contains it
+(`repair.gleam`).
+v. **Innermost-wins at any depth, and the count-carry.** `remove_member`
+searches the member's subtree first at every spine — a chain inside a let's
+definition, a member value or a match subject is reached by descending the
+non-chain nodes, and the innermost member containing the path wins. The walk
+carries the WHOLE spine's member count through the recursion; an earlier form
+carried the subtree's count and the rebuild indexed against the wrong spine.
+vi. **Sole-member asymmetry.** Removing a list spine's sole member yields
+`Empty` (`[]` — a legal shape); removing a call's sole argument refuses as the
+`f()` class (inherent). The asymmetry is the language's; recorded, not fixed.
+vii. **Spread-tail refusal.** A spine whose bottom is a spread tail has no
+terminator to rebuild under — recorded as a refusal class (weave W3.5's
+measurement, re-cut to EYG).
+viii. **Surface-grammar expressiveness gap** (the kill-rule antecedent, above).
+The fuzz's universe legitimately exceeds both the corpus and the surface's
+expressiveness; I4's proof (LR6/LR10) is corpus-scoped by construction. The 182
+parse failures classified 182/182 as multi-expression texts with zero
+angle-bracket sentinels (the 5 "binary" hits are builtin FUNCTION names —
+`!string_to_binary`, `!binary_concat` — legitimate); the research agent's
+"printer-only → A is a day" branch was refuted by this classification: A was
+a grammar milestone (their expensive-by-necessity branch).
+ix. **LCG transcription trap.** Transcribing the fuzz generator into the probe,
+one `lcg_next` argument differed from `repair_test.gleam` (`after_roll` vs
+`after_kind` in the InsertMember branch) — a single-token divergence that
+silently changes the whole downstream LCG stream (measured: parsefail
+174≠182, total 1456≠1477). Fix: diff the copied generator against
+`repair_test.gleam` line by line before trusting probe counts; the generator
+sections are kept byte-identical.
+x. **Reverse-accumulator boundary.** The projection emits by prepending and
+reverses at the end; a wrap that appended its parens to the combined
+accumulator put the `(` at the whole text's start. Fix: render the wrapped
+region self-contained (`render_node(head, path, [])`), wrap it, then
+`list.append(region, out)`.
+
+**Key map — V3 additions on top of V2's table** (V1/V2 bindings unchanged):
+
+| key | action |
+|---|---|
+| delete | clear-on-delete: the node at the cursor becomes a hole (always legal) |
+| ctrl+alt+minus | remove the chain member containing the cursor (refusals recorded) |
+
+**Gate:** `bin/agent/gate.sh gleam_parser grout` — pass=3 fail=0
+unverified=0 uncovered=0 in 304 s wall (2026-12-18): gleam_parser on its beam
+AND javascript targets (format check, warnings-as-errors build, tests —
+**311/311 on both**), grout on its javascript target with bun (**59/59**), and
+the EYG suite (**158/0**), which the gate pulls in because the branch diff
+touches `eyg_packages/` (pre-existing, not this work). Beam cross-check for
+grout green (`gleam test --target erlang` — **59/59**, 27.6 s wall); grout
+ships javascript-only per O-G4-A, so beam is evidence, not a supported target.
+Pre-existing warning unchanged: `entry.eyg` references neither
+`eyg_packages/catfact` nor `eyg_packages/spotless` (flagged for the operator
+under `invariant.entry-suite-list`).
+
+**Corpus evidence:** P5 sweep over all 32 programs — positions=1834,
+refusals=800 (recorded classes), 0 failures on all three axes (idempotence,
+projectability, grout identity). P2 fuzz — 10,000 sequences, violations 0
+(I4b, I5-T, genuine ambiguity). Corpus snapshot — built=32, missing-action=0,
+inherent=0; every built document round-trips to the corpus IR. Probes kept in
+`test/` for reproducibility (governance note 1): `i4a_classify_probe` (0),
+`i4b_roundtrip_probe` (re-pinned to 0 — regression guards), `i5_pairwise_probe`
+(I4 re-count 0, shared texts 0, genuine ambiguity 0).
+
+**Tried and rejected:** a printer-only fix for the 230 (proved unfixable by
+hand-trace — the newline-blind `after_expression` glues a `(` onto the value;
+only a token that stops the continuation works); a mandatory `in` (would churn
+every existing program, the corpus and every snapshot — the optional form
+keeps the layout spelling identical); capitalizing lowercase match tags
+(would change tag identity — the refusal at the action is the language's own
+boundary); single parens for record subjects (`({x: z})` reads as a
+destructuring-lambda pattern list — double parens, because the outer `(` can
+never open a pattern list); the block form (grouping + `in` closed the gap;
+the third ruled form stayed unneeded); weakening P2's checked property instead
+of fixing the grammar (the fuzz criterion stayed `should.equal(0)` — the
+grammar was fixed).
