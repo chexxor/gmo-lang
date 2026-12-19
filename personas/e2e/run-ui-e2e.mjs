@@ -252,7 +252,7 @@ function gradeRebuild(worktree, parsed) {
   // Keyboard-only tasks: the agent's own driver runs must all carry the
   // flag — a click-mode run by the agent is a path violation, graded here
   // (the harness re-run above is keyboard-only by construction).
-  const kbdRuns = (parsed?.bashCommands ?? []).filter((c) => c.includes("ui-driver.mjs"));
+  const kbdRuns = (parsed?.bashCommands ?? []).filter((c) => /(?:^|[\s;])node\s+[^\n]*ui-driver\.mjs/.test(c));
   const kbdOk = !args.keyboardOnly || (kbdRuns.length > 0 && kbdRuns.every((c) => c.includes("--keyboard-only")));
   return {
     pass: complete && text === args.expectedText && kbdOk,
