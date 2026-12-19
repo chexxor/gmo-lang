@@ -167,7 +167,10 @@ fn record_request(
 ) -> record.Request {
   record.Request(
     name:,
-    key: Some("library"),
+    keys: ["library"],
+    threshold: None,
+    next: None,
+    rotate: None,
     anchor:,
     token_env: Some("EYG_ANCHOR_TOKEN"),
     releases:,

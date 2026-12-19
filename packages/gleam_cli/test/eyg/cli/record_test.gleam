@@ -113,7 +113,10 @@ fn init_request(
 ) -> record.Request {
   record.Request(
     name:,
-    key: Some("alice"),
+    keys: ["alice"],
+    threshold: None,
+    next: None,
+    rotate: None,
     anchor: None,
     token_env: None,
     releases:,
@@ -131,7 +134,10 @@ fn anchored_request(
 ) -> record.Request {
   record.Request(
     name:,
-    key: Some("alice"),
+    keys: ["alice"],
+    threshold: None,
+    next: None,
+    rotate: None,
     anchor: Some(anchor),
     token_env: Some("EYG_ANCHOR_TOKEN"),
     releases:,
@@ -685,7 +691,10 @@ fn gateway_request(
 ) -> record.Request {
   record.Request(
     name:,
-    key: Some("alice"),
+    keys: ["alice"],
+    threshold: None,
+    next: None,
+    rotate: None,
     anchor: None,
     token_env: None,
     releases:,
@@ -868,7 +877,10 @@ fn domain_request(
 ) -> record.Request {
   record.Request(
     name:,
-    key: Some("alice"),
+    keys: ["alice"],
+    threshold: None,
+    next: None,
+    rotate: None,
     anchor: None,
     token_env: None,
     releases:,
@@ -1101,4 +1113,118 @@ pub fn a_publish_with_a_witness_attaches_the_sidecar_to_the_new_cid_test() {
       sidecar_text,
       "\"ots\":\"" <> bit_array.base64_encode(proof, False) <> "\"",
     )
+}
+
+// ---------------------------------------------------------------------------
+// (e) the multi-sign ceremony: threshold genesis, successor announcement,
+//     dual-signed rotation
+// ---------------------------------------------------------------------------
+
+fn two_signatories(
+  alice: keypair.Keypair(eddsa.PrivateKey, eddsa.PublicKey),
+  bob: keypair.Keypair(eddsa.PrivateKey, eddsa.PublicKey),
+) -> sandbox.Sandbox(Nil) {
+  let base = project(alice)
+  let assert #(sandbox.Returned(Ok(Nil)), base) =
+    store.save_signatory(
+      store.Signatory(alias: "bob", principal: cid(10), keypair: bob),
+      dirs(),
+    )
+    |> sandbox.run(base)
+  base
+}
+
+pub fn threshold_two_genesis_verifies_against_both_keys_test() {
+  let alice = fresh_keypair()
+  let #(bob_private, bob_public) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let bob =
+    keypair.Keypair(
+      key_id: "bob",
+      private_key: bob_private,
+      public_key: bob_public,
+    )
+  let sandbox = two_signatories(alice, bob)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    record.init(
+      record.Request(
+        ..init_request("math", [#("1.0.0", v1.to_string(cid(1)))]),
+        keys: ["alice", "bob"],
+        threshold: Some(2),
+      ),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let chain = stored_records(sandbox, "math")
+  let assert [genesis] = chain
+  let assert 2 = genesis.1.keys.threshold
+  let assert Ok(Nil) =
+    ns_record.verify_envelope(genesis.2, [
+      #(keyid(alice), alice.public_key),
+      #(keyid(bob), bob.public_key),
+    ])
+}
+
+pub fn threshold_above_signer_count_refuses_test() {
+  let sandbox = project(fresh_keypair())
+  let assert #(sandbox.Returned(Error(_reason)), _sandbox) =
+    record.init(
+      record.Request(
+        ..init_request("math", [#("1.0.0", v1.to_string(cid(1)))]),
+        keys: ["alice"],
+        threshold: Some(2),
+      ),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+}
+
+pub fn successor_announcement_then_dual_signed_rotation_test() {
+  let alice = fresh_keypair()
+  let #(bob_private, bob_public) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let bob =
+    keypair.Keypair(
+      key_id: "bob",
+      private_key: bob_private,
+      public_key: bob_public,
+    )
+  let sandbox = two_signatories(alice, bob)
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    record.init(
+      init_request("math", [#("1.0.0", v1.to_string(cid(1)))]),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  // Announce the successor without rotating: active stays alice's key.
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    record.publish(
+      record.Request(
+        ..init_request("math", [#("2.0.0", v1.to_string(cid(2)))]),
+        next: Some(keyid(bob)),
+      ),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  // Rotate: both keys sign, active becomes bob's key.
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    record.publish(
+      record.Request(
+        ..init_request("math", [#("3.0.0", v1.to_string(cid(3)))]),
+        keys: ["alice", "bob"],
+        rotate: Some("bob"),
+      ),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  let chain = stored_records(sandbox, "math")
+  let assert [_, announced, rotated] = chain
+  let assert Some(bob_key) = announced.1.keys.next
+  let assert _bob_key = keyid(bob)
+  let assert True = rotated.1.keys.active == keyid(bob)
+  let assert Ok(Nil) =
+    ns.verify_transition(announced.1, announced.0, rotated.1, rotated.0)
+  let assert Ok(Nil) =
+    ns_record.verify_envelope(rotated.2, [
+      #(keyid(alice), alice.public_key),
+      #(keyid(bob), bob.public_key),
+    ])
 }

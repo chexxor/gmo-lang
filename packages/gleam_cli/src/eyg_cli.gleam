@@ -180,7 +180,10 @@ fn with_config(
       publish.execute(package, file, config) |> system.run()
     args.RecordInit(
       name:,
-      key:,
+      keys:,
+      threshold:,
+      next:,
+      rotate:,
       anchor:,
       token_env:,
       releases:,
@@ -192,7 +195,10 @@ fn with_config(
       record.init(
         record.Request(
           name:,
-          key:,
+          keys:,
+          threshold:,
+          next:,
+          rotate:,
           anchor:,
           token_env:,
           releases:,
@@ -206,7 +212,10 @@ fn with_config(
       |> system.run()
     args.RecordPublish(
       name:,
-      key:,
+      keys:,
+      threshold:,
+      next:,
+      rotate:,
       anchor:,
       token_env:,
       releases:,
@@ -218,7 +227,10 @@ fn with_config(
       record.publish(
         record.Request(
           name:,
-          key:,
+          keys:,
+          threshold:,
+          next:,
+          rotate:,
           anchor:,
           token_env:,
           releases:,

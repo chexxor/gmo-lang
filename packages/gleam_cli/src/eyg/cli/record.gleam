@@ -67,7 +67,10 @@ import simplifile
 pub type Request {
   Request(
     name: String,
-    key: Option(String),
+    keys: List(String),
+    threshold: Option(Int),
+    next: Option(String),
+    rotate: Option(String),
     anchor: Option(String),
     token_env: Option(String),
     releases: List(#(String, String)),
@@ -126,8 +129,9 @@ pub fn init(
             <> " already exists locally; `eyg cultivar publish` extends it - `eyg cultivar init` makes genesis, once",
           )
       })
-      use signatory <- system.then(signatory_for(dirs, request.key, None))
-      use signatory <- system.try(signatory)
+      use signatories <- system.then(signatories_for(dirs, request.keys, None))
+      use signatories <- system.try(signatories)
+      use Nil <- system.try(check_threshold(request.threshold, signatories))
       use releases <- system.try(
         case apply_releases(dict.new(), request.releases) {
           Ok(releases) ->
@@ -153,20 +157,24 @@ pub fn init(
           expires: None,
           releases:,
           latest:,
-          keys: ns.Keys(active: key_id(signatory), threshold: 1, next: None),
+          keys: ns.Keys(
+            active: key_id(first_signatory(signatories)),
+            threshold: option.unwrap(request.threshold, 1),
+            next: request.next,
+          ),
           gateways: request.gateways,
           domain: domain,
         )
       use cid <- system.then(ns_record.record_cid(record))
       use cid <- system.try(cid)
-      use envelope <- system.try(sign_envelope(record, signatory))
+      use envelope <- system.try(sign_envelope_multi(record, signatories))
       use canonical <- system.try(ns_record.canonical(record))
       use placed <- system.then(land(
         request,
         dirs,
         name_dir,
         cid,
-        key_id(signatory),
+        key_id(first_signatory(signatories)),
         envelope,
         canonical,
       ))
@@ -187,7 +195,7 @@ pub fn init(
           cid,
           placed,
           name_dir,
-          key_id(signatory),
+          key_id(first_signatory(signatories)),
         )),
       )
       system.Done(Ok(0))
@@ -254,12 +262,48 @@ pub fn publish(
       use chain <- system.try(chain)
       use head <- system.try(head_of(request.name, chain))
       use Nil <- system.try(verify_chain(chain))
-      use signatory <- system.then(signatory_for(
+      use signatories <- system.then(signatories_for(
         dirs,
-        request.key,
+        request.keys,
         Some(head.record.keys.active),
       ))
-      use signatory <- system.try(signatory)
+      use signatories <- system.try(signatories)
+      use Nil <- system.try(check_threshold(request.threshold, signatories))
+      let active = case request.rotate {
+        None -> head.record.keys.active
+        Some(alias) -> {
+          case list.find(signatories, fn(s) { s.alias == alias }) {
+            Ok(rotating) -> key_id(rotating)
+            Error(_) -> head.record.keys.active
+          }
+        }
+      }
+      use Nil <- system.try(case request.rotate {
+        None -> Ok(Nil)
+        Some(alias) ->
+          case list.find(signatories, fn(s) { s.alias == alias }) {
+            Ok(_rotating) ->
+              case
+                list.any(signatories, fn(s) {
+                  key_id(s) == head.record.keys.active
+                })
+              {
+                True -> Ok(Nil)
+                False ->
+                  Error(
+                    "a rotation must be signed by both keys: pass --key "
+                    <> alias
+                    <> " and --key for the current active key",
+                  )
+              }
+            Error(_) ->
+              Error(
+                "--rotate "
+                <> alias
+                <> " is not among the --key signatories; a rotation is dual-signed",
+              )
+          }
+      })
       use releases <- system.try(apply_releases(
         head.record.releases,
         request.releases,
@@ -280,7 +324,17 @@ pub fn publish(
           expires: head.record.expires,
           releases:,
           latest:,
-          keys: head.record.keys,
+          keys: ns.Keys(
+            active:,
+            threshold: option.unwrap(
+              request.threshold,
+              head.record.keys.threshold,
+            ),
+            next: case request.next {
+              Some(next) -> Some(next)
+              None -> head.record.keys.next
+            },
+          ),
           gateways: request.gateways,
           domain: domain,
         )
@@ -290,14 +344,14 @@ pub fn publish(
         ns.verify_transition(head.record, head.cid, record, cid)
         |> result.map_error(problem_text),
       )
-      use envelope <- system.try(sign_envelope(record, signatory))
+      use envelope <- system.try(sign_envelope_multi(record, signatories))
       use canonical <- system.try(ns_record.canonical(record))
       use placed <- system.then(land(
         request,
         dirs,
         name_dir,
         cid,
-        key_id(signatory),
+        active,
         envelope,
         canonical,
       ))
@@ -318,7 +372,7 @@ pub fn publish(
           cid,
           placed,
           name_dir,
-          key_id(signatory),
+          active,
         )),
       )
       system.Done(Ok(0))
@@ -1320,37 +1374,77 @@ fn latest_token(
   }
 }
 
-/// Sign the record and wrap it in its envelope: the signature proves the
-/// publisher signed these bytes, and `verify_envelope` re-checks it against
-/// the signing key before the envelope is ever written or placed.
-fn sign_envelope(
+/// Sign the record with every signatory and wrap it in its envelope.
+/// The envelope is re-verified against all signing keys before it is
+/// ever written or placed, so a threshold the signatories do not meet
+/// refuses here rather than landing.
+fn sign_envelope_multi(
   record: ns.Record,
-  signatory: store.Signatory,
+  signatories: List(store.Signatory),
 ) -> Result(BitArray, String) {
-  let keyid = key_id(signatory)
-  let public_key = signatory.keypair.public_key
-  use signature <- result.try(ns_record.sign(
-    record,
-    signatory.keypair.private_key,
-  ))
-  use envelope <- result.try(ns_record.envelope(record, [signature]))
-  use Nil <- result.try(
-    ns_record.verify_envelope(envelope, [#(keyid, public_key)]),
-  )
-  Ok(envelope)
+  case list.any(signatories, fn(s) { key_id(s) == record.keys.active }) {
+    False ->
+      Error(
+        "no --key signatory holds the record's active key "
+        <> record.keys.active
+        <> "; the active key must sign every record",
+      )
+    True -> {
+      use signatures <- result.try(
+        list.try_map(signatories, fn(s) {
+          ns_record.sign(record, s.keypair.private_key)
+        }),
+      )
+      use envelope <- result.try(ns_record.envelope(record, signatures))
+      use Nil <- result.try(ns_record.verify_envelope(
+        envelope,
+        list.map(signatories, fn(s) { #(key_id(s), s.keypair.public_key) }),
+      ))
+      Ok(envelope)
+    }
+  }
 }
 
-/// The signatory to sign with: `--key <alias>`, or the signatory whose key
-/// the record names as active (`active_keyid`), or - with no record yet -
-/// the one and only local signatory.
-fn signatory_for(
+fn first_signatory(signatories: List(store.Signatory)) -> store.Signatory {
+  case signatories {
+    [first, ..] -> first
+    [] -> panic as "signatories_for never returns an empty list"
+  }
+}
+
+/// A threshold must be met by the signatories actually signing:
+/// a record whose threshold exceeds its signer count could never verify.
+fn check_threshold(
+  threshold: Option(Int),
+  signatories: List(store.Signatory),
+) -> Result(Nil, String) {
+  case threshold {
+    None -> Ok(Nil)
+    Some(n) ->
+      case n >= 1 && n <= list.length(signatories) {
+        True -> Ok(Nil)
+        False ->
+          Error(
+            "--threshold "
+            <> int.to_string(n)
+            <> " needs between 1 and "
+            <> int.to_string(list.length(signatories))
+            <> " signatory(ies); pass one --key per signer",
+          )
+      }
+  }
+}
+
+/// The signatories to sign with: every `--key <alias>`, or - with no
+/// `--key` - the signatory whose key the record names as active
+/// (`active_keyid`), or the one and only local signatory.
+fn signatories_for(
   dirs: os.Directories,
-  alias: Option(String),
+  aliases: List(String),
   active_keyid: Option(String),
-) -> system.Effect(Result(store.Signatory, String)) {
-  case alias {
-    Some(name) -> store.read_signatory(name, dirs)
-    None ->
+) -> system.Effect(Result(List(store.Signatory), String)) {
+  case aliases {
+    [] ->
       system.then(store.all_signatories(dirs), fn(all) {
         case all {
           Error(reason) -> system.Done(Error(reason))
@@ -1360,7 +1454,7 @@ fn signatory_for(
                 case
                   list.find(all, fn(signatory) { key_id(signatory) == keyid })
                 {
-                  Ok(signatory) -> system.Done(Ok(signatory))
+                  Ok(signatory) -> system.Done(Ok([signatory]))
                   Error(Nil) ->
                     system.Done(Error(
                       "the record's active key "
@@ -1374,7 +1468,7 @@ fn signatory_for(
                     system.Done(Error(
                       "No signatories created. Run `eyg signatory initial <alias>` first.",
                     ))
-                  [only] -> system.Done(Ok(only))
+                  [only] -> system.Done(Ok([only]))
                   _ ->
                     system.Done(Error(
                       "Multiple signatories exist; pass --key <alias> to choose the signer.",
@@ -1383,6 +1477,21 @@ fn signatory_for(
             }
         }
       })
+    _ -> {
+      use Nil <- system.try(case list.unique(aliases) == aliases {
+        True -> Ok(Nil)
+        False -> Error("a --key alias given twice")
+      })
+      system.fold(aliases, Ok([]), fn(acc, alias) {
+        use signatory <- system.then(store.read_signatory(alias, dirs))
+        case acc, signatory {
+          Ok(so_far), Ok(signatory) ->
+            system.Done(Ok(list.append(so_far, [signatory])))
+          Error(reason), _ -> system.Done(Error(reason))
+          _, Error(reason) -> system.Done(Error(reason))
+        }
+      })
+    }
   }
 }
 

@@ -1,4 +1,5 @@
 import eyg/cli/report.{type Format, Json, Text}
+import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
@@ -57,7 +58,10 @@ pub type Args {
   Publish(package: String, file: String)
   RecordInit(
     name: String,
-    key: Option(String),
+    keys: List(String),
+    threshold: Option(Int),
+    next: Option(String),
+    rotate: Option(String),
     anchor: Option(String),
     token_env: Option(String),
     releases: List(#(String, String)),
@@ -68,7 +72,10 @@ pub type Args {
   )
   RecordPublish(
     name: String,
-    key: Option(String),
+    keys: List(String),
+    threshold: Option(Int),
+    next: Option(String),
+    rotate: Option(String),
     anchor: Option(String),
     token_env: Option(String),
     releases: List(#(String, String)),
@@ -937,8 +944,8 @@ fn add_args(rest) {
 // after the subcommand and the name; `--release <token>=<cid>` repeats, the
 // other flags do not.
 const record_usage =
-  "usage: eyg cultivar init <name> [--key <alias>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--directory <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
-  <> " | eyg cultivar publish <name> [--key <alias>] [--release <token>=<cid> ...] [--latest <token>] [--directory <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
+  "usage: eyg cultivar init <name> [--key <alias> ...] [--threshold <n>] [--next <keyid>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--directory <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
+  <> " | eyg cultivar publish <name> [--key <alias> ...] [--threshold <n>] [--next <keyid>] [--rotate <alias>] [--release <token>=<cid> ...] [--latest <token>] [--directory <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
   <> " | eyg cultivar show <name>"
   <> " | eyg cultivar procure <name>"
   <> " | eyg cultivar resolve <name> --directory <origin> (--fingerprint <fp> | --key <pubkey>) [--force]"
@@ -1003,7 +1010,10 @@ fn resolve_flags_go(
 
 type RecordFlags {
   RecordFlags(
-    key: Option(String),
+    keys: List(String),
+    threshold: Option(Int),
+    next: Option(String),
+    rotate: Option(String),
     anchor: Option(String),
     token_env: Option(String),
     releases: List(#(String, String)),
@@ -1035,7 +1045,10 @@ fn record_args(rest: List(String)) -> Args {
         Ok(flags) ->
           RecordInit(
             name:,
-            key: flags.key,
+            keys: flags.keys,
+            threshold: flags.threshold,
+            next: flags.next,
+            rotate: flags.rotate,
             anchor: flags.anchor,
             token_env: flags.token_env,
             releases: flags.releases,
@@ -1051,7 +1064,10 @@ fn record_args(rest: List(String)) -> Args {
         Ok(flags) ->
           RecordPublish(
             name:,
-            key: flags.key,
+            keys: flags.keys,
+            threshold: flags.threshold,
+            next: flags.next,
+            rotate: flags.rotate,
             anchor: flags.anchor,
             token_env: flags.token_env,
             releases: flags.releases,
@@ -1083,7 +1099,7 @@ fn record_args(rest: List(String)) -> Args {
 fn record_flags(words: List(String)) -> Result(RecordFlags, String) {
   record_flags_go(
     words,
-    RecordFlags(None, None, None, [], None, [], None, None),
+    RecordFlags([], None, None, None, None, None, [], None, [], None, None),
   )
 }
 
@@ -1095,9 +1111,34 @@ fn record_flags_go(
     [] -> Ok(flags)
     ["--key"] -> Error("--key needs a signatory alias: --key <alias>")
     ["--key", alias, ..rest] ->
-      case repeated("--key", flags.key) {
+      record_flags_go(
+        rest,
+        RecordFlags(..flags, keys: list.append(flags.keys, [alias])),
+      )
+    ["--threshold"] -> Error("--threshold needs a number: --threshold <n>")
+    ["--threshold", value, ..rest] ->
+      case int.parse(value) {
+        Error(_) -> Error("--threshold needs a number: --threshold <n>")
+        Ok(n) ->
+          case repeated("--threshold", flags.threshold) {
+            Error(message) -> Error(message)
+            Ok(Nil) ->
+              record_flags_go(rest, RecordFlags(..flags, threshold: Some(n)))
+          }
+      }
+    ["--next"] -> Error("--next needs a successor key id: --next <keyid>")
+    ["--next", keyid, ..rest] ->
+      case repeated("--next", flags.next) {
         Error(message) -> Error(message)
-        Ok(Nil) -> record_flags_go(rest, RecordFlags(..flags, key: Some(alias)))
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, next: Some(keyid)))
+      }
+    ["--rotate"] -> Error("--rotate needs a signatory alias: --rotate <alias>")
+    ["--rotate", alias, ..rest] ->
+      case repeated("--rotate", flags.rotate) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, rotate: Some(alias)))
       }
     ["--directory"] ->
       Error("--directory needs an origin: --directory <origin>")
@@ -1179,7 +1220,7 @@ fn record_flags_go(
   }
 }
 
-fn repeated(flag: String, seen: Option(String)) -> Result(Nil, String) {
+fn repeated(flag: String, seen: Option(a)) -> Result(Nil, String) {
   case seen {
     Some(_) -> Error("a second " <> flag <> "; " <> flag <> " is given once")
     None -> Ok(Nil)
