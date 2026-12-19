@@ -26,6 +26,7 @@
 import eyg/ir/dag_json
 import eyg/ir/tree as ir
 import eyg/parser/cst
+import gleam/dict
 import gleam/int
 import gleam/io
 import gleam/list
@@ -725,7 +726,13 @@ fn fuzz_one(
 ) -> List(FuzzViolation) {
   let #(length, actions) = fuzz_sequence(seed)
   let start =
-    State(doc: doc, sel: Sel(anchor: 0, focus: 0), token: "", backpack: None)
+    State(
+      doc: doc,
+      sel: Sel(anchor: 0, focus: 0),
+      token: "",
+      backpack: None,
+      membranes: dict.new(),
+    )
   let #(final_state, _refusals) =
     list.fold(actions, #(start, 0), fn(acc, cmd) {
       let #(state, count) = acc
@@ -1079,6 +1086,7 @@ pub fn surface_test() {
       sel: Sel(anchor: value_index, focus: value_index),
       token: "",
       backpack: None,
+      membranes: dict.new(),
     )
   case apply(state, Delete) {
     Ok(after) ->

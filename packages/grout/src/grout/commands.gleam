@@ -40,6 +40,13 @@
 //// contents at the cursor). The motions are guidance-gated while the backpack
 //// is held: balanced contents move freely, imbalanced contents only traverse
 //// past balanced ranges (tylr §3.2).
+////
+//// V4 adds the membrane: `FillWith` fills the cursor's hole with a term — a
+//// body whose type does not fit goes INSIDE the hole (§7.3, review B2): the
+//// document keeps the hole (and its expected type), the body and the verdict
+//// become the hole's membrane record, and the error text lives AT the hole.
+//// Membranes are editor state beside the document, ephemeral; full undo
+//// (selection + membrane state through every edit) is P7/V6.
 
 import eyg/ir/tree as ir
 import gleam/int
@@ -53,16 +60,25 @@ import grout/cursor.{
   type Sel, Sel, bounds, expand, move_up, next, next_vacant, prev_vacant,
   previous, shrink, step_past_delimiter,
 }
+import grout/membrane.{type Membranes}
 import grout/projection
 import grout/repair
 import grout/shards.{type Shard, at}
+import holes/document
 import tiles/tile.{type Kind, Brace, Paren, Square}
 
-/// The editor state: the document, the cursor, the in-progress token, and
-/// (V3.5) the backpack — editor state, never document state (the §7.3
-/// membrane precedent): the document stays a legal IR document at every state.
+/// The editor state: the document, the cursor, the in-progress token, the
+/// (V3.5) backpack and the (V4) membranes — editor state, never document state
+/// (the §7.3 membrane precedent): the document stays a legal IR document at
+/// every state.
 pub type State {
-  State(doc: ir.Node(Nil), sel: Sel, token: String, backpack: Option(Backpack))
+  State(
+    doc: ir.Node(Nil),
+    sel: Sel,
+    token: String,
+    backpack: Option(Backpack),
+    membranes: Membranes,
+  )
 }
 
 /// The empty root hole — every build starts here (the lattice LR5 posture).
@@ -72,6 +88,7 @@ pub fn initial() -> State {
     sel: Sel(anchor: 0, focus: 0),
     token: "",
     backpack: backpack.empty(),
+    membranes: membrane.empty(),
   )
 }
 
@@ -149,6 +166,13 @@ pub type Command {
   /// cursor's shard. The spliced text must partition cleanly and re-parse;
   /// the vacated slots stay vacated (cut semantics).
   PutDown
+  /// V4 membrane fill: fill the cursor's hole with the given term body. A
+  /// body whose type FITS the hole's position is accepted — the hole becomes
+  /// the term, no membrane. A body that does not fit goes INSIDE the hole
+  /// (§7.3, review B2): the document keeps the hole and its expected type,
+  /// and the body + the checker's verdict become the hole's membrane record —
+  /// the error text lives AT the hole, never "the program is ill-typed".
+  FillWith(body: ir.Node(Nil))
 }
 
 /// Apply one command. The shard layout is re-projected from the document
@@ -170,7 +194,13 @@ fn go(
   shards: List(Shard),
   cmd: Command,
 ) -> Result(State, Refusal) {
-  let State(doc: doc, sel: sel, token: token, backpack: held) = state
+  let State(
+    doc: doc,
+    sel: sel,
+    token: token,
+    backpack: held,
+    membranes: membranes,
+  ) = state
   case cmd {
     // -- V1 frozen motions: the document does not move. With a held backpack
     // the guidance rule gates every motion (tylr §3.2): balanced contents move
@@ -192,7 +222,13 @@ fn go(
       let path = cursor_path(shards, sel)
       case at(doc, path) {
         Ok(#(ir.Vacant, _)) ->
-          Ok(State(doc: doc, sel: sel, token: token <> char, backpack: held))
+          Ok(State(
+            doc: doc,
+            sel: sel,
+            token: token <> char,
+            backpack: held,
+            membranes: membranes,
+          ))
         Ok(_) -> Error(inherent("typing opens a token at a hole"))
         Error(_) -> Error(inherent("no node at the cursor"))
       }
@@ -207,41 +243,55 @@ fn go(
           })
           // The commit ends the token (§6b): the next typed character opens a
           // fresh one at whatever hole the landing rule puts the cursor on.
-          |> rebuild(land_new_hole, "", held)
+          |> rebuild(land_new_hole, "", held, membranes)
         }
       }
     AbandonToken ->
-      Ok(State(doc: doc, sel: shrink(shards, sel), token: "", backpack: held))
+      Ok(State(
+        doc: doc,
+        sel: shrink(shards, sel),
+        token: "",
+        backpack: held,
+        membranes: membranes,
+      ))
     // -- V2 structural commands: the cursor lands on the first new hole -----
     Wrap(kind, label) ->
-      structural(held, shards, sel, fn(path) {
+      structural(held, membranes, shards, sel, fn(path) {
         create.wrap(doc, path, kind, label)
       })
     InsertMember(kind, label) ->
-      structural(held, shards, sel, fn(path) {
+      structural(held, membranes, shards, sel, fn(path) {
         create.insert_member(doc, path, kind, label)
       })
     InsertSibling(label) ->
-      structural(held, shards, sel, fn(path) {
+      structural(held, membranes, shards, sel, fn(path) {
         create.insert_sibling(doc, path, label)
       })
     Abstract(name) ->
-      structural(held, shards, sel, fn(path) {
+      structural(held, membranes, shards, sel, fn(path) {
         create.abstract(doc, path, name)
       })
     Split ->
-      structural(held, shards, sel, fn(path) {
+      structural(held, membranes, shards, sel, fn(path) {
         create.split(doc, path) |> result.map(fn(pair) { pair.0 })
       })
     InsertSpread ->
-      structural(held, shards, sel, fn(path) { create.insert_spread(doc, path) })
+      structural(held, membranes, shards, sel, fn(path) {
+        create.insert_spread(doc, path)
+      })
     InsertElse ->
-      structural(held, shards, sel, fn(path) { create.insert_else(doc, path) })
+      structural(held, membranes, shards, sel, fn(path) {
+        create.insert_else(doc, path)
+      })
     // -- V3 repair family: clear-on-delete and chain surgery ----------------
     Delete ->
-      structural(held, shards, sel, fn(path) { repair.clear(doc, path) })
+      structural(held, membranes, shards, sel, fn(path) {
+        repair.clear(doc, path)
+      })
     RemoveMember ->
-      structural(held, shards, sel, fn(path) { repair.remove_member(doc, path) })
+      structural(held, membranes, shards, sel, fn(path) {
+        repair.remove_member(doc, path)
+      })
     // -- V3.5 backpack family ------------------------------------------------
     PickUp ->
       case held {
@@ -262,6 +312,7 @@ fn go(
                     ),
                     token: "",
                     backpack: Some(picked),
+                    membranes: membranes,
                   ))
                 Error(projection.Unrepresentable(what, bad_path)) ->
                   Error(inherent(
@@ -287,6 +338,7 @@ fn go(
                     sel: land_after_putdown(projected_after.shards, shards, sel),
                     token: "",
                     backpack: backpack.empty(),
+                    membranes: membranes,
                   ))
                 Error(projection.Unrepresentable(what, bad_path)) ->
                   Error(inherent(
@@ -298,45 +350,75 @@ fn go(
               }
           }
       }
+    // -- V4 membrane family: a fill whose type does not fit goes INSIDE the hole
+    FillWith(body) ->
+      case
+        with_path(shards, sel, fn(path) {
+          membrane_fill(doc, membranes, path, body)
+        })
+      {
+        Error(refusal) -> Error(refusal)
+        Ok(#(path, #(new_doc, fresh_membranes))) ->
+          case projection.project(new_doc) {
+            Ok(projected_after) ->
+              Ok(State(
+                doc: new_doc,
+                sel: sel_at(projected_after.shards, path),
+                token: "",
+                backpack: held,
+                membranes: fresh_membranes,
+              ))
+            Error(projection.Unrepresentable(what, bad_path)) ->
+              Error(inherent(
+                "projection refused: " <> what <> " at " <> path_text(bad_path),
+              ))
+          }
+      }
     // -- V2 leaf family: the cursor lands on the inserted leaf ---------------
     InsertVariable(label) ->
-      leaf(held, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, fn(path) {
         create.insert_variable(doc, path, label)
       })
     InsertInteger(value) ->
-      leaf(held, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, fn(path) {
         create.insert_integer(doc, path, value)
       })
     InsertString(value) ->
-      leaf(held, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, fn(path) {
         create.insert_string(doc, path, value)
       })
     InsertBuiltin(identifier) ->
-      leaf(held, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, fn(path) {
         create.insert_builtin(doc, path, identifier)
       })
     InsertReference(location) ->
-      leaf(held, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, fn(path) {
         create.insert_reference(doc, path, location)
       })
     InsertTagged(label) ->
-      leaf(held, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, fn(path) {
         create.insert_tagged(doc, path, label)
       })
     InsertFieldAccess(label) ->
-      leaf(held, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, fn(path) {
         create.insert_field_access(doc, path, label)
       })
     InsertOverwrite(label) ->
-      leaf(held, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, fn(path) {
         create.insert_overwrite(doc, path, label)
       })
     InsertEmpty ->
-      leaf(held, shards, sel, fn(path) { create.insert_empty(doc, path) })
+      leaf(held, membranes, shards, sel, fn(path) {
+        create.insert_empty(doc, path)
+      })
     InsertNoCases ->
-      leaf(held, shards, sel, fn(path) { create.insert_no_cases(doc, path) })
+      leaf(held, membranes, shards, sel, fn(path) {
+        create.insert_no_cases(doc, path)
+      })
     InsertHole ->
-      leaf(held, shards, sel, fn(path) { create.insert_hole(doc, path) })
+      leaf(held, membranes, shards, sel, fn(path) {
+        create.insert_hole(doc, path)
+      })
   }
 }
 
@@ -348,6 +430,7 @@ fn go(
 /// state with the cursor on the first new hole.
 fn structural(
   held: Option(Backpack),
+  membranes: Membranes,
   shards: List(Shard),
   sel: Sel,
   action: fn(List(Int)) -> Result(ir.Node(Nil), Refusal),
@@ -355,12 +438,13 @@ fn structural(
   with_path(shards, sel, fn(path) {
     result.map(action(path), fn(new_doc) { #(path, new_doc) })
   })
-  |> rebuild(land_new_hole, "", held)
+  |> rebuild(land_new_hole, "", held, membranes)
 }
 
 /// A leaf command: the same, but the cursor lands on the inserted leaf.
 fn leaf(
   held: Option(Backpack),
+  membranes: Membranes,
   shards: List(Shard),
   sel: Sel,
   action: fn(List(Int)) -> Result(ir.Node(Nil), Refusal),
@@ -368,7 +452,58 @@ fn leaf(
   with_path(shards, sel, fn(path) {
     result.map(action(path), fn(new_doc) { #(path, new_doc) })
   })
-  |> rebuild(fn(_root, fresh, path) { sel_at(fresh, path) }, "", held)
+  |> rebuild(
+    fn(_root, fresh, path) { sel_at(fresh, path) },
+    "",
+    held,
+    membranes,
+  )
+}
+
+/// The membrane fill: classify the body at the hole. A body that FITS the
+/// hole's position is accepted — the document takes the term and no membrane is
+/// created. A body that does not fit goes INSIDE the hole (§7.3, review B2):
+/// the document keeps the hole and its expected type, and the body + the
+/// verdict become the hole's membrane record — the error text lives AT the
+/// hole. The refusals are the language's own: the cursor is not at a hole, or
+/// the pure context stops at a reference it cannot resolve.
+fn membrane_fill(
+  doc: ir.Node(Nil),
+  membranes: Membranes,
+  hole: List(Int),
+  body: ir.Node(Nil),
+) -> Result(#(List(Int), #(ir.Node(Nil), Membranes)), Refusal) {
+  case membrane.classify(doc, hole, body) {
+    Error(membrane.NotAHole(edit_error)) ->
+      Error(inherent(fill_refusal_text(edit_error)))
+    Error(membrane.Lookup(_)) ->
+      Error(inherent(
+        "fill cannot classify: the pure context stops at a reference the host must resolve",
+      ))
+    Ok(found) ->
+      case membrane.is_fit(found) {
+        True ->
+          case document.fill(doc, hole, body) {
+            Ok(new_doc) -> Ok(#(hole, #(new_doc, membranes)))
+            // Unreachable: classify filled the same hole through the same
+            // document, so the fill cannot refuse where classify did not.
+            Error(_) -> Error(inherent("fill refused"))
+          }
+        False -> Ok(#(hole, #(doc, membrane.attach(membranes, hole, found))))
+      }
+  }
+}
+
+/// The fill refusal text — the cursor's node is not a fillable hole.
+fn fill_refusal_text(edit_error: document.EditError) -> String {
+  case edit_error {
+    document.NoNode -> "no node at the cursor"
+    document.NotAHole -> "fill lands at a hole"
+    // Unreachable from `fill` (they are abstract's and split's refusals):
+    // rendered rather than crashed, so the surface stays total.
+    document.AlreadyAHole -> "the position is already a hole"
+    document.NotStructural -> "not a structural position"
+  }
 }
 
 /// Run `action` at the cursor's path. The action returns the new document (or
@@ -403,6 +538,7 @@ fn rebuild(
   land: fn(ir.Node(Nil), List(Shard), List(Int)) -> Sel,
   token: String,
   held: Option(Backpack),
+  membranes: Membranes,
 ) -> Result(State, Refusal) {
   case value {
     Error(refusal) -> Error(refusal)
@@ -414,6 +550,7 @@ fn rebuild(
             sel: land(new_doc, projected.shards, path),
             token: token,
             backpack: held,
+            membranes: membranes,
           ))
         Error(projection.Unrepresentable(what, bad_path)) ->
           Error(inherent(
@@ -438,13 +575,32 @@ fn guided(
   shards: List(Shard),
   to: Sel,
 ) -> Result(State, Refusal) {
-  let State(doc: doc, sel: from, token: token, backpack: held) = state
+  let State(
+    doc: doc,
+    sel: from,
+    token: token,
+    backpack: held,
+    membranes: membranes,
+  ) = state
   case held {
-    None -> Ok(State(doc: doc, sel: to, token: token, backpack: None))
+    None ->
+      Ok(State(
+        doc: doc,
+        sel: to,
+        token: token,
+        backpack: None,
+        membranes: membranes,
+      ))
     Some(picked) ->
       case backpack.can_traverse(text, shards, picked, from, to) {
         True ->
-          Ok(State(doc: doc, sel: to, token: token, backpack: Some(picked)))
+          Ok(State(
+            doc: doc,
+            sel: to,
+            token: token,
+            backpack: Some(picked),
+            membranes: membranes,
+          ))
         False ->
           Error(inherent(
             "guided motion: the traversed range is imbalanced while the backpack is held",
@@ -666,6 +822,9 @@ pub type Key {
   KeyPickUp
   /// ctrl+alt+l — put the backpack down at the cursor (V3.5).
   KeyPutDown
+  /// ctrl+alt+u — fill the cursor's hole with a term body (V4 membrane fill;
+  /// the body arrives parsed — a TUI binding parses the typed term first).
+  KeyFillWith(body: ir.Node(Nil))
 }
 
 /// The binding: a keystroke becomes the command it carries. This table is the
@@ -714,6 +873,7 @@ pub fn interpret(key: Key) -> Command {
     KeyRemoveMember -> RemoveMember
     KeyPickUp -> PickUp
     KeyPutDown -> PutDown
+    KeyFillWith(body) -> FillWith(body)
   }
 }
 

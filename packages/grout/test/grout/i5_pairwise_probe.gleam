@@ -399,7 +399,13 @@ fn collect_states(
 fn run_sequence(doc: ir.Node(Nil), seed: Int) -> ir.Node(Nil) {
   let #(_length, actions) = fuzz_sequence(seed)
   let start =
-    State(doc: doc, sel: Sel(anchor: 0, focus: 0), token: "", backpack: None)
+    State(
+      doc: doc,
+      sel: Sel(anchor: 0, focus: 0),
+      token: "",
+      backpack: None,
+      membranes: dict.new(),
+    )
   let #(final_state, _refusals) =
     list.fold(actions, #(start, 0), fn(state_acc, cmd) {
       let #(state, count) = state_acc

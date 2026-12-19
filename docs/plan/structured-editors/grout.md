@@ -1680,3 +1680,221 @@ failures); a single `pick_up` entry point for the sweep (the sweep calls
 `pick_up_prepared` with the projection + coverage it already holds — one
 core, `pick_up_range`, shared with the public entry point so the two cannot
 diverge).
+
+### V4 — types at holes (2026-12-18) — CLOSED, signal green
+
+The expect map shipped: every `Vacant` in a document carries an EXPECTED type —
+what its position requires before the value is supplied — or the honest Unknown
+(its position constrains nothing). The map is ONE TABLE OVER CONSTRUCTOR SHAPES
+(the kill-rule bet, lattice M0's datum): one run of the ONE checker
+(`eyg_analysis` levels-J — the same module `eyg check` and the LSP drive) per
+document, then a walk over the inferred tree whose dispatch is the three
+constructors `ir.children` gives sub-expression slots to (Apply func/argument,
+Let definition/body, Lambda body; chain members ride Apply spines). A hole's
+expectation is its inferred Mono resolved against the final bindings: a bound
+variable follows to the type the position required; an unbound one is the
+honest Unknown, never a fabricated type. NO node carries hand-written per-node
+code — the table is the shape and the checker is the data.
+
+Membranes shipped with it (review B2, consequence 2): a fill whose type does
+not fit goes INSIDE the hole. `Vacant` has no child slot, so the membrane
+record (body + verdict) is EDITOR state beside the document — the hole keeps
+its `Vacant` and its expected type, the body and the checker's verdict attach
+to the hole, and the error text lives AT the hole, never "the program is
+ill-typed" (I3: a mismatch is a membrane, not ⊥). The verdict is attached by
+ONE named function — §6's `classifyMembrane`, shipped as
+`membrane.classify(doc, hole, body)` (the plan's signature elides the document,
+but a hole's requirement comes from its position in the document): fill the
+body into a copy, run the ONE checker, read the diagnostic the fill introduced
+against the unfilled document's baseline. `classify` over the bare document
+would see a membrane-clad hole as `Vacant` and never surface the body's error —
+hence the per-membrane call, not a new pass. The document stays raw IR at every
+state, so it still classifies after a membrane fill (the signal's second
+clause, tested on the command surface).
+
+**Shipped — `packages/grout/src/grout/expect.gleam` (new):** `expect_all` /
+`expect_at` / `render` / `is_unknown`. `expect_all` runs `infer.check(pure(),
+doc)` once and walks the inferred tree; `child_slots` is the table (Apply
+func/argument, Let definition/body, Lambda body — the three constructors
+`ir.children` gives sub-expression slots to). A `Vacant`'s expectation is its
+annotated Mono `binding.resolve`d: `t.Var` → `Unknown`, anything else →
+`Expected(typ)`; `render` is the `? : T` decoration's vocabulary (the same
+`debug.render_type` the CLI shows). `Error(ir.Reference)` carries the
+`Lookup` an import stops on — the SAME boundary `eyg check` and the LSP carry,
+the host's concern to resolve, recorded not hidden.
+
+**Shipped — `packages/grout/src/grout/membrane.gleam` (new):** `Verdict {
+Fits, Mismatch(supplied, required), Rejected(reason) }`, `Membrane { body,
+verdict }` — ONE state pair, undo removes both together (review B2,
+consequence 3) — and `Membranes`, the hole-path-keyed map (V4 depth: HoleId
+assignment and remapping under structural edits are V6's D4; the coupling is
+recorded, not pretended away). `classify` is the one named function: baseline
+non-Todo reports of the unfilled document, fill, re-check, and the verdict
+comes from the diagnostic the fill introduced (count delta; the first
+`TypeMismatch` → `Mismatch` in the checker's own supplied/required order; any
+other introduced diagnostic → `Rejected` with the checker's reason text).
+Ephemeral: save writes IR only (review B2, consequence 1 — the `.eyg.json`
+format is not ours to extend). `attach`/`get`/`detach`/`is_fit`/`render` are
+the editor's handles.
+
+**Shipped — `packages/grout/src/grout/commands.gleam`:** `State` gains
+`membranes: Membranes` (editor state, never document state — the §7.3
+precedent the backpack already followed); the `FillWith(body)` command — a
+body that FITS is accepted (the hole becomes the term, no membrane); a body
+that does not fit keeps the document's hole and attaches the membrane record,
+the cursor staying on the hole; `KeyFillWith` ctrl+alt+u. Membranes thread
+through every helper and every State construction (the V3.5 wiring, a second
+time); the refusals are the language's own (fill lands at a hole; the pure
+context stops at a reference).
+
+**Shipped — `packages/grout/gleam.toml`:** `eyg_analysis = { path =
+"../gleam_analysis" }` — an in-repo path dependency, NOT a new external
+dependency (the plan's reuse inventory lists gleam_analysis as provided to
+grout; recorded per O-G4-A).
+
+**Signal — every Vacant has an expected type or an honest Unknown: green.**
+The corpus sweep (expect_test): 32 programs — 29 checked in the pure context,
+3 at the import boundary (realistic/, `Lookup` — the `eyg check`/LSP boundary,
+not a defect), 0 parse failures, 0 no-IR; every hole of every checked program
+classified (the corpus's own 3 holes are unconstrained → Unknown; the corpus
+is complete programs). The mechanism is pinned on shapes: builtin argument →
+Expected(Integer); unconstrained hole → Unknown; list element → Expected;
+root hole → Unknown.
+
+**Signal — a wrong-typed fill produces a membrane AND the state still
+classifies: green** (membrane_test, 8 tests, on the command surface).
+`FillWith("hello")` at the Integer hole of `!int_add(todo, 1)`: the membrane
+record carries `Mismatch(supplied: "String", required: "Integer")` — the
+error names the mismatch, AT the hole (`render`: "type error at hole: supplied
+String, hole requires Integer"); the document never moved (the hole keeps its
+`Vacant` and its expected type — `expect_at` still returns Expected(Integer)
+after the fill); the fitting control (fill `42`) takes the document and
+creates no membrane; an unbound-name fill is `Rejected` with the checker's own
+reason; fill at a non-hole refuses ("fill lands at a hole"), state untouched.
+
+**Accept — the 12-program golden fixture: green, exact.** The table is
+HAND-WRITTEN from the language's semantics (what each position requires), not
+read from the map; the map matches it exactly — 12/12 programs, every hole's
+path and rendered type (expect_fixture_test). The fixture pins two semantics
+that are properties of the ONE checker, not of the map: (1) a `let`-bound
+definition hole is the honest Unknown even when the body uses the name as an
+integer — the checker's let rule GENERALIZES the definition
+(`binding.gen(close(...))`), so the hole's own variable is closed at the let
+and every use instantiates a fresh copy; the constraint never flows back into
+the hole's annotation. (2) A hole in the CALLEE position expects a partially
+constrained function: `todo(1)` requires `(Integer) -> ?` — the position
+demands a function taking Integer, the result stays free.
+
+**Accept — the membrane acceptance per the draft M5 (v7-scripts G7): green.**
+The error names the mismatch at the hole (above); undo removes BOTH the term
+and the membrane — `detach` removes the record (body + verdict, ONE state
+pair) and the document never moved, so the state pair (document, membrane
+state) is exactly what it was before the fill (membrane_test:
+`undo_removes_term_and_membrane_test`). The full history — selection +
+membrane state through every edit — is P7/V6's business; V4 demonstrates the
+state-pair property at V4 depth.
+
+**Reanalysis — ≤16 ms on the medium tier: green (worst observed 9.05 ms,
+ceiling headroom 6.95 ms).** The reanalysis unit is the full edit-end pass:
+source text → IR → expect map (the ONE checker, once). Protocol per
+editors/perf: warm (one discarded pass), then 20 measured passes, slowest-of-
+N, wall time (v4_reanalysis_probe, kept in the suite so the claim stays
+re-runnable — governance note 1; it asserts the structural claim — every
+medium program reanalyseds — and prints the wall numbers; a timing assertion
+under an arbitrary host load would fail the gate on the load, not on the
+ceiling). First measurement: worst 9.05 ms (medium/05_string_join — an
+outlier, 3× the next-slowest in that run; the gate run measured the same
+program at 1.62 ms, so the outlier is a GC/load blip, recorded as finding
+(v)); the rest 0.54–3.63 ms across the two runs. Both runs' worsts are under
+the ceiling.
+
+**Kill rule — evaluated; does not fire.** The plan's V4 kill: *if the expect
+map cannot be built as one table over constructor shapes — i.e. it needs
+per-node code — lattice M0's datum is wrong for holes and the typed-hole
+surface is descoped to inference-only.* The map IS one table: `child_slots`
+dispatches on the three constructors with sub-expression slots, the walk is
+~20 lines, and every expectation is read from the checker's own resolved
+output — no node, builtin, or shape carries hand-written per-node code
+(the golden fixture's 12 shapes include the two surprises — let
+generalization, callee-position partial constraint — and the table handled
+both without a special case). Lattice M0's datum is right for holes.
+
+**Findings (recorded, not defects):**
+(i) **let generalization and hole decorations.** `let x = todo` used as an
+integer decorates `? : Unknown`, because the checker's HM let rule closes and
+quantifies the definition's variable; uses instantiate copies. Honest to the
+checker — but a user reading the decoration would expect `? : Integer`. A
+use-constrained decoration for let holes is a checker/let-rule question
+(flow-based typing vs HM generalization), not an expect-map fix. Trigger: the
+first real-host UAT pass reports it, or a surface milestone needs it.
+(ii) **Bare-expression lambda bodies do not parse.** `(x) -> todo` fails
+(MissingArrow); the block body `(x) -> { todo }` parses. A surface-grammar
+property (the lambda body is a block); the fixture's lambda entries use block
+bodies. Recorded because the fixture's 09 candidates hit it.
+(iii) **Left-nested curried spines.** `!int_add(!int_add(todo, 1), 2)` puts
+the hole at `[0, 1, 0, 1]`, not `[0, 0, 1]` — `f(a, b)` is
+`Apply(App(f, a), b)`, so a nested call sits at the func slot's ARGUMENT.
+Pinned by the fixture.
+(iv) **Membrane attribution on dirty documents.** The verdict reads the
+diagnostic the fill introduced via the non-Todo count delta; on a document
+that already carries errors, the first report need not be the fill's. The
+membrane acceptance and every corpus program are clean (baseline 0), where
+attribution is exact; a dirty-document attribution (report-set diff) is
+recorded as V6+ work if a surface needs it.
+(v) **Reanalysis outlier.** medium/05_string_join measured 9.05 ms slowest-
+of-20 in one run and 1.62 ms in the next — under the ceiling either way, but
+the 3× spread is a GC/load blip on an otherwise 0.5–3.6 ms tier. Recorded so
+a future 9 ms reading is not mistaken for a regression.
+(vi) **The gate's javascript branch did not chain build and test.**
+`bin/agent/gate.sh` ran `gleam build --warnings-as-errors` and
+`gleam test --runtime bun` as separate statements in the js branch (the beam
+branch chains them with `&&`), so a build-only failure slipped through as
+PASS — the V4 gate's first run caught exactly that (an unused-import warning
+failed the build; the test step passed; the summary said PASS). Fixed in this
+commit: the js branch chains (`build && test`), matching the beam branch and
+the gate's own fail-closed contract. Recorded because the definition-of-done
+tool changed.
+
+**Deferred (contract-secondary; triggers named).** The visual surfaces —
+`? : T` hole decorations on shards, the holes panel, the cursor info strip,
+`suggest` — consume the expect map but are not in the V4 task contract (the
+goal's verified contract: fixture, membrane acceptance, reanalysis ceiling,
+kill rule, Review entry). The data and text are shipped (`expect_all`,
+`render` — the decoration's vocabulary); the panel needs HoleId (V6's
+remapping suite), the info strip needs scope from the checker's environment,
+`suggest` needs scope enumeration. Trigger: V6's State integration or the
+first real-host UAT pass (V7), whichever comes first — whichever needs them
+builds them, and the trigger is re-checked here at V7 closure.
+
+**Gate:** `bin/agent/gate.sh grout` — pass=2 fail=0 unverified=0
+uncovered=0 in ~175 s wall (2026-12-18): grout on its javascript target with
+bun (**82/82**), and the EYG suite (**158/0**), which the gate pulls in
+because the branch diff touches `eyg_packages/` (pre-existing, not this work).
+The first gate run of this milestone exposed finding (vi) — the js branch's
+unchained build — and was re-run after the fix. Pre-existing warning unchanged:
+`entry.eyg` references neither `eyg_packages/catfact` nor
+`eyg_packages/spotless` (flagged for the operator under
+`invariant.entry-suite-list`).
+
+**Corpus evidence:** the expect map over all 32 corpus programs (29 checked,
+3 at the import boundary, 0 parse failures, 0 no-IR); the 12-program golden
+fixture (hand-written table, exact match); the membrane acceptance on the
+command surface (8 tests); the reanalysis probe over the medium tier (10
+programs × 20 measured passes, slowest-of-N, wall). Suite 82/82 js+bun.
+
+**Tried and rejected:** a structural expect map that reads builtin signatures
+per slot (the design memo's D2 sketch — superseded: the checker's resolved
+Mono already carries the position's requirement through unification; a second
+signature lookup would duplicate the checker's data and re-introduce per-builtin
+code, which is exactly what the kill rule forbids); filling the document on a
+membrane fill (review B2 — a membrane-clad hole must stay `Vacant` to the
+classifier so the body's error never surfaces as a file-level diagnostic; the
+hole keeps its expected type and the body lives in editor state); a timing
+assertion on the 16 ms ceiling (host load would fail the gate on the load,
+not on the ceiling — the probe asserts the structural claim and prints the
+wall numbers); a general `Undo` command at V4 (history and the buffer are
+V6's; a half undo is worse than none — the acceptance demonstrates the
+state-pair property with `membrane.detach`); HoleId at V4 (path keys at V4
+depth; the full remapping suite is V6's D4 — recorded, not silent); the
+`? : T`/panel/strip/suggest surfaces (contract-secondary; triggers named
+above).

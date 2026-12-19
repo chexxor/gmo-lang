@@ -29,6 +29,7 @@
 import eyg/ir/dag_json
 import eyg/ir/tree as ir
 import eyg/parser/cst
+import gleam/dict
 import gleam/int
 import gleam/io
 import gleam/list
@@ -167,7 +168,8 @@ pub fn fig_6a_balanced_pickup_and_putdown_test() {
 
   // Pick up: the arguments vacate, the spine stays intact, the contents are
   // balanced (no unmatched shards — free movement).
-  let start = State(doc: doc, sel: sel, token: "", backpack: None)
+  let start =
+    State(doc: doc, sel: sel, token: "", backpack: None, membranes: dict.new())
   let assert Ok(picked) = apply(start, PickUp)
   picked.backpack |> is_empty |> should.equal(False)
   let assert Ok(picked_projected) = project(picked.doc)
@@ -254,6 +256,7 @@ pub fn guidance_imbalanced_traverses_balanced_ranges_only_test() {
       sel: cursor.Sel(anchor: open_after, focus: open_after),
       token: "",
       backpack: Some(held),
+      membranes: dict.new(),
     )
   let refused = apply(on_open, MoveNext)
   case refused {
@@ -273,6 +276,7 @@ pub fn guidance_imbalanced_traverses_balanced_ranges_only_test() {
       sel: cursor.Sel(anchor: vacant_after, focus: vacant_after),
       token: "",
       backpack: Some(held),
+      membranes: dict.new(),
     )
   apply(on_vacant, MoveNext) |> should.be_ok
 
@@ -293,6 +297,7 @@ pub fn guidance_imbalanced_traverses_balanced_ranges_only_test() {
       sel: cursor.Sel(anchor: open_after, focus: open_after),
       token: "",
       backpack: Some(balanced_held),
+      membranes: dict.new(),
     )
   apply(free_state, MoveNext) |> should.be_ok
 }
@@ -338,6 +343,7 @@ pub fn fig_10_overselection_changes_permitted_movement_test() {
         sel: cursor.Sel(anchor: open_after, focus: open_after),
         token: "",
         backpack: Some(held_balanced),
+        membranes: dict.new(),
       ),
       MoveNext,
     )
@@ -350,6 +356,7 @@ pub fn fig_10_overselection_changes_permitted_movement_test() {
         sel: cursor.Sel(anchor: open_after, focus: open_after),
         token: "",
         backpack: Some(held_over),
+        membranes: dict.new(),
       ),
       MoveNext,
     )
@@ -378,6 +385,7 @@ pub fn limitation_one_forms_insertable_while_holding_test() {
       sel: cursor.Sel(anchor: three, focus: four),
       token: "",
       backpack: None,
+      membranes: dict.new(),
     )
   let assert Ok(picked) = apply(start, PickUp)
 
@@ -405,6 +413,7 @@ pub fn limitation_three_step_past_while_holding_test() {
       sel: cursor.Sel(anchor: open + 1, focus: close - 1),
       token: "",
       backpack: None,
+      membranes: dict.new(),
     )
   let assert Ok(picked) = apply(start, PickUp)
   let assert Ok(picked_projected) = project(picked.doc)
@@ -420,6 +429,7 @@ pub fn limitation_three_step_past_while_holding_test() {
       sel: cursor.Sel(anchor: vacant_at, focus: vacant_at),
       token: "",
       backpack: picked.backpack,
+      membranes: dict.new(),
     )
   let assert Ok(past) = apply(inside, StepPastDelimiter(Paren))
   should.be_true(past.sel.focus > vacant_at)
@@ -720,6 +730,7 @@ pub fn unload_sweep_fuzz_universe_test() {
                   sel: cursor.Sel(anchor: 0, focus: 0),
                   token: "",
                   backpack: None,
+                  membranes: dict.new(),
                 )
               let #(final_state, _refusals) =
                 list.fold(

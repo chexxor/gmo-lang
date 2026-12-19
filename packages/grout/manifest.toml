@@ -31,6 +31,7 @@ packages = [
 ]
 
 [requirements]
+eyg_analysis = { path = "../gleam_analysis" }
 eyg_ir = { path = "../gleam_ir" }
 eyg_parser = { path = "../gleam_parser" }
 gleam_stdlib = { version = ">= 0.44.0 and < 2.0.0" }

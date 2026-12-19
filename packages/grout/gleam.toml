@@ -9,6 +9,7 @@ licences = ["Apache-2.0"]
 gleam_stdlib = ">= 0.44.0 and < 2.0.0"
 eyg_ir = { path = "../gleam_ir" }
 eyg_parser = { path = "../gleam_parser" }
+eyg_analysis = { path = "../gleam_analysis" }
 holes = { path = "../holes" }
 tiles = { path = "../tiles" }
 

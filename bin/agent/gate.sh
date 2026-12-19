@@ -149,8 +149,8 @@ for pkg in "${pkgs[@]}"; do
       if [ "$t" = "beam" ]; then
         gleam build --warnings-as-errors && gleam test
       else
-        gleam build --target javascript --warnings-as-errors
-        gleam test --target javascript --runtime bun
+        gleam build --target javascript --warnings-as-errors &&
+          gleam test --target javascript --runtime bun
       fi
     done
   ) && { echo "   PASS"; pass=$((pass + 1)); } \
