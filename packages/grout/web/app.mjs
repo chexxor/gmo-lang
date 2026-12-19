@@ -207,15 +207,72 @@ function bindButtons() {
   });
 }
 
+// Keyboard bindings (host input routing only): chords collect a label
+// host-side, then dispatch an existing Key constructor. No document
+// logic lives here — commands.apply decides. See USAGE-UI.md.
+const WRAP_KEY_KINDS = { r: "record", l: "lambda", s: "list", t: "let", a: "apply_fun", g: "apply_arg", m: "match" };
+const MEMBER_KEY_KINDS = { r: "record", l: "list", m: "match", a: "argument" };
+let pending = null; // { family: "wrap"|"member"|"fill", kind: string|null, label: string }
+function pendingPrompt() {
+  return pending.family + (pending.kind ? " " + pending.kind : " (kind first)") + ": type label, Enter commits, Escape cancels";
+}
+function startPending(family) {
+  pending = { family, kind: null, label: "" };
+  lastNote = pendingPrompt(); renderAll();
+}
+function commitPending() {
+  const p = pending; pending = null;
+  if (p.family === "fill") {
+    const parsed = parseSource(p.label);
+    if (parsed.constructor.name !== "Ok") { lastNote = "REFUSED: fill text does not parse"; renderAll(); return; }
+    const maybe = to_ir(parsed[0]);
+    if (maybe.constructor.name !== "Some") { lastNote = "REFUSED: fill text does not convert to IR"; renderAll(); return; }
+    dispatch(Key$KeyFillWith(maybe[0])); return;
+  }
+  if (!p.kind || p.label === "") { lastNote = "REFUSED: pending " + p.family + " needs a kind and a label"; renderAll(); return; }
+  dispatch(p.family === "wrap" ? Key$KeyWrap(WRAP_KINDS[p.kind], p.label) : Key$KeyMember(MEMBER_KINDS[p.kind], p.label));
+}
+
 document.addEventListener("keydown", (event) => {
   if (event.target.matches("input, select, textarea")) return;
   const key = event.key;
+  const chord = (event.ctrlKey || event.metaKey) && event.altKey;
+  if (pending) {
+    event.preventDefault();
+    if (key === "Escape") { pending = null; lastNote = "pending gesture cancelled"; renderAll(); }
+    else if (key === "Enter") commitPending();
+    else if (key === "Backspace") { pending.label = pending.label.slice(0, -1); lastNote = pendingPrompt(); renderAll(); }
+    else if (pending.kind === null && (pending.family === "wrap" || pending.family === "member")) {
+      const kinds = pending.family === "wrap" ? WRAP_KEY_KINDS : MEMBER_KEY_KINDS;
+      if (kinds[key]) { pending.kind = kinds[key]; lastNote = pendingPrompt(); renderAll(); }
+      else { lastNote = "REFUSED: unknown " + pending.family + " kind key: " + key; renderAll(); }
+    }
+    else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) { pending.label += key; lastNote = pendingPrompt(); renderAll(); }
+    return;
+  }
+  if (chord) {
+    event.preventDefault();
+    const k = key.toLowerCase();
+    if (k === "w") startPending("wrap");
+    else if (k === "m") startPending("member");
+    else if (k === "f") startPending("fill");
+    else if (k === "e") dispatch(Key$KeyEmpty$const);
+    else if (k === "h") dispatch(Key$KeyHole$const);
+    else if (k === "n") dispatch(Key$KeyNoCases$const);
+    else if (k === "o") dispatch(Key$KeyElse$const);
+    else if (k === "d") dispatch(Key$KeyDelete$const);
+    else if (key === ".") dispatch(Key$KeyExpand$const);
+    else if (key === ",") dispatch(Key$KeyShrink$const);
+    else lastNote = "REFUSED: unbound chord ctrl+alt+" + key;
+    return;
+  }
   if (key === "ArrowLeft") dispatch(Key$KeyArrowLeft$const);
   else if (key === "ArrowRight") dispatch(Key$KeyArrowRight$const);
   else if (key === "ArrowUp") dispatch(Key$KeyArrowUp$const);
   else if (key === "Tab") { event.preventDefault(); dispatch(event.shiftKey ? Key$KeyShiftTab$const : Key$KeyTab$const); }
   else if (key === "Enter") { event.preventDefault(); dispatch(Key$KeyEnter$const); }
   else if (key === "Escape") dispatch(Key$KeyEscape$const);
+  else if (key === "Delete" || key === "Backspace") dispatch(Key$KeyDelete$const);
   else if ((event.ctrlKey || event.metaKey) && key.toLowerCase() === "z") { event.preventDefault(); dispatch(event.shiftKey ? Key$KeyRedo$const : Key$KeyUndo$const); }
   else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) dispatch(Key$KeyChar(key));
 });

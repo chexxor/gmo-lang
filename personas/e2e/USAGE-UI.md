@@ -67,6 +67,24 @@ The canvas shows one clickable shard per token; the selected shard is
 highlighted and holes render in red. The status line reports
 `holes: N`, the selection, and any refusal with its reason.
 
+**Keyboard-only editing.** Every gesture above is reachable from the
+keyboard; the buttons and pickers are the discoverable equivalent, not
+the only path. Motions: arrows, Tab / Shift+Tab, Ctrl+Z / Ctrl+Shift+Z
+(undo/redo), Delete or Backspace (delete at cursor), Ctrl+Alt+. (expand),
+Ctrl+Alt+, (shrink). Leaf values are typed at a hole and committed with
+Enter (see below). Structure gestures start with a chord, then a kind
+key, then a typed label, then Enter:
+
+| chord | gesture | kind keys |
+|---|---|---|
+| Ctrl+Alt+W | wrap | `r` record, `l` lambda, `s` list, `t` let, `a` apply_fun, `g` apply_arg, `m` match |
+| Ctrl+Alt+M | member | `r` record, `l` list, `m` match, `a` argument |
+| Ctrl+Alt+F | fill (membrane) | type a whole term, Enter — parsed by the editor |
+| Ctrl+Alt+E / H / N / O / D | empty / hole / nocases / else / delete | — |
+
+While a chord gesture waits for its label, Backspace edits the label
+and Escape cancels it. The status line shows what it is waiting for.
+
 **Typing at a hole (in-progress state).** Typed characters collect as
 an in-progress token shown live on the hole, dashed-underlined, and
 named in the status line (`token: "..."`). While a token is in
