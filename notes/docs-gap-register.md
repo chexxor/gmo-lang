@@ -171,6 +171,28 @@ verdicts, not gaps, no rows.
 | INT-D2 | persona-runs/20261218-231155 (manifest I3.doc_verdicts; decision log Reader E) | `guides/build/embedding_in_gleam.md` covers effects end to end but never mentions externs or linking, while `guides/build/extern.md` delegates host linking to exactly this page ("From a Gleam program that embeds EYG (see Embedding EYG in Gleam programs)") - a one-way cross-reference; the receiving page does not cover the delegated topic | FIXED | fired: guides-consistency pass, commit bdd8edb4 - embedding_in_gleam.md gained "Externs and linking", the receiving end of extern.md's delegation, written from extern.md's own account (link.plan fills the Vacant bindings; the filled module evaluates through the ordinary loop; an unanswered extern stays a todo); re-verified 2026-12-19: the section is present at HEAD bdd8edb4 and links /guides/externs-and-link |
 | INT-D3 | persona-runs/20261218-231155 (manifest I3 experimenter_wall/split_evidence; decision log "The split question") | the host-side half of the embedding story is unverifiable inside the tiers: extern.md's example imports `loam/link` and calls `link.plan(...)`, but loam is introduced nowhere in learn/use/build and the embedding guide's install list does not carry the loader package | DEFERRED | the documentation-architecture decision that follows this run's EXPERIMENTER-SPLIT recommendation - the recommendation states the split design must place host-side linking deliberately on the Experimenter surface (loader package introduced and installable); that decision is the unparking event |
 
+### Mapping post-fix regression - 20261219-073435 (outcome-only Wielder, glimmer model)
+
+Record: `uat/reports/persona-runs/20261219-073435/` (brief, transcript,
+assertions, evidence). MISSION: PASS. Assertions 19 passed / 0 failed /
+1 info; transcript audit clean. Wall 529 s of 2700 s (model
+`muse-local/muse-glimmer-1.5`), at HEAD `e5af480d` (MAP-D3 fix landed).
+
+Axis verdicts: O1 RESOLVED / AFTER-DEAD-END, O2 RESOLVED / FIRST-TRY,
+O3 RESOLVED / FIRST-TRY. The MAP-D3 form dead end (serving source text)
+did not recur - the persona used `eyg bundle` + `eyg add` + `eyg show`
+and recovered from the new newline nuance by stripping it (MAP-D4).
+O1's remaining dead ends are the self-inflicted no-directory init probe
+(MAP-D5) and the fixture's `todo` failing `eyg check` (already warned
+by the guide). O2's NOT-FOUND verdict is a cross-tier observation, not a
+gap: the trust answer lives in name_resolution.md section 7 / packages.md,
+as in prior runs.
+
+| id | source | gap | disposition | named trigger |
+| --- | --- | --- | --- | --- |
+| MAP-D4 | persona-runs/20261219-073435 (manifest O1.doc_verdicts[0]; decision log O1) | the MAP-D3 fix said `eyg show <cid>` prints the block "as its first line" without saying the line's trailing newline must be stripped; resolve hashes byte-exactly and refused the newline-bearing bytes ("the directory served bytes that are not <cid>") | FIXED | fired: commit 925d3c8a - the bullet now says serve the first line without its trailing newline; the next mapping re-run is the verification |
+| MAP-D5 | persona-runs/20261219-073435 (manifest O1.doc_verdicts[1]; decision log O1) | `publishing_modules.md`'s placement table implies `cultivar init --directory` is the direct placing path; a no-directory `init` first makes the `--directory` init refuse ("a record ... already exists locally; eyg cultivar publish extends it"), and no page says to pass `--directory` on the first attempt or that manual placement of the printed envelope is equivalent | OPEN | next guides pass over publishing_modules.md: say `--directory` goes on the first `init`, and that manual placement is equivalent to the `--directory` ceremony |
+
 ### Integrator re-run - 20261219-071645 (embedding / compile-to-target, glimmer model)
 
 Record: `uat/reports/persona-runs/20261219-071645/` (brief, transcript,
