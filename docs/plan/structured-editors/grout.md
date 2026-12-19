@@ -2259,3 +2259,47 @@ rejected: it moves the cursor on hole-free edits (abstract) when the doc
 has other holes; the resolved-path return is the honest fix. Climbing in
 `commands` only — rejected: `create` owns the spine walk, and tests at the
 action layer pin the climb there.
+
+### (D) Browser UI depth (2026-12-19) — CLOSED
+
+**Shipped:** the browser shell now surfaces the remaining pure-core state,
+host-side only (no editor logic in `web/app.mjs`): a `#holes` panel
+rendering per-hole expected types from `expect_all` (the ONE checker,
+`Lookup` shown honestly when the pure context stops); a `#membranes`
+panel rendering `state.membranes` verdicts, fed by `fill-string` /
+`fill-integer` buttons dispatching `KeyFillWith` so a wrong-typed fill
+becomes a membrane and the document keeps its hole; `save`/`load` via
+localStorage and `export`/`import` via a textarea, both through
+`storage.save`/`load_state` (LR6 `encode`/`open`) — ephemeral state is
+not persisted. `ui_smoke` covers all three (Integer expectation,
+String-vs-Integer membrane verdict, holey-doc save/load with the membrane
+dropped, garbage-import refusal).
+
+**Human-like E2E:** `run-ui-e2e.mjs` generalized (`--task`/`--solution`/
+`--reference`/`--expected-text`/`--expected-eval`/`--id`; E2E-UI-01
+defaults unchanged). E2E-UI-02 (record `{name: "A", age: 31}`) PASS
+20.7 s wall; E2E-UI-03 (`let x = 5` / `x`) PASS 34.8 s wall; E2E-UI-01
+**pass^k = 2/2** (43.6 s + 61.0 s wall), all on
+`muse-local/muse-glimmer-1.5` with all 6 graders by harness re-execution.
+
+**Kill rule / signal:** no new kill datum — (D) moves no core rule; the
+V6 medium-tier line is untouched (panels re-run `expect_all` per render,
+the same one-checker cost V4 measured). Signal green as above.
+
+**Findings:** (i) a collapsed selection on a hole shard itself does not
+resolve to the hole's path in `cursor_path` — the closing-delimiter
+shard does; the smoke drives three `right` motions for that reason.
+Recorded as a shell finding, not fixed in the core: the motion table is
+the one vocabulary, and the delimiter shard is a legitimate landing.
+(ii) the `ui-driver`'s fixed port 8125 raced with the previous run's
+server shutdown (pass^k trial 2: "local server did not come up"); the
+driver now picks `18000 + pid % 900` per run.
+
+**Tried and rejected:** decorating `#canvas` shards with `: T` text —
+rejected: the driver's `text:` grading would see decoration, not the
+projected text; panels keep grading honest. Persisting membranes —
+rejected: `storage.load_state` opens at `initial()` posture by design
+(review B2 consequence 1).
+
+**Gate:** `bin/agent/gate.sh grout` — pass=2 fail=0 unverified=0
+uncovered=0 in 272 s (grout js+bun, EYG suite 158/0). UI SMOKE PASS.
