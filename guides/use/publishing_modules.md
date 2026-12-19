@@ -131,8 +131,10 @@ consumer chose, and the consumer needs the key bytes to verify with. The duty, i
   not the `.eyg` source text: resolve hashes what it fetches and refuses anything that does not
   hash to the `<cid>` ("the directory served bytes that are not <cid>"). To get the block:
   `eyg bundle --entry <file> --out <name>.eygpkg` then `eyg add <name>.eygpkg` lands it in your
-  local block store, and `eyg show <cid>` prints exactly those bytes as its first line (the
-  trailing `record:` line is not part of the block). `eyg fetch <cid>` does not help here: it
+  local block store, and `eyg show <cid>` prints exactly those bytes as its first line - serve
+  that line without its trailing newline (resolve hashes byte-exactly, so a trailing newline
+  is refused as "bytes that are not <cid>"), and the trailing `record:` line is not part
+  of the block. `eyg fetch <cid>` does not help here: it
   fetches from the hub origin, not from the local store.
 - Tell your consumers the fingerprint - the key id above - out of band: a channel the directory
   does not control. The fingerprint is what the resolve ceremony decides with; the wire only
