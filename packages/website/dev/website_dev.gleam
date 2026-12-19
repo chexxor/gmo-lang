@@ -1,6 +1,7 @@
 import argv
 import filepath
 import gleam/bit_array
+import gleam/int
 import gleam/io
 import gleam/javascript/promise
 import gleam/list
@@ -46,8 +47,16 @@ fn do_main(args) {
   }
 }
 
-fn develop(_args) {
-  dev.serve(routes())
+fn develop(args) {
+  let port = case args {
+    ["--port", value, ..] ->
+      case int.parse(value) {
+        Ok(n) if n > 0 -> n
+        _ -> 8081
+      }
+    _ -> 8081
+  }
+  dev.serve(routes(), port)
   promise.resolve(Ok(Nil))
 }
 
