@@ -1289,7 +1289,7 @@ above: [`guides/internals/class_dictionaries.md`](/guides/class-dictionaries) fo
 the two instance kinds (`Example 1: one call site, behaviour chosen by type` at
 `class_dictionaries.md:389`, `Instances the program does not have in scope` at
 `class_dictionaries.md:455`), and
-[`class_/error.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/class_/error.gleam) for the
+[`class_/elaborate.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam) (where `Failure` is defined) and [`class_/canonical.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam) (where `Reason` is defined) for the
 `Failure`/`Reason` vocabulary the reports below print.
 
 **1. The class, as data.** `class` is not syntax, so the class is a JSON table (the format is

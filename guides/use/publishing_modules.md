@@ -176,7 +176,7 @@ of [`ir-version-attribute`](https://github.com/CrowdHailer/eyg-lang/blob/main/do
 
 - There is no search endpoint on the hub; you need a CID or a cultivar name.
 - You cannot ask the hub which releases a CID belongs to. `GET /packages/pull` returns the whole
-  release chain (`packages/hub/src/hub/packages/controller.gleam:106-115`) and you search it
+  release chain (`packages/hub/src/hub/packages/controller.gleam:106-114`) and you search it
   yourself; there is no per-CID route (`packages/hub/src/hub/router.gleam:13-42`), and the
   `entities` parameter the pull API parses is never applied to the query
   (`packages/untethered/src/untethered/ledger/schema.gleam:87-103`,
