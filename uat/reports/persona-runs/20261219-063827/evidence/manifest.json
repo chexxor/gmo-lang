@@ -1,0 +1,58 @@
+{
+  "name": "wl_map_20261219063827",
+  "keyid": "0EF3F36B26DA4012FE972ECAFD78D4D136C069ECDB0A6B3DF0C0469164178DA0",
+  "module_cid": "baguqeera246p6kwbxxtgel4rb436l7cxgvqfoxnw6bbxrfsw7pdxj7gha77q",
+  "record_cid": "bafyreia76al3um7p2lqiincgo5pw5qidb6m2z7ovsvntueorssglkwwt6a",
+  "outcomes": [
+    {
+      "id": "O1",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "axis": "AFTER-DEAD-END",
+      "first_doc": "guides/use/publishing_modules.md",
+      "dead_ends": [
+        "managing_signatories.md: `eyg signatory initial` refused under dead origin (hub unreachable) - used operator recipe",
+        "Probed `cultivar init` without --directory first; second init with --directory refused: 'a record ... already exists locally'",
+        "Served module source at /.well-known/eyg/modules/<cid>; resolve refused 'directory served bytes that are not <cid>' - must serve IR block, not source"
+      ],
+      "doc_verdicts": [
+        {
+          "page": "guides/use/publishing_modules.md",
+          "verdict": "DOC-MISSING",
+          "claim": "Serving duty says serve module bytes at /.well-known/eyg/modules/<cid> but does not say bytes must be IR block, not source text; no command given to extract the block (eyg fetch went to hub despite local block store)"
+        }
+      ],
+      "consumer_file": "/tmp/eyg-uat-map-20261219-063827/work/subscriber-project/main.eyg"
+    },
+    {
+      "id": "O2",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "axis": "FIRST-TRY",
+      "first_doc": "guides/use/publishing_modules.md",
+      "dead_ends": [],
+      "doc_verdicts": []
+    },
+    {
+      "id": "O3",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "axis": "FIRST-TRY",
+      "first_doc": "guides/use/builtins_reference.md",
+      "dead_ends": [],
+      "doc_verdicts": [],
+      "lookups": [
+        {
+          "id": "S1",
+          "file": "guides/use/builtins_reference.md",
+          "program": "/tmp/eyg-uat-map-20261219-063827/work/split.eyg"
+        },
+        {
+          "id": "S2",
+          "file": "guides/use/builtins_reference.md",
+          "program": "/tmp/eyg-uat-map-20261219-063827/work/parse.eyg"
+        }
+      ]
+    }
+  ]
+}

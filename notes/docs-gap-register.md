@@ -105,6 +105,34 @@ observations, not gaps.
 | MAP-D1 | persona-runs/20261218-224546 (manifest O1.doc_verdicts[0]; decision log attempt 5) | `guides/use/packages.md:243` and `publishing_modules.md:131-134` define the fingerprint as "the hex SHA-256 of the publisher's public key" with no case convention; `cultivar resolve` compares case-sensitively and the record names the keyid in uppercase hex. A lowercase fingerprint is refused ("nothing is pinned"); the refusal names both spellings. Re-verified 2026-12-18: neither page states a case convention | FIXED | fired: guides-consistency pass, commit bdd8edb4 - one sentence per page (packages.md, publishing_modules.md): keyids are uppercase hex (keyids.gleam -> base16_encode uppercases), resolve compares case-sensitively (exact-string checks in resolve.gleam), a lowercase fingerprint is refused "nothing is pinned"; re-verified 2026-12-19: both sentences present at HEAD bdd8edb4 |
 | MAP-D2 | persona-runs/20261218-224546 (manifest O1.doc_verdicts[1]; decision log attempt 6) | `eyg help`'s "script <file> - run the script from the provided file" invites running any program with `script`; a plain effectful program fails "error: record {} has no field: script" with no hint to the script-module contract. The docs are not wrong - `guides/learn/writing_scripts.md:36-37` carries the contract ({script: (List(String)) -> Int, ..}) and `eyg run` is the plain-program runner; the CLI error does not point at the doc | DEFERRED | the next CLI diagnostics pass (the fix is the error message, not the doc - different owner); natural home once STUB-error-index's diagnostic identifiers land |
 
+### Mapping re-run - 20261219-063827 (outcome-only Wielder, glimmer model)
+
+Record: `uat/reports/persona-runs/20261219-063827/` (brief, transcript,
+assertions, evidence). MISSION: PASS. Assertions 19 passed / 0 failed /
+1 info - the fixed W3 lookup assertion (program field, not file) judged
+the real run correctly on first pass. Transcript audit clean: 26 tool
+calls, no forbidden path, no worktree write, no real-hub reach. Wall
+322 s of 2700 s (model `muse-local/muse-glimmer-1.5`; the strata key
+returned 401 on the first re-run launch, record 20261219-063424, which
+is not a run).
+
+Axis verdicts:
+
+| outcome | verdict | axis | first page |
+| --- | --- | --- | --- |
+| O1 publish + stranger install | RESOLVED | AFTER-DEAD-END | guides/use/publishing_modules.md |
+| O2 trust answers | RESOLVED | FIRST-TRY | guides/use/publishing_modules.md |
+| O3 reference lookups | RESOLVED | FIRST-TRY | guides/use/builtins_reference.md |
+
+O2/O3 carry no doc verdicts. The single O1 DOC-MISSING (IR-block form /
+extraction unstated) is MAP-D3 below. The MAP-D1 fingerprint-case dead
+end did not recur: the run recorded the keyid as uppercase hex from the
+start.
+
+| id | source | gap | disposition | named trigger |
+| --- | --- | --- | --- | --- |
+| MAP-D3 | persona-runs/20261219-063827 (manifest O1.doc_verdicts[0]; decision log O1) | `guides/use/publishing_modules.md`'s serving duty says serve module bytes at `/.well-known/eyg/modules/<cid>` but does not say the bytes must be the IR block, not the source text, and names no command to extract the block; `eyg fetch` went to the hub (dead origin, refused) despite the local block store, so the persona had to lift the block file out of the publisher HOME's block store by hand. Resolve refused the source bytes: "the directory served bytes that are not <cid>" | OPEN | next guides-consistency pass over publishing_modules.md: state the IR-block form and the extraction route (verify the true extraction command against the CLI first - the persona's block-store lift is a workaround, not a documented route) |
+
 ### Integrator run - 20261218-231155 (embedding / compile-to-target, build/ tier)
 
 Record: `uat/reports/persona-runs/20261218-231155/` (brief, transcript,
