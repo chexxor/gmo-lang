@@ -134,7 +134,9 @@ consumer chose, and the consumer needs the key bytes to verify with. The duty, i
   fingerprint that is: `eyg signatory show` prints a different one - the hub tier's id over the
   key's DER encoding - which the resolve ceremony refuses. The one consumers need is the
   record tier's key id, the hex SHA-256 of the raw public key bytes, the same string the record
-  names and the well-known key path carries.
+  names and the well-known key path carries. Key ids are uppercase hex and the resolve ceremony
+  compares case-sensitively, so hand the consumer the uppercase spelling the record carries: a
+  lowercase variant is refused ("nothing is pinned"), and the refusal names both spellings.
 - Never move the private key. The ceremony signs with the signatory store and never exports;
   a second holder gets the same ceremony run on their own machine (`guides/use/key_custody.md`).
 

@@ -126,19 +126,26 @@ $ ../../packages/gleam_cli/dist/eyg --ffi ./word_stats.mjs run ./demo.eyg
 most frequent: the
 ```
 
-That is 26 bytes on stdout, with no trailing newline after `the`. The same program through the
-backend writes the same 26 bytes:
+That is 26 bytes on stdout, with no trailing newline after `the`. The same program does not go
+through the backend on this branch. `demo.eyg` calls two granted host functions, raises its own
+effect `Log`, and discharges it with `handle Log` - and the handler turns each line into
+`StandardOut`, which the compiled runtime does not perform. Compiling the demo is refused before
+anything is emitted, naming the position and the compiled surface (measured 2026-12-19 at HEAD
+`ad9b9a9b`):
 
-```
-$ ../../packages/gleam_cli/dist/eyg --ffi ./word_stats.mjs compile ./demo.eyg | bun -e "$(cat)"
-9 words
-most frequent: the
+```text
+$ ../../packages/gleam_cli/dist/eyg --ffi ./word_stats.mjs compile ./demo.eyg
+error: StandardOut is not an effect this runtime compiles
+hint: compiled code has no host: the effects it can perform are Alert, Log - run this program with `eyg run` to use the effects your runtime has
+
+→ in examples/ffi_composition/demo.eyg:32
 ```
 
-`examples/ffi_composition/demo.eyg` calls two granted host functions, raises its own effect `Log`,
-and discharges it with `handle Log` - the handler turns each line into `StandardOut`, which the
-runner performs. The emitted runner writes `StandardOut` with `process.stdout.write`, not
-`console.log`, precisely so the two runtimes do not disagree by a newline.
+The demo's own header names the reference runtime for this reason: the composition that needs
+`StandardOut` runs under `eyg run`. The refusal is pinned by
+`packages/gleam_compiler/test/eyg/compile/js_test.gleam`
+(`compiled_discharge_outside_the_table_is_refused_test`): the discharge label is the one reported,
+and the `Log` the handler performs is in the table and is not.
 
 **Parity, stated with its tier.** `spec/evaluation/ffi_suite.json` pins four cases: a host call that
 returns an integer, one that returns the declared union, the demo's handler-plus-granted-call
@@ -238,10 +245,14 @@ Two consequences worth knowing:
   exist.
 - The four commands do not yet agree. `check` applies the effect row; `run` and `eval` do not type
   check, so `eyg run -c 'perform Log("x")'` fails at run time with `unhandled effect` instead of at
-  check time; `compile` does not check at all and emits the JavaScript backend's own handler
-  (a map of `Alert`, `Ask`, `Log`, `StandardOut`); `publish` uploads the parsed IR without running
-  any analysis. Making all five use one grant is a milestone in `notes/ffi-plan.md`, not a property
-  of the code.
+  check time; `compile` runs no type check, but it is not unchecked either: it scans the tree for
+  effects outside the compiled surface and refuses them before emitting -
+  `<label> is not an effect this runtime compiles`
+  (`packages/gleam_compiler/src/eyg/compiler/capability.gleam`) - and the handler map it emits is
+  `{Alert, Log}` (`packages/gleam_compiler/src/eyg/compiler/js.gleam`). `StandardOut` is not in
+  that map, which is why a program that discharges to `StandardOut` is refused, not compiled into a
+  stub; `publish` uploads the parsed IR without running any analysis. Making all five use one grant
+  is a milestone in `notes/ffi-plan.md`, not a property of the code.
 
 A label the emitted handler has no entry for is a break, not a crash. The backend emits the handler
 as a map so the runtime can ask whether a label has an entry, and a label with none raises

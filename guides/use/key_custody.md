@@ -40,6 +40,21 @@ So the process below is not asked to do work the code does not do:
 - Private keys live in the signatory store and never leave it (P1's
   contract (d): the ceremony signs with the store, it never exports a key).
 
+What this CLI can express today is narrower than the machinery. `eyg cultivar
+publish` signs the genesis record and nothing else it can build: `seq: 1`,
+one `--key`, `threshold: 1`, no successor (`keys.next: none`)
+(`packages/gleam_cli/src/eyg/cli/record.gleam`). No flag raises the threshold,
+announces a successor, or carries a second signature, and there is no
+revocation surface. The ceremonies below - threshold rotation, the successor
+window, the dual-signed rotation, the revocation it triggers - are the record
+format's (`spec/ns_format.md`, chain rule 5 and "The signing state") and the resolver's
+(`loam/anchor.gleam`, `pointer_names_a_live_key`), and they are enforced on
+records that carry them (`loam/ns_record.gleam`'s `verify_envelope` checks the
+threshold and the active-key signer), but they are not constructible from this
+CLI today. Where a step below needs a surface the CLI does not have, the step
+says so; the gap is recorded as a product finding in
+`notes/docs-gap-register.md` (ROT-D1..ROT-D4).
+
 What none of that answers: who is a legitimate holder, and what the
 organisation does when that answer changes.
 
@@ -62,7 +77,11 @@ Rules that do not bend:
    ceremony run on their own machine, not a copy of the key.
 2. `threshold` is at least 2 for any name the org publishes under, so no
    single holder can unilaterally sign a new record - and so a single
-   departed holder cannot freeze the name.
+   departed holder cannot freeze the name. This rule is policy the org
+   upholds, not a property this CLI enforces: `eyg cultivar publish` writes
+   the genesis record with `threshold: 1`, no flag raises it, and nothing
+   refuses a record below the org's threshold. Until the CLI can carry a
+   threshold, rule 2 binds the people, not the machine.
 3. The approval step (role 3) happens out of band - a channel the holder
    and approver share that is NOT the channel being attacked.
 
@@ -75,7 +94,10 @@ to keep quiet:
 1. The remaining holders run the rotation ceremony: sign a new record whose
    `keys` slot names the new active key and pre-commits the successor in
    `next`, signed by the old active key and the new key (the rotation is
-   signed by both - `spec/ns_format.md`).
+   signed by both - `spec/ns_format.md`). The record format supports this
+   ceremony; this CLI cannot yet express it - `publish` takes one `--key` and
+   writes no successor - so until that lands, step 1 is done off-CLI or not
+   at all (product finding, register ROT-D3).
 2. Place the new record at every directory that serves the name (git push /
    DNS TXT placement - the ceremony prints what it cannot write).
 3. Notify out of band (the rotation-notification rule below), because a
@@ -84,7 +106,11 @@ to keep quiet:
 4. The departed holder's client pins now refuse: after the new record
    lands, a pointer naming the departed key is outside the active/next set
    and resolves as Corrupt. Revocation is automatic once the record lands;
-   the human work is steps 1-3.
+   the human work is steps 1-3. Note the trigger, though: the resolver rule
+   is shipped (`loam/anchor.gleam`), but a rotation record cannot land
+   through this CLI today - there is no successor surface to announce - so
+   until it can, this step is a consequence of records the format supports,
+   not of anything the CLI writes (register ROT-D2, ROT-D4).
 
 If the departure is hostile (the holder will not cooperate), threshold 2
 means the remaining holder alone cannot sign - the backup holder and the

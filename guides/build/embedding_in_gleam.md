@@ -255,3 +255,23 @@ pub fn check(source){
 
 This function type checks the source in an environment with only the `Log` effect.
 `infer.unpure()` will allow any effect, useful for checking libraries where you don't yet know the context they will run in.
+
+## Externs and linking
+
+Everything above runs a module whose effects the host answers directly. A linked
+module is the other shape, and it is the one [Externs and
+link](/guides/externs-and-link) delegates to this page for host linking: the
+module declares its dependencies with externs, and the loader supplies the
+answers at link time, checking coverage and ascriptions before any module code
+runs. In short, from that page's account:
+
+- `link.plan(checkout_source, origin, answers)` (`loam/link`) replaces each
+  named Vacant binding in the module's IR with the host's answer.
+- The filled module evaluates through the ordinary loop this page has used all
+  along - effects and all. References inside the module resolve through scope,
+  as any import does.
+- An extern left unanswered stays a todo, so an unfilled module fails loudly
+  rather than running a hole silently.
+
+The full account - the declaration certificate, the ascription check, and the
+pinning test - is in [Externs and link](/guides/externs-and-link).

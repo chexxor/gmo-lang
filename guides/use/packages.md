@@ -241,7 +241,10 @@ eyg cultivar resolve hello --directory https://directory.test --fingerprint <key
 ```
 
 The fingerprint is the hex SHA-256 of the publisher's public key, and the publisher tells it to you
-out of band - a channel the directory does not control. `--key <pubkey>` is the alternative form:
+out of band - a channel the directory does not control. Key ids are uppercase hex, and the
+comparison is case-sensitive: the ceremony checks what you were told against the pointer's key and
+against the hash of the key it serves, as exact strings, so a lowercase fingerprint is refused
+("nothing is pinned") and the refusal names both spellings. `--key <pubkey>` is the alternative form:
 supply the key directly instead of fetching it, and the ceremony checks that the key you supplied
 hashes to the key the directory's pointer names. The two forms are alternatives; the command refuses
 to take both, and refuses a name with neither.
