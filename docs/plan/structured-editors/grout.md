@@ -2303,3 +2303,34 @@ rejected: `storage.load_state` opens at `initial()` posture by design
 
 **Gate:** `bin/agent/gate.sh grout` — pass=2 fail=0 unverified=0
 uncovered=0 in 272 s (grout js+bun, EYG suite 158/0). UI SMOKE PASS.
+
+### (E) Hazel parity + website embedding (2026-12-19) — CLOSED
+
+**Shipped:** observation-only survey of `build.hazel.org/dev` (4
+screenshots + measured oklch palette, `demo/hazel-survey.md`); a
+gesture-driven screenshot harness (`demo/grout-screenshots.cjs`) with
+before/after captures in 5 states; a presentation-only redesign of
+`index.html`/`web/app.mjs` (cream paper, hexagon hole badges, pale
+selection, red membrane edge, olive status bar, pill controls) that
+keeps every ui-driver selector and gesture; and the website embed:
+`/grout` teaching page iframes `/grout/editor.html`, with
+`website_dev` walking `../grout` into static routes at build time
+(directory indexes as Pages, shell entry under `editor` so the
+teaching page and shell do not overwrite each other). Verified in a
+headless browser: iframe renders `todo`, `empty` click → `{}`.
+
+**Parity:** `demo/parity-diff.md` — feel matches (paper, hexagons,
+pale selection, red error edges, live evaluation); named remaining
+gaps: `? : T` hole decorations and a selection-kind status line
+(trigger: first real-host UAT pass). No Hazel code was read or copied.
+
+**QA:** keyboard-only `"hello world"` build completes (`holes: 0`)
+with no clicks; 400 px viewport renders and wraps; E2E-UI-01 re-run
+PASS 11.3 s wall after the redesign; `bin/agent/gate.sh grout`
+pass=2 fail=0 in 184 s (EYG suite 158/0).
+
+**Tried and rejected:** serving the shell at `/grout/index.html` under
+the teaching page (Static indexes write at the route's own path and
+collide with children; the `editor` subpath + Page indexes fix both).
+Embedding Hazel itself — rejected: license gate + reference code is
+read-only; parity is by observation only.
