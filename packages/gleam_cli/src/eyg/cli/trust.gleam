@@ -48,6 +48,7 @@ import loam/system
 import loam/witness
 import multiformats/cid/v1
 import ogre/origin
+import simplifile
 
 /// One trust pin: the name, the key the record tier signs with (the id the
 /// record carries and the public material it verifies against), the locator
@@ -174,6 +175,12 @@ pub fn add(
                         <> "; re-trusting over a pinned key is an explicit act - pass --force to overwrite it",
                       ))
                     _, _ -> {
+                      use bound <- system.then(check_pin_against_local_record(
+                        dirs,
+                        request.name,
+                        keyid,
+                      ))
+                      use Nil <- system.try(bound)
                       use now <- system.then(system.now())
                       let pin =
                         Pin(
@@ -211,6 +218,101 @@ pub fn add(
               }
           }
       }
+  }
+}
+
+/// A pin must not contradict a record already held locally: when the
+/// local chain's head names an active or announced-next key, pinning any
+/// other key would make resolution refuse against the operator's own
+/// record, so the ceremony refuses here and says which key the record
+/// names. With no local record the pin is an out-of-band first contact
+/// and is allowed - the locator is stored metadata, not a proof, and
+/// this check binds only what is already on disk.
+fn check_pin_against_local_record(
+  dirs: os.Directories,
+  name: String,
+  keyid: String,
+) -> system.Effect(Result(Nil, String)) {
+  let dir =
+    filepath.join(filepath.join(dirs.data_dir, "eyg"), "name-records")
+    |> filepath.join(name)
+  system.then(system.read_directory(dir), fn(files) {
+    case files {
+      Error(simplifile.Enoent) -> system.Done(Ok(Nil))
+      Error(_) -> system.Done(Ok(Nil))
+      Ok(files) ->
+        check_local_envelopes(
+          dir,
+          list.filter(files, string.ends_with(_, ".cbor")),
+          None,
+          keyid,
+          name,
+        )
+    }
+  })
+}
+
+fn check_local_envelopes(
+  dir: String,
+  files: List(String),
+  head: Option(ns.Record),
+  keyid: String,
+  name: String,
+) -> system.Effect(Result(Nil, String)) {
+  case files {
+    [] ->
+      case head {
+        None -> system.Done(Ok(Nil))
+        Some(record) ->
+          case
+            keyid == record.keys.active
+            || case record.keys.next {
+              Some(next) -> next == keyid
+              None -> False
+            }
+          {
+            True -> system.Done(Ok(Nil))
+            False ->
+              system.Done(Error(
+                "the local record for `"
+                <> name
+                <> "` names active key "
+                <> record.keys.active
+                <> " and no announced successor for "
+                <> keyid
+                <> "; pinning that key would contradict the record - pin the active or announced key, or rotate first",
+              ))
+          }
+      }
+    [file, ..rest] -> {
+      use bytes <- system.then(system.read_file_range(
+        filepath.join(dir, file),
+        0,
+        1_000_000,
+      ))
+      case bytes {
+        Error(_) -> check_local_envelopes(dir, rest, head, keyid, name)
+        Ok(bytes) ->
+          case ns_record.decode(bytes) {
+            Error(_) -> check_local_envelopes(dir, rest, head, keyid, name)
+            Ok(#(record, _)) ->
+              check_local_envelopes(
+                dir,
+                rest,
+                case head {
+                  None -> Some(record)
+                  Some(current) ->
+                    case record.seq > current.seq {
+                      True -> Some(record)
+                      False -> head
+                    }
+                },
+                keyid,
+                name,
+              )
+          }
+      }
+    }
   }
 }
 

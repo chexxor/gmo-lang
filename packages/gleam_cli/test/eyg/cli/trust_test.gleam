@@ -988,3 +988,40 @@ pub fn stale_rollback_refusal_names_the_condition_test() {
     "does not name the predecessor",
   )
 }
+
+pub fn pin_contradicting_local_record_refuses_test() {
+  let kp = fresh_keypair()
+  let #(other_private, other_public) = eddsa.generate_key_pair(eddsa.Ed25519)
+  let other =
+    keypair.Keypair(
+      key_id: "mallory",
+      private_key: other_private,
+      public_key: other_public,
+    )
+  let sandbox = offline_sandbox()
+  let genesis = genesis_record(kp)
+  let #(genesis_cid, sandbox) = cid_of(genesis, sandbox)
+  let sandbox =
+    sandbox
+    |> sandbox.with_file_bits(
+      "/project/.eyg/data/eyg/name-records/math/"
+        <> v1.to_string(genesis_cid)
+        <> ".cbor",
+      envelope_of(genesis, kp),
+    )
+  // Pinning a key the local record does not name refuses, naming the
+  // record's active key; pinning the active key still works.
+  let assert #(sandbox.Returned(Error(reason)), sandbox) =
+    trust.add(
+      add_request("math", other, "https://anchor.test", False),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+  assert string.contains(reason, keyid(kp))
+  let assert #(sandbox.Returned(Ok(0)), _sandbox) =
+    trust.add(
+      add_request("math", kp, "https://anchor.test", False),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+}
