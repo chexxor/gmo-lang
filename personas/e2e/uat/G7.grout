@@ -1,0 +1,20 @@
+# G7 — membrane fill (V4, the draft's M5 — the behaviour that goes past tylr).
+# Build the int_add call spine (its argument hole expects Integer), fill it
+# with a String: the mismatch becomes the hole's MEMBRANE — the document keeps
+# the hole and its expected type, the error text lives AT the hole, never "the
+# program is ill-typed". Undo removes the membrane; redo brings it back. The
+# summary's `membranes:` count is the headless evidence; the state still
+# classifies (expect_test/membrane_test pin I3).
+char !
+char i
+char n
+char t
+char _
+char a
+char d
+char d
+enter
+wrap apply_fun
+fill "hello"
+undo
+redo

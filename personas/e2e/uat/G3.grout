@@ -1,0 +1,10 @@
+# G3 — delete a term, restore with undo INCLUDING the selection (P7).
+# Build {name: "A"}, delete the value, undo — the trace's `sel` shows the
+# selection restored with the term (byte-identity of the document is the text
+# returning to "{name: \"A\"}"). Redo vacates it again — the stacks walk.
+empty
+member record name
+string A
+delete
+undo
+redo

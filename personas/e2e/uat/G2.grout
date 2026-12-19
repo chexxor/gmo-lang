@@ -1,0 +1,11 @@
+# G2 — wrap a term in a match chain (re-cut 2026-12-19, V6 closed).
+# The kind arrives named (the picker itself is the deferred visual surface).
+# Observed: wrap match moves the document to a match chain ("match {}(42)") —
+# but the branch-hole criterion is NOT met by this choreography: no hole is
+# left (holes: 0) and `else` refuses ("not a spine ending in NoCases") at the
+# cursor the wrap leaves. Recorded as a finding in v7-scripts.md (F-G2
+# candidate): the match-wrap choreography needs a spine position the leaf
+# cursor cannot provide; the fillable-branch path is the deferred surface's.
+int 42
+expand
+wrap match Value

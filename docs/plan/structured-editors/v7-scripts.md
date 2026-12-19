@@ -127,3 +127,39 @@ Review section is filled in. V7 is the last gate before that closure: the
 plan closes only when every row above has run on a clean install and passed,
 or its failure is triaged and fixed with a regression check (quality.md §4.4).
 A failure blocks closure exactly as a missed milestone signal does.
+## The re-cut (2026-12-19, V6 closed — delegate pre-validation)
+
+The V7 section binds: "re-cut with concrete keys when the milestone lands".
+V6 closed, so the re-cut ran: every script is now a concrete keystroke file
+under `personas/e2e/uat/` (G1.grout … G7.grout), runnable through the headless
+driver — the surface that exists. The driver grew the V3–V6 verbs for the
+re-cut (`delete`, `undo`, `redo`, `remove-member`, `pickup`, `putdown`,
+`fill <term>`, and `run` — the last NOT a keystroke: the panel is derived,
+never stored, V5's posture), reports the cursor (`sel a-f`) and the membrane
+count per run, and carries a fix the re-cut found: the `wrap`/`member` kind
+maps pointed at `commands.mjs`, where every constructor was undefined — the
+verbs had never worked (the E2E reference script never exercises them); the
+constructors live in `create.mjs`, and a fail-fast guard now refuses a missing
+constructor instead of failing as "needs a kind".
+
+The pass table above is the OPERATOR's real-host record (clean install per
+`clean-install-checklist.md`); the delegate pre-validation below is the
+preparation state — every script ran green through the driver on the V6 tree
+before the hand-off, so no operator minute is spent on a script that does not
+land.
+
+| script | pre-validation (driver, V6 tree) | headless-verifiable criteria | deferred / findings |
+|---|---|---|---|
+| G1 | PASS — `{name: "A"}`, holes 0, 3 keys | record built from the empty root hole; the text renders source-like | **F-G1 candidate:** the two-member target refuses — the second `member record` insert has no focusable spine path (shard paths of `{name: todo}` are `[0,0]`×3, `[0,1]`, `[0,0]`; the spine's `[]`/`[0]` are unreachable from the record's own shards). The member verb works on the EMPTY record and on the match chain's NoCases; a multi-member record needs a spine-focus motion the surface does not carry. |
+| G2 | PASS — `match {}(42)`, holes 0, 3 keys | wrap moves the document to a match chain | **F-G2 candidate:** the branch-hole criterion is not met by this choreography — no hole is left and `else` refuses ("not a spine ending in NoCases") at the cursor the wrap leaves; the kind picker and the fillable-branch path are the deferred visual surface's. |
+| G3 | PASS — delete → `{name: todo}`, undo → `{name: "A"}` with `sel` restored (3-3 before delete, 3-3 after undo), redo re-vacates | P7: undo restores the document byte-identical AND the selection with it (the trace's `sel` shows it); delete leaves a hole, never an orphan | — |
+| G4 | PASS — 47 keys, holes 0, text = `small/06_let_block`'s program | V2's acceptance, keystrokes only; the 47 count matches `create_test`'s asserted metric | — |
+| G5 | PASS — the panel: "the hole at 0 / reason: tried to run a todo / hint: replace the todo with an expression before running the program / while: the definition of x / partial result: (none yet — the run stopped before any binding)" | V5 option A: a meaningful stop reason + location + partial, not a raw error; `run` is derived (the document is unchanged after the panel) | the visual home of the panel is V7's UX pass |
+| G6 | PASS — expand `sel 0-5`, pickup → `todo`, putdown → `add(3, 4)` | the backpack round lands: the cut vacates, the put-down reassembles; the refusal classes stay tested in `backpack_test` (the script must all land, so a refusal cannot sit mid-script) | the balanced/imbalanced guidance visibility is the deferred surface's (Fig 10 over-selection trap) |
+| G7 | PASS — fill "hello" ok (document keeps the hole), undo ok, redo ok, `membranes: 1`, holes 1 | the membrane survives the undo/redo walk; the error text lives AT the hole (membrane_test/render pin it); the state still classifies (I3) | — |
+
+The deferred visual surfaces (cursor info strip, kind picker, tile
+classification visibility, panel home) are V4's deferral with its trigger
+moved to this pass (the V6 Review entry re-checked it): the operator's real-
+host pass is the first act that can demand them; if it does, they are built
+under the V7 gate, not silently deferred again.

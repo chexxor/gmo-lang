@@ -1,0 +1,20 @@
+# G6 — carry a selection across a delete: the backpack round (V3.5, the
+# paper's limitation #1). Build add(3, 4), expand the selection, pick it up
+# (the contents vacate, the text shows the cut), put it back down at the
+# cursor (the fill landing reassembles). The balanced/imbalanced guidance is
+# the deferred visual surface; the landing arc is what the headless trace
+# shows.
+char a
+char d
+char d
+enter
+wrap apply_fun
+char 3
+enter
+expand
+wrap apply_fun
+char 4
+enter
+expand
+pickup
+putdown

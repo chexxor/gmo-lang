@@ -1,0 +1,29 @@
+# G5 — evaluate around a hole and read the stop reason (V5 option A).
+# The plan's signal example: let x = todo / !int_add(x, 1). The `run` marker
+# evaluates the panel at that point (derived, never stored — not a Command):
+# the panel shows the stop location + the partial result with the
+# interpreter's own reason, not a raw error.
+wrap let x
+char t
+char o
+char d
+char o
+enter
+tab
+char !
+char i
+char n
+char t
+char _
+char a
+char d
+char d
+enter
+wrap apply_fun
+char x
+enter
+expand
+wrap apply_fun
+char 1
+enter
+run

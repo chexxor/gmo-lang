@@ -1,0 +1,50 @@
+# G4 — construct small/06_let_block.eyg from empty (V2's acceptance, run by a
+# human). 47 keystrokes, the action set alone — the same script create_test's
+# acceptance_let_block_test asserts against the corpus IR (the LR10 direction).
+wrap let f
+wrap lambda x
+wrap let y
+char !
+char i
+char n
+char t
+char _
+char a
+char d
+char d
+enter
+wrap apply_fun
+char x
+enter
+expand
+wrap apply_fun
+char 1
+enter
+tab
+char !
+char i
+char n
+char t
+char _
+char m
+char u
+char l
+char t
+char i
+char p
+char l
+char y
+enter
+wrap apply_fun
+char y
+enter
+expand
+wrap apply_fun
+char y
+enter
+tab
+char f
+enter
+wrap apply_fun
+char 4
+enter
