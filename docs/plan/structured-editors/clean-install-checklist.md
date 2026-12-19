@@ -92,17 +92,17 @@ quality.md §4.3.
 
 | date | tree HEAD | binary | backup | pre-pass | by |
 |---|---|---|---|---|---|
-| 2026-12-19 | `7dfdea81` | `eyg --version` = `dev` (verified); tree build/install NOT done — see escalations | none (step 2 not run) | `eyg script entry.eyg` 158/0, 21.2 s wall | delegate (partial) |
+| 2026-12-19 | `7dfdea81` | `eyg --version` = `dev` (verified); tree build/install NOT done — see escalations | none (step 2 not run) | `eyg script entry.eyg` 158/0, 21.2 s wall | delegate (partial, superseded) |
+| 2026-12-19 | `18c7e19f` | step 1 `./bin/compile` → `packages/gleam_cli/dist/eyg` dated today; step 2 installed over `~/.local/bin/eyg` with backup `eyg.pre-uat.20261219.bak` (previous binary preserved); step 3 `eyg --version` = `dev`, mtime today | `~/.local/bin/eyg.pre-uat.20261219.bak` | `eyg script entry.eyg` 158/0, 21.0 s wall | delegate |
 
-**Operator escalations (2026-12-19, goal mxukws3r-ttzia2) — not delegate
-completions:** step 1 build (`cd packages/gleam_cli && ./bin/compile`),
-step 2 install overwrite of `~/.local/bin/eyg` with `.bak` (host binary
-must not be clobbered by the delegate), step 3 skew check against the
-freshly installed binary (mtime today + `eyg.serverPath`), step 4 host
-reload (Codium window reload / browser refresh). Delegate half done:
-step 5 pre-pass green; step 6 G1–G7 + browser `ui_smoke` PASS — recorded
-in `v7-scripts.md` pass table. Until steps 1–4 run, no row in the table
-above claims a clean install.
+**Clean-install pass (2026-12-19, goal mxukws3r-ttzia2, HEAD `18c7e19f`).**
+Steps 1–3 run as above. Step 4 (host reload): the browser host was
+reloaded by a fresh `python3 -m http.server` + new `ui_smoke` browser
+session — **UI SMOKE PASS**; no Codium/LSP host is in use for this pass
+(browser host per the (C)/(E) ruling). Step 5 pre-pass green. Step 6:
+G1–G7 all PASS via the headless driver — see the `v7-scripts.md` pass
+table. The only remaining operator act for this pass is final sign-off;
+the install itself is done and evidenced.
 
 Tree HEAD is `git rev-parse HEAD` on `feat/structured-editors` — the install
 record and the task pass record together are the evidence that a pass ran on

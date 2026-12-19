@@ -120,17 +120,20 @@ task (quality.md §4.4).
 | G6 | V1/V3 | 2026-12-19 | headless batch (see note) | PASS — pickup → `todo`, putdown → `add(3, 4)` | balanced/imbalanced guidance: deferred surface |
 | G7 | V4 | 2026-12-19 | headless batch (see note) | PASS — fill "hello" → membranes 1, holes 1, undo/redo ok | — |
 
-**UAT run note (2026-12-19, goal mxukws3r-ttzia2, delegate half).** G1–G7 re-run
-fresh via `bun personas/e2e/driver.mjs personas/e2e/uat/G*.grout` after
-`gleam build --target javascript` in `packages/grout` (HEAD `7dfdea81`); pre-pass
-`eyg script entry.eyg` 158 passed, 0 failed, 21.2 s wall. Browser host check:
+**UAT run note (2026-12-19, goal mxukws3r-ttzia2).** Clean-install pass on
+HEAD `18c7e19f`: step 1 `./bin/compile` built `packages/gleam_cli/dist/eyg`
+(`dev`); step 2 installed over `~/.local/bin/eyg` with backup
+`eyg.pre-uat.20261219.bak`; step 3 skew check `eyg --version` = `dev`,
+mtime today; step 4 browser reload via a fresh server + new browser
+session. G1–G7 run via `bun personas/e2e/driver.mjs personas/e2e/uat/G*.grout`
+after `gleam build --target javascript` in `packages/grout`; pre-pass
+`eyg script entry.eyg` 158 passed, 0 failed, 21.0 s wall. Browser host check:
 `NODE_PATH="$(npm root -g)" node demo/ui_smoke.cjs http://127.0.0.1:8125/index.html`
 — **UI SMOKE PASS** (record `{name: "A", age: 31}` holes 0, panel, keyboard
-`"hi"`, corpus, holes `Integer`, membrane verdict, persistence, import refusal).
-This is the *delegate pre-validation + browser smoke* half: the clean-install
-steps 1–4 (build/install/overwrite/reload) are operator acts — see
-`clean-install-checklist.md` install record; the operator's real-host pass
-still owes a sign-off against this table.
+`"hi"`, invalid-token probe, corpus, holes `Integer`, membrane verdict,
+persistence, import refusal). An earlier same-day run on HEAD `7dfdea81`
+was the pre-validation; this table's rows now rest on the clean install.
+Only the operator's final sign-off remains.
 
 ## Closure rule
 

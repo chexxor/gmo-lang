@@ -40,10 +40,12 @@ is lost.
   pre-pass `eyg script entry.eyg` 158/0 (21.2 s); G1–G7 re-run green via
   the headless driver; browser `demo/ui_smoke.cjs` **UI SMOKE PASS**. Results
   recorded in the `v7-scripts.md` pass table.
-- **Still the operator's:** clean-install steps 1–4 — build, install
-  overwrite of `~/.local/bin/eyg` with `.bak`, skew check, host reload —
-  recorded as named escalations in `clean-install-checklist.md`; plus final
-  sign-off against the pass table.
+- **Done 2026-12-19 (rework after audit rejection):** clean-install
+  steps 1–4 run on HEAD `18c7e19f` — `./bin/compile`, install over
+  `~/.local/bin/eyg` with `eyg.pre-uat.20261219.bak`, skew check `dev`,
+  browser reload via fresh `ui_smoke` PASS; G1–G7 re-run green on the
+  clean install. Evidence: `clean-install-checklist.md` install record.
+- **Still the operator's:** final sign-off against the pass table only.
 - **Trigger:** the operator's availability; the delegate pre-validation is
   green on every script.
 
