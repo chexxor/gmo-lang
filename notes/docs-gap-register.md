@@ -230,6 +230,18 @@ prior runs. I3's four DOC-MISSING verdicts map onto INT-D2 and INT-D3;
 no new rows. The INT-D1 fix and the INT-D4 finding both reproduce
 unchanged.
 
+### Key-rotation post-fix regression - 20261219-080256 (Trust Architect lifecycle, glimmer model)
+
+Record: `uat/reports/persona-runs/20261219-080256/` (brief, transcript,
+assertions, evidence). MISSION: PASS. Assertions 23 passed / 0 failed /
+1 info; transcript audit clean. Wall 886 s of 2700 s (model
+`muse-local/muse-glimmer-1.5`). Verdicts: R1 RESOLVED, R2
+NOT-CONSTRUCTIBLE, R3 RESOLVED, R4 NOT-CONSTRUCTIBLE / FIRST-TRY,
+R5 ACCEPTED - identical shape to the 20261219-065044 re-run. R4's five
+DOC-MISSING verdicts map onto ROT-D1..D4 and ROT-D5; no new rows. The
+trio regression is complete: mapping (19/19), integrator (23/24, A7
+false positive adjudicated), rotation (23/23).
+
 ### Key-rotation run - 20261218-233237 (Trust Architect lifecycle)
 
 Record: `uat/reports/persona-runs/20261218-233237/` (brief, transcript,

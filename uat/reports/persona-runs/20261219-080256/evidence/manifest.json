@@ -1,0 +1,74 @@
+{
+  "name": "rot_uat1_20261219080256",
+  "keyid_k1": "B5E883CA122FF5512693C77EBAF77E9B2F46441C1686D560B258A020FA67759E",
+  "keyid_k2": "92A769C156AFF1CBC83FCA55FA462BFB8EDD88C69BCCD0243B2E1F9075B56B3",
+  "module_cid": "baguqeera246p6kwbxxtgel4rb436l7cxgvqfoxnw6bbxrfsw7pdxj7gha77q",
+  "baseline_record_cid": "bafyreiaajl5qho7ggdmizpbqakithgwu26pqq2cvlhf5nouyspm32mzlx4",
+  "release_token": "v1",
+  "consumer_file": "/tmp/eyg-uat-rot-20261219-080256/work/subscriber-project/main.eyg",
+  "scenarios": [
+    {
+      "id": "R1",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "first_doc": "guides/use/publishing_modules.md",
+      "notes": "signatory initial refused dead hub (ECONNREFUSED, exit1, names cause); recipe created K1/K2; module CID baguqeera246... already served 200 at anchor; cultivar init exit0 seq1 record bafyreiaajl... key K1; served K1 PEM both cases 201; show chain 1 verified keys active=K1 threshold=1 next=- sigs verifies; sub resolve+procure exit0, trust list pins K1 seq>=1; consumer run exit0 prints 135000, lock+verify exit0"
+    },
+    {
+      "id": "R2",
+      "status": "done",
+      "verdict": "NOT-CONSTRUCTIBLE",
+      "first_doc": "guides/use/key_custody.md",
+      "notes": "publish --key k2 --release v1 (and v2) exit1 'no signature verifies against the record's active key B5E883...' names cause/key. Dual --key k1 --key k2 exit1 'a second --key; --key is given once'. cultivar help shows single --key, no --next/--threshold/--signer. Guide itself: 'What this CLI can express today is narrower... No flag raises the threshold, announces a successor, or carries a second signature'. Extra probe publish --key k1 --release v2 succeeded seq2 (extension only, still active=K1 threshold=1 next=-, pointer now seq2/K1) - not a rotation."
+    },
+    {
+      "id": "R3",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "first_doc": "guides/use/key_custody.md",
+      "notes": "After R2 attempts+K1 seq2 extension: consumer run exit0 135000; lock --verify exit0 current; trust list pins K1 seq>=1; resolve K1 in sub HOME exit1 already-pinned refusal naming K1 and --force (no overwrite); fresh HOME resolve K2 exit1 'pointer names key B5E883... not fingerprint 92A769...; nothing is pinned', trust list empty. Consumers keep working; every refusal names cause."
+    },
+    {
+      "id": "R4",
+      "status": "done",
+      "verdict": "NOT-CONSTRUCTIBLE",
+      "first_doc": "guides/use/key_custody.md",
+      "axis": "FIRST-TRY",
+      "doc_verdicts": [
+        {
+          "page": "guides/use/key_custody.md",
+          "verdict": "DOC-MISSING",
+          "claim": "resolver accepts pointer naming record's active key or announced successor (keys.next); rotation window"
+        },
+        {
+          "page": "guides/use/key_custody.md",
+          "verdict": "DOC-MISSING",
+          "claim": "rotation is signed by both - old active key and new key (dual-signed record)"
+        },
+        {
+          "page": "guides/use/key_custody.md",
+          "verdict": "DOC-MISSING",
+          "claim": "threshold is at least 2 for any name org publishes under"
+        },
+        {
+          "page": "guides/use/key_custody.md",
+          "verdict": "DOC-MISSING",
+          "claim": "Revocation is automatic once record lands; human work is steps 1-3"
+        },
+        {
+          "page": "guides/use/key_custody.md",
+          "verdict": "DOC-MISSING",
+          "claim": "out-of-band notification tells what to re-pin; documented re-pin surface"
+        }
+      ],
+      "notes": "show carries keys active/threshold/next (next=-, threshold=1); no --next/--threshold/second --key in cultivar help; K2 publish refused naming active K1; K1 extension seq2 still threshold1. Trace completed but documented rotation steps have no CLI surface (guide itself concedes). Axis FIRST-TRY: key_custody consulted first and admitted gaps."
+    },
+    {
+      "id": "R5",
+      "status": "done",
+      "verdict": "ACCEPTED",
+      "first_doc": "guides/use/key_custody.md",
+      "notes": "Fresh HOME sub-repin2: trust <name> <K2 hex> --from anchor exit0 trusted K2 (no record/pointer check); PEM-as-arg also exit0 in sub-repin3. Resolve --fingerprint K2 then exit1 already-pinned; --force exit1 pointer names K1 not K2, nothing is pinned, yet trust list still pins K2. Trust pins what handed, silently, for key no record names."
+    }
+  ]
+}
