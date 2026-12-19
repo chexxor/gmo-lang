@@ -212,7 +212,41 @@ fn leftmost_head(node: ir.Node(Nil)) -> ir.Node(Nil) {
 /// Insert a member into the chain at `path`. The kind dispatches on the
 /// spine's leftmost head (record / list / match), or appends an argument to a
 /// plain call spine; the new member's value is a fresh hole.
+///
+/// Chain kinds climb: the cursor's shard path names a member, a marker or a
+/// value — never the spine root the chain edit needs (F-G1: once one record
+/// member exists, no shard path addresses the root, so every second-member
+/// insert refused). A failed chain edit retries at the parent path, nearest
+/// first, so a nested chain still edits the chain the cursor is inside.
 pub fn insert_member(
+  doc: ir.Node(Nil),
+  path: List(Int),
+  kind: MemberKind,
+  label: String,
+) -> Result(ir.Node(Nil), Refusal) {
+  result.map(insert_member_resolved(doc, path, kind, label), fn(pair) { pair.1 })
+}
+
+/// `insert_member` with the path the chain edit actually landed on — the
+/// climbed spine root, not the cursor's shard path. The command layer's
+/// landing rule needs it: the new hole lives under the root, not under the
+/// cursor's member (F-G1).
+pub fn insert_member_resolved(
+  doc: ir.Node(Nil),
+  path: List(Int),
+  kind: MemberKind,
+  label: String,
+) -> Result(#(List(Int), ir.Node(Nil)), Refusal) {
+  case kind {
+    MemberArgument ->
+      result.map(insert_member_once(doc, path, kind, label), fn(node) {
+        #(path, node)
+      })
+    _ -> climb_resolved(path, fn(p) { insert_member_once(doc, p, kind, label) })
+  }
+}
+
+fn insert_member_once(
   doc: ir.Node(Nil),
   path: List(Int),
   kind: MemberKind,
@@ -383,6 +417,17 @@ fn add_clause_spine(
                 Error(refusal) -> Error(refusal)
               }
             }
+            ir.NoCases ->
+              // `App(NoCases, subject)` — the shape `WrapMatch` produces:
+              // the bare chain is the func position; grow it into a chain
+              // with the new clause before the terminator (F-G2).
+              Ok(#(
+                ir.Apply(
+                  #(ir.Apply(clause, end(#(ir.NoCases, Nil))), Nil),
+                  argument,
+                ),
+                Nil,
+              ))
             _ -> Error(Inherent(what: "no match chain here"))
           }
         _ -> Error(Inherent(what: "no match chain here"))
@@ -404,11 +449,21 @@ pub fn insert_sibling(
   path: List(Int),
   label: String,
 ) -> Result(ir.Node(Nil), Refusal) {
+  result.map(insert_sibling_resolved(doc, path, label), fn(pair) { pair.1 })
+}
+
+/// `insert_sibling` with the resolved (climbed) chain path, like
+/// `insert_member_resolved`.
+pub fn insert_sibling_resolved(
+  doc: ir.Node(Nil),
+  path: List(Int),
+  label: String,
+) -> Result(#(List(Int), ir.Node(Nil)), Refusal) {
   use node <- result.try(here(doc, path))
   case chain_kind(node) {
-    ChainRecord -> insert_member(doc, path, MemberRecord, label)
-    ChainList -> insert_member(doc, path, MemberList, "")
-    ChainMatch -> insert_member(doc, path, MemberMatch, label)
+    ChainRecord -> insert_member_resolved(doc, path, MemberRecord, label)
+    ChainList -> insert_member_resolved(doc, path, MemberList, "")
+    ChainMatch -> insert_member_resolved(doc, path, MemberMatch, label)
     ChainApply ->
       case node {
         #(ir.Apply(_, _), _) ->
@@ -589,10 +644,63 @@ pub fn insert_else(
   doc: ir.Node(Nil),
   path: List(Int),
 ) -> Result(ir.Node(Nil), Refusal) {
+  result.map(insert_else_resolved(doc, path), fn(pair) { pair.1 })
+}
+
+/// `insert_else` with the resolved (climbed) chain path. The cursor the wrap
+/// leaves sits on the subject, not the chain (F-G2).
+pub fn insert_else_resolved(
+  doc: ir.Node(Nil),
+  path: List(Int),
+) -> Result(#(List(Int), ir.Node(Nil)), Refusal) {
+  climb_resolved(path, fn(p) { insert_else_once(doc, p) })
+}
+
+fn insert_else_once(
+  doc: ir.Node(Nil),
+  path: List(Int),
+) -> Result(ir.Node(Nil), Refusal) {
   use node <- result.try(here(doc, path))
   case spine_edit(node, end(#(ir.NoCases, Nil))) {
     Ok(members) -> replace(doc, path, rebuild(members, [], ir.vacant()))
     Error(refusal) -> Error(refusal)
+  }
+}
+
+/// Retry `attempt` at the parent path while the current path has a parent,
+/// nearest first; the first success wins (with the path it landed on), and
+/// when every attempt refuses the first refusal is reported (the cursor's
+/// own position, not an ancestor's).
+fn climb_resolved(
+  path: List(Int),
+  attempt: fn(List(Int)) -> Result(ir.Node(Nil), Refusal),
+) -> Result(#(List(Int), ir.Node(Nil)), Refusal) {
+  case attempt(path) {
+    Ok(node) -> Ok(#(path, node))
+    Error(first) ->
+      case parent_of(path) {
+        None -> Error(first)
+        Some(parent) ->
+          case climb_resolved(parent, attempt) {
+            Ok(pair) -> Ok(pair)
+            Error(_) -> Error(first)
+          }
+      }
+  }
+}
+
+/// The parent path: drop the last step (paths are root-first; dropping the
+/// first yields a suffix, not an ancestor — the same trap cursor.gleam's
+/// `parent_path` records).
+fn parent_of(path: List(Int)) -> Option(List(Int)) {
+  case path {
+    [] -> None
+    [_only] -> Some([])
+    [step, ..rest] ->
+      case parent_of(rest) {
+        Some(parent_rest) -> Some([step, ..parent_rest])
+        None -> None
+      }
   }
 }
 

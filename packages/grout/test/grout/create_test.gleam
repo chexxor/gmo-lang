@@ -29,6 +29,15 @@
 //// the corpus enters only the final equality check, which IS the acceptance
 //// criterion). Its keystroke count is printed for the V6 metric and asserted
 //// against the script length.
+//// F-G1 (V7 closure, 2026-12-19): a second record member inserts from
+//// the cursor the first member leaves — the shard path names a member, not
+//// the spine root, so `insert_member` climbs to the chain root; the cursor
+//// then lands on the new hole and the build completes.
+//// F-G1 at the action layer: `insert_member` from a member's value path
+//// climbs to the spine root instead of refusing.
+//// F-G2 (V7 closure, 2026-12-19): a match wrap's bare `App(NoCases,
+//// subject)` grows a branch from the cursor the wrap leaves, and `else`
+//// then applies — leaving a fillable hole.
 
 import eyg/ir/dag_json
 import eyg/ir/tree as ir
@@ -41,10 +50,13 @@ import gleam/result
 import gleam/string
 import gleeunit/should
 import grout/commands.{
-  type Key, KeyChar, KeyEnter, KeyExpand, KeyTab, KeyWrap, run_script,
+  type Key, KeyChar, KeyElse, KeyEmpty, KeyEnter, KeyExpand, KeyInteger,
+  KeyMember, KeyString, KeyTab, KeyWrap, run_script,
 }
 import grout/corpus_snapshot.{programs}
-import grout/create.{type Refusal, insert_spread, seed, wrap_kind_name}
+import grout/create.{
+  type Refusal, insert_member, insert_spread, seed, wrap_kind_name,
+}
 import grout/projection.{project}
 
 // ---------------------------------------------------------------------------
@@ -1109,6 +1121,62 @@ fn count_holes(doc: ir.Node(Nil)) -> Int {
 
 fn int_text(value: Int) -> String {
   int.to_string(value)
+}
+
+pub fn fg1_second_record_member_test() {
+  let script = [
+    KeyEmpty,
+    KeyMember(create.MemberRecord, "name"),
+    KeyString("A"),
+    KeyMember(create.MemberRecord, "age"),
+    KeyInteger(31),
+  ]
+  let assert Ok(built) = run_script(script)
+  count_holes(built.doc) |> should.equal(0)
+  let assert Ok(projected) = project(built.doc)
+  projected.text |> should.equal("{name: \"A\", age: 31}")
+}
+
+pub fn fg1_insert_member_from_value_path_test() {
+  let record = #(
+    ir.Apply(#(ir.Apply(#(ir.Extend("a"), Nil), int_node(1)), Nil), #(
+      ir.Empty,
+      Nil,
+    )),
+    Nil,
+  )
+  // [0, 1] is the member's value — no shard path names the root [] once a
+  // member exists, so the direct spine edit refused before the climb.
+  insert_member(record, [0, 1], create.MemberRecord, "b")
+  |> ok_doc()
+  |> ir_text
+  |> should.equal(
+    ir_text(#(
+      ir.Apply(#(ir.Apply(#(ir.Extend("a"), Nil), int_node(1)), Nil), #(
+        ir.Apply(#(ir.Apply(#(ir.Extend("b"), Nil), ir.vacant()), Nil), #(
+          ir.Empty,
+          Nil,
+        )),
+        Nil,
+      )),
+      Nil,
+    )),
+  )
+}
+
+pub fn fg2_match_wrap_branch_and_else_test() {
+  let script = [
+    KeyInteger(42),
+    KeyWrap(create.WrapMatch, "Value"),
+    KeyMember(create.MemberMatch, "Ok"),
+    KeyInteger(1),
+    KeyElse,
+  ]
+  let assert Ok(built) = run_script(script)
+  count_holes(built.doc) |> should.equal(1)
+  let assert Ok(projected) = project(built.doc)
+  projected.text
+  |> should.equal("match 42 {\n  Ok 1\n  | todo\n}")
 }
 
 fn reason_suffix(reason: String) -> String {

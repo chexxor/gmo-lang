@@ -340,12 +340,12 @@ fn go(
         create.wrap(doc, path, kind, label)
       })
     InsertMember(kind, label) ->
-      structural(held, membranes, shards, sel, hist, fn(path) {
-        create.insert_member(doc, path, kind, label)
+      structural_resolved(held, membranes, shards, sel, hist, fn(path) {
+        create.insert_member_resolved(doc, path, kind, label)
       })
     InsertSibling(label) ->
-      structural(held, membranes, shards, sel, hist, fn(path) {
-        create.insert_sibling(doc, path, label)
+      structural_resolved(held, membranes, shards, sel, hist, fn(path) {
+        create.insert_sibling_resolved(doc, path, label)
       })
     Abstract(name) ->
       structural(held, membranes, shards, sel, hist, fn(path) {
@@ -360,8 +360,8 @@ fn go(
         create.insert_spread(doc, path)
       })
     InsertElse ->
-      structural(held, membranes, shards, sel, hist, fn(path) {
-        create.insert_else(doc, path)
+      structural_resolved(held, membranes, shards, sel, hist, fn(path) {
+        create.insert_else_resolved(doc, path)
       })
     // -- V3 repair family: clear-on-delete and chain surgery ----------------
     Delete ->
@@ -533,6 +533,22 @@ fn structural(
   with_path(shards, sel, fn(path) {
     result.map(action(path), fn(new_doc) { #(path, new_doc) })
   })
+  |> rebuild(land_new_hole, "", held, membranes, hist)
+}
+
+/// A structural command whose action climbs (chain members, else): the
+/// action returns the resolved path it landed on, and the landing rule
+/// searches under THAT path — the new hole lives under the climbed chain
+/// root, not under the cursor's shard path (F-G1/F-G2).
+fn structural_resolved(
+  held: Option(Backpack),
+  membranes: Membranes,
+  shards: List(Shard),
+  sel: Sel,
+  hist: History(State),
+  action: fn(List(Int)) -> Result(#(List(Int), ir.Node(Nil)), Refusal),
+) -> Result(State, Refusal) {
+  with_path(shards, sel, fn(path) { action(path) })
   |> rebuild(land_new_hole, "", held, membranes, hist)
 }
 

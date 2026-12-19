@@ -2218,3 +2218,40 @@ datum is derived from the main loop's results (one measurement, no double
 cost); the node runtime — out of scope (V5 finding iii: node is in no
 CONTRIBUTING loop; the corpus sweep joins the existing node-incompatible
 set).
+
+### Findings fix F-G1/F-G2 (2026-12-19) — CLOSED (gate green; E2E re-run blocked on provider auth)
+
+**Shipped:** chain edits climb. `create.insert_member` (chain kinds) and
+`create.insert_else` retry at the parent path, nearest first, until a spine
+edit lands — the cursor's shard path names a member, a marker or a value,
+never the spine root once one member exists (F-G1). The resolved variant
+(`insert_member_resolved` / `insert_else_resolved` / `insert_sibling_resolved`)
+returns the path the edit landed on, and `commands.structural_resolved` lands
+the cursor under that path. `add_clause_spine` grows a bare `App(NoCases,
+subject)` — the shape `WrapMatch` produces — into a chain with the new clause
+(F-G2).
+
+**Signal:** driver builds complete — `empty / member record name / string A /
+member record age / int 31` → `{name: "A", age: 31}`, holes 0; `int 42 /
+wrap match / member match Ok / int 1 / else` → `match 42 { Ok 1 | todo }`,
+holes 1. Regression tests `fg1_*` / `fg2_*` in `create_test` (117/117).
+
+**Kill rule:** not applicable — no new kill datum; the V6 kill line is
+untouched (the climb adds one failed spine walk per nested level, bounded by
+tree depth). **Gate:** `bin/agent/gate.sh grout` — pass=2 fail=0 unverified=0
+uncovered=0 in 218 s (grout 117/117 js+bun, EYG suite 158/0). Beam
+cross-check: 101 passed / 16 failures vs 98 passed / 16 failures on clean
+HEAD — the same 16 pre-existing `//js(RangeError)` failures (beam is not a
+grout target in the gate); all 3 new tests pass.
+
+**E2E re-run: BLOCKED on provider auth, not on the fix.** Three attempts
+2026-12-19 all died in 0.6–0.9 s wall before the agent acted: strata
+`401 Invalid API Key` (×2), deepinfra `402`. The last green E2E remains
+re-run #2 at `faba8bd4` (76.5 s, all graders). The re-run must be repeated
+once a provider key works; it is recorded as open in the hand-off packet.
+
+**Tried and rejected:** fixing the landing only (first hole anywhere) —
+rejected: it moves the cursor on hole-free edits (abstract) when the doc
+has other holes; the resolved-path return is the honest fix. Climbing in
+`commands` only — rejected: `create` owns the spine walk, and tests at the
+action layer pin the climb there.

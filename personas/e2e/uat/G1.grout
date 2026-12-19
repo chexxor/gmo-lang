@@ -1,11 +1,8 @@
-# G1 — build a record from the empty root hole (re-cut 2026-12-19, V6 closed).
-# The member verb builds the record chain from the EMPTY record (root = Empty,
-# the one position whose spine is focusable); the value fills at the member's
-# hole. The two-member target ({name: "A", age: 31}) is recorded as a finding
-# in v7-scripts.md: the second member insert refuses at every focusable shard
-# path — the record chain's spine paths are never shard paths once one member
-# exists (shard paths of {name: todo} are [0,0] x3, [0,1], [0,0]; the spine's
-# [] and [0] are unreachable from the record's own shards).
+# G1 — build a record from the empty root hole (re-cut 2026-12-19, V6 closed;
+# FIXED 2026-12-19, F-G1: the second member now inserts from the cursor the
+# first member leaves — insert_member climbs to the spine root).
 empty
 member record name
 string A
+member record age
+int 31
