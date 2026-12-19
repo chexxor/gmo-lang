@@ -47,6 +47,14 @@
 //// become the hole's membrane record, and the error text lives AT the hole.
 //// Membranes are editor state beside the document, ephemeral; full undo
 //// (selection + membrane state through every edit) is P7/V6.
+////
+//// V6 adds the history: `State` carries the undo/redo stacks (lattice's
+//// buffer pattern, reused by pattern — O-G5-A), every edit command records
+//// the pre-command state as a WHOLE-state snapshot (P7: undo restores
+//// document + selection + membrane state exactly; the snapshot is the whole
+//// state because `PickUp` also moves backpack contents), motions and token
+//// rules do not record (the buffer rule: one edit = one entry), and
+//// `Undo`/`Redo` restore the snapshot with the fresh stacks around it.
 
 import eyg/ir/tree as ir
 import gleam/int
@@ -60,6 +68,7 @@ import grout/cursor.{
   type Sel, Sel, bounds, expand, move_up, next, next_vacant, prev_vacant,
   previous, shrink, step_past_delimiter,
 }
+import grout/history.{type History}
 import grout/membrane.{type Membranes}
 import grout/projection
 import grout/repair
@@ -78,6 +87,12 @@ pub type State {
     token: String,
     backpack: Option(Backpack),
     membranes: Membranes,
+    /// The undo/redo stacks (V6, P7): whole-state snapshots, most recent
+    /// first. A snapshot's own history is always EMPTY — `record` strips it
+    /// before pushing and undo/redo build the fresh stacks around the
+    /// restored snapshot; the invariant is what keeps the stacks from
+    /// nesting (history.gleam's module doc).
+    history: History(State),
   )
 }
 
@@ -89,6 +104,7 @@ pub fn initial() -> State {
     token: "",
     backpack: backpack.empty(),
     membranes: membrane.empty(),
+    history: history.empty(),
   )
 }
 
@@ -173,19 +189,80 @@ pub type Command {
   /// and the body + the checker's verdict become the hole's membrane record —
   /// the error text lives AT the hole, never "the program is ill-typed".
   FillWith(body: ir.Node(Nil))
+  /// V6 history: restore the most recent snapshot — document, selection,
+  /// token, backpack and membranes move together (P7). Refused on an empty
+  /// undo stack ("nothing to undo") — the surface refuses, never guesses.
+  Undo
+  /// V6 history: restore the most recently undone snapshot. Refused on an
+  /// empty redo stack.
+  Redo
 }
 
 /// Apply one command. The shard layout is re-projected from the document
 /// first; a projection refusal is itself a refusal (the document is never left
-/// in a state the surface cannot see).
+/// in a state the surface cannot see). An edit command records the
+/// pre-command state on the undo stack (V6, P7); a refused command records
+/// nothing — the state is untouched, and so is the history.
 pub fn apply(state: State, cmd: Command) -> Result(State, Refusal) {
-  case projection.project(state.doc) {
+  let result = case projection.project(state.doc) {
     Ok(projected) -> go(state, projected.text, projected.shards, cmd)
     Error(projection.Unrepresentable(what, path)) ->
       Error(inherent(
         "projection refused: " <> what <> " at " <> path_text(path),
       ))
   }
+  case records(cmd), result {
+    True, Ok(fresh) -> Ok(record(state, fresh))
+    _, other -> other
+  }
+}
+
+/// The commands that record an edit: the family that moves the document, the
+/// membranes, the backpack or a token's landing. Motions (selection only) and
+/// the token rules do not record — the buffer rule, one edit = one entry, and
+/// navigation is not an edit (lattice's buffer, L0.4); undo/redo move between
+/// the stacks, they do not edit.
+fn records(cmd: Command) -> Bool {
+  case cmd {
+    MoveNext
+    | MovePrevious
+    | MoveUp
+    | Expand
+    | Shrink
+    | NextHole
+    | PrevHole
+    | StepPastDelimiter(_) -> False
+    TypeChar(_) | AbandonToken -> False
+    Undo | Redo -> False
+    _ -> True
+  }
+}
+
+/// Record an edit: the pre-command state — its history stripped (the snapshot
+/// invariant, history.gleam) — goes on the undo stack; the redo stack clears
+/// (push does it).
+fn record(state: State, fresh: State) -> State {
+  State(..fresh, history: history.push(state.history, strip(state)))
+}
+
+/// The state with its history stripped — the snapshot invariant.
+fn strip(state: State) -> State {
+  State(..state, history: history.empty())
+}
+
+/// Rebuild the state from a popped snapshot: document, selection, token,
+/// backpack and membranes move together (P7 — the selection's shard indices
+/// stay valid because the snapshot's document IS the document they were made
+/// over), and the history is the caller's.
+fn restore(snapshot: State, fresh: History(State)) -> State {
+  State(
+    doc: snapshot.doc,
+    sel: snapshot.sel,
+    token: snapshot.token,
+    backpack: snapshot.backpack,
+    membranes: snapshot.membranes,
+    history: fresh,
+  )
 }
 
 fn go(
@@ -200,6 +277,7 @@ fn go(
     token: token,
     backpack: held,
     membranes: membranes,
+    history: hist,
   ) = state
   case cmd {
     // -- V1 frozen motions: the document does not move. With a held backpack
@@ -228,6 +306,7 @@ fn go(
             token: token <> char,
             backpack: held,
             membranes: membranes,
+            history: hist,
           ))
         Ok(_) -> Error(inherent("typing opens a token at a hole"))
         Error(_) -> Error(inherent("no node at the cursor"))
@@ -243,7 +322,7 @@ fn go(
           })
           // The commit ends the token (§6b): the next typed character opens a
           // fresh one at whatever hole the landing rule puts the cursor on.
-          |> rebuild(land_new_hole, "", held, membranes)
+          |> rebuild(land_new_hole, "", held, membranes, hist)
         }
       }
     AbandonToken ->
@@ -253,43 +332,44 @@ fn go(
         token: "",
         backpack: held,
         membranes: membranes,
+        history: hist,
       ))
     // -- V2 structural commands: the cursor lands on the first new hole -----
     Wrap(kind, label) ->
-      structural(held, membranes, shards, sel, fn(path) {
+      structural(held, membranes, shards, sel, hist, fn(path) {
         create.wrap(doc, path, kind, label)
       })
     InsertMember(kind, label) ->
-      structural(held, membranes, shards, sel, fn(path) {
+      structural(held, membranes, shards, sel, hist, fn(path) {
         create.insert_member(doc, path, kind, label)
       })
     InsertSibling(label) ->
-      structural(held, membranes, shards, sel, fn(path) {
+      structural(held, membranes, shards, sel, hist, fn(path) {
         create.insert_sibling(doc, path, label)
       })
     Abstract(name) ->
-      structural(held, membranes, shards, sel, fn(path) {
+      structural(held, membranes, shards, sel, hist, fn(path) {
         create.abstract(doc, path, name)
       })
     Split ->
-      structural(held, membranes, shards, sel, fn(path) {
+      structural(held, membranes, shards, sel, hist, fn(path) {
         create.split(doc, path) |> result.map(fn(pair) { pair.0 })
       })
     InsertSpread ->
-      structural(held, membranes, shards, sel, fn(path) {
+      structural(held, membranes, shards, sel, hist, fn(path) {
         create.insert_spread(doc, path)
       })
     InsertElse ->
-      structural(held, membranes, shards, sel, fn(path) {
+      structural(held, membranes, shards, sel, hist, fn(path) {
         create.insert_else(doc, path)
       })
     // -- V3 repair family: clear-on-delete and chain surgery ----------------
     Delete ->
-      structural(held, membranes, shards, sel, fn(path) {
+      structural(held, membranes, shards, sel, hist, fn(path) {
         repair.clear(doc, path)
       })
     RemoveMember ->
-      structural(held, membranes, shards, sel, fn(path) {
+      structural(held, membranes, shards, sel, hist, fn(path) {
         repair.remove_member(doc, path)
       })
     // -- V3.5 backpack family ------------------------------------------------
@@ -313,6 +393,7 @@ fn go(
                     token: "",
                     backpack: Some(picked),
                     membranes: membranes,
+                    history: hist,
                   ))
                 Error(projection.Unrepresentable(what, bad_path)) ->
                   Error(inherent(
@@ -339,6 +420,7 @@ fn go(
                     token: "",
                     backpack: backpack.empty(),
                     membranes: membranes,
+                    history: hist,
                   ))
                 Error(projection.Unrepresentable(what, bad_path)) ->
                   Error(inherent(
@@ -367,6 +449,7 @@ fn go(
                 token: "",
                 backpack: held,
                 membranes: fresh_membranes,
+                history: hist,
               ))
             Error(projection.Unrepresentable(what, bad_path)) ->
               Error(inherent(
@@ -374,49 +457,60 @@ fn go(
               ))
           }
       }
+    // -- V6 history: undo/redo over whole-state snapshots (P7) --------------
+    Undo ->
+      case history.undo(hist, strip(state)) {
+        Error(Nil) -> Error(inherent("nothing to undo"))
+        Ok(#(snapshot, fresh)) -> Ok(restore(snapshot, fresh))
+      }
+    Redo ->
+      case history.redo(hist, strip(state)) {
+        Error(Nil) -> Error(inherent("nothing to redo"))
+        Ok(#(snapshot, fresh)) -> Ok(restore(snapshot, fresh))
+      }
     // -- V2 leaf family: the cursor lands on the inserted leaf ---------------
     InsertVariable(label) ->
-      leaf(held, membranes, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, hist, fn(path) {
         create.insert_variable(doc, path, label)
       })
     InsertInteger(value) ->
-      leaf(held, membranes, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, hist, fn(path) {
         create.insert_integer(doc, path, value)
       })
     InsertString(value) ->
-      leaf(held, membranes, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, hist, fn(path) {
         create.insert_string(doc, path, value)
       })
     InsertBuiltin(identifier) ->
-      leaf(held, membranes, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, hist, fn(path) {
         create.insert_builtin(doc, path, identifier)
       })
     InsertReference(location) ->
-      leaf(held, membranes, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, hist, fn(path) {
         create.insert_reference(doc, path, location)
       })
     InsertTagged(label) ->
-      leaf(held, membranes, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, hist, fn(path) {
         create.insert_tagged(doc, path, label)
       })
     InsertFieldAccess(label) ->
-      leaf(held, membranes, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, hist, fn(path) {
         create.insert_field_access(doc, path, label)
       })
     InsertOverwrite(label) ->
-      leaf(held, membranes, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, hist, fn(path) {
         create.insert_overwrite(doc, path, label)
       })
     InsertEmpty ->
-      leaf(held, membranes, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, hist, fn(path) {
         create.insert_empty(doc, path)
       })
     InsertNoCases ->
-      leaf(held, membranes, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, hist, fn(path) {
         create.insert_no_cases(doc, path)
       })
     InsertHole ->
-      leaf(held, membranes, shards, sel, fn(path) {
+      leaf(held, membranes, shards, sel, hist, fn(path) {
         create.insert_hole(doc, path)
       })
   }
@@ -433,12 +527,13 @@ fn structural(
   membranes: Membranes,
   shards: List(Shard),
   sel: Sel,
+  hist: History(State),
   action: fn(List(Int)) -> Result(ir.Node(Nil), Refusal),
 ) -> Result(State, Refusal) {
   with_path(shards, sel, fn(path) {
     result.map(action(path), fn(new_doc) { #(path, new_doc) })
   })
-  |> rebuild(land_new_hole, "", held, membranes)
+  |> rebuild(land_new_hole, "", held, membranes, hist)
 }
 
 /// A leaf command: the same, but the cursor lands on the inserted leaf.
@@ -447,6 +542,7 @@ fn leaf(
   membranes: Membranes,
   shards: List(Shard),
   sel: Sel,
+  hist: History(State),
   action: fn(List(Int)) -> Result(ir.Node(Nil), Refusal),
 ) -> Result(State, Refusal) {
   with_path(shards, sel, fn(path) {
@@ -457,6 +553,7 @@ fn leaf(
     "",
     held,
     membranes,
+    hist,
   )
 }
 
@@ -539,6 +636,7 @@ fn rebuild(
   token: String,
   held: Option(Backpack),
   membranes: Membranes,
+  hist: History(State),
 ) -> Result(State, Refusal) {
   case value {
     Error(refusal) -> Error(refusal)
@@ -551,6 +649,7 @@ fn rebuild(
             token: token,
             backpack: held,
             membranes: membranes,
+            history: hist,
           ))
         Error(projection.Unrepresentable(what, bad_path)) ->
           Error(inherent(
@@ -581,6 +680,7 @@ fn guided(
     token: token,
     backpack: held,
     membranes: membranes,
+    history: hist,
   ) = state
   case held {
     None ->
@@ -590,6 +690,7 @@ fn guided(
         token: token,
         backpack: None,
         membranes: membranes,
+        history: hist,
       ))
     Some(picked) ->
       case backpack.can_traverse(text, shards, picked, from, to) {
@@ -600,6 +701,7 @@ fn guided(
             token: token,
             backpack: Some(picked),
             membranes: membranes,
+            history: hist,
           ))
         False ->
           Error(inherent(
@@ -825,6 +927,11 @@ pub type Key {
   /// ctrl+alt+u — fill the cursor's hole with a term body (V4 membrane fill;
   /// the body arrives parsed — a TUI binding parses the typed term first).
   KeyFillWith(body: ir.Node(Nil))
+  /// ctrl+z — undo (V6; the conventional binding — undo/redo is not an
+  /// insert-family command and keeps the key every editor already teaches).
+  KeyUndo
+  /// ctrl+shift+z — redo (V6).
+  KeyRedo
 }
 
 /// The binding: a keystroke becomes the command it carries. This table is the
@@ -874,6 +981,8 @@ pub fn interpret(key: Key) -> Command {
     KeyPickUp -> PickUp
     KeyPutDown -> PutDown
     KeyFillWith(body) -> FillWith(body)
+    KeyUndo -> Undo
+    KeyRedo -> Redo
   }
 }
 

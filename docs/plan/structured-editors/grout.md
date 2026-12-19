@@ -2046,3 +2046,175 @@ total editing surface; the V7 TUI binds the key to the same pure function; a
 node-compatible sweep — rejected: node is in no CONTRIBUTING loop, and the
 sweep joining the existing node-incompatible set (finding iii) is the
 consistent posture.
+
+### V6 — persistence, history, measurement (2026-12-19) — CLOSED, signal green
+
+The save/load cycle, P7's undo and the measurement pass shipped. History is
+the lattice buffer's state machine reused BY PATTERN (O-G5-A: lattice is an
+app, not a library), instantiated with WHOLE editor states — the honest
+snapshot unit, because `PickUp` moves content into the backpack while vacating
+nodes, and an undo that restored document and selection but dropped the
+backpack would lose the cut's contents (V4's tried-and-rejected: "a half undo
+is worse than none"). Persistence is reuse, not construction: the LR6 pair
+(`eyg/ir/document`'s `encode`/`open`, factored out of lattice at V0.0) is the
+storage cycle; grout adds the editor's layer (`load_state`) and the honest
+refusal vocabulary on top of it. Measurement follows the editors/perf +
+LR11 W1.3 shape (warm, slowest-of-10, wall) and asserts structure, never
+timing — V4's governance: a ceiling assertion under an arbitrary host load
+would fail the gate on the load, not on the ceiling.
+
+**Shipped — `packages/grout/src/grout/history.gleam` (new):** `History(a)`
+(undo/redo stacks), `empty`/`push`/`undo`/`redo` — generic over the snapshot
+type, so the module carries no dependency on the command surface (acyclic;
+`commands` instantiates it with whole states). The buffer rule (lattice's
+`buffer.gleam`, L0.4): one edit = one entry; a new edit abandons the undone
+future; navigation is not an edit. The strip invariant: a snapshot's own
+history is ALWAYS empty (`record` strips before pushing; undo/redo build the
+fresh stacks around the restored snapshot) — what keeps the stacks from
+nesting. `undo`/`redo` on an empty stack are `Error(Nil)` — the surface
+refuses, never guesses. The analysis rule lattice's buffer carries ("only
+edits invalidate it") has no object in grout: the state caches no analysis —
+the expect map is computed fresh at every query (V4) — so there is nothing to
+invalidate (recorded, not reimplemented).
+
+**Shipped — `packages/grout/src/grout/commands.gleam` (modified):**
+`State.history` (the sixth field); `Command.Undo`/`Redo`; `KeyUndo` (ctrl+z)
+and `KeyRedo` (ctrl+shift+z) — the conventional bindings, recorded because
+undo/redo is not an insert-family command and keeps the key every editor
+already teaches. The buffer rule lives in `records(cmd)`: the eight motions,
+`TypeChar` and `AbandonToken` do NOT record (navigation and token edits are
+not landed edits); `CommitToken` does (the leaf lands); `Undo`/`Redo` do not
+(they move between stacks, they do not edit). `record`/`strip`/`restore` are
+the three helpers; `go`, `guided`, `rebuild` and the structural/leaf family
+thread `hist` through every path (the compiler enforces completeness — 20 call
+sites, every `State` construction carries the history). A refused command
+records nothing: `apply` records on `Ok` only — the state is untouched, and
+so is the history.
+
+**Shipped — `packages/grout/src/grout/storage.gleam` (new):** `save`/`load`
+(the dag_json cycle — `.eyg.json`'s shape; `encode` is total over the IR, so
+saving never refuses), `load_state` (the state a loaded document opens in:
+the document at `initial()`'s posture — the cursor on the first shard — every
+ephemeral field empty). The ephemeral state is NOT persisted (review B2
+consequence 1: save writes IR only) — the token, the backpack, the membranes
+and the history are the session's, not the document's; a loaded document is a
+document, not a session (undo does not reach back before the load). A
+document that decodes but does not project refuses at load (`Unprojectable` —
+the projection's own `Unrepresentable` text) rather than opening a state the
+surface cannot drive; `NotADocument` is `document.open`'s own reading (a
+toolchain change to investigate, not data to drop). NO new factoring: the
+encode/open pair exists since V0.0 (the V0.0 record; O-G5-A "do not depend
+on lattice") — the earlier handoff's "factor encode/open" item is obsolete.
+
+**Shipped — tests:** `history_test.gleam` (12 tests — the P7 trio: document
+via `document.encode` string equality + selection + membrane state read
+through `membrane.get` (never dict equality); G3 delete-then-undo; redo; the
+empty-stack refusals ("nothing to undo"/"nothing to redo"); motions do not
+record while `CommitToken` does; `PickUp` undo restores the backpack (Fig
+6a's posture); a new edit abandons the undone future; a refusal records
+nothing; the strip invariant pinned on the stack's snapshots; the keystroke
+script — `run_script([KeyInteger, KeyUndo, KeyRedo])` lands, and the binding
+table carries the keys). `storage_test.gleam` (9 tests — the corpus round
+trip over all 32 programs, the signal document, the root hole, six holey
+shapes in every slot, the load posture, the loaded state is drivable, the
+garbage refusal, the unprojectable refusal). `v6_perf_probe.gleam` (the
+measurement pass — stays in the suite so the claim stays re-runnable,
+governance note 1). Suite: **114 passed, no failures** (js+bun).
+
+**Signal — P7: undo restores document + selection + membrane state exactly:
+green.** The history tests are the clause, one each; the membrane clause runs
+on the command surface a user drives (a wrong-typed fill attaches a record,
+the undo takes it back out — the pair restored exactly, V4's M5 at full
+depth). **Save/load round trips: green** — LR6 over the corpus (32), the
+signal document, the root hole and the holey shapes; the `.eyg.json` shape a
+session writes is the shape the toolchain reads. **Measurement: the probe
+runs**, the numbers are in `grout-v6-perf.md` (the D6 one-page finding).
+
+**Kill rule — evaluated; does NOT fire.** The line (grout.md §8 V6): medium-
+tier interaction latency exceeding the V4 ceiling (≤16 ms) by more than 2× =
+**32 ms**. Measured medium interaction (the three passes every edit pays —
+project + expect + apply, slowest-of-10 after a warm pass): **22.70 ms (run
+1), 14.20 ms (run 2), 1.0 ms (beam)** — every run under the line, the
+typical medium interaction (0.3–3.7 ms) under the V4 ceiling itself with ~10×
+margin. The outliers are host-load blips that MOVE: run 1's worst was an
+apply-phase blip (medium/05, 22.23 ms → 0.15 ms in run 2, a 150× swing), run
+2's an expect-phase blip (medium/08, 13.65 ms) — V4's 9.05 ms GC/load blip
+class. The finding carries the full table, the phase shape (expect dominates
+the medium tier; both expect and apply dominate the large tier) and the
+budget reading.
+
+**Findings:**
+(i) **Whole-state snapshots, not P7's subset.** P7 names document + selection
++ membrane state; the shipped snapshot is the WHOLE state (backpack and token
+with them) — `PickUp` moves content, and a half undo loses the cut's contents.
+The selection's shard indices stay valid across an undo because the snapshot's
+document IS the document the indices were made over.
+(ii) **The insert family refuses at non-holes — the history tests feel it.**
+After an insert the cursor sits on the leaf, so a second insert is `not a
+hole` — the language's own refusal; the buffer-rule tests chain edits through
+`Delete` (the always-legal one) instead. Recorded so a future reader does not
+read the refusal as a history bug.
+(iii) **The large tier is a recorded boundary, not a failure.** Interaction
+153–381 ms on the 5 large programs (worst: `large/02_record`, expect 336.6
+ms + apply 31.8 ms): the visual surface is not interactive on large
+documents. The kill rule is medium-tier by its own letter — evidence, not a
+kill. Trigger: the first milestone that needs large-doc interactivity (a V7
+UAT task on a large program, or a debouncing surface milestone). The shape is
+size-linear in the corpus's worst chain, not quadratic (V3.5's dedup family is
+gone: `large/01_chain` projects in 54–69 ms, not the 16 minutes the pre-fix
+sweep took).
+(iv) **The realistic tier's analysis boundary is fast.** The 3 importing
+programs fail `expect_all` at the import Lookup in < 0.06 ms — the surface
+shows "cannot analyse" without paying for a check; interaction 0.5–1.0 ms
+(project + apply). The same three programs V4 and V5 recorded — the same
+honesty, at the same boundary.
+(v) **Keystroke metric: 47** — the V2 baseline (small/06_let_block from the
+empty root hole, asserted by `create_test`'s acceptance test so the number
+cannot drift). Render/analysis timings per tier: `grout-v6-perf.md`.
+
+**Deferred (contract-secondary; triggers named).** V4's deferred visual
+surfaces (`? : T` decorations, holes panel, cursor info strip, suggest)
+carried the trigger "V6's State integration". V6's State change is the
+history field ONLY — the holes panel needs HoleId (the D4 remapping), which
+V6 does not build. The trigger is re-checked here and MOVES: the deferral
+stands, its trigger is the first real-host UAT pass (V7) — or the first State
+integration that demands a panel. No surface ships unruled.
+
+**Gate:** `bin/agent/gate.sh grout` — pass=2 fail=0 unverified=0
+uncovered=0 in 211 s wall (2026-12-19): grout on its javascript target with
+bun (**114/114**), and the EYG suite (**158/0**), which the gate pulls in
+because the branch diff touches `eyg_packages/` (pre-existing, not this
+work). Beam cross-check (the V4/V5 precedent): **114/114** on `--target
+erlang` in 64 s — the probe's timer carries the erlang FFI
+(`src/grout_v4_timer_ffi.erl`), so the cross-check stays compilable; beam's
+medium worst interaction: 1.0 ms. Pre-existing warning unchanged: `entry.eyg`
+references neither `eyg_packages/catfact` nor `eyg_packages/spotless`
+(flagged for the operator under `invariant.entry-suite-list`).
+
+**Corpus evidence:** the storage cycle over all 32 corpus programs (save →
+load → the same document, encode-string + structural equality) and the six
+holey shapes; the perf probe over all 32 programs, two bun runs + the beam
+cross-check (the walls in `grout-v6-perf.md`); the history tests over the
+command surface (P7 trio, G3, buffer rule, refusals, strip invariant,
+keystroke scripts); suite 114/114 js+bun.
+
+**Tried and rejected:** history as P7's subset (doc + selection +
+membranes) — rejected: `PickUp` moves backpack contents; a half undo loses
+the cut's contents (the whole-state snapshot is the honest unit); `history`
+as a commands-internal module — rejected: generic over the snapshot type, no
+commands import (acyclic), and the buffer pattern is recorded where the next
+editor finds it; a NEW encode/open factoring for grout — rejected: the LR6
+pair exists since V0.0 in `eyg/ir/document` (O-G5-A: do not depend on
+lattice; the handoff's factoring item is obsolete); persisting the ephemeral
+state (token/backpack/membranes/history in the saved document) — rejected:
+review B2 consequence 1 — save writes IR only; a loaded document is a
+document, not a session; `Undo`/`Redo` as non-command surface functions —
+rejected: they are Commands (total, refusing on empty stacks), so keystroke
+scripts express undo and the binding table stays the one vocabulary; a timing
+assertion in the probe — rejected: V4's governance (the load fails the gate,
+not the ceiling) — structure asserted, walls printed and read; a second
+measurement pass for the kill datum — rejected in the probe's own shape: the
+datum is derived from the main loop's results (one measurement, no double
+cost); the node runtime — out of scope (V5 finding iii: node is in no
+CONTRIBUTING loop; the corpus sweep joins the existing node-incompatible
+set).

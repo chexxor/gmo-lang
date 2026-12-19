@@ -38,6 +38,7 @@ import grout/create.{
   WrapMatch, WrapRecord, seed,
 }
 import grout/cursor.{Sel}
+import grout/history
 import grout/projection.{project}
 
 type I4Violation {
@@ -429,6 +430,7 @@ fn run_sequence(doc: ir.Node(Nil), sequence_seed: Int) -> ir.Node(Nil) {
       token: "",
       backpack: None,
       membranes: dict.new(),
+      history: history.empty(),
     )
   let #(final_state, _refusals) =
     list.fold(actions, #(start, 0), fn(state_acc, cmd) {

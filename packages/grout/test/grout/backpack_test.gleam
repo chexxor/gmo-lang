@@ -48,6 +48,7 @@ import grout/create.{
   WrapMatch, WrapRecord,
 }
 import grout/cursor
+import grout/history
 import grout/projection.{project}
 import grout/shards.{type Shard, Close, Open, at}
 import tiles/tile.{Paren, check_partition, scan}
@@ -169,7 +170,14 @@ pub fn fig_6a_balanced_pickup_and_putdown_test() {
   // Pick up: the arguments vacate, the spine stays intact, the contents are
   // balanced (no unmatched shards — free movement).
   let start =
-    State(doc: doc, sel: sel, token: "", backpack: None, membranes: dict.new())
+    State(
+      doc: doc,
+      sel: sel,
+      token: "",
+      backpack: None,
+      membranes: dict.new(),
+      history: history.empty(),
+    )
   let assert Ok(picked) = apply(start, PickUp)
   picked.backpack |> is_empty |> should.equal(False)
   let assert Ok(picked_projected) = project(picked.doc)
@@ -257,6 +265,7 @@ pub fn guidance_imbalanced_traverses_balanced_ranges_only_test() {
       token: "",
       backpack: Some(held),
       membranes: dict.new(),
+      history: history.empty(),
     )
   let refused = apply(on_open, MoveNext)
   case refused {
@@ -277,6 +286,7 @@ pub fn guidance_imbalanced_traverses_balanced_ranges_only_test() {
       token: "",
       backpack: Some(held),
       membranes: dict.new(),
+      history: history.empty(),
     )
   apply(on_vacant, MoveNext) |> should.be_ok
 
@@ -298,6 +308,7 @@ pub fn guidance_imbalanced_traverses_balanced_ranges_only_test() {
       token: "",
       backpack: Some(balanced_held),
       membranes: dict.new(),
+      history: history.empty(),
     )
   apply(free_state, MoveNext) |> should.be_ok
 }
@@ -344,6 +355,7 @@ pub fn fig_10_overselection_changes_permitted_movement_test() {
         token: "",
         backpack: Some(held_balanced),
         membranes: dict.new(),
+        history: history.empty(),
       ),
       MoveNext,
     )
@@ -357,6 +369,7 @@ pub fn fig_10_overselection_changes_permitted_movement_test() {
         token: "",
         backpack: Some(held_over),
         membranes: dict.new(),
+        history: history.empty(),
       ),
       MoveNext,
     )
@@ -386,6 +399,7 @@ pub fn limitation_one_forms_insertable_while_holding_test() {
       token: "",
       backpack: None,
       membranes: dict.new(),
+      history: history.empty(),
     )
   let assert Ok(picked) = apply(start, PickUp)
 
@@ -414,6 +428,7 @@ pub fn limitation_three_step_past_while_holding_test() {
       token: "",
       backpack: None,
       membranes: dict.new(),
+      history: history.empty(),
     )
   let assert Ok(picked) = apply(start, PickUp)
   let assert Ok(picked_projected) = project(picked.doc)
@@ -430,6 +445,7 @@ pub fn limitation_three_step_past_while_holding_test() {
       token: "",
       backpack: picked.backpack,
       membranes: dict.new(),
+      history: history.empty(),
     )
   let assert Ok(past) = apply(inside, StepPastDelimiter(Paren))
   should.be_true(past.sel.focus > vacant_at)
@@ -731,6 +747,7 @@ pub fn unload_sweep_fuzz_universe_test() {
                   token: "",
                   backpack: None,
                   membranes: dict.new(),
+                  history: history.empty(),
                 )
               let #(final_state, _refusals) =
                 list.fold(

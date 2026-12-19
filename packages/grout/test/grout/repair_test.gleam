@@ -46,6 +46,7 @@ import grout/create.{
   insert_variable, seed, wrap,
 }
 import grout/cursor.{Sel, classify}
+import grout/history
 import grout/projection.{project}
 import grout/repair
 import grout/shards.{type Shard}
@@ -732,6 +733,7 @@ fn fuzz_one(
       token: "",
       backpack: None,
       membranes: dict.new(),
+      history: history.empty(),
     )
   let #(final_state, _refusals) =
     list.fold(actions, #(start, 0), fn(acc, cmd) {
@@ -1087,6 +1089,7 @@ pub fn surface_test() {
       token: "",
       backpack: None,
       membranes: dict.new(),
+      history: history.empty(),
     )
   case apply(state, Delete) {
     Ok(after) ->

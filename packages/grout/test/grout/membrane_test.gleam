@@ -21,6 +21,7 @@ import grout/commands.{type State, FillWith, State, apply}
 import grout/create.{type Refusal, Inherent}
 import grout/cursor.{Sel}
 import grout/expect
+import grout/history
 import grout/membrane
 import grout/projection.{project}
 import grout/shards.{type Shard}
@@ -44,6 +45,7 @@ fn state_at_hole(doc: ir.Node(Nil)) -> Result(State, Refusal) {
         token: "",
         backpack: None,
         membranes: dict.new(),
+        history: history.empty(),
       ))
     None -> Error(Inherent(what: "no shard at the hole"))
   }
@@ -211,6 +213,7 @@ pub fn fill_at_a_non_hole_refuses_test() {
       token: "",
       backpack: None,
       membranes: dict.new(),
+      history: history.empty(),
     )
   let result = apply(before, FillWith(corpus_ir("7")))
   case result {
