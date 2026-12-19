@@ -1,0 +1,6 @@
+error: tried to run a todo
+hint: replace the todo with an expression before running the program
+
+→ in /home/chexxor/Git/eyg-pkg-mgr/uat/harness/fixtures/checkout_extern.eyg:8
+ 8 | extern charge : (Integer) -> String
+            ^^^^^^

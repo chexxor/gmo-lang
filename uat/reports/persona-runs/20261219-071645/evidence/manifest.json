@@ -1,0 +1,97 @@
+{
+  "outcomes": [
+    {
+      "id": "I1",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "axis": "FIRST-TRY",
+      "first_doc": "guides/build/extern.md",
+      "dead_ends": [],
+      "doc_verdicts": [],
+      "answers_run": {
+        "output_line": "[sent] Receipt for ada@example.com | AUTH-2500",
+        "exit": 0
+      },
+      "refusals_run": {
+        "no_answers_exit": 1,
+        "no_answers_first_line": "error: tried to run a todo",
+        "partial_exit": 1,
+        "partial_first_line": "link error: undefined symbol: send_receipt"
+      }
+    },
+    {
+      "id": "I2",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "axis": "FIRST-TRY",
+      "first_doc": "guides/build/ffi_overview.md",
+      "dead_ends": [],
+      "doc_verdicts": [],
+      "compile": {
+        "pure_exit": 0,
+        "artifact": "/tmp/eyg-uat-integ-20261219-071645/work/pure.mjs",
+        "bun_exit": 0,
+        "standardout_exit": 1,
+        "standardout_first_line": "error: StandardOut is not an effect this runtime compiles"
+      }
+    },
+    {
+      "id": "I3",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "axis": "AFTER-DEAD-END",
+      "first_doc": "guides/build/embedding_in_gleam.md",
+      "dead_ends": [
+        {
+          "page": "guides/build/embedding_in_gleam.md (Externs and linking, end)",
+          "belief": "link.plan / loam/link API is documented here",
+          "why": "Page only summarises it and delegates: 'The full account ... is in Externs and link'; extern.md's Gleam snippet also just shows the call with `origin` unexplained, and neither page's install list includes loam."
+        },
+        {
+          "page": "guides/build/ir_backends.md (opening)",
+          "belief": "IR node shape is defined in the build tier",
+          "why": "It points at guides/internals/ir.md and packages/gleam_ir/src/eyg/ir/tree.gleam + spec/ \u2014 outside the build tier (internals is a wall for this run)."
+        }
+      ],
+      "doc_verdicts": [
+        {
+          "page": "guides/build/embedding_in_gleam.md",
+          "verdict": "DOC-MISSING",
+          "claim": "Install is `gleam add eyg_analysis eyg_interpreter eyg_parser touch_grass`, then the externs section uses `loam/link` and `touch_grass/source` \u2014 loam is never added, `origin` never defined."
+        },
+        {
+          "page": "guides/build/extern.md",
+          "verdict": "DOC-MISSING",
+          "claim": "`link.plan(checkout_source, source.Inline, answers)` shown with `origin`/`Inline` unexplained and `checkout_source` never obtained in the snippet."
+        },
+        {
+          "page": "guides/build/implementing.md",
+          "verdict": "DOC-MISSING",
+          "claim": "'assumes the IR semantics reference is open next to you' (/guides/ir-semantics-reference) \u2014 no such page exists in guides/build/ (only 6 pages); node taxonomy/encoding must come from internals/ or source."
+        },
+        {
+          "page": "guides/build/embedding_in_gleam.md",
+          "verdict": "DOC-WRONG",
+          "claim": "'This is all the code required to implement an EYG runner' \u2014 snippets omit types, and the Fetch runner uses `try`/`promise`/`result` without importing them; not copy-paste checkable."
+        }
+      ],
+      "experimenter_path": [
+        "guides/build/embedding_in_gleam.md (Getting started: gleam add ...; A pure program: parser.all_from_string + r.execute/loop; My first effect: UnhandledEffect/Log; Effects aren't side effects / collecting messages; Adding more effects: touch_grass/fetch; Typing effects: eyg/analysis inference; Externs and linking summary)",
+        "guides/build/extern.md (link.plan Gleam snippet, answers as EYG blocks)"
+      ],
+      "experimenter_wall": "Registry + unintroduced host API: first step `gleam add eyg_analysis eyg_interpreter eyg_parser touch_grass` needs hex registry/network (dead origin, no network in this run). Beyond that, the externs/linking step uses `loam/link` (never in the install list) and `link.plan(checkout_source, origin, answers)` where origin/Inline/checkout_source are never defined in either page. A library developer cannot verify the first linked program from the build tier alone.",
+      "integrator_path": [
+        "guides/build/ir_backends.md (contract: 10 backend rules; plug-in diagram; staged design; spikes; Perform/Handle/Reference refusals; what may change)",
+        "guides/build/implementing.md (conformance bar: 4 suites; steps: get IR, evaluate, declare effects, run suites, diagnostics)"
+      ],
+      "integrator_wall": "Node taxonomy/encoding and semantics live outside the build tier: ir_backends.md sends the reader to guides/internals/ir.md and packages/gleam_ir/src/eyg/ir/tree.gleam + spec/; implementing.md assumes 'the IR semantics reference is open next to you' (/guides/ir-semantics-reference, absent from guides/build/) and points at source files (packages/gleam_parser, packages/loam/.../computer.gleam) and spec/*.json suites. Build tier states WHAT a backend must satisfy, not the node definitions needed to write one.",
+      "shared_pages": [
+        "guides/build/implementing.md (explicit bridge: 'Embedding instead of implementing' lists both embedding guides; Step 3 effects)",
+        "guides/build/extern.md (host linking via loam/link; CLI --answer for run; delegates host evaluation to embedding_in_gleam.md)",
+        "guides/build/ffi_overview.md (compile boundary: Alert/Log only, StandardOut refused \u2014 relevant to both a host choosing run vs compile and a backend author)"
+      ],
+      "split_recommendation": "EXPERIMENTER-SPLIT",
+      "split_evidence": "Divergent walls and altitudes: Experimenter needs package/hex install, Gleam host APIs (parser/interpreter/link.plan) and effect-handler loops \u2014 build tier gives plausible snippets but walls at registry fetch and loam/link. Integrator needs IR node taxonomy, dag-json encoding, semantics and conformance suites \u2014 build tier gives a 10-rule contract and staged design but walls immediately into internals/ir.md, spec/ and source. Only bridge pages (implementing.md, extern.md, ffi_overview.md) are shared; the two readers' first pages, install/run steps, and verification methods (gleam add + host loop vs spec suites) share almost nothing. One unified surface forces each reader through the other's irrelevant altitude."
+    }
+  ]
+}

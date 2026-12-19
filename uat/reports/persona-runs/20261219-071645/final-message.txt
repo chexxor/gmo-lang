@@ -1,0 +1,7 @@
+All outcomes recorded in `work/manifest.json`, `work/decision-log.md`, and `work/report.md`:
+
+- **I1 RESOLVED / FIRST-TRY** — both answers exit 0 (`[sent] Receipt for ada@example.com | AUTH-2500`); no answers exit 1 (`error: tried to run a todo`); one answer exit 1 (`link error: undefined symbol: send_receipt`). All matched `guides/build/extern.md`.
+- **I2 RESOLVED / FIRST-TRY** — pure `dollars_to_cents` program compiled exit 0 to `work/pure.mjs` (stdout redirect; no `--out`), `bun` exit 0; `perform StandardOut("x")` refused exit 1 with `error: StandardOut is not an effect this runtime compiles`, exactly as `ffi_overview.md` promises.
+- **I3 EXPERIMENTER-SPLIT** — Experimenter walls at the hex registry fetch and the never-installed/undefined `loam/link` API; Integrator walls at `guides/internals/ir.md`, `spec/`, and source (no IR taxonomy in the build tier). Only `implementing.md`, `extern.md`, and `ffi_overview.md` are shared.
+
+MISSION: PASS

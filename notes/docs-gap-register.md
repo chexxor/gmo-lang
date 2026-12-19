@@ -171,6 +171,30 @@ verdicts, not gaps, no rows.
 | INT-D2 | persona-runs/20261218-231155 (manifest I3.doc_verdicts; decision log Reader E) | `guides/build/embedding_in_gleam.md` covers effects end to end but never mentions externs or linking, while `guides/build/extern.md` delegates host linking to exactly this page ("From a Gleam program that embeds EYG (see Embedding EYG in Gleam programs)") - a one-way cross-reference; the receiving page does not cover the delegated topic | FIXED | fired: guides-consistency pass, commit bdd8edb4 - embedding_in_gleam.md gained "Externs and linking", the receiving end of extern.md's delegation, written from extern.md's own account (link.plan fills the Vacant bindings; the filled module evaluates through the ordinary loop; an unanswered extern stays a todo); re-verified 2026-12-19: the section is present at HEAD bdd8edb4 and links /guides/externs-and-link |
 | INT-D3 | persona-runs/20261218-231155 (manifest I3 experimenter_wall/split_evidence; decision log "The split question") | the host-side half of the embedding story is unverifiable inside the tiers: extern.md's example imports `loam/link` and calls `link.plan(...)`, but loam is introduced nowhere in learn/use/build and the embedding guide's install list does not carry the loader package | DEFERRED | the documentation-architecture decision that follows this run's EXPERIMENTER-SPLIT recommendation - the recommendation states the split design must place host-side linking deliberately on the Experimenter surface (loader package introduced and installable); that decision is the unparking event |
 
+### Integrator re-run - 20261219-071645 (embedding / compile-to-target, glimmer model)
+
+Record: `uat/reports/persona-runs/20261219-071645/` (brief, transcript,
+assertions, evidence, adjudication). MISSION: PASS. Assertions 23 passed
+/ 1 failed / 1 info; the one FAIL (A7 transcript audit) is adjudicated a
+false positive - the flagged python heredoc only writes the persona's
+own manifest, naming forbidden paths as I3 wall descriptions; every
+actual read stayed in learn/use/build + fixtures. Wall 218 s of 2700 s
+(model `muse-local/muse-glimmer-1.5`).
+
+Axis verdicts: I1 RESOLVED / FIRST-TRY (extern.md), I2 RESOLVED /
+FIRST-TRY (ffi_overview.md - the INT-D1 compile-boundary fix holds on
+first contact), I3 RESOLVED / AFTER-DEAD-END (embedding_in_gleam.md),
+split recommendation **EXPERIMENTER-SPLIT**, as in the first run.
+
+I3's four doc verdicts map onto INT-D2 (loam absent from the install
+list, externs/linking cross-reference) and INT-D3 (IR semantics
+reference absent from the build tier); the snippets-not-copy-paste-
+checkable DOC-WRONG is new: INT-D4.
+
+| id | source | gap | disposition | named trigger |
+| --- | --- | --- | --- | --- |
+| INT-D4 | persona-runs/20261219-071645 (manifest I3.doc_verdicts[3]; adjudication) | `guides/build/embedding_in_gleam.md` claims "This is all the code required to implement an EYG runner", but the snippets omit types and the Fetch runner uses `try`/`promise`/`result` without importing them - not copy-paste checkable | OPEN | next build-tier guides pass: either make the runner snippets complete (types + imports) or soften the claim to name them as sketches |
+
 ### Key-rotation run - 20261218-233237 (Trust Architect lifecycle)
 
 Record: `uat/reports/persona-runs/20261218-233237/` (brief, transcript,
