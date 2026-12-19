@@ -12,6 +12,8 @@ Side-by-side: Hazel `screenshots/hazel/` vs grout `screenshots/grout-after/`
 | Complete | `01-tutorial-holes`: result row `≡ <value>` under the code | `04-complete-record`: result panel `result: {age: 31, name: "A"}` | Match in role; Hazel's row is tighter and part of the cell |
 | Corpus loaded | Tutorial cells with prose + code + tests | `05-corpus-loaded`: corpus program in the canvas, result panel evaluates it | Different purpose (teaching cells vs a shell); the editor state matches |
 | Toolbar | Left icon rail + breadcrumb selects | `toolbar`/`inserts` rows of pill buttons | Deliberate difference: grout's gesture vocabulary is explicit buttons (the ui-driver clicks them); Hazel's is keyboard-first with a rail |
+| In-progress / invalid token (2026-12-19) | `02-selection-and-hole`: partial `42 +` red-dashed, rest editable | `07-invalid-token`: typed `!` red-dashed on the hole, status shows `token: "!"`, document still a hole | Match on information: grout's token is the core §6b buffer, rendered live; the red preview is display-only, Enter still decides |
+| Pending keyboard gesture (2026-12-19) | Hazel's command palette (keyboard-first, no visible pending state) | `08-pending-member`: status prompts `member record: type label, Enter commits, Escape cancels` | Grout makes the pending state explicit in the status bar; bindings dispatch existing `Key` constructors only |
 
 ## Deliberately not copied
 

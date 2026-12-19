@@ -2355,3 +2355,41 @@ ruling is inspectable in the tree. The verification-contract E2E re-run
 `node personas/e2e/run-e2e.mjs --trials 1` was performed at closure
 against the committed HEAD (on the operator-ruled model): **PASS in
 18.3 s wall**, all 6 graders, evidence `personas/e2e/results/evidence-E2E-01-2026-12-19T08:59:11.496Z.md`.
+
+### (F) Keyboard-only + Hazel invalid-state (2026-12-19, goal mxukws3r-ttzia2) — CLOSED
+
+**UAT delegate half:** G1–G7 re-run green through the headless driver
+(HEAD `7dfdea81`) and browser `demo/ui_smoke.cjs` PASS; pre-pass
+`eyg script entry.eyg` 158/0 in 21.2 s. Recorded in `v7-scripts.md`
+pass table. Clean-install steps 1–4 (build, install overwrite, skew
+check, reload) are operator escalations in `clean-install-checklist.md`
+— not delegate completions.
+
+**Hazel invalid state:** investigation record
+`packages/grout/demo/hazel-invalid-state.md` (screenshots 01–06,
+observation only). The core already held in-progress text as the §6b
+token buffer; the host rendered nothing until commit. `web/app.mjs`
+now renders the token live on the cursor hole, red-dashed when a
+display-only lexical preview says it is not yet a committable shape;
+motions keep the token, so other holes stay editable. Fixed in
+passing: the `hole` shard class never fired (`Expression$isVacant`
+was given a node tuple, not the expression).
+
+**Keyboard:** chord bindings (Ctrl+Alt+W/M/F + kind key + label +
+Enter) dispatch existing `KeyWrap`/`KeyMember`/`KeyFillWith` only;
+`ui-driver.mjs --keyboard-only` performs every verb with keystrokes
+by construction. E2E-UI-04 (hello-world) and E2E-UI-05 (record)
+pass^k 2/2, all 6 graders, on `muse-local/muse-glimmer-1.5`.
+
+**QA:** `bin/agent/gate.sh grout` pass=2 fail=0 in 173 s (EYG 158/0);
+`ui_smoke` PASS including the invalid-token probe; parity diff
+gained the invalid-token and pending-gesture states
+(`07-invalid-token`, `08-pending-member`).
+
+**Tried and rejected:** new core `Key` constructors for keyboard
+gestures — rejected, every gesture already had one; host-side label
+buffering is input routing, not editor logic. A separate keyboard
+driver file — rejected, one parser with two transports keeps the
+script language singular. Making the red preview a refusal — rejected:
+the core's `token_commit` stays the arbiter; the preview is a display
+hint only.
