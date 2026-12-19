@@ -1,0 +1,191 @@
+// The rules core of a TodoMVC-style to-do app, in EYG.
+//
+// This file is the example behind guides/todomvc.md. The marker
+// comments delimit snippets the guide references; they are comments,
+// so the file compiles as-is:
+//
+//     eyg compile examples/todomvc/todos.eyg > examples/todomvc/rules.js
+//
+// The rules are pure: no effects, no host. The page owns rendering,
+// input and storage; the rules own the state machine. A Todo is a
+// record {id, title, completed}; the State is a record {todos,
+// next_id, filter}. Booleans are True({}) / False({}).
+
+let empty_state = {todos: [], next_id: 1, filter: "all"}
+
+// --- list helpers (built on !fix recursion and !list_fold) ---
+
+let map_list = !fix((self, f, xs) -> {
+  match !list_pop(xs) {
+    Ok({head, tail}) -> { [f(head), ..self(f, tail)] }
+    Error(_) -> { [] }
+  }
+})
+
+let filter_list = !fix((self, pred, xs) -> {
+  match !list_pop(xs) {
+    Ok({head, tail}) -> {
+      match !equal(pred(head), True({})) {
+        True(_) -> { [head, ..self(pred, tail)] }
+        False(_) -> { self(pred, tail) }
+      }
+    }
+    Error(_) -> { [] }
+  }
+})
+
+let negate_bool = (value) -> {
+  match value {
+    True(_) -> { False({}) }
+    False(_) -> { True({}) }
+  }
+}
+
+let count_completed = (todos) -> {
+  !list_fold(todos, 0, (entry, count) -> {
+    match entry.completed {
+      True(_) -> { !int_add(count, 1) }
+      False(_) -> { count }
+    }
+  })
+}
+
+// --- transitions ---
+
+//! [add]
+let add = (state, title) -> {
+  {todos: [{id: state.next_id, title, completed: False({})}, ..state.todos],
+   next_id: !int_add(state.next_id, 1), ..state}
+}
+//! [/add]
+
+let flip = (entry) -> {
+  {completed: negate_bool(entry.completed), ..entry}
+}
+
+let with_completed = (entry, completed) -> {
+  {completed, ..entry}
+}
+
+let with_title = (entry, title) -> {
+  {title, ..entry}
+}
+
+//! [toggle]
+let toggle = (state, id) -> {
+  {todos: map_list((entry) -> {
+    match !equal(entry.id, id) {
+      True(_) -> { flip(entry) }
+      False(_) -> { entry }
+    }
+  })(state.todos), ..state}
+}
+//! [/toggle]
+
+let all_completed = (todos) -> {
+  !list_fold(todos, True({}), (entry, acc) -> {
+    match acc {
+      True(_) -> {
+        match entry.completed {
+          True(_) -> { True({}) }
+          False(_) -> { False({}) }
+        }
+      }
+      False(_) -> { False({}) }
+    }
+  })
+}
+
+let toggle_all = (state) -> {
+  let target =
+    match all_completed(state.todos) {
+      True(_) -> { False({}) }
+      False(_) -> { True({}) }
+    }
+  {todos: map_list((entry) -> { with_completed(entry, target) })(state.todos),
+   ..state}
+}
+
+//! [edit]
+let edit = (state, id, title) -> {
+  {todos: map_list((entry) -> {
+    match !equal(entry.id, id) {
+      True(_) -> { with_title(entry, title) }
+      False(_) -> { entry }
+    }
+  })(state.todos), ..state}
+}
+//! [/edit]
+
+//! [remove]
+let remove = (state, id) -> {
+  {todos: filter_list((entry) -> { negate_bool(!equal(entry.id, id)) })(state.todos), ..state}
+}
+//! [/remove]
+
+//! [clear_completed]
+let clear_completed = (state) -> {
+  {todos: filter_list((entry) -> {
+    match entry.completed {
+      False(_) -> { True({}) }
+      True(_) -> { False({}) }
+    }
+  })(state.todos), ..state}
+}
+//! [/clear_completed]
+
+let set_filter = (state, filter) -> {
+  {filter, ..state}
+}
+
+// --- derived views ---
+
+let visible = (state) -> {
+  match !equal(state.filter, "active") {
+    True(_) -> {
+      filter_list((entry) -> {
+        match entry.completed {
+          False(_) -> { True({}) }
+          True(_) -> { False({}) }
+        }
+      })(state.todos)
+    }
+    False(_) -> {
+      match !equal(state.filter, "completed") {
+        True(_) -> {
+          filter_list((entry) -> {
+            match entry.completed {
+              True(_) -> { True({}) }
+              False(_) -> { False({}) }
+            }
+          })(state.todos)
+        }
+        False(_) -> { state.todos }
+      }
+    }
+  }
+}
+
+let completed_count = (state) -> { count_completed(state.todos) }
+
+let active_count = (state) -> {
+  !int_subtract(
+    !list_fold(state.todos, 0, (entry, count) -> { !int_add(count, 1) }),
+    completed_count(state))
+}
+
+// The file ends with the record a host evaluates to get at the rules.
+let todos = {
+  empty_state,
+  add,
+  toggle,
+  toggle_all,
+  edit,
+  remove,
+  clear_completed,
+  set_filter,
+  visible,
+  active_count,
+  completed_count,
+}
+todos
