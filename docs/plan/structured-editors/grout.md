@@ -1898,3 +1898,151 @@ state-pair property with `membrane.detach`); HoleId at V4 (path keys at V4
 depth; the full remapping suite is V6's D4 — recorded, not silent); the
 `? : T`/panel/strip/suggest surfaces (contract-secondary; triggers named
 above).
+
+### V5 — evaluation around holes (2026-12-19) — CLOSED, signal green
+
+The result panel shipped, option A (O-G3 ruled 2026-12-18: no language
+change). `result.run(doc)` evaluates the document through the interpreter's
+own pure entry point — `eyg/interpreter/expression`'s `execute`, the same
+entry lever's M0 pipeline uses (text → IR → value) — and renders every
+outcome for a reader: a value becomes `Completed`; `break.Vacant` becomes
+`Stopped` (the stop location, the reason in the interpreter's own vocabulary,
+the partial result, and the frame the break's stack names); any other break
+becomes `Failed`, named the same way — the LR-L2 posture: an output-directed
+editor's failure must teach, never read "evaluation failed". The panel is
+DERIVED, never stored — the shard layout's posture carried into evaluation:
+the host calls `run` on demand; nothing in `State` moves.
+
+**Shipped — `packages/grout/src/grout/result.gleam` (new):** `Panel {
+Completed, Stopped, Failed }`, `Stop { location, reason, hint, partial,
+context }`, `Location { TheHole(path), OneOfMany(holes), Unattributed }`,
+`Failure { reason, hint }`; `run` and `render` (the headless surface's text —
+the E2E harness and the V7 scripts read it). The hole walk is the V4 expect
+map's shape: one table over `ir.children` slots (Apply func/argument, Let
+definition/body, Lambda body; chain members ride Apply spines), no per-node
+code — minus the checker (the walk needs no types, only the constructor
+shapes). The partial result is the env at the break: the bindings the run
+established before it stopped, in source order, rendered with the
+interpreter's own `inspect`. The frame context is the break's stack: the six
+continuation frames, each named the way a reader reads it ("the definition
+of x", "a call", "an effect handler"); `Empty` names nothing (the root
+hole). `Unattributed` is the totality case — unreachable per the
+interpreter's own source (the only `break.Vacant` comes from a `Vacant` the
+document carries), rendered, never guessed, never crashed.
+
+**Shipped — `packages/grout/test/grout/result_test.gleam` (new):** 10 tests —
+the signal stop (reason, hint, location, frame, partial), the partial result
+on a mid-run stop (`x = 1` bound when the body's hole broke), the multi-hole
+boundary (count + frame, no guessed path), the root hole (the empty document
+stops — the panel names it, it is not "no value"), the filled program
+evaluating unchanged, the V4+V5 round (fill-then-run completes with the
+value), the non-hole stop named in the interpreter's vocabulary, the render
+text, the kill rule's datum pinned, and the corpus sweep (every panel
+well-formed; counts printed, not asserted — V4's governance note 1).
+
+**Shipped — `packages/grout/gleam.toml`:** `eyg_interpreter = { path =
+"../gleam_interpreter" }` — an in-repo path dependency, NOT a new external
+dependency (the plan's reuse inventory lists gleam_interpreter as provided to
+grout — §7's table: "evaluation of the filled slice; `break.Vacant` as the
+stop-at-hole signal"; recorded per O-G4-A, the V4 `eyg_analysis` precedent;
+`loam` already carries the same path dep).
+
+**Signal — a meaningful stop reason, not a raw error: green.** The plan's
+signal example, in the corpus's spelling (`let x = todo` newline
+`!int_add(x, 1)`): the run stops with `reason: "tried to run a todo"` and
+`hint: "replace the todo with an expression before running the program"`
+(`simple_debug`'s own vocabulary — the same text the CLI's reports carry),
+the stop location `TheHole([0])` (the hole's path — the let's definition
+slot), the frame "the definition of x" (the break's stack names it), and the
+partial result honest: `[]` — the run stopped before any binding. The
+filled program evaluates unchanged: `let x = 1\n!int_add(x, 1)` →
+`Completed("2")` — the interpreter was not touched (option A's
+no-language-change clause; `expression.execute` is the entry lever already
+used, so "unchanged" is structural, not asserted).
+
+**Kill rule — evaluated; does not fire.** The plan's V5 kill: *if
+`break.Vacant` carries no position that maps back to a hole, option A cannot
+show a stop location; O-G3 escalates to option B.* The datum's facts, verified
+this session: (1) `break.Vacant`'s ONE source is `state.gleam`'s `eval`
+(`ir.Vacant -> Error(break.Vacant)`); (2) the break carrier `state.Debug`
+tags the reason with the meta of the node that broke, plus the env and the
+stack at the break; (3) grout's document is `ir.Node(Nil)`, so the meta
+carries NO position — the literal antecedent holds. But the consequent —
+"option A cannot show a stop location" — does not: the location is
+attributable. A document with exactly one hole stopped at that hole, soundly
+(the break can only come from the one `Vacant` the document carries — the
+signal's `TheHole([0])` is exact); a document with several holes reports the
+count and the frame rather than guess a path — the recorded boundary, not a
+failure to show. The signal shows a stop location; the kill rule's falsum
+did not occur, and O-G3 option A stands. The datum is PINNED by a test
+(`break_carries_no_position_datum_test`): an interpreter that starts carrying
+a position fails the test, and the attribution upgrades with it.
+
+**Findings (recorded, not defects):**
+(i) **The break's meta is Nil; attribution is by hole count.** Grout's
+document carries no positions, so the stop location is the hole count's
+consequence, not the break's datum. A precise multi-hole location needs
+positions on the document (a V6+ datum — encode/open is V6's) or O-G3 option
+B. Trigger: the first real-host UAT pass that needs it, or a surface
+milestone that does.
+(ii) **The corpus stops at two programs, not one.** `small/09_hole` (a `todo`
+in a lambda body) and `medium/10_extern` — `extern` desugars to a Vacant
+binding (the projection's own record), so an extern program type-checks
+(the ascription carries the type) yet STOPS at evaluation: the hole is real
+at runtime. Honest — the panel says so; binding externs is the host's
+concern (the CLI's loam runtime does it; grout's pure slice does not).
+(iii) **Node runtime: the sweep joins the existing node-incompatible set.**
+`corpus_sweep_test` overflows node's stack on the corpus's deep recursion —
+the same class as the 12 pre-existing failures (the V4 state measures 70
+passed / 12 failed on node; this commit 79/13, the 13th being the new
+sweep). CONTRIBUTING's loop is bun, where the suite is 92/92; node is in no
+loop. Recorded so a future node failure is not mistaken for a V5 regression.
+(iv) **`gleam test` with no flags runs the package's default target —
+javascript, on node** (grout's `gleam.toml` says `target = "javascript"`),
+not beam: this session's first "cross-check" was a node run until the
+mistake was seen. The beam cross-check needs the explicit
+`--target erlang`. Recorded because a misread run is a false claim.
+
+**Deferred (contract-secondary; triggers named).** The panel's VISUAL
+surface — where the rendered text lives in the editor — is V7's UX pass (the
+text and the data are shipped for the headless surface). Reference resolution
+and effect handling in the panel are §10's pure slice — an importing program
+stops at `break.UndefinedReference` and a performing program at
+`break.UnhandledEffect`, both named honestly; resolving them is the host's
+concern. Trigger: V7 UAT or the first surface milestone that needs either.
+
+**Gate:** `bin/agent/gate.sh grout` — pass=2 fail=0 unverified=0
+uncovered=0 in 169 s wall (2026-12-19): grout on its javascript target with
+bun (**92/92**), and the EYG suite (**158/0**), which the gate pulls in
+because the branch diff touches `eyg_packages/` (pre-existing, not this
+work). Beam cross-check (additional, the V4 precedent): **92/92** on
+`--target erlang` — the interpreter compiles and runs on beam (its src
+carries no JavaScript FFI). Pre-existing warning unchanged: `entry.eyg`
+references neither `eyg_packages/catfact` nor `eyg_packages/spotless`
+(flagged for the operator under `invariant.entry-suite-list`).
+
+**Corpus evidence:** the result panel over all 32 corpus programs — 27
+completed, 2 stopped (finding ii), 3 failed at the import boundary (realistic/,
+`break.UndefinedReference` — the pure slice's boundary, matching V4's three
+`Lookup` boundaries), 0 parse failures, 0 well-formedness violations; the
+signal + partial + multi-hole + root-hole + datum tests; the fill-then-run
+round (V4+V5). Suite 92/92 js+bun.
+
+**Tried and rejected:** option B (`Unknown` propagation in
+`gleam_interpreter`) — not taken: A's signal is green, and B is a
+language-semantics change requiring a further operator decision (the
+escalation path, untriggered); `block.execute` as the panel's entry —
+rejected: it special-cases a top-level `Vacant` as "no value" (`Ok(None)`),
+hiding the root-hole stop; `expression.execute` (lever's entry) surfaces it;
+multi-hole attribution by re-walking in evaluation order — rejected: that
+re-implements evaluation and could be wrong under control flow; the honest
+count + frame context is shipped instead; storing the panel in `State` (a
+`Run` command that mutates) — rejected: the panel is derived from the
+document, never stored (the shard layout's posture), and storing it would
+couple V5's output to V6's undo (P7 covers document + selection + membranes,
+not run output); a `Command.Run` in the vocabulary — rejected for the same
+reason: every Command edits or moves, and a non-editing command muddies the
+total editing surface; the V7 TUI binds the key to the same pure function; a
+node-compatible sweep — rejected: node is in no CONTRIBUTING loop, and the
+sweep joining the existing node-incompatible set (finding iii) is the
+consistent posture.
