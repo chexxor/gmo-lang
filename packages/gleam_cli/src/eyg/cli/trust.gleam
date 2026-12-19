@@ -695,7 +695,7 @@ pub fn class_text(class: ns_errors.Class) -> String {
           "the record is stale: expired, rolled back, or forked against what was seen before"
       }
     ns_errors.Corrupt ->
-      "the directory's bytes are not a sound record for this name"
+      "Corrupt: the directory's bytes are not a sound record for this name - the record does not parse, its CID, signature, or chain does not verify, or its pointer names a key outside the active/next set"
   }
 }
 

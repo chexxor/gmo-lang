@@ -303,7 +303,7 @@ fn obtain_key(
             <> pointer.key
             <> ", not the fingerprint you were told ("
             <> told
-            <> "); nothing is pinned",
+            <> "); nothing is pinned - key ids are uppercase hex and are compared case-sensitively, so a lowercase spelling is a mismatch",
           ))
         True -> {
           use fetched <- system.then(fetch_key(site, pointer.key))
@@ -320,7 +320,7 @@ fn obtain_key(
                         <> keyids.of_public_key(key)
                         <> ", not the fingerprint you were told ("
                         <> told
-                        <> "); the wire did not say the truth - nothing is pinned",
+                        <> "); the wire did not say the truth - nothing is pinned - key ids are uppercase hex and are compared case-sensitively, so a lowercase spelling is a mismatch",
                       ))
                     True -> system.Done(Ok(#(told, key)))
                   }

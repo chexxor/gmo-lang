@@ -4,9 +4,11 @@ import eyg/cli/internal/opt_in
 import eyg/cli/internal/project_lock
 import eyg/cli/report
 import eyg/hub/cache
+import eyg/interpreter/break
 import eyg/interpreter/cast
 import eyg/interpreter/state
 import eyg/ir/tree as ir
+import eyg/parser/diagnostic
 import gleam/option.{type Option, None, Some}
 import loam/execute
 import loam/lock
@@ -83,12 +85,32 @@ fn run_script(
         }
       Ok(#(None, _)) -> system.Done(Ok(0))
       Error(#(reason, location, _, k)) -> {
-        use Nil <- report.write(
-          report.diagnostics([execute.diagnose(reason, location, k, cwd)]),
-          format,
-        )
+        let diagnostic =
+          execute.diagnose(reason, location, k, cwd)
+          |> script_missing_field_hint(reason)
+        use Nil <- report.write(report.diagnostics([diagnostic]), format)
         system.Done(Ok(1))
       }
     }
   })
+}
+
+/// `eyg script` runs a module's `script` field: a plain program that
+/// evaluates to a bare record has no such field, and the generic
+/// MissingField hint does not say so. Name the contract and the plain
+/// runner instead.
+fn script_missing_field_hint(
+  diagnostic: diagnostic.Diagnostic,
+  reason: state.Reason(source.Location),
+) -> diagnostic.Diagnostic {
+  case reason {
+    break.MissingField("script", _) ->
+      diagnostic.Diagnostic(
+        ..diagnostic,
+        hint: Some(
+          "a script module is a record with a `script` field of type (List(String)) -> Int; for a plain program, use `eyg run` instead",
+        ),
+      )
+    _ -> diagnostic
+  }
 }
