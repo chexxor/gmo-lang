@@ -97,11 +97,6 @@ fn insert_into_group(
   }
 }
 
-fn grouped() {
-  list.map(grouped_pairs(), fn(pair) { group_section(pair) })
-  |> list.flatten
-}
-
 pub fn route() {
   route_builder.Route(
     index: route_builder.Page(index_page()),
@@ -150,6 +145,7 @@ fn layout(path, title, description, body) {
 }
 
 fn index_body() {
+  let pairs = grouped_pairs()
   [
     components.header(),
     h.main([a.class("mx-auto w-full max-w-5xl px-4 pt-20 pb-16")], [
@@ -161,16 +157,75 @@ fn index_body() {
           "Static references for installing EYG, writing programs, using effects, embedding the runtime, and the language semantics.",
         ),
       ]),
-      ..grouped()
+      h.div([a.class("mt-8 flex gap-10")], [
+        index_nav(pairs),
+        h.div(
+          [a.class("min-w-0 flex-1")],
+          list.map(pairs, group_section) |> list.flatten,
+        ),
+      ]),
     ]),
     components.footer(),
   ]
 }
 
+/// Sticky index of the guide groups: a sidebar on wide screens,
+/// a horizontally scrolling chip row on narrow ones. Links jump to
+/// the matching group heading (see `group_section`).
+fn index_nav(pairs: List(#(String, List(Guide)))) {
+  let links =
+    list.map(pairs, fn(pair) {
+      let #(group, guides) = pair
+      h.a(
+        [
+          a.href("#" <> group_id(group)),
+          a.class(
+            "block whitespace-nowrap rounded border border-black bg-white px-3 py-1.5 text-sm font-bold hover:bg-green-100 lg:whitespace-normal",
+          ),
+        ],
+        [
+          element.text(
+            group <> " (" <> int.to_string(list.length(guides)) <> ")",
+          ),
+        ],
+      )
+    })
+  h.nav(
+    [
+      a.class("shrink-0"),
+      a.attribute("aria-label", "Guide groups"),
+    ],
+    [
+      h.div(
+        [
+          a.class(
+            "sticky top-20 flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0",
+          ),
+        ],
+        links,
+      ),
+    ],
+  )
+}
+
+fn group_id(group: String) {
+  group
+  |> string.lowercase
+  |> string.replace(" ", "-")
+  |> string.replace("_", "-")
+  |> string.trim
+}
+
 fn group_section(pair) {
   let #(group, guides) = pair
   [
-    h.h2([a.class("mt-10 text-2xl font-bold")], [element.text(group)]),
+    h.h2(
+      [
+        a.id(group_id(group)),
+        a.class("mt-10 scroll-mt-28 text-2xl font-bold"),
+      ],
+      [element.text(group)],
+    ),
     h.div([a.class("mt-4 grid gap-4 md:grid-cols-2")], list.map(guides, card)),
   ]
 }
