@@ -15,15 +15,17 @@ import { project, Projected$Projected$text, Projected$Projected$shards } from ".
 import { run, render } from "../build/dev/javascript/grout/grout/result.mjs";
 import { programs } from "../build/dev/javascript/grout/grout/corpus_snapshot.mjs";
 import { WrapKind$WrapLambda$const, WrapKind$WrapList$const, WrapKind$WrapRecord$const, WrapKind$WrapLet$const, WrapKind$WrapApplyFun$const, WrapKind$WrapApplyArg$const, WrapKind$WrapMatch$const, MemberKind$MemberRecord$const, MemberKind$MemberList$const, MemberKind$MemberMatch$const, MemberKind$MemberArgument$const } from "../build/dev/javascript/grout/grout/create.mjs";
-import { Key$KeyTab$const, Key$KeyShiftTab$const, Key$KeyEnter$const, Key$KeyEscape$const, Key$KeyExpand$const, Key$KeyShrink$const, Key$KeyArrowLeft$const, Key$KeyArrowRight$const, Key$KeyArrowUp$const, Key$KeyChar, Key$KeyWrap, Key$KeyMember, Key$KeyVariable, Key$KeyInteger, Key$KeyString, Key$KeyEmpty$const, Key$KeyNoCases$const, Key$KeyHole$const, Key$KeyElse$const, Key$KeyDelete$const, Key$KeyUndo$const, Key$KeyRedo$const } from "../build/dev/javascript/grout/grout/commands.mjs";
+import { Key$KeyTab$const, Key$KeyShiftTab$const, Key$KeyEnter$const, Key$KeyEscape$const, Key$KeyExpand$const, Key$KeyShrink$const, Key$KeyArrowLeft$const, Key$KeyArrowRight$const, Key$KeyArrowUp$const, Key$KeyChar, Key$KeyWrap, Key$KeyMember, Key$KeyVariable, Key$KeyInteger, Key$KeyString, Key$KeyEmpty$const, Key$KeyNoCases$const, Key$KeyHole$const, Key$KeyElse$const, Key$KeyDelete$const, Key$KeyUndo$const, Key$KeyRedo$const, Key$KeyFillWith } from "../build/dev/javascript/grout/grout/commands.mjs";
 import { Sel$Sel } from "../build/dev/javascript/grout/grout/cursor.mjs";
 import { empty as historyEmpty } from "../build/dev/javascript/grout/grout/history.mjs";
 import { empty as membraneEmpty } from "../build/dev/javascript/grout/grout/membrane.mjs";
 import { Option$None$const } from "../build/dev/javascript/gleam_stdlib/gleam/option.mjs";
+import { expect_all, render as renderExpectation } from "../build/dev/javascript/grout/grout/expect.mjs";
+import { render as renderMembrane } from "../build/dev/javascript/grout/grout/membrane.mjs";
 import { to_list as dictToList } from "../build/dev/javascript/gleam_stdlib/gleam/dict.mjs";
 import { Empty } from "../build/dev/javascript/grout/gleam.mjs";
 import { parse as parseSource, to_ir } from "../build/dev/javascript/eyg_parser/eyg/parser/cst.mjs";
-import { clear_annotation, children as irChildren, Expression$isVacant } from "../build/dev/javascript/eyg_ir/eyg/ir/tree.mjs";
+import { clear_annotation, children as irChildren, Expression$isVacant, integer as irInteger, string as irString } from "../build/dev/javascript/eyg_ir/eyg/ir/tree.mjs";
 
 const $ = (sel) => document.querySelector(sel);
 let state = initial();
@@ -109,6 +111,24 @@ function renderAll() {
   } catch (e) {
     panel.textContent = "panel: " + String(e);
   }
+  // Holes panel: one line per hole, expectation from the ONE checker
+  // (expect_all). A Lookup stops the map at an import — say so, never guess.
+  const holesEl = $("#holes");
+  const expectations = expect_all(doc);
+  if (expectations.constructor.name === "Ok") {
+    const entries = listToArray(expectations[0]);
+    holesEl.textContent = entries.length === 0
+      ? "holes: none — the program is complete"
+      : "holes:\n" + entries.map(([path, exp]) => `  [${listToArray(path).join(", ")}]: ${renderExpectation(exp)}`).join("\n");
+  } else {
+    holesEl.textContent = "holes: expectations unavailable (Lookup: " + JSON.stringify(expectations[0]) + ")";
+  }
+  // Membranes panel: the verdicts state.membranes already carries, rendered
+  // by the core. Filling a hole (fill buttons) classifies through the core.
+  const membranes = listToArray(dictToList(state.membranes));
+  $("#membranes").textContent = membranes.length === 0
+    ? "membranes: none"
+    : "membranes:\n" + membranes.map(([path, m]) => `  [${listToArray(path).join(", ")}]: ${renderMembrane(m)}`).join("\n");
 }
 
 function docAt(path) {
@@ -128,6 +148,8 @@ function bindButtons() {
   $("#insert-variable").addEventListener("click", () => dispatch(Key$KeyVariable($("#label").value)));
   $("#insert-integer").addEventListener("click", () => dispatch(Key$KeyInteger(parseInt($("#label").value, 10) || 0)));
   $("#insert-string").addEventListener("click", () => dispatch(Key$KeyString($("#label").value)));
+  $("#fill-string").addEventListener("click", () => dispatch(Key$KeyFillWith(irString($("#label").value))));
+  $("#fill-integer").addEventListener("click", () => dispatch(Key$KeyFillWith(irInteger(parseInt($("#label").value, 10) || 0))));
   $("#insert-member").addEventListener("click", () => dispatch(Key$KeyMember(MEMBER_KINDS[$("#member-kind").value], $("#label").value)));
   $("#wrap").addEventListener("click", () => dispatch(Key$KeyWrap(WRAP_KINDS[$("#wrap-kind").value], $("#label").value)));
   $("#new").addEventListener("click", () => { state = initial(); lastNote = "new document: empty root hole"; renderAll(); });

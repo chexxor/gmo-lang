@@ -60,6 +60,34 @@ async function main() {
   log("corpus", `canvas=${JSON.stringify(loaded)}`);
   if (!loaded.includes("let x = 5")) throw new Error("corpus load did not render: " + loaded);
 
+  // Holes panel (expect map): the argument hole of !int_add expects Integer.
+  await page.click("#new");
+  await page.selectOption("#wrap-kind", "apply_fun");
+  await page.fill("#label", "x");
+  await page.click("#wrap");
+  await page.keyboard.type("!int_add");
+  await page.keyboard.press("Enter");
+  const holes = await page.$eval("#holes", (el) => el.textContent.trim());
+  log("holes", holes);
+  if (!holes.includes("Integer")) throw new Error("expected hole expectation Integer, got: " + holes);
+
+  // Membrane: filling that hole with a string goes inside the hole and the
+  // verdict renders in the membranes panel; the document keeps its hole.
+  // Three motions land on the hole's closing-delimiter shard, the shard
+  // whose path the core resolves to the hole (a collapsed selection on
+  // the hole shard itself does not).
+  await page.click('button[data-motion="right"]');
+  await page.click('button[data-motion="right"]');
+  await page.click('button[data-motion="right"]');
+  await page.fill("#label", "hello");
+  await page.click("#fill-string");
+  const membranes = await page.$eval("#membranes", (el) => el.textContent.trim());
+  const afterFill = await page.$eval("#canvas", (el) => el.textContent.trim());
+  const fillStatus = await page.$eval("#status", (el) => el.textContent.trim());
+  log("membrane", `status=${JSON.stringify(fillStatus)} membranes=${JSON.stringify(membranes)} canvas=${JSON.stringify(afterFill)}`);
+  if (!membranes.includes("supplied String, hole requires Integer")) throw new Error("expected membrane mismatch verdict, got: " + membranes);
+  if (afterFill !== "!int_add(todo)") throw new Error("membrane fill moved the document: " + afterFill);
+
   if (errors.length) throw new Error("page errors: " + errors.join("; "));
   log("errors", "none");
   await browser.close();
