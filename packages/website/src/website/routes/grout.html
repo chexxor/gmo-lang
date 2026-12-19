@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>grout — structured editing for EYG</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: oklch(0.94 0.025 90); color: #3f463d; }
+  main { max-width: 60rem; margin: 0 auto; padding: 2rem 1rem; }
+  h1 { color: #3d8b4f; }
+  iframe { width: 100%; height: 46rem; border: 1px solid #d8cfb0; border-radius: 8px; background: #faf6ea; }
+  code { font-family: "Source Code Pro", monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>grout: structured editing for EYG</h1>
+  <p>grout is a structured editor for EYG programs. You edit a program as a
+  tree of holes, never as text: the editor always shows a legal program,
+  and a hole marks work still owed. This page embeds the grout browser
+  shell over its pure Gleam core — every gesture below goes through the
+  same commands the test suite drives.</p>
+  <h2>Try it</h2>
+  <ol>
+    <li>You start from the empty root hole. Type <code>"hello world"</code>
+    and press Enter — the program is complete when the status line
+    reports <code>holes: 0</code>.</li>
+    <li>Build a record: click <code>empty</code>, then
+    <code>member</code> with kind <code>record</code> and label
+    <code>name</code>, then <code>string</code> with <code>A</code>; add
+    an <code>age</code> member with <code>int</code> <code>31</code>.</li>
+    <li>Watch the result panel: it evaluates the current document
+    (V5) — holes stop the run with a reason, never a raw error.</li>
+    <li>Try a membrane: wrap <code>apply_fun</code>, commit
+    <code>!int_add</code>, move to the hole, and fill it with a string.
+    The fill goes inside the hole and the verdict names what was supplied
+    and what the hole required.</li>
+  </ol>
+  <iframe src="editor.html" title="grout structured editor" loading="lazy"></iframe>
+  <p><a href="/">Back to eyg.run</a> &middot;
+  <a href="https://github.com/chexxor/eyg-lang">Source</a></p>
+</main>
+</body>
+</html>

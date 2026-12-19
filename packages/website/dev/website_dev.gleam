@@ -10,6 +10,7 @@ import lustre/element
 import midas/continuation
 import midas/defunctionalise as d
 import midas/node
+import mysig/asset
 import mysig/build
 import mysig/dev
 import mysig/route.{Route}
@@ -83,7 +84,61 @@ fn routes() {
     #("guides", guides.route()),
     #("news", news.route()),
     #("roadmap", Route(index: route.Page(roadmap.page()), items: [])),
+    // grout: the structured editor as a teaching tool. The index is a
+    // static teaching page; the shell it iframes lives under
+    // ../grout (built with `gleam build --target javascript`), served
+    // as static bytes walked from disk at build time.
+    #("grout", grout_route()),
   ])
+}
+
+/// The grout subtree: teaching page at the index, then the shell's
+/// files (index.html, web/, and the whole javascript build) as static
+/// routes, nested by directory.
+fn grout_route() -> route.Route {
+  // The teaching page is a Page (writes "grout/index.html"); the
+  // shell entry lives under "editor" so the two do not overwrite each
+  // other. The shell's own relative imports still resolve: its
+  // index.html loads ./web/app.mjs and the modules load ../build/...,
+  // with web/ and build/ kept as siblings under grout/.
+  let teaching =
+    simplifile.read_bits("src/website/routes/grout.html")
+    |> result.unwrap(<<>>)
+    |> bit_array.to_string
+    |> result.unwrap("")
+  Route(index: route.Page(asset.done(teaching)), items: [
+    #("editor.html", static_leaf("../grout/index.html")),
+    #("web", static_dir("../grout/web")),
+    #("build", static_dir("../grout/build")),
+  ])
+}
+
+fn static_leaf(path: String) -> route.Route {
+  let bytes = simplifile.read_bits(path) |> result.unwrap(<<>>)
+  Route(index: route.Static(bytes), items: [])
+}
+
+fn static_dir(path: String) -> route.Route {
+  let entries = simplifile.read_directory(path) |> result.unwrap([])
+  let items =
+    list.filter_map(entries, fn(name) {
+      let child = filepath.join(path, name)
+      case simplifile.is_directory(child) {
+        Ok(True) -> Ok(#(name, static_dir(child)))
+        Ok(False) -> Ok(#(name, static_leaf(child)))
+        Error(_) -> Error(Nil)
+      }
+    })
+    |> list.sort(fn(a, b) { string.compare(a.0, b.0) })
+  // Directory indexes must be Pages: a Static index is written at the
+  // directory's own path, colliding with the children below it. A Page
+  // writes path <> "/index.html" instead.
+  let index = case simplifile.read_bits(filepath.join(path, "index.html")) {
+    Ok(bytes) ->
+      route.Page(asset.done(bit_array.to_string(bytes) |> result.unwrap("")))
+    Error(_) -> route.Page(asset.done("<!doctype html><title>grout</title>"))
+  }
+  Route(index: index, items: items)
 }
 
 const replace_string = "!CONTENT!"
