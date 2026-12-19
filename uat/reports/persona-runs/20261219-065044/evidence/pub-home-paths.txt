@@ -1,0 +1,4 @@
+/tmp/eyg-uat-rot-20261219-065044/pub/.local/share/eyg/record-blocks/bafyreiceveke2uf7vlsubzolisu4vwdrfbroipkygaekrk37hntz3zakaa
+/tmp/eyg-uat-rot-20261219-065044/pub/.local/share/eyg/name-records/rot_uat1_20261219065044/bafyreiceveke2uf7vlsubzolisu4vwdrfbroipkygaekrk37hntz3zakaa.cbor
+/tmp/eyg-uat-rot-20261219-065044/pub/.config/eyg/signatories/rot_uat1_20261219065044_k2.json
+/tmp/eyg-uat-rot-20261219-065044/pub/.config/eyg/signatories/rot_uat1_20261219065044_k1.json

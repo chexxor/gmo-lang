@@ -200,3 +200,27 @@ have no CLI surface in this build.
 | ROT-D4 | persona-runs/20261218-233237 (manifest R4.doc_verdicts; decision log claim 4) | "Revocation is automatic once the record lands": the precondition (a rotation record landing) is unreachable through this CLI, and no revocation surface exists; the guide does not say so | FIXED (guide side) | fired: guides-consistency pass, commit bdd8edb4 - key_custody.md departure step 4 now says the resolver rule is shipped but the trigger (a rotation record landing) is unreachable through this CLI today: there is no successor surface to announce; re-verified 2026-12-19: scoping present at bdd8edb4. Product finding: the CLI owes a revocation surface - trigger: the first CLI product decision on the key-ceremony surface |
 | ROT-D5 | persona-runs/20261218-233237 (manifest R5 verdict ACCEPTED; decision log R5) | the trust ceremony pins a key NO record names, silently, and the `--from` locator is stored metadata not consulted at pin time. Mitigation recorded: every downstream path refuses rather than believing the re-pinned key (the bad pin blocks resolution - a safe failure - though the refusal speaks of pin stickiness, not of the contradiction with the record) | DEFERRED | the first trust-ceremony design pass - whether pinning unbound keys is a feature (out-of-band trust) or a defect is a security-architecture decision, not a docs one; the refusal-wording half joins the CLI diagnostics pass (with MAP-D2) |
 | ROT-D6 | persona-runs/20261218-233237 (decision log R4 probes) | two diagnostic warts: (a) the same key spelled in two hex cases is treated as a mismatch with a confusing diagnostic; (b) "the directory's bytes are not a sound record for this name" names no condition and does not surface the guide's Corrupt label | DEFERRED | the next CLI diagnostics pass (the fix is the error message, not the doc - different owner; with MAP-D2) |
+
+### Key-rotation re-run - 20261219-065044 (Trust Architect lifecycle, glimmer model)
+
+Record: `uat/reports/persona-runs/20261219-065044/` (brief, transcript,
+assertions, evidence). MISSION: PASS. Assertions 23 passed / 0 failed /
+1 info - the fixed L2 pointer-key check and R4 verdict-slot brief judged
+the real run correctly on first pass (no adjudication needed; the first
+rotation run's three FAILs do not recur). Transcript audit clean: 21 tool
+calls, no forbidden path, no worktree write, no real-hub reach. Wall 371
+s of 2700 s (model `muse-local/muse-glimmer-1.5`).
+
+Verdicts: R1 RESOLVED, R2 NOT-CONSTRUCTIBLE (refusal names the active
+key; dual `--key` and `--threshold` refused), R3 RESOLVED (consumers
+keep working), R4 NOT-CONSTRUCTIBLE / FIRST-TRY (the fixed guide's own
+scoping notes, key_custody.md:45-53, 95-99, are what the persona traced
+from), R5 ACCEPTED (re-pin of an unbound key, as in the first run).
+
+No new register rows: R4's five DOC-MISSING verdicts are the same five
+as ROT-D1..ROT-D4 and ROT-D5 (threshold, successor window, dual-sign,
+revocation, out-of-band re-pin) - guide-side FIXED by the scoping notes
+in commit bdd8edb4, product gaps still open. R5 re-observes ROT-D5's
+unsafe acceptance. The re-run confirms the fixed harness and the fixed
+guide agree: the persona found the CLI gaps because the guide now says
+they are gaps, not because the guide hid them.
