@@ -1,5 +1,4 @@
 import gleam/bit_array
-import gleam/dict
 import gleam/int
 import gleam/list
 import gleam/result
@@ -73,34 +72,33 @@ pub fn from_repo() {
 }
 
 /// Guides grouped for the index, in order of their `order:` frontmatter.
-/// Group headings appear in a fixed order; within a group guides are sorted.
+/// Groups are derived from the frontmatter itself: a group appears
+/// (in order of its first guide) as soon as any guide names it, so a
+/// new `group:` value can never silently drop its guides from the
+/// index. Within a group guides are sorted by `order:`.
+pub fn grouped_pairs() -> List(#(String, List(Guide))) {
+  let sorted =
+    from_repo()
+    |> list.sort(fn(a, b) { int.compare(a.order, b.order) })
+  list.fold(sorted, [], insert_into_group)
+}
+
+fn insert_into_group(
+  groups: List(#(String, List(Guide))),
+  guide: Guide,
+) -> List(#(String, List(Guide))) {
+  case groups {
+    [] -> [#(guide.group, [guide])]
+    [#(name, guides), ..rest] ->
+      case name == guide.group {
+        True -> [#(name, list.append(guides, [guide])), ..rest]
+        False -> [#(name, guides), ..insert_into_group(rest, guide)]
+      }
+  }
+}
+
 fn grouped() {
-  let groups = [
-    "Start here",
-    "Language",
-    "Effects",
-    "Tooling",
-    "Embedding",
-    "Integrations",
-  ]
-  let by_group = from_repo() |> list.group(fn(guide) { guide.group })
-  list.flat_map(groups, fn(group) {
-    case dict.get(by_group, group) {
-      // dict.group reverses each group's list, so sort again to honour
-      // the `order:` frontmatter.
-      Ok(guides) ->
-        case guides {
-          [] -> []
-          _ -> [
-            group_section(#(
-              group,
-              list.sort(guides, fn(a, b) { int.compare(a.order, b.order) }),
-            )),
-          ]
-        }
-      Error(Nil) -> []
-    }
-  })
+  list.map(grouped_pairs(), fn(pair) { group_section(pair) })
   |> list.flatten
 }
 
@@ -160,7 +158,7 @@ fn index_body() {
       ]),
       h.p([a.class("mt-3 max-w-2xl text-lg leading-7 text-gray-700")], [
         element.text(
-          "Static references for installing EYG, writing programs, using effects, and embedding the runtime.",
+          "Static references for installing EYG, writing programs, using effects, embedding the runtime, and the language semantics.",
         ),
       ]),
       ..grouped()
