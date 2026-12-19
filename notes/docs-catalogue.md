@@ -82,3 +82,16 @@ only the page, dead origin) and register DOC verdicts; tutorials
 2/4/5/6 are mechanical variants of the same effect shapes, covered
 by the same probes. Trigger to build a dedicated tutorial persona:
 a failed blind run.
+
+## Blind-run probe — 2026-12-19
+
+No persona harness exists for first-time tutorial readers, so the
+probe was mechanical-blind: every ```sh fence was extracted from the
+committed tutorial pages alone and run under a dead origin
+(`EYG_ORIGIN=http://127.0.0.1:1`) in a clean directory, with the
+greeter's ```eyg block extracted to a file first. Result: 9/9
+fences exit 0 with the recorded output, except greeter-script
+which exits 1 on the deliberate no-argument run (documented usage
+case) and 0 with an argument. DOC verdicts: all seven tutorials
+followable as written; no page fixes needed. This covers categories
+2/4/5/6 by the same effect shapes as the probed 1/3/7.
