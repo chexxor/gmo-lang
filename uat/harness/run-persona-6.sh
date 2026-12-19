@@ -40,8 +40,11 @@ OUT=$WORKTREE/uat/reports/persona-runs/$TS
 # Still an event: the run is backgrounded and polled, never held.
 TIMEOUT=2700
 # The model, pinned (persona-1's lesson: the configured default 404s and a
-# bare id is ambiguous across two authenticated strata providers).
-MODEL=strata/qwen4-35b-a3b-ud-iq4_xs
+# bare id is ambiguous across two authenticated strata providers). Switched
+# 2026-12-19 to the local glimmer model: the strata key returned 401
+# Invalid API Key on the re-run launch (record 20261219-063424, 26 ms);
+# muse-local/muse-glimmer-1.5 round-trips in ~8 s wall.
+MODEL=muse-local/muse-glimmer-1.5
 
 # --- fail-fast guards --------------------------------------------------------
 
