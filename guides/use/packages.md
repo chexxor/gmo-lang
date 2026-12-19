@@ -275,10 +275,12 @@ its CID. Later runs of the ceremony answer through the witness tier when the
 directory no longer serves the record bytes - the last-seen record answers,
 re-verified by name and CID. A run with an unreachable directory is refused:
 the ceremony still fetches the pointer and the key from the directory. What
-does not land: a
-record-registry entry - `@hello` in a program still rides the lockfile, record-registry and hub
-ladder at the top of this page, so an app that imports the cultivar by name still lands a bundle
-with `eyg add` (see Directories below for the full picture).
+also lands: the record-registry entry - the verified record joins the
+name-keyed registry under trust `Keyed`, so `@hello` in a program resolves
+offline after the ceremony (`eyg eval @hello` answers from the registry; the
+ladder still reads `module`, never `trust`). What does not land: a lockfile
+entry - an app that imports the cultivar by name still lands a bundle with
+`eyg add` (see Directories below for the full picture).
 
 ## Origins
 

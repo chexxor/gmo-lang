@@ -101,15 +101,19 @@ the working directory (`normalize_input`), and strips a `#!` shebang (`strip_she
 be executable. `loam/source.gleam` adds the local reads on top: `read_input` turns an `Input` into
 file text or stdin, and `resolve_filepath` resolves a source-relative path.
 
-The origin is remembered, because it is what error messages are rendered against later:
+The origin is remembered, because it is what error messages are rendered against later. The
+shipped type (`touch_grass/source.gleam:31-36`) has four variants, and the doc comment above it is
+what each one means:
 
 | origin | meaning |
 | --- | --- |
-| `Disk(path)` | a file on disk; relative imports resolve against its directory |
-| `Inline` | `-c '<code>'` |
-| `Pipe` | stdin |
-| `Repl` | the shell |
-| `Content(cid)` / `Release(package, version, cid)` | a module fetched from the hub — no text, so no code span |
+| `Host(path)` | input provided as a path or a relative reference; relative imports resolve against its directory |
+| `Inline` | code provided as input, either on stdin or as a code argument (`-c`) |
+| `Content(cid)` / `Release(package, version, cid)` | a module pulled from the hub on demand — no text, so no code span |
+
+The shipped type has no `Disk`, `Pipe` or `Repl` variant: stdin and `-c` are both `Inline`, and
+there is no distinct shell/REPL origin in the type. `Input = File | Code | Stdin` above is the
+shape before an origin is assigned.
 
 ### 3. Parsing: two parsers, one of which is not a parser
 
@@ -339,7 +343,7 @@ repository root runs every suite in `eyg_packages/`.
 
 One stale spot to be aware of: `spec/README.md` still lists a `hs` "shallow" node. Neither
 `tree.gleam` nor `dag_json.gleam` produces it, and the interpreter's shallow handler is commented
-out (`state.gleam:277-280`). The code is right; the spec text is a leftover.
+out (`packages/gleam_interpreter/src/eyg/interpreter/state.gleam:277-280`). The code is right; the spec text is a leftover.
 
 ---
 

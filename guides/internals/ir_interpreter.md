@@ -32,7 +32,7 @@ flowchart TD
     AP -->|nothing left to do| B
 ```
 
-That is the entire evaluator. `state.gleam`'s `step/3` is seven lines (`state.gleam:74-80`):
+That is the entire evaluator. `state.gleam`'s `step/3` is seven lines (`packages/gleam_interpreter/src/eyg/interpreter/state.gleam:74-80`):
 
 ```
 step(c, env, k):
@@ -222,9 +222,9 @@ That is a delimited continuation, and it is what makes a stateful handler, a ret
 short-circuit expressible in a language that has no statements and no exceptions. Note the shape a
 handler must have: the value arrives first, `resume` second — `(value, resume) -> ...`.
 
-Only *deep* handlers exist today. `state.gleam:272-274` installs `Delimit(label, handler, env, False)`;
-the shallow variant is commented out at `state.gleam:277-280`, and the `shallow` flag is always
-false (`state.gleam:250`). If you are adding a handler mechanism, that is the seam.
+Only *deep* handlers exist today. `packages/gleam_interpreter/src/eyg/interpreter/state.gleam:272-274` installs `Delimit(label, handler, env, False)`;
+the shallow variant is commented out at `packages/gleam_interpreter/src/eyg/interpreter/state.gleam:277-280`, and the `shallow` flag is always
+false (`packages/gleam_interpreter/src/eyg/interpreter/state.gleam:250`). If you are adding a handler mechanism, that is the seam.
 
 **When nothing handles the effect**, the break leaves the interpreter and the host decides:
 

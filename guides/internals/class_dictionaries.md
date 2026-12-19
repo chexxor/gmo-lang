@@ -582,8 +582,10 @@ class pass's own outcome is `class_/elaborate.gleam#Failure`, and the corpus lin
 hole with no candidate, whose *reason* is `MissingDictionary`; `ambiguous`,
 `class_ill_formed`, `class_mismatch`, `not_a_member` and `undetermined` likewise; `unresolved`
 means the rewritten program still fails to type-check; `ok` means a rewrite was accepted. The
-mirror adds two constructors the Gleam pass does not have, `stuck` and `malformed` (obligations
-3 and 1).
+mirror adds ONE constructor the Gleam pass does not have, `stuck` (obligation 3): it reports fuel
+exhaustion, which the unbounded Gleam code cannot reach (`formal/lean/Theorems.lean`, `Failure`).
+`malformed` is in both - a live Gleam constructor
+(`packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`, `Failure`).
 
 | reason | message | hint |
 | --- | --- | --- |

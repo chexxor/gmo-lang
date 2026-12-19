@@ -271,7 +271,7 @@ theorems are about, and both are why the pass refuses to invent a label today.
 
 This is the question most worth being precise about, and EYG answers it unusually sharply
 because the project says out loud which layer is the language
-([`spec/README.md:8-9`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/README.md)):
+([`spec/README.md:15-16`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/README.md)):
 
 > The intermediate representaion [sic] of EYG is the stable interface for the language.
 > There is "no syntax" for the EYG language.
