@@ -1218,7 +1218,7 @@ pub fn successor_announcement_then_dual_signed_rotation_test() {
   let chain = stored_records(sandbox, "math")
   let assert [_, announced, rotated] = chain
   let assert Some(bob_key) = announced.1.keys.next
-  let assert _bob_key = keyid(bob)
+  let assert True = bob_key == keyid(bob)
   let assert True = rotated.1.keys.active == keyid(bob)
   let assert Ok(Nil) =
     ns.verify_transition(announced.1, announced.0, rotated.1, rotated.0)
