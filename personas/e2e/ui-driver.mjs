@@ -29,7 +29,11 @@ const scriptPath = argv[0];
 // with the previous run's server still shutting down (E2E-UI-01 pass^k=2,
 // trial 2: "local server did not come up"). --port still overrides.
 let port = 18000 + (process.pid % 900);
-for (let i = 1; i < argv.length; i++) if (argv[i] === "--port") port = parseInt(argv[++i], 10);
+let keyboardOnly = false;
+for (let i = 1; i < argv.length; i++) {
+  if (argv[i] === "--port") port = parseInt(argv[++i], 10);
+  else if (argv[i] === "--keyboard-only") keyboardOnly = true;
+}
 
 if (!scriptPath) { console.error("usage: node ui-driver.mjs <script-file> [--port N]"); process.exit(2); }
 if (!existsSync(scriptPath)) { console.error(`ui-driver: no such script file: ${scriptPath}`); process.exit(2); }
@@ -39,6 +43,20 @@ if (!existsSync(join(groutDir, "build", "dev", "javascript", "grout", "grout", "
 }
 
 const MOTIONS = { left: "left", right: "right", up: "up", tab: "tab", "shift-tab": "shift-tab", expand: "expand", shrink: "shrink", delete: "delete", undo: "undo", redo: "redo", hole: "hole", empty: "empty", nocases: "nocases", else: "else" };
+
+// Keyboard transport (USAGE-UI.md): every verb maps to keystrokes only.
+// In --keyboard-only mode parseScript uses ONLY this table, so no
+// click/fill/select call can occur by construction.
+const KEY_STROKES = {
+  left: "ArrowLeft", right: "ArrowRight", up: "ArrowUp",
+  tab: "Tab", "shift-tab": "Shift+Tab", expand: "Control+Alt+.", shrink: "Control+Alt+,",
+  delete: "Delete", undo: "Control+Z", redo: "Control+Shift+Z",
+  hole: "Control+Alt+h", empty: "Control+Alt+e", nocases: "Control+Alt+n", else: "Control+Alt+o",
+};
+const MEMBER_KEYS = { record: "r", list: "l", match: "m", argument: "a" };
+const WRAP_KEYS = { record: "r", lambda: "l", list: "s", let: "t", apply_fun: "a", apply_arg: "g", match: "m" };
+const keyOnly = (page, ...strokes) => async () => { for (const s of strokes) await page.keyboard.press(s); };
+const typeAndEnter = (page, text) => async () => { await page.keyboard.type(text); await page.keyboard.press("Enter"); };
 
 function parseScript(text, path) {
   const steps = [];
@@ -55,12 +73,25 @@ function parseScript(text, path) {
       case "escape": steps.push({ name: "escape", run: async (page) => page.keyboard.press("Escape") }); break;
       case "left": case "right": case "up": case "tab": case "shift-tab": case "expand": case "shrink":
       case "delete": case "undo": case "redo": case "hole": case "empty": case "nocases": case "else":
-        steps.push({ name: verb, run: async (page) => page.click(`button[data-motion="${MOTIONS[verb]}"]`) }); break;
-      case "int": need("an integer"); steps.push({ name: `int ${rest}`, run: async (page) => { await page.fill("#label", rest); await page.click("#insert-integer"); } }); break;
-      case "string": need("text"); steps.push({ name: `string ${JSON.stringify(rest)}`, run: async (page) => { await page.fill("#label", rest); await page.click("#insert-string"); } }); break;
-      case "var": need("a name"); steps.push({ name: `var ${rest}`, run: async (page) => { await page.fill("#label", rest); await page.click("#insert-variable"); } }); break;
-      case "member": { const [kind, ...label] = rest.split(" "); if (!["record", "list", "match", "argument"].includes(kind)) { console.error(`ui-driver: ${path}:${i + 1}: member needs a kind (record|list|match|argument)`); process.exit(2); } steps.push({ name: `member ${kind} ${label.join(" ")}`, run: async (page) => { await page.selectOption("#member-kind", kind); await page.fill("#label", label.join(" ")); await page.click("#insert-member"); } }); break; }
-      case "wrap": { const [kind, ...label] = rest.split(" "); if (!["lambda", "list", "record", "let", "apply_fun", "apply_arg", "match"].includes(kind)) { console.error(`ui-driver: ${path}:${i + 1}: wrap needs a kind`); process.exit(2); } steps.push({ name: `wrap ${kind} ${label.join(" ")}`, run: async (page) => { await page.selectOption("#wrap-kind", kind); await page.fill("#label", label.join(" ")); await page.click("#wrap"); } }); break; }
+        steps.push(keyboardOnly
+          ? { name: verb, run: (page) => keyOnly(page, KEY_STROKES[verb])() }
+          : { name: verb, run: async (page) => page.click(`button[data-motion="${MOTIONS[verb]}"]`) }); break;
+      case "int": need("an integer"); steps.push(keyboardOnly
+        ? { name: `int ${rest}`, run: (page) => typeAndEnter(page, rest)() }
+        : { name: `int ${rest}`, run: async (page) => { await page.fill("#label", rest); await page.click("#insert-integer"); } }); break;
+      case "string": need("text"); steps.push(keyboardOnly
+        ? { name: `string ${JSON.stringify(rest)}`, run: (page) => typeAndEnter(page, `"${rest.replaceAll('"', '\\"')}"`)() }
+        : { name: `string ${JSON.stringify(rest)}`, run: async (page) => { await page.fill("#label", rest); await page.click("#insert-string"); } }); break;
+      case "var": need("a name"); steps.push(keyboardOnly
+        ? { name: `var ${rest}`, run: (page) => typeAndEnter(page, rest)() }
+        : { name: `var ${rest}`, run: async (page) => { await page.fill("#label", rest); await page.click("#insert-variable"); } }); break;
+      case "member": { const [kind, ...label] = rest.split(" "); if (!["record", "list", "match", "argument"].includes(kind)) { console.error(`ui-driver: ${path}:${i + 1}: member needs a kind (record|list|match|argument)`); process.exit(2); } steps.push(keyboardOnly
+        ? { name: `member ${kind} ${label.join(" ")}`, run: (page) => keyOnly(page, "Control+Alt+m", MEMBER_KEYS[kind])() .then(async () => { await page.keyboard.type(label.join(" ")); await page.keyboard.press("Enter"); }) }
+        : { name: `member ${kind} ${label.join(" ")}`, run: async (page) => { await page.selectOption("#member-kind", kind); await page.fill("#label", label.join(" ")); await page.click("#insert-member"); } }); break; }
+      case "wrap": { const [kind, ...label] = rest.split(" "); if (!["lambda", "list", "record", "let", "apply_fun", "apply_arg", "match"].includes(kind)) { console.error(`ui-driver: ${path}:${i + 1}: wrap needs a kind`); process.exit(2); } steps.push(keyboardOnly
+        ? { name: `wrap ${kind} ${label.join(" ")}`, run: (page) => keyOnly(page, "Control+Alt+w", WRAP_KEYS[kind])() .then(async () => { await page.keyboard.type(label.join(" ")); await page.keyboard.press("Enter"); }) }
+        : { name: `wrap ${kind} ${label.join(" ")}`, run: async (page) => { await page.selectOption("#wrap-kind", kind); await page.fill("#label", label.join(" ")); await page.click("#wrap"); } }); break; }
+      case "fill": need("a term"); if (!keyboardOnly) { console.error(`ui-driver: ${path}:${i + 1}: fill is keyboard-only (Ctrl+Alt+f parses the term); the click path has only fixed-kind fill buttons`); process.exit(2); } steps.push({ name: `fill ${rest}`, run: (page) => keyOnly(page, "Control+Alt+f")() .then(async () => { await page.keyboard.type(rest); await page.keyboard.press("Enter"); }) }); break;
       default: console.error(`ui-driver: ${path}:${i + 1}: unknown command ${JSON.stringify(verb)} — see USAGE-UI.md`); process.exit(2);
     }
   }

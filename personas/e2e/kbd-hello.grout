@@ -1,0 +1,3 @@
+# Keyboard-only hello-world: type the string at the root hole, commit.
+# Run: NODE_PATH="$(npm root -g)" node personas/e2e/ui-driver.mjs personas/e2e/kbd-hello.grout --keyboard-only
+string hello

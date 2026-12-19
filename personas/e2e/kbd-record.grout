@@ -1,0 +1,7 @@
+# Keyboard-only record: empty, two members, token-committed leaves.
+# Run: NODE_PATH="$(npm root -g)" node personas/e2e/ui-driver.mjs personas/e2e/kbd-record.grout --keyboard-only
+empty
+member record name
+string A
+member record age
+int 31
