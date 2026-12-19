@@ -528,6 +528,19 @@ Working agreement once ruled: worktree `/home/chexxor/Git/eyg-structured-editors
 branch `feat/structured-editors` (PLAN.md §3 — one branch for the whole
 effort), local commits only; gates per PLAN.md §3/§7.
 
+## 12. Operator rulings for (A)–(C) — given in session chat, 2026-12-19
+
+Recorded here so the (C) gating ruling is inspectable in the tree, not
+only asserted in commit messages. The rulings were given by the operator
+in this session's chat (the transcript is the primary record; this
+section quotes it verbatim and names the decision each message rules).
+
+| decision | ruling (operator, verbatim, 2026-12-19) |
+|---|---|
+| (A)+(B) sign-off — the gate for (C) | "I sign-off" — after the hand-off packet (`8d68229c`) was presented and the (A) E2E re-run evidence was shown. (C) did not start before this message. |
+| Visual-surface host for (C) | Browser host, as the confirmed draft's default: a browser shell over the pure grout core, driven through rendered UI by a fresh agent. |
+| E2E model switch | "The strata server is not decommissioned for a bit, please use muse-local/muse-glimmer-1.5 model." — after strata returned 401 and deepinfra 402; every (C)/(D)/(E) E2E run since uses `muse-local/muse-glimmer-1.5`. |
+
 ## Review
 
 ### 2026-12-18 — expert project review (verdict: approve with changes)
@@ -2334,3 +2347,11 @@ the teaching page (Static indexes write at the route's own path and
 collide with children; the `editor` subpath + Page indexes fix both).
 Embedding Hazel itself — rejected: license gate + reference code is
 read-only; parity is by observation only.
+
+**Closure addendum (2026-12-19, auditor rework):** the operator rulings
+that gate (C) are recorded verbatim in §12 (sign-off "I sign-off",
+browser host, `muse-local/muse-glimmer-1.5` model switch), so the gating
+ruling is inspectable in the tree. The verification-contract E2E re-run
+`node personas/e2e/run-e2e.mjs --trials 1` was performed at closure
+against the committed HEAD (on the operator-ruled model): **PASS in
+18.3 s wall**, all 6 graders, evidence `personas/e2e/results/evidence-E2E-01-2026-12-19T08:59:11.496Z.md`.
