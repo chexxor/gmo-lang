@@ -88,6 +88,33 @@ async function main() {
   if (!membranes.includes("supplied String, hole requires Integer")) throw new Error("expected membrane mismatch verdict, got: " + membranes);
   if (afterFill !== "!int_add(todo)") throw new Error("membrane fill moved the document: " + afterFill);
 
+  // Persistence: the holey document with a membrane saves as IR only —
+  // loading it back restores the document, not the membrane.
+  await page.click("#save");
+  await page.click("#new");
+  await page.click("#load");
+  const reloaded = await page.$eval("#canvas", (el) => el.textContent.trim());
+  const reloadedMembranes = await page.$eval("#membranes", (el) => el.textContent.trim());
+  log("persistence", `canvas=${JSON.stringify(reloaded)} membranes=${JSON.stringify(reloadedMembranes)}`);
+  if (reloaded !== "!int_add(todo)") throw new Error("load did not restore the document: " + reloaded);
+  if (!reloadedMembranes.includes("membranes: none")) throw new Error("ephemeral membrane state leaked into persistence: " + reloadedMembranes);
+
+  // Export/import through the textarea, including a refusal for garbage.
+  await page.click("#export");
+  const exported = await page.$eval("#saved-text", (el) => el.value);
+  if (!exported) throw new Error("export produced no text");
+  await page.click("#new");
+  await page.fill("#saved-text", "not a document");
+  await page.click("#import");
+  const refusedStatus = await page.$eval("#status", (el) => el.textContent.trim());
+  log("import-refusal", refusedStatus);
+  if (!refusedStatus.includes("REFUSED")) throw new Error("garbage import did not refuse: " + refusedStatus);
+  await page.fill("#saved-text", exported);
+  await page.click("#import");
+  const imported = await page.$eval("#canvas", (el) => el.textContent.trim());
+  log("import", `canvas=${JSON.stringify(imported)}`);
+  if (imported !== "!int_add(todo)") throw new Error("import did not restore the document: " + imported);
+
   if (errors.length) throw new Error("page errors: " + errors.join("; "));
   log("errors", "none");
   await browser.close();

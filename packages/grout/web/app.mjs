@@ -22,6 +22,7 @@ import { empty as membraneEmpty } from "../build/dev/javascript/grout/grout/memb
 import { Option$None$const } from "../build/dev/javascript/gleam_stdlib/gleam/option.mjs";
 import { expect_all, render as renderExpectation } from "../build/dev/javascript/grout/grout/expect.mjs";
 import { render as renderMembrane } from "../build/dev/javascript/grout/grout/membrane.mjs";
+import { save as storageSave, load_state as storageLoadState } from "../build/dev/javascript/grout/grout/storage.mjs";
 import { to_list as dictToList } from "../build/dev/javascript/gleam_stdlib/gleam/dict.mjs";
 import { Empty } from "../build/dev/javascript/grout/gleam.mjs";
 import { parse as parseSource, to_ir } from "../build/dev/javascript/eyg_parser/eyg/parser/cst.mjs";
@@ -153,6 +154,19 @@ function bindButtons() {
   $("#insert-member").addEventListener("click", () => dispatch(Key$KeyMember(MEMBER_KINDS[$("#member-kind").value], $("#label").value)));
   $("#wrap").addEventListener("click", () => dispatch(Key$KeyWrap(WRAP_KINDS[$("#wrap-kind").value], $("#label").value)));
   $("#new").addEventListener("click", () => { state = initial(); lastNote = "new document: empty root hole"; renderAll(); });
+  // Persistence: storage.save/load_state only — the host moves text between
+  // the document and localStorage / the textarea, nothing more. Ephemeral
+  // state (history, membranes, token, backpack) is not persisted by design.
+  const applyLoaded = (text) => {
+    const loaded = storageLoadState(text);
+    if (loaded.constructor.name === "Ok") { state = loaded[0]; lastNote = "loaded document"; }
+    else lastNote = "REFUSED: load failed: " + JSON.stringify(loaded[0]);
+    renderAll();
+  };
+  $("#save").addEventListener("click", () => { localStorage.setItem("grout-saved-doc", storageSave(state.doc)); lastNote = "saved document"; renderAll(); });
+  $("#load").addEventListener("click", () => { const text = localStorage.getItem("grout-saved-doc"); if (!text) { lastNote = "REFUSED: nothing saved yet"; renderAll(); return; } applyLoaded(text); });
+  $("#export").addEventListener("click", () => { $("#saved-text").value = storageSave(state.doc); lastNote = "exported document"; renderAll(); });
+  $("#import").addEventListener("click", () => applyLoaded($("#saved-text").value));
   const corpus = $("#corpus");
   listToArray(programs).forEach(([name, source]) => {
     const opt = document.createElement("option");

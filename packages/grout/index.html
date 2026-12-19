@@ -42,6 +42,10 @@
       <button data-motion="nocases">nocases</button>
       <button data-motion="else">else</button>
       <button id="new">new</button>
+      <button id="save">save</button>
+      <button id="load">load saved</button>
+      <button id="export">export</button>
+      <button id="import">import</button>
     </div>
     <div class="inserts">
       <input id="label" placeholder="label / value" value="A" />
@@ -70,6 +74,7 @@
       <select id="corpus" aria-label="corpus program"></select>
       <button id="load-corpus">load corpus program</button>
     </div>
+    <textarea id="saved-text" rows="3" cols="60" aria-label="exported document text" placeholder="exported / pasted document text"></textarea>
     <script type="module" src="./web/app.mjs"></script>
   </body>
 </html>
