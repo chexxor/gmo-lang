@@ -67,6 +67,19 @@ The canvas shows one clickable shard per token; the selected shard is
 highlighted and holes render in red. The status line reports
 `holes: N`, the selection, and any refusal with its reason.
 
+**Typing at a hole (in-progress state).** Typed characters collect as
+an in-progress token shown live on the hole, dashed-underlined, and
+named in the status line (`token: "..."`). While a token is in
+progress you may move to other holes with Tab/arrows — the token
+stays put. A token that is not yet a committable shape (digits, a
+quoted string, `!name`, an identifier, or `todo`) is outlined red
+and dashed, exactly at that hole, like Hazel's parse-error highlight;
+the rest of the document is unaffected. Enter commits the token
+(digits → number, `"..."` → string, `!name` → builtin, identifier →
+variable); Escape abandons it and restores the hole. A commit the
+editor rejects is reported in the status line with its reason — the
+red outline is a preview, the editor's refusal is the decision.
+
 ## A worked example (a record, not the task)
 
 ```

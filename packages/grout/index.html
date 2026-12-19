@@ -24,6 +24,11 @@
       .shard:hover { background: #efe8cf; }
       .shard.selected { background: #e8dfc0; }
       .shard.hole { display: inline-block; color: var(--hole-red); background: #fdecec; padding: 0 0.35em; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+      /* In-progress token (§6b): shown live on the hole before Enter. */
+      .shard.token { text-decoration: underline dashed var(--olive); text-underline-offset: 3px; }
+      /* Invalid preview: not yet a token shape the core will accept —
+         Hazel-style red dashed outline, localized to this shard only. */
+      .shard.token-invalid { color: var(--hole-red); outline: 1px dashed var(--hole-red); outline-offset: 2px; background: #fdecec; }
       .status { margin-top: 0.5rem; font-family: "Source Code Pro", monospace; color: var(--olive); border-top: 1px dotted var(--line); padding-top: 0.35rem; }
       .panel { margin-top: 0.5rem; border: 1px solid var(--line); background: var(--paper-light); padding: 0.5rem; font-family: "Source Code Pro", monospace; white-space: pre-wrap; }
       .toolbar, .inserts { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; align-items: center; }

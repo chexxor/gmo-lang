@@ -53,6 +53,18 @@ function countMembranes(membranes) {
   return listToArray(dictToList(membranes)).length;
 }
 
+// Display-only preview of token_commit's lexical shapes (create.gleam):
+// digits -> Integer, quoted -> String, !name -> Builtin, identifier ->
+// Variable, `todo` -> hole. Used solely for the red invalid preview.
+function tokenLooksComplete(token) {
+  if (token === "todo") return true;
+  if (/^-?\d+$/.test(token)) return true;
+  if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(token)) return true;
+  if (token.startsWith("!") && /^[A-Za-z_][A-Za-z0-9_]*$/.test(token.slice(1))) return true;
+  if (token.length >= 2 && token.startsWith('"') && token.endsWith('"')) return true;
+  return false;
+}
+
 function dispatch(key) {
   const step = apply(state, interpret(key));
   if (step.constructor.name === "Error") {
@@ -100,13 +112,22 @@ function renderAll() {
     span.className = "shard";
     span.dataset.index = i;
     span.dataset.path = JSON.stringify(shard.path);
-    span.textContent = text.slice(shard.span[0], shard.span[1]);
+    // In-progress token (core §6b buffer): render it live on the cursor's
+    // hole, so typing is visible before Enter commits it. Presentation
+    // only — the core's token_commit remains the arbiter on commit; the
+    // red preview class is a display hint, never a refusal.
+    const isTokenHole = state.token !== "" && i === state.sel.focus && Expression$isVacant(docAt(shard.path)[0]);
+    span.textContent = isTokenHole ? state.token : text.slice(shard.span[0], shard.span[1]);
+    if (isTokenHole) {
+      span.classList.add("token");
+      if (!tokenLooksComplete(state.token)) span.classList.add("token-invalid");
+    }
     if (i >= Math.min(state.sel.anchor, state.sel.focus) && i <= Math.max(state.sel.anchor, state.sel.focus)) span.classList.add("selected");
-    if (Expression$isVacant(docAt(shard.path)) ) span.classList.add("hole");
+    if (Expression$isVacant(docAt(shard.path)[0])) span.classList.add("hole");
     span.addEventListener("click", () => goToShard(i));
     canvas.appendChild(span);
   });
-  status.textContent = `status: ${countHoles(doc) === 0 ? "complete" : "editing"} | holes: ${countHoles(doc)} | sel ${state.sel.anchor}-${state.sel.focus} | membranes: ${countMembranes(state.membranes)} | ${lastNote}`;
+  status.textContent = `status: ${countHoles(doc) === 0 ? "complete" : "editing"} | holes: ${countHoles(doc)} | sel ${state.sel.anchor}-${state.sel.focus} | membranes: ${countMembranes(state.membranes)}${state.token !== "" ? ` | token: ${JSON.stringify(state.token)}` : ""} | ${lastNote}`;
   try {
     panel.textContent = render(run(doc));
   } catch (e) {

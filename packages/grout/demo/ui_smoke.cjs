@@ -53,6 +53,19 @@ async function main() {
   log("keyboard", `canvas=${JSON.stringify(typed)}`);
   if (typed !== '"hi"') throw new Error("expected keyboard-built string, got: " + typed);
 
+  // Invalid-state editing (Hazel parity): an in-progress token that is
+  // not yet a committable shape renders live, red-dashed, on the hole;
+  // Escape abandons it and the hole is untouched.
+  await page.click("#new");
+  await page.keyboard.type("!");
+  const invalid = await page.$eval("#canvas .shard.token-invalid", (el) => el.textContent.trim()).catch(() => "");
+  log("invalid-token", `invalid=${JSON.stringify(invalid)}`);
+  if (invalid !== "!") throw new Error("in-progress invalid token not rendered red, got: " + JSON.stringify(invalid));
+  await page.keyboard.press("Escape");
+  const abandoned = await page.$eval("#canvas", (el) => el.textContent.trim());
+  log("invalid-abandoned", `canvas=${JSON.stringify(abandoned)}`);
+  if (abandoned !== "todo") throw new Error("Escape did not restore the hole, got: " + abandoned);
+
   // Corpus loader: a shipped program renders through the core projection.
   await page.selectOption("#corpus", "small/01_arith");
   await page.click("#load-corpus");
