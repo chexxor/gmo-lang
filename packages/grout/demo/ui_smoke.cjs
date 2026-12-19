@@ -53,6 +53,13 @@ async function main() {
   log("keyboard", `canvas=${JSON.stringify(typed)}`);
   if (typed !== '"hi"') throw new Error("expected keyboard-built string, got: " + typed);
 
+  // Corpus loader: a shipped program renders through the core projection.
+  await page.selectOption("#corpus", "small/01_arith");
+  await page.click("#load-corpus");
+  const loaded = await page.$eval("#canvas", (el) => el.textContent.trim());
+  log("corpus", `canvas=${JSON.stringify(loaded)}`);
+  if (!loaded.includes("let x = 5")) throw new Error("corpus load did not render: " + loaded);
+
   if (errors.length) throw new Error("page errors: " + errors.join("; "));
   log("errors", "none");
   await browser.close();
