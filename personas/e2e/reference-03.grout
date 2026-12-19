@@ -1,0 +1,8 @@
+# Reference solution E2E-UI-03 — delegate-authored, 2026-12-19, known to pass.
+# Build: let x = 5 / x via wrap let, int insert, one motion to the body
+# hole, var insert. This is ONE valid build, not the only one; the grader
+# checks the outcome (parse + check + eval), not the path.
+wrap let x
+int 5
+right
+var x

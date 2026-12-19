@@ -8,9 +8,16 @@
 //
 // usage: node personas/e2e/run-ui-e2e.mjs [--trials N] [--model <pattern>]
 //        [--budget <seconds>] [--ref <git-ref>] [--keep-worktree]
+//        [--task <file>] [--usage <file>] [--solution <file>]
+//        [--reference <file>] [--expected-text <text>] [--expected-eval <text>]
+//        [--id E2E-UI-NN]
 //
 // Defaults: --trials 1, --model muse-local/muse-glimmer-1.5 (operator-ruled
-// 2026-12-19, after strata 401 / deepinfra 402), --budget 480, --ref HEAD.
+// 2026-12-19, after strata 401 / deepinfra 402), --budget 480, --ref HEAD,
+// task task-ui.md, solution solution-ui.grout, reference
+// personas/e2e/reference.grout, expected text/eval '"hello world"',
+// id E2E-UI-01. The harder tasks (E2E-UI-02 record, E2E-UI-03 let) pass
+// their task/reference/solution/expected values explicitly.
 //
 // The runner never commits; evidence lands in personas/e2e/results/ for the
 // delegate to commit. Exit 0 only if every trial passed every grader.
@@ -26,14 +33,18 @@ const repoRoot = resolve(here, "..", "..");
 const resultsDir = join(here, "results");
 const DEFAULT_MODEL = "muse-local/muse-glimmer-1.5";
 const TOOLS = "read,bash,write";
-const HELLO = '"hello world"';
 
 // ---------------------------------------------------------------------------
 // args
 // ---------------------------------------------------------------------------
 
 const argv = process.argv.slice(2);
-const args = { trials: 1, model: DEFAULT_MODEL, budget: 480, ref: "HEAD", keep: false };
+const args = {
+  trials: 1, model: DEFAULT_MODEL, budget: 480, ref: "HEAD", keep: false,
+  task: join(here, "task-ui.md"), usage: join(here, "USAGE-UI.md"),
+  solution: "solution-ui.grout", reference: "personas/e2e/reference.grout",
+  expectedText: '"hello world"', expectedEval: '"hello world"', id: "E2E-UI-01",
+};
 for (let i = 0; i < argv.length; i++) {
   const v = argv[i];
   if (v === "--trials") args.trials = parseInt(argv[++i], 10);
@@ -41,6 +52,13 @@ for (let i = 0; i < argv.length; i++) {
   else if (v === "--budget") args.budget = parseInt(argv[++i], 10);
   else if (v === "--ref") args.ref = argv[++i];
   else if (v === "--keep-worktree") args.keep = true;
+  else if (v === "--task") args.task = argv[++i];
+  else if (v === "--usage") args.usage = argv[++i];
+  else if (v === "--solution") args.solution = argv[++i];
+  else if (v === "--reference") args.reference = argv[++i];
+  else if (v === "--expected-text") args.expectedText = argv[++i];
+  else if (v === "--expected-eval") args.expectedEval = argv[++i];
+  else if (v === "--id") args.id = argv[++i];
   else { console.error(`unknown argument: ${v}`); process.exit(2); }
 }
 
@@ -79,10 +97,10 @@ mkdirSync(resultsDir, { recursive: true });
 // ---------------------------------------------------------------------------
 
 const prompt =
-  readFileSync(join(here, "task-ui.md"), "utf8") +
+  readFileSync(args.task, "utf8") +
   "\n---\n\nGrout browser-UI usage document — your only grout context:\n\n" +
-  readFileSync(join(here, "USAGE-UI.md"), "utf8") +
-  "\n---\n\nNote: write your script to `solution-ui.grout` (not `solution.grout`) and run the UI driver on that file.";
+  readFileSync(args.usage, "utf8") +
+  `\n---\n\nNote: write your script to \`${args.solution}\` (not \`solution.grout\`) and run the UI driver on that file.`;
 const personaFile = join(here, "persona.md");
 
 // ---------------------------------------------------------------------------
@@ -223,16 +241,16 @@ function gradeNoDeniedReads(parsed) {
 }
 
 function gradeRebuild(worktree) {
-  const solution = join(worktree, "solution-ui.grout");
-  if (!existsSync(solution)) return { pass: false, why: "solution-ui.grout missing", text: null, summary: null };
-  const run = runUiDriver(worktree, "solution-ui.grout");
+  const solution = join(worktree, args.solution);
+  if (!existsSync(solution)) return { pass: false, why: `${args.solution} missing`, text: null, summary: null };
+  const run = runUiDriver(worktree, args.solution);
   const complete = run.code === 0 && /status: complete/.test(run.out) && /holes: 0/.test(run.out);
   const textMatch = run.out.match(/^text: (.*)$/m);
   let text = null;
   if (textMatch) { try { text = JSON.parse(textMatch[1]); } catch { text = null; } }
   return {
-    pass: complete && text === HELLO,
-    why: complete ? (text === HELLO ? null : `text is ${JSON.stringify(text)}, want ${HELLO}`) : `UI driver did not complete (exit ${run.code})`,
+    pass: complete && text === args.expectedText,
+    why: complete ? (text === args.expectedText ? null : `text is ${JSON.stringify(text)}, want ${JSON.stringify(args.expectedText)}`) : `UI driver did not complete (exit ${run.code})`,
     text,
     summary: run.out.trim(),
     driver: run,
@@ -248,7 +266,7 @@ function gradeOutside(text) {
   return {
     parse: { pass: parse.code === 0, out: (parse.out + parse.err).trim() },
     check: { pass: check.code === 0, out: (check.out + check.err).trim() },
-    eval: { pass: evalR.code === 0 && evalR.out.trim() === HELLO, out: evalR.out.trim() },
+    eval: { pass: evalR.code === 0 && evalR.out.trim() === args.expectedEval, out: evalR.out.trim() },
   };
 }
 
@@ -271,8 +289,8 @@ async function trial(i) {
     if (!args.keep) rmSync(worktree, { recursive: true, force: true });
     return { pass: false, why: "worktree grout build failed", ts, worktree: null };
   }
-  const refRun = runUiDriver(worktree, "personas/e2e/reference.grout");
-  const refOk = refRun.code === 0 && /holes: 0/.test(refRun.out) && refRun.out.includes(`text: ${JSON.stringify(HELLO)}`);
+  const refRun = runUiDriver(worktree, args.reference);
+  const refOk = refRun.code === 0 && /holes: 0/.test(refRun.out) && refRun.out.includes(`text: ${JSON.stringify(args.expectedText)}`);
   if (!refOk) {
     console.error(`trial ${i + 1}: REFERENCE solution failed pre-validation — the task is broken:\n${refRun.out}\n${refRun.err}`);
     if (!args.keep) rmSync(worktree, { recursive: true, force: true });
@@ -281,7 +299,7 @@ async function trial(i) {
   console.log(`trial ${i + 1}: build ${build.wallS.toFixed(1)} s wall; reference pre-validated through the browser`);
 
   // The trial.
-  const eventsFile = join(resultsDir, `ui-events-E2E-UI-01-${ts}.jsonl`);
+  const eventsFile = join(resultsDir, `ui-events-${args.id}-${ts}.jsonl`);
   const pi = await runPi(worktree, eventsFile);
   const parsed = parseEvents(eventsFile);
 
@@ -304,7 +322,10 @@ async function trial(i) {
 
   // Evidence.
   const evidence = [
-    `# E2E-UI-01 trial ${i + 1} evidence — ${ts}`,
+    `# ${args.id} trial ${i + 1} evidence — ${ts}`,
+    "",
+    `- task: ${args.task}; solution: ${args.solution}; reference: ${args.reference}`,
+    `- expected text: ${JSON.stringify(args.expectedText)}; expected eval: ${JSON.stringify(args.expectedEval)}`,
     "",
     `- result: ${pass ? "PASS" : "FAIL"}`,
     `- model: ${parsed.model ?? "(unknown)"} (requested ${args.model})`,
@@ -338,7 +359,7 @@ async function trial(i) {
     gReads.pass ? "clean" : gReads.hits.map((h) => `- ${h}`).join("\n"),
     "",
   ].join("\n");
-  const evidenceFile = join(resultsDir, `ui-evidence-E2E-UI-01-${ts}.md`);
+  const evidenceFile = join(resultsDir, `ui-evidence-${args.id}-${ts}.md`);
   writeFileSync(evidenceFile, evidence);
   console.log(`trial ${i + 1}: ${pass ? "PASS" : "FAIL"} in ${pi.wallS.toFixed(1)} s wall — evidence ${evidenceFile}`);
   if (!pass) console.log(evidence);
@@ -357,6 +378,6 @@ for (let i = 0; i < args.trials; i++) results.push(await trial(i));
 const allPass = results.every((r) => r.pass);
 const passK = results.filter((r) => r.pass).length;
 console.log("---");
-console.log(`E2E-UI-01: ${passK}/${args.trials} trials passed (pass^k = ${passK}/${args.trials}); model ${args.model}; budget ${args.budget} s`);
+console.log(`${args.id}: ${passK}/${args.trials} trials passed (pass^k = ${passK}/${args.trials}); model ${args.model}; budget ${args.budget} s`);
 for (const r of results) console.log(`  ${r.pass ? "PASS" : "FAIL"} ${r.ts ?? ""} ${r.pi ? `${r.pi.wallS.toFixed(1)} s wall` : ""} ${r.why ?? ""}`);
 process.exit(allPass ? 0 : 1);
