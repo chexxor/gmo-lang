@@ -1,0 +1,166 @@
+// grout browser shell — a thin host over the pure Gleam core.
+//
+// The host owns only presentation and input routing: it renders the
+// projection's shards, forwards clicks/keystrokes as Key values through
+// commands.apply, and renders the derived result panel. Every edit, motion
+// and refusal decision happens in packages/grout/src/grout/*.gleam — no
+// editor logic lives here (PLAN.md D4: pure cores, hosts as shells).
+//
+// Run (from packages/grout, after `gleam build --target javascript`):
+//   python3 -m http.server 8125
+//   open http://127.0.0.1:8125/index.html
+
+import { initial, apply, interpret, State$State } from "../build/dev/javascript/grout/grout/commands.mjs";
+import { project, Projected$Projected$text, Projected$Projected$shards } from "../build/dev/javascript/grout/grout/projection.mjs";
+import { run, render } from "../build/dev/javascript/grout/grout/result.mjs";
+import { programs } from "../build/dev/javascript/grout/grout/corpus_snapshot.mjs";
+import { WrapKind$WrapLambda$const, WrapKind$WrapList$const, WrapKind$WrapRecord$const, WrapKind$WrapLet$const, WrapKind$WrapApplyFun$const, WrapKind$WrapApplyArg$const, WrapKind$WrapMatch$const, MemberKind$MemberRecord$const, MemberKind$MemberList$const, MemberKind$MemberMatch$const, MemberKind$MemberArgument$const } from "../build/dev/javascript/grout/grout/create.mjs";
+import { Key$KeyTab$const, Key$KeyShiftTab$const, Key$KeyEnter$const, Key$KeyEscape$const, Key$KeyExpand$const, Key$KeyShrink$const, Key$KeyArrowLeft$const, Key$KeyArrowRight$const, Key$KeyArrowUp$const, Key$KeyChar, Key$KeyWrap, Key$KeyMember, Key$KeyVariable, Key$KeyInteger, Key$KeyString, Key$KeyEmpty$const, Key$KeyNoCases$const, Key$KeyHole$const, Key$KeyElse$const, Key$KeyDelete$const, Key$KeyUndo$const, Key$KeyRedo$const } from "../build/dev/javascript/grout/grout/commands.mjs";
+import { Sel$Sel } from "../build/dev/javascript/grout/grout/cursor.mjs";
+import { empty as historyEmpty } from "../build/dev/javascript/grout/grout/history.mjs";
+import { empty as membraneEmpty } from "../build/dev/javascript/grout/grout/membrane.mjs";
+import { Option$None$const } from "../build/dev/javascript/gleam_stdlib/gleam/option.mjs";
+import { to_list as dictToList } from "../build/dev/javascript/gleam_stdlib/gleam/dict.mjs";
+import { Empty } from "../build/dev/javascript/grout/gleam.mjs";
+import { parse as parseSource, to_ir } from "../build/dev/javascript/eyg_parser/eyg/parser/cst.mjs";
+import { clear_annotation, children as irChildren, Expression$isVacant } from "../build/dev/javascript/eyg_ir/eyg/ir/tree.mjs";
+
+const $ = (sel) => document.querySelector(sel);
+let state = initial();
+let lastNote = "started from the empty root hole";
+
+const WRAP_KINDS = { lambda: WrapKind$WrapLambda$const, list: WrapKind$WrapList$const, record: WrapKind$WrapRecord$const, let: WrapKind$WrapLet$const, apply_fun: WrapKind$WrapApplyFun$const, apply_arg: WrapKind$WrapApplyArg$const, match: WrapKind$WrapMatch$const };
+const MEMBER_KINDS = { record: MemberKind$MemberRecord$const, list: MemberKind$MemberList$const, match: MemberKind$MemberMatch$const, argument: MemberKind$MemberArgument$const };
+
+function listToArray(list) {
+  const out = [];
+  let node = list;
+  while (node && !(node instanceof Empty)) { out.push(node.head); node = node.tail; }
+  return out;
+}
+
+function countHoles(node) {
+  const [exp] = node;
+  let n = Expression$isVacant(exp) ? 1 : 0;
+  for (const child of listToArray(irChildren(node))) n += countHoles(child);
+  return n;
+}
+
+function countMembranes(membranes) {
+  return listToArray(dictToList(membranes)).length;
+}
+
+function dispatch(key) {
+  const step = apply(state, interpret(key));
+  if (step.constructor.name === "Error") {
+    lastNote = "REFUSED: " + (step[0].what ?? "(no reason)");
+  } else {
+    state = step[0];
+    lastNote = "ok";
+  }
+  renderAll();
+}
+
+function goToShard(index) {
+  // Clicking a shard moves the cursor through core motions, never by
+  // constructing a Sel directly: the motion table stays the one vocabulary.
+  for (let guard = 0; guard < 500; guard++) {
+    const sel = state.sel;
+    if (sel.anchor === index && sel.focus === index) break;
+    dispatch(sel.focus < index ? Key$KeyArrowRight$const : Key$KeyArrowLeft$const);
+    if (lastNote.startsWith("REFUSED")) break;
+  }
+}
+
+function renderAll() {
+  const doc = state.doc;
+  const proj = project(doc);
+  const canvas = $("#canvas");
+  const status = $("#status");
+  const panel = $("#panel");
+  if (proj.constructor.name !== "Ok") {
+    canvas.textContent = "projection refused: " + proj[0].what;
+    status.textContent = "status: refused";
+    return;
+  }
+  const text = Projected$Projected$text(proj[0]);
+  const shards = listToArray(Projected$Projected$shards(proj[0]));
+  canvas.textContent = "";
+  shards.forEach((shard, i) => {
+    // Shard spans cover tokens only; emit the whitespace gap between the
+    // previous shard's end and this shard's start, or the canvas glues
+    // tokens together that the projected text separates.
+    if (i > 0 && shard.span[0] > shards[i - 1].span[1]) {
+      canvas.appendChild(document.createTextNode(text.slice(shards[i - 1].span[1], shard.span[0])));
+    }
+    const span = document.createElement("span");
+    span.className = "shard";
+    span.dataset.index = i;
+    span.dataset.path = JSON.stringify(shard.path);
+    span.textContent = text.slice(shard.span[0], shard.span[1]);
+    if (i >= Math.min(state.sel.anchor, state.sel.focus) && i <= Math.max(state.sel.anchor, state.sel.focus)) span.classList.add("selected");
+    if (Expression$isVacant(docAt(shard.path)) ) span.classList.add("hole");
+    span.addEventListener("click", () => goToShard(i));
+    canvas.appendChild(span);
+  });
+  status.textContent = `status: ${countHoles(doc) === 0 ? "complete" : "editing"} | holes: ${countHoles(doc)} | sel ${state.sel.anchor}-${state.sel.focus} | membranes: ${countMembranes(state.membranes)} | ${lastNote}`;
+  try {
+    panel.textContent = render(run(doc));
+  } catch (e) {
+    panel.textContent = "panel: " + String(e);
+  }
+}
+
+function docAt(path) {
+  // Read-only walk for hole highlighting; editing never uses this.
+  let node = state.doc;
+  for (const step of path) {
+    const kids = listToArray(irChildren(node));
+    if (!kids[step]) return node;
+    node = kids[step];
+  }
+  return node;
+}
+
+function bindButtons() {
+  const motions = { left: Key$KeyArrowLeft$const, right: Key$KeyArrowRight$const, up: Key$KeyArrowUp$const, tab: Key$KeyTab$const, "shift-tab": Key$KeyShiftTab$const, expand: Key$KeyExpand$const, shrink: Key$KeyShrink$const, undo: Key$KeyUndo$const, redo: Key$KeyRedo$const, delete: Key$KeyDelete$const, hole: Key$KeyHole$const, empty: Key$KeyEmpty$const, nocases: Key$KeyNoCases$const, else: Key$KeyElse$const };
+  document.querySelectorAll("[data-motion]").forEach((btn) => btn.addEventListener("click", () => dispatch(motions[btn.dataset.motion])));
+  $("#insert-variable").addEventListener("click", () => dispatch(Key$KeyVariable($("#label").value)));
+  $("#insert-integer").addEventListener("click", () => dispatch(Key$KeyInteger(parseInt($("#label").value, 10) || 0)));
+  $("#insert-string").addEventListener("click", () => dispatch(Key$KeyString($("#label").value)));
+  $("#insert-member").addEventListener("click", () => dispatch(Key$KeyMember(MEMBER_KINDS[$("#member-kind").value], $("#label").value)));
+  $("#wrap").addEventListener("click", () => dispatch(Key$KeyWrap(WRAP_KINDS[$("#wrap-kind").value], $("#label").value)));
+  $("#new").addEventListener("click", () => { state = initial(); lastNote = "new document: empty root hole"; renderAll(); });
+  const corpus = $("#corpus");
+  listToArray(programs).forEach(([name, source]) => {
+    const opt = document.createElement("option");
+    opt.value = name; opt.textContent = name; corpus.appendChild(opt);
+  });
+  $("#load-corpus").addEventListener("click", () => {
+    const entry = listToArray(programs).find(([name]) => name === corpus.value);
+    if (!entry) return;
+    const parsed = parseSource(entry[1]);
+    if (parsed.constructor.name !== "Ok") { lastNote = "REFUSED: corpus program does not parse"; renderAll(); return; }
+    const maybe = to_ir(parsed[0]);
+    if (maybe.constructor.name !== "Some") { lastNote = "REFUSED: corpus program does not convert to IR"; renderAll(); return; }
+    state = State$State(clear_annotation(maybe[0]), Sel$Sel(0, 0), "", Option$None$const, membraneEmpty(), historyEmpty());
+    lastNote = "loaded " + entry[0];
+    renderAll();
+  });
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.target.matches("input, select, textarea")) return;
+  const key = event.key;
+  if (key === "ArrowLeft") dispatch(Key$KeyArrowLeft$const);
+  else if (key === "ArrowRight") dispatch(Key$KeyArrowRight$const);
+  else if (key === "ArrowUp") dispatch(Key$KeyArrowUp$const);
+  else if (key === "Tab") { event.preventDefault(); dispatch(event.shiftKey ? Key$KeyShiftTab$const : Key$KeyTab$const); }
+  else if (key === "Enter") { event.preventDefault(); dispatch(Key$KeyEnter$const); }
+  else if (key === "Escape") dispatch(Key$KeyEscape$const);
+  else if ((event.ctrlKey || event.metaKey) && key.toLowerCase() === "z") { event.preventDefault(); dispatch(event.shiftKey ? Key$KeyRedo$const : Key$KeyUndo$const); }
+  else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) dispatch(Key$KeyChar(key));
+});
+
+bindButtons();
+renderAll();

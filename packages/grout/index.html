@@ -1,0 +1,71 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>grout — structured editor</title>
+    <style>
+      body { font-family: monospace; margin: 1rem; }
+      .canvas { border: 1px solid #ccc; padding: 0.75rem; font-size: 1.1rem; line-height: 1.8; white-space: pre-wrap; min-height: 3rem; }
+      .shard { cursor: pointer; padding: 0 1px; border-radius: 3px; }
+      .shard:hover { background: #eef; }
+      .shard.selected { background: #ffd54d; }
+      .shard.hole { color: #c00; font-weight: bold; }
+      .status { margin-top: 0.5rem; }
+      .panel { margin-top: 0.5rem; border: 1px solid #ccc; padding: 0.5rem; white-space: pre-wrap; }
+      .toolbar, .inserts { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; align-items: center; }
+      button { font-family: monospace; }
+    </style>
+  </head>
+  <body>
+    <h1>grout</h1>
+    <p>Build a program from the empty root hole. Click a shard to move there, type at a
+       hole, or use the buttons. Every edit goes through the Gleam core; refusals
+       are reported in the status line, never silent.</p>
+    <div id="canvas" class="canvas" aria-label="program"></div>
+    <div id="status" class="status"></div>
+    <div id="panel" class="panel"></div>
+    <div class="toolbar">
+      <button data-motion="left">←</button>
+      <button data-motion="right">→</button>
+      <button data-motion="up">↑</button>
+      <button data-motion="tab">tab</button>
+      <button data-motion="shift-tab">shift-tab</button>
+      <button data-motion="expand">expand</button>
+      <button data-motion="shrink">shrink</button>
+      <button data-motion="undo">undo</button>
+      <button data-motion="redo">redo</button>
+      <button data-motion="delete">delete</button>
+      <button data-motion="hole">hole</button>
+      <button data-motion="empty">empty</button>
+      <button data-motion="nocases">nocases</button>
+      <button data-motion="else">else</button>
+      <button id="new">new</button>
+    </div>
+    <div class="inserts">
+      <input id="label" placeholder="label / value" value="A" />
+      <button id="insert-variable">var</button>
+      <button id="insert-integer">int</button>
+      <button id="insert-string">string</button>
+      <select id="member-kind">
+        <option value="record">record</option>
+        <option value="list">list</option>
+        <option value="match">match</option>
+        <option value="argument">argument</option>
+      </select>
+      <button id="insert-member">member</button>
+      <select id="wrap-kind">
+        <option value="lambda">lambda</option>
+        <option value="list">list</option>
+        <option value="record">record</option>
+        <option value="let">let</option>
+        <option value="apply_fun">apply_fun</option>
+        <option value="apply_arg">apply_arg</option>
+        <option value="match">match</option>
+      </select>
+      <button id="wrap">wrap</button>
+      <select id="corpus" aria-label="corpus program"></select>
+      <button id="load-corpus">load corpus program</button>
+    </div>
+    <script type="module" src="./web/app.mjs"></script>
+  </body>
+</html>
