@@ -25,7 +25,10 @@ const groutDir = join(repoRoot, "packages", "grout");
 
 const argv = process.argv.slice(2);
 const scriptPath = argv[0];
-let port = 8125;
+// Unique port per run: trials share the host, and a fixed port raced
+// with the previous run's server still shutting down (E2E-UI-01 pass^k=2,
+// trial 2: "local server did not come up"). --port still overrides.
+let port = 18000 + (process.pid % 900);
 for (let i = 1; i < argv.length; i++) if (argv[i] === "--port") port = parseInt(argv[++i], 10);
 
 if (!scriptPath) { console.error("usage: node ui-driver.mjs <script-file> [--port N]"); process.exit(2); }
