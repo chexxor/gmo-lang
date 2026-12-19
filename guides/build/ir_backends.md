@@ -6,7 +6,7 @@ description: How to add a second runtime or compiler: what the IR guarantees, wh
 # Writing a backend for the EYG IR
 
 A **backend** is anything that turns `Node(Expression, meta)` into something that runs. The
-language does not have a syntax ([`guides/ir.md`](/guides/the-eyg-intermediate-representation)), so a backend never parses: it reads
+language does not have a syntax ([`guides/internals/ir.md`](/guides/the-eyg-intermediate-representation)), so a backend never parses: it reads
 a DAG of nodes whose shape is fixed by [`packages/gleam_ir/src/eyg/ir/tree.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_ir/src/eyg/ir/tree.gleam)
 and tested by [`spec/`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec).
 
