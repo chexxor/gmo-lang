@@ -589,6 +589,38 @@ fn content() {
       "the listed navigation properties are tested.",
       Pending,
     ),
+    Feature(
+      "database-integration",
+      "EYG and databases: rows as records, EYG inside the database",
+      [
+        [
+          t.text(
+            "Developers who want to write real applications in EYG need a database. Today EYG has no database effect and no database support of any kind; the closest patterns are ",
+          ),
+          t.link("externs", "/guides/externs"),
+          t.text(
+            " and embedding EYG in a Gleam or Erlang host that owns the database driver. This item is the long-term home for both directions.",
+          ),
+        ],
+        [
+          t.text(
+            "First, the application-layer shape: database rows represented as EYG records, with the host supplying row operations as externs, checked at link time, so a script validates, enriches or signs a record and returns a decision while the host performs the write. This preserves the effect model and transaction safety.",
+          ),
+        ],
+        [
+          t.text(
+            "Second, the embedded shape: a C extension for Postgres (and, if feasible, SQLite) that runs EYG programs inside the database, so validation and transformation logic lives next to the data. This needs a C-embeddable EYG runtime, which does not exist today: the interpreter is Gleam on Erlang/OTP and compilation targets JavaScript. A research spike must decide the embedding strategy (supervising a BEAM node versus a native interpreter) and the transaction and effect boundaries before any implementation.",
+          ),
+        ],
+        [
+          t.text(
+            "Until this lands, the app-layer hook is the supported path; a first-class database effect, if ever proposed, is a language decision that needs operator sign-off.",
+          ),
+        ],
+      ],
+      "a Postgres extension (or a recorded decision against one) runs a pure EYG program over rows represented as records, and the application-layer extern hook is documented with a worked example.",
+      Pending,
+    ),
   ]
 }
 
