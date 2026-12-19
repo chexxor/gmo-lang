@@ -120,28 +120,21 @@ fn plain_setup() -> Setup {
 
 pub fn guide_fence_tail_test() {
   let failures =
-    list.append(
-      list.append(
-        list.append(
-          check_guide(file_resolution()),
-          list.append(
-            check_guide(writing_scripts()),
-            check_guide(workspace_modules()),
-          ),
-        ),
-        list.append(
-          list.append(check_guide(http_fetch()), check_guide(netlify())),
-          list.append(check_guide(ollama()), check_guide(tavily())),
-        ),
-      ),
-      list.append(
-        list.append(check_guide(formal_proof()), check_guide(dnsimple())),
-        list.append(
-          check_guide(vimeo()),
-          list.append(check_guide(github()), check_guide(type_system())),
-        ),
-      ),
-    )
+    list.flatten([
+      check_guide(builtins_reference()),
+      check_guide(file_resolution()),
+      check_guide(writing_scripts()),
+      check_guide(workspace_modules()),
+      check_guide(http_fetch()),
+      check_guide(netlify()),
+      check_guide(ollama()),
+      check_guide(tavily()),
+      check_guide(formal_proof()),
+      check_guide(dnsimple()),
+      check_guide(vimeo()),
+      check_guide(github()),
+      check_guide(type_system()),
+    ])
   // Each failure names its guide, so the first one is actionable.
   assert failures == []
 }
@@ -183,18 +176,39 @@ fn file_resolution() -> Guide {
   )
 }
 
+fn builtins_reference() -> Guide {
+  Guide(
+    path: "../../guides/use/builtins_reference.md",
+    setup: plain_setup(),
+    entries: [
+      Recorded(
+        "let _ = !list_fold(items, {}, (item, _) -> {",
+        "an idioms snippet: a let-only chain is not a program (the CLI answers \"program must end with valid expression\"), and `items` is bound by the prose around it - the page shows the fold-as-each idiom, and the signature table above is what pins `list_fold`",
+      ),
+      Recorded(
+        "let {head, tail} = !string_split(text, \"\\n\")",
+        "an idioms snippet: a let-only chain is not a program (the CLI answers \"program must end with valid expression\"), and `text` is bound by the prose around it - the page shows the split-into-lines idiom",
+      ),
+    ],
+  )
+}
+
 fn writing_scripts() -> Guide {
-  Guide(path: "../../guides/learn/writing_scripts.md", setup: plain_setup(), entries: [
-    Entry(
-      "#!/usr/bin/env eyg",
-      RunnerScript,
-      Expect(stdout: Some("Hello, World!")),
-    ),
-    Recorded(
-      "// entry.eyg",
-      "the import path is a placeholder ('./path/to/tests.eyg' does not exist): the fence shows the shape of a script record and a shell config, and script_test pins that shape",
-    ),
-  ])
+  Guide(
+    path: "../../guides/learn/writing_scripts.md",
+    setup: plain_setup(),
+    entries: [
+      Entry(
+        "#!/usr/bin/env eyg",
+        RunnerScript,
+        Expect(stdout: Some("Hello, World!")),
+      ),
+      Recorded(
+        "// entry.eyg",
+        "the import path is a placeholder ('./path/to/tests.eyg' does not exist): the fence shows the shape of a script record and a shell config, and script_test pins that shape",
+      ),
+    ],
+  )
 }
 
 fn workspace_modules() -> Guide {
@@ -377,20 +391,24 @@ fn github() -> Guide {
 }
 
 fn type_system() -> Guide {
-  Guide(path: "../../guides/internals/type_system.md", setup: plain_setup(), entries: [
-    // The guide's one ```eyg fence, the extern-ascription example. The page's
-    // claim is about inference: the declaration enters as a declared hole of
-    // the ascribed type. `check` is the command that says so - it accepts the
-    // ascription and prints the inferred type of the final expression. Running
-    // it is a different story: the filled extern performs no observable effect,
-    // so `run` answers produced-nothing; the link-time answer checking is
-    // pinned by command_guide_test's RunLinked cases for extern.md.
-    Entry(
-      "extern http : (Unit) -> String",
-      RunnerCheck,
-      Expect(stdout: Some("String")),
-    ),
-  ])
+  Guide(
+    path: "../../guides/internals/type_system.md",
+    setup: plain_setup(),
+    entries: [
+      // The guide's one ```eyg fence, the extern-ascription example. The page's
+      // claim is about inference: the declaration enters as a declared hole of
+      // the ascribed type. `check` is the command that says so - it accepts the
+      // ascription and prints the inferred type of the final expression. Running
+      // it is a different story: the filled extern performs no observable effect,
+      // so `run` answers produced-nothing; the link-time answer checking is
+      // pinned by command_guide_test's RunLinked cases for extern.md.
+      Entry(
+        "extern http : (Unit) -> String",
+        RunnerCheck,
+        Expect(stdout: Some("String")),
+      ),
+    ],
+  )
 }
 
 // ---------------------------------------------------------------------------

@@ -71,7 +71,11 @@ pub fn package_guide_examples_test() {
           fixture,
         ),
         check_guide("../../guides/use/json.md", json_entries(), fixture),
-        check_guide("../../guides/use/locate_me.md", locate_me_entries(), fixture),
+        check_guide(
+          "../../guides/use/locate_me.md",
+          locate_me_entries(),
+          fixture,
+        ),
       ])
   }
   // Each failure names the guide, so the first one is actionable.

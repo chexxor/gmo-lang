@@ -115,7 +115,11 @@ pub fn package_cli_guide_examples_test() {
     Error(reason) -> ["the published fixture failed: " <> reason]
     Ok(fixture) ->
       list.append(
-        check_guide("../../guides/use/packages.md", package_cases(fixture), fixture),
+        check_guide(
+          "../../guides/use/packages.md",
+          package_cases(fixture),
+          fixture,
+        ),
         check_eyg_fences("../../guides/use/packages.md"),
       )
   }

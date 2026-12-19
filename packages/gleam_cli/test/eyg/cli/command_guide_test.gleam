@@ -75,7 +75,10 @@ pub fn command_guide_examples_test() {
     list.append(
       list.append(
         list.append(
-          check_guide("../../guides/learn/first_program.md", first_program_cases()),
+          check_guide(
+            "../../guides/learn/first_program.md",
+            first_program_cases(),
+          ),
           check_guide(
             "../../guides/learn/eyg_for_gleam_users.md",
             gleam_users_cases(),
