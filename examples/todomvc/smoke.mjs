@@ -1,0 +1,89 @@
+// Headless smoke test for the compiled EYG to-do core.
+// Run: node examples/todomvc/smoke.mjs
+//
+// The page and this test use the same integration: evaluate the
+// compiled file's text; its last expression is the todos record.
+import { readFileSync } from "node:fs"
+import { strict as assert } from "node:assert"
+
+const here = new URL(".", import.meta.url)
+const src = readFileSync(new URL("rules.js", here), "utf8")
+const todos = eval(src)
+
+// EYG curries, and the compiled functions keep that shape: they take
+// one argument and return a function. EYG lists are cons-pairs, not JS
+// arrays: [1, 2] is [1, [2, []]], and booleans are {$T: "True"}.
+// Adapt once at the edge, as the page does.
+const toEygs = (xs) => xs.reduceRight((tail, x) => [x, tail], [])
+const fromEygs = (xs) => {
+  const out = []
+  let node = xs
+  while (Array.isArray(node) && node.length === 2) {
+    out.push(node[0])
+    node = node[1]
+  }
+  return out
+}
+const done = (entry) => entry.completed.$T === "True"
+
+const add = (state, title) => todos.add(state)(title)
+const toggle = (state, id) => todos.toggle(state)(id)
+const toggle_all = (state) => todos.toggle_all(state)
+const edit = (state, id, title) => todos.edit(state)(id)(title)
+const remove = (state, id) => todos.remove(state)(id)
+const clear_completed = (state) => todos.clear_completed(state)
+const set_filter = (state, filter) => todos.set_filter(state)(filter)
+const visible = (state) => fromEygs(todos.visible(state))
+const active_count = (state) => todos.active_count(state)
+const completed_count = (state) => todos.completed_count(state)
+
+// empty_state: nothing to show, nothing counted.
+const empty = todos.empty_state
+assert.deepEqual(fromEygs(empty.todos), [])
+assert.equal(empty.next_id, 1)
+assert.equal(empty.filter, "all")
+assert.equal(active_count(empty), 0)
+assert.equal(completed_count(empty), 0)
+
+// add: newest first, ids increase, nothing completed.
+let state = add(empty, "Buy milk")
+state = add(state, "Call mum")
+assert.deepEqual(fromEygs(state.todos).map((t) => t.id), [2, 1])
+assert.deepEqual(fromEygs(state.todos).map((t) => t.title), ["Call mum", "Buy milk"])
+assert.equal(state.next_id, 3)
+assert.equal(active_count(state), 2)
+assert.equal(completed_count(state), 0)
+
+// toggle: flips one todo, leaves the other alone.
+state = toggle(state, 1)
+assert.equal(done(fromEygs(state.todos).find((t) => t.id === 1)), true)
+assert.equal(done(fromEygs(state.todos).find((t) => t.id === 2)), false)
+assert.equal(active_count(state), 1)
+assert.equal(completed_count(state), 1)
+
+// toggle_all: completes everything, then un-completes everything.
+assert.equal(done(fromEygs(toggle_all(state).todos).find((t) => t.id === 2)), true)
+assert.equal(done(fromEygs(toggle_all(toggle_all(state)).todos).find((t) => t.id === 1)), false)
+
+// edit: renames one todo.
+state = edit(state, 2, "Call dad")
+assert.equal(fromEygs(state.todos).find((t) => t.id === 2).title, "Call dad")
+
+// set_filter / visible: active shows only incomplete, completed only done.
+assert.deepEqual(visible(set_filter(state, "active")).map((t) => t.id), [2])
+assert.deepEqual(visible(set_filter(state, "completed")).map((t) => t.id), [1])
+assert.deepEqual(visible(set_filter(state, "all")).map((t) => t.id), [2, 1])
+
+// clear_completed: drops completed todos, keeps the rest.
+assert.deepEqual(fromEygs(clear_completed(state).todos).map((t) => t.id), [2])
+
+// remove: drops one todo.
+assert.deepEqual(fromEygs(remove(state, 2).todos).map((t) => t.id), [1])
+
+// Purity: the same inputs give the same answer, and inputs are not
+// mutated by a transition.
+const again = add(empty, "Buy milk")
+assert.deepEqual(fromEygs(again.todos).map((t) => t.id), [1])
+assert.deepEqual(fromEygs(empty.todos), [])
+
+console.log("smoke ok: the EYG to-do core behaves")
