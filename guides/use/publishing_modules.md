@@ -127,7 +127,13 @@ consumer chose, and the consumer needs the key bytes to verify with. The duty, i
   standard key-file format), or the hex of the raw key.
 - Serve each release's module at the well-known module path - `/.well-known/eyg/modules/<cid>` -
   so first contact lands the module with the record. The bytes are believed by their hash, never
-  by their home.
+  by their home. The bytes are the module's IR block - the content-addressed JSON the CID names -
+  not the `.eyg` source text: resolve hashes what it fetches and refuses anything that does not
+  hash to the `<cid>` ("the directory served bytes that are not <cid>"). To get the block:
+  `eyg bundle --entry <file> --out <name>.eygpkg` then `eyg add <name>.eygpkg` lands it in your
+  local block store, and `eyg show <cid>` prints exactly those bytes as its first line (the
+  trailing `record:` line is not part of the block). `eyg fetch <cid>` does not help here: it
+  fetches from the hub origin, not from the local store.
 - Tell your consumers the fingerprint - the key id above - out of band: a channel the directory
   does not control. The fingerprint is what the resolve ceremony decides with; the wire only
   transports. A fingerprint that travels through the directory is not out of band. Mind which
