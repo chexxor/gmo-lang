@@ -1,0 +1,3 @@
+# Reference solution E2E-UI-04 — delegate-authored, 2026-12-19, known to pass.
+# Keyboard-only build of "hello world": type the string at the root hole.
+string hello world

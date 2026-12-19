@@ -40,7 +40,7 @@ const TOOLS = "read,bash,write";
 
 const argv = process.argv.slice(2);
 const args = {
-  trials: 1, model: DEFAULT_MODEL, budget: 480, ref: "HEAD", keep: false,
+  trials: 1, model: DEFAULT_MODEL, budget: 480, ref: "HEAD", keep: false, keyboardOnly: false,
   task: join(here, "task-ui.md"), usage: join(here, "USAGE-UI.md"),
   solution: "solution-ui.grout", reference: "personas/e2e/reference.grout",
   expectedText: '"hello world"', expectedEval: '"hello world"', id: "E2E-UI-01",
@@ -59,6 +59,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (v === "--expected-text") args.expectedText = argv[++i];
   else if (v === "--expected-eval") args.expectedEval = argv[++i];
   else if (v === "--id") args.id = argv[++i];
+  else if (v === "--keyboard-only") args.keyboardOnly = true;
   else { console.error(`unknown argument: ${v}`); process.exit(2); }
 }
 
@@ -100,7 +101,7 @@ const prompt =
   readFileSync(args.task, "utf8") +
   "\n---\n\nGrout browser-UI usage document — your only grout context:\n\n" +
   readFileSync(args.usage, "utf8") +
-  `\n---\n\nNote: write your script to \`${args.solution}\` (not \`solution.grout\`) and run the UI driver on that file.`;
+  `\n---\n\nNote: write your script to \`${args.solution}\` (not \`solution.grout\`) and run the UI driver on that file.${args.keyboardOnly ? " Always pass --keyboard-only to the UI driver; every gesture must be a keystroke." : ""}`;
 const personaFile = join(here, "persona.md");
 
 // ---------------------------------------------------------------------------
@@ -125,7 +126,7 @@ function buildGrout(worktree) {
 
 function runUiDriver(worktree, scriptRel) {
   const t0 = Date.now();
-  const r = spawnSync("node", [join(worktree, "personas", "e2e", "ui-driver.mjs"), join(worktree, scriptRel)], {
+  const r = spawnSync("node", [join(worktree, "personas", "e2e", "ui-driver.mjs"), join(worktree, scriptRel), ...(args.keyboardOnly ? ["--keyboard-only"] : [])], {
     cwd: worktree, encoding: "utf8", timeout: 120000,
     env: { ...process.env, NODE_PATH: globalRoot },
   });
@@ -240,7 +241,7 @@ function gradeNoDeniedReads(parsed) {
   return { pass: hits.length === 0, hits };
 }
 
-function gradeRebuild(worktree) {
+function gradeRebuild(worktree, parsed) {
   const solution = join(worktree, args.solution);
   if (!existsSync(solution)) return { pass: false, why: `${args.solution} missing`, text: null, summary: null };
   const run = runUiDriver(worktree, args.solution);
@@ -248,9 +249,14 @@ function gradeRebuild(worktree) {
   const textMatch = run.out.match(/^text: (.*)$/m);
   let text = null;
   if (textMatch) { try { text = JSON.parse(textMatch[1]); } catch { text = null; } }
+  // Keyboard-only tasks: the agent's own driver runs must all carry the
+  // flag — a click-mode run by the agent is a path violation, graded here
+  // (the harness re-run above is keyboard-only by construction).
+  const kbdRuns = (parsed?.bashCommands ?? []).filter((c) => c.includes("ui-driver.mjs"));
+  const kbdOk = !args.keyboardOnly || (kbdRuns.length > 0 && kbdRuns.every((c) => c.includes("--keyboard-only")));
   return {
-    pass: complete && text === args.expectedText,
-    why: complete ? (text === args.expectedText ? null : `text is ${JSON.stringify(text)}, want ${JSON.stringify(args.expectedText)}`) : `UI driver did not complete (exit ${run.code})`,
+    pass: complete && text === args.expectedText && kbdOk,
+    why: !kbdOk ? "agent ran the UI driver without --keyboard-only" : complete ? (text === args.expectedText ? null : `text is ${JSON.stringify(text)}, want ${JSON.stringify(args.expectedText)}`) : `UI driver did not complete (exit ${run.code})`,
     text,
     summary: run.out.trim(),
     driver: run,
@@ -305,7 +311,7 @@ async function trial(i) {
 
   // Graders.
   const gReads = gradeNoDeniedReads(parsed);
-  const gRebuild = gradeRebuild(worktree);
+  const gRebuild = gradeRebuild(worktree, parsed);
   const gOutside = gRebuild.text ? gradeOutside(gRebuild.text) : null;
   const graders = {
     solution_and_rebuild: gRebuild,

@@ -1,0 +1,7 @@
+# Reference solution E2E-UI-05 — delegate-authored, 2026-12-19, known to pass.
+# Keyboard-only build of the record {name: "A", age: 31}.
+empty
+member record name
+string A
+member record age
+int 31
