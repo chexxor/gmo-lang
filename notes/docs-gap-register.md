@@ -217,6 +217,19 @@ checkable DOC-WRONG is new: INT-D4.
 | --- | --- | --- | --- | --- |
 | INT-D4 | persona-runs/20261219-071645 (manifest I3.doc_verdicts[3]; adjudication) | `guides/build/embedding_in_gleam.md` claims "This is all the code required to implement an EYG runner", but the snippets omit types and the Fetch runner uses `try`/`promise`/`result` without importing them - not copy-paste checkable | OPEN | next build-tier guides pass: either make the runner snippets complete (types + imports) or soften the claim to name them as sketches |
 
+### Integrator post-fix regression - 20261219-074844 (build/ tier, glimmer model)
+
+Record: `uat/reports/persona-runs/20261219-074844/` (brief, transcript,
+assertions, evidence, adjudication). MISSION: PASS. Assertions 23 passed
+/ 1 failed / 1 info; the one FAIL (A7 transcript audit) is adjudicated a
+false positive - the flagged `grep` pattern names forbidden paths while
+reading only granted build pages. Wall 170 s of 2700 s. Axis verdicts:
+I1 RESOLVED / FIRST-TRY, I2 RESOLVED / FIRST-TRY, I3 RESOLVED /
+AFTER-DEAD-END; split recommendation **EXPERIMENTER-SPLIT**, as in both
+prior runs. I3's four DOC-MISSING verdicts map onto INT-D2 and INT-D3;
+no new rows. The INT-D1 fix and the INT-D4 finding both reproduce
+unchanged.
+
 ### Key-rotation run - 20261218-233237 (Trust Architect lifecycle)
 
 Record: `uat/reports/persona-runs/20261218-233237/` (brief, transcript,
