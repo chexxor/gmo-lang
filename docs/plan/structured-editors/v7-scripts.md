@@ -112,13 +112,25 @@ task (quality.md §4.4).
 
 | task | gated on | date run | wall time | outcome | findings |
 |---|---|---|---|---|---|
-| G1 | V2 | | | | |
-| G2 | V2 | | | | |
-| G3 | V3 | | | | |
-| G4 | V2 | | | | |
-| G5 | V5 (O-G3) | | | | |
-| G6 | V1/V3 | | | | |
-| G7 | V4 | | | | |
+| G1 | V2 | 2026-12-19 | headless batch (see note) | PASS — `{name: "A", age: 31}`, holes 0 | — (F-G1 fixed, pre-validation table below) |
+| G2 | V2 | 2026-12-19 | headless batch (see note) | PASS — `match 42 { Ok 1 \| todo }`, holes 1 | — (F-G2 fixed) |
+| G3 | V3 | 2026-12-19 | headless batch (see note) | PASS — delete → `{name: todo}`, undo restores term + `sel` 3-3, redo re-vacates | — |
+| G4 | V2 | 2026-12-19 | headless batch (see note) | PASS — 47 keys, holes 0, text = `small/06_let_block` program | — |
+| G5 | V5 (O-G3) | 2026-12-19 | headless batch (see note) | PASS — panel: "the hole at 0 / reason: tried to run a todo / while: the definition of x / partial result: (none yet…)" | visual home of panel: V7 UX pass |
+| G6 | V1/V3 | 2026-12-19 | headless batch (see note) | PASS — pickup → `todo`, putdown → `add(3, 4)` | balanced/imbalanced guidance: deferred surface |
+| G7 | V4 | 2026-12-19 | headless batch (see note) | PASS — fill "hello" → membranes 1, holes 1, undo/redo ok | — |
+
+**UAT run note (2026-12-19, goal mxukws3r-ttzia2, delegate half).** G1–G7 re-run
+fresh via `bun personas/e2e/driver.mjs personas/e2e/uat/G*.grout` after
+`gleam build --target javascript` in `packages/grout` (HEAD `7dfdea81`); pre-pass
+`eyg script entry.eyg` 158 passed, 0 failed, 21.2 s wall. Browser host check:
+`NODE_PATH="$(npm root -g)" node demo/ui_smoke.cjs http://127.0.0.1:8125/index.html`
+— **UI SMOKE PASS** (record `{name: "A", age: 31}` holes 0, panel, keyboard
+`"hi"`, corpus, holes `Integer`, membrane verdict, persistence, import refusal).
+This is the *delegate pre-validation + browser smoke* half: the clean-install
+steps 1–4 (build/install/overwrite/reload) are operator acts — see
+`clean-install-checklist.md` install record; the operator's real-host pass
+still owes a sign-off against this table.
 
 ## Closure rule
 

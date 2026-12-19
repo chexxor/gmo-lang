@@ -92,7 +92,17 @@ quality.md §4.3.
 
 | date | tree HEAD | binary | backup | pre-pass | by |
 |---|---|---|---|---|---|
-| *(empty)* | | | | | |
+| 2026-12-19 | `7dfdea81` | `eyg --version` = `dev` (verified); tree build/install NOT done — see escalations | none (step 2 not run) | `eyg script entry.eyg` 158/0, 21.2 s wall | delegate (partial) |
+
+**Operator escalations (2026-12-19, goal mxukws3r-ttzia2) — not delegate
+completions:** step 1 build (`cd packages/gleam_cli && ./bin/compile`),
+step 2 install overwrite of `~/.local/bin/eyg` with `.bak` (host binary
+must not be clobbered by the delegate), step 3 skew check against the
+freshly installed binary (mtime today + `eyg.serverPath`), step 4 host
+reload (Codium window reload / browser refresh). Delegate half done:
+step 5 pre-pass green; step 6 G1–G7 + browser `ui_smoke` PASS — recorded
+in `v7-scripts.md` pass table. Until steps 1–4 run, no row in the table
+above claims a clean install.
 
 Tree HEAD is `git rev-parse HEAD` on `feat/structured-editors` — the install
 record and the task pass record together are the evidence that a pass ran on

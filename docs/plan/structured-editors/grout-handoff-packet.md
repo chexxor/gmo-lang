@@ -36,10 +36,14 @@ is lost.
 
 - **Ask:** run the V7 UAT pass on a real host (browser/Codium per
   `clean-install-checklist.md`, 6 steps + install record table).
-- **Prepared:** scripts `personas/e2e/uat/G1.grout`–`G7.grout`, re-cut with
-  concrete keys; G1/G2 updated 2026-12-19 to the fixed F-G1/F-G2
-  choreographies. The pass table in `v7-scripts.md` is deliberately empty —
-  it is the operator's record.
+- **Delegate half done 2026-12-19** (goal mxukws3r-ttzia2, HEAD `7dfdea81`):
+  pre-pass `eyg script entry.eyg` 158/0 (21.2 s); G1–G7 re-run green via
+  the headless driver; browser `demo/ui_smoke.cjs` **UI SMOKE PASS**. Results
+  recorded in the `v7-scripts.md` pass table.
+- **Still the operator's:** clean-install steps 1–4 — build, install
+  overwrite of `~/.local/bin/eyg` with `.bak`, skew check, host reload —
+  recorded as named escalations in `clean-install-checklist.md`; plus final
+  sign-off against the pass table.
 - **Trigger:** the operator's availability; the delegate pre-validation is
   green on every script.
 
