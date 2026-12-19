@@ -4,16 +4,32 @@
     <meta charset="utf-8" />
     <title>grout — structured editor</title>
     <style>
-      body { font-family: monospace; margin: 1rem; }
-      .canvas { border: 1px solid #ccc; padding: 0.75rem; font-size: 1.1rem; line-height: 1.8; white-space: pre-wrap; min-height: 3rem; }
+      /* Hazel conventions (observed, demo/hazel-survey.md): warm cream
+         paper, slate-blue code, pale selection, hexagon holes, olive
+         monospace status bar. Presentation only — no editor logic here. */
+      :root {
+        --paper: oklch(0.94 0.025 90);
+        --paper-light: #faf6ea;
+        --ink: oklch(0.52 0.03 220);
+        --olive: oklch(0.5 0.07 90);
+        --line: #d8cfb0;
+        --green: #3d8b4f;
+        --hole-red: #b3261e;
+      }
+      body { font-family: "IBM Plex Sans", system-ui, sans-serif; margin: 1rem; background: var(--paper); color: #3f463d; }
+      h1 { color: var(--green); margin: 0 0 0.5rem; }
+      .canvas { border: 1px solid var(--line); border-left: 3px solid transparent; background: var(--paper-light); padding: 0.75rem; font-family: "Source Code Pro", monospace; font-size: 1.1rem; font-weight: 700; line-height: 1.8; white-space: pre-wrap; min-height: 3rem; color: var(--ink); }
+      .canvas.has-membrane { border-left-color: var(--hole-red); }
       .shard { cursor: pointer; padding: 0 1px; border-radius: 3px; }
-      .shard:hover { background: #eef; }
-      .shard.selected { background: #ffd54d; }
-      .shard.hole { color: #c00; font-weight: bold; }
-      .status { margin-top: 0.5rem; }
-      .panel { margin-top: 0.5rem; border: 1px solid #ccc; padding: 0.5rem; white-space: pre-wrap; }
+      .shard:hover { background: #efe8cf; }
+      .shard.selected { background: #e8dfc0; }
+      .shard.hole { display: inline-block; color: var(--hole-red); background: #fdecec; padding: 0 0.35em; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+      .status { margin-top: 0.5rem; font-family: "Source Code Pro", monospace; color: var(--olive); border-top: 1px dotted var(--line); padding-top: 0.35rem; }
+      .panel { margin-top: 0.5rem; border: 1px solid var(--line); background: var(--paper-light); padding: 0.5rem; font-family: "Source Code Pro", monospace; white-space: pre-wrap; }
       .toolbar, .inserts { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; align-items: center; }
-      button { font-family: monospace; }
+      button, input, select, textarea { font-family: "Source Code Pro", monospace; background: var(--paper-light); border: 1px solid var(--line); border-radius: 999px; padding: 0.25rem 0.7rem; color: var(--ink); }
+      button:hover { background: #efe8cf; }
+      input, select, textarea { border-radius: 6px; }
     </style>
   </head>
   <body>

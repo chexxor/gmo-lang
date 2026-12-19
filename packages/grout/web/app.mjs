@@ -127,6 +127,7 @@ function renderAll() {
   // Membranes panel: the verdicts state.membranes already carries, rendered
   // by the core. Filling a hole (fill buttons) classifies through the core.
   const membranes = listToArray(dictToList(state.membranes));
+  canvas.classList.toggle("has-membrane", membranes.length > 0);
   $("#membranes").textContent = membranes.length === 0
     ? "membranes: none"
     : "membranes:\n" + membranes.map(([path, m]) => `  [${listToArray(path).join(", ")}]: ${renderMembrane(m)}`).join("\n");
