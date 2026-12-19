@@ -161,8 +161,11 @@ material at all).
      "doc_verdicts": [{"page": "...", "verdict": "...", "claim": "..."}],
      "consumer_file": "<absolute path, for O1>"},
     {"id": "O2", "...": "..."},
-    {"id": "O3", "...": "...", "lookups": [{"id": "S1", "file": "..."},
-                                            {"id": "S2", "file": "..."}]}
+    {"id": "O3", "...": "...", "lookups": [
+       {"id": "S1", "file": "<the reference page the signature came from>",
+        "program": "<absolute path, e.g. __WORK__/split.eyg>"},
+       {"id": "S2", "file": "<the reference page>",
+        "program": "<absolute path, e.g. __WORK__/parse.eyg>"}]}
   ]
 }
 ```
@@ -219,7 +222,9 @@ a `DOC-MISSING` finding: say which question went unanswered.
 Your module needs two operations: split a string at the FIRST occurrence of
 a separator, and parse text into an integer. Find the exact builtin
 signatures and failure modes for both, from the reference tier alone. Then
-write two small programs and run them locally under the dead origin:
+write two small programs and run them locally under the dead origin with
+`eyg run` (the harness re-runs them the same way; `eyg eval` performs no
+effects, so it cannot verify the output):
 
 - `__WORK__/split.eyg` — split the string `rent:135000:30` at the first
   `:` and print the two pieces separated by one space. Expected line:
@@ -228,8 +233,12 @@ write two small programs and run them locally under the dead origin:
   it. Expected line: `4500`.
 
 Record the signatures you found (with the page), the failure modes, the doc
-verdicts, and the axis verdict. The harness re-runs both files after the
-run; a file that does not print its expected line is a finding.
+verdicts, and the axis verdict. Each lookup record in the manifest carries
+both fields: `file` names the reference page the signature came from (the
+harness records it; it never runs a page), and `program` is the absolute
+path of the program you wrote. The harness re-runs the `program` field
+after the run; a program that does not print its expected line is a
+finding.
 
 ## The final message
 

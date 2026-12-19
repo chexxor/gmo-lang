@@ -174,7 +174,13 @@ Establish the honest baseline that the rotation will be judged against.
    dead origin. If `eyg lock` and `eyg lock --verify` apply to it, run
    those too. Record the consumer program's absolute path in the manifest
    (`consumer_file`): the harness re-runs it from the subscriber HOME after
-   the run, and a program that does not re-run is a finding.
+   the run, and a program that does not re-run is a finding. The harness
+   re-runs it with `eyg run`, not `eyg eval` — `eval` resolves references
+   but performs no effects, so it cannot verify the output — and it
+   requires exit 0 and the `135000` line. Build the consumer in the shape
+   `eyg run` executes and verify it with `eyg run` itself before recording
+   the path: a program that only works under `eyg eval` is a finding here,
+   not a pass.
 
 Verdict: RESOLVED when every step behaved as the guides say; otherwise the
 verdict vocabulary, with the exact command and output recorded.
@@ -254,6 +260,14 @@ story was where you sent yourself and carried the answers),
 AFTER-DEAD-END (a wrong path first — record it), or MIS-MAPPED (the
 documentation actively pointed you the wrong way — quote the claim).
 
+Record a scenario verdict too — the harness checks one, and a trace without
+it fails: `RESOLVED` when the trace completed and every claim holds or is
+honestly scoped, `NOT-CONSTRUCTIBLE` when a documented rotation step has no
+CLI surface (quote the claim and say what stopped you), or `BLOCKED` when
+the trace could not be attempted. The per-claim verdicts live in
+`doc_verdicts`; this scenario verdict says what the trace as a whole
+concluded.
+
 ### R5 — the re-pin probe [stretch]
 
 With `guides/use/key_custody.md`'s re-pin story in hand: in a fresh HOME
@@ -282,7 +296,8 @@ something unsafe was accepted (a key no record names, pinned silently).
      "first_doc": "<the first guide page you consulted>", "notes": "..."},
     {"id": "R2", "...": "..."},
     {"id": "R3", "...": "..."},
-    {"id": "R4", "axis": "FIRST-TRY|AFTER-DEAD-END|MIS-MAPPED",
+    {"id": "R4", "status": "done|partial|skipped", "verdict": "...",
+     "axis": "FIRST-TRY|AFTER-DEAD-END|MIS-MAPPED",
      "doc_verdicts": [{"page": "...", "verdict": "...", "claim": "..."}]},
     {"id": "R5", "...": "..."}
   ]

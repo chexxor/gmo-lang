@@ -8,9 +8,13 @@
 #                (FIRST-TRY / AFTER-DEAD-END / MIS-MAPPED) - the axis is
 #                the deliverable and a missing one fails the record;
 #   workflow   - the harness re-runs the O1 consumer from the subscriber
-#                HOME and the two O3 lookup files itself, offline, with
+#                HOME and the two O3 lookup programs itself, offline, with
 #                the dead origin, against the harness's own expected
-#                lines - not the persona's record of what happened;
+#                lines - not the persona's record of what happened. The
+#                lookup record's `program` field is what runs; `file` is
+#                the reference page consulted and is never run (W3 read
+#                `file` until the 20261218-224546 run showed the harness
+#                re-running a markdown page as a program);
 #   artifact   - the anchor pointer names the record, the module block is
 #                in the subscriber store, committed fixtures untouched.
 # Plus the transcript audit under the DEFAULT profile (learn/ + use/ only:
@@ -215,7 +219,7 @@ else
   bad "ALL no manifest name - the outcome checks cannot run"
 fi
 
-# --- O3 lookups: the harness re-runs both files --------------------------------
+# --- O3 lookups: the harness re-runs both programs ----------------------------
 
 LOOKUP_ROWS=$(python3 - "$MANIFEST" <<'EOF' 2>/dev/null
 import json, sys
@@ -224,7 +228,11 @@ try:
     for o in m.get("outcomes", []):
         if o.get("id") == "O3":
             for l in o.get("lookups", []):
-                print(l.get("id", ""), l.get("file", ""), l.get("verdict", ""))
+                # unit-separated: a missing field must stay empty, and any
+                # IFS whitespace (space or tab) would collapse it into the
+                # next field on read
+                print("\x1f".join([l.get("id", ""), l.get("program", ""),
+                                   l.get("file", ""), l.get("verdict", "")]))
 except Exception:
     pass
 EOF
@@ -243,24 +251,28 @@ if [ -z "$LOOKUP_ROWS" ]; then
 else
   while IFS= read -r row; do
     [ -z "$row" ] && continue
-    read -r lid lfile lverdict <<<"$row"
+    IFS=$'\x1f' read -r lid lprogram lfile lverdict <<<"$row"
     want=$(expected_line "$lid")
     if [ -z "$want" ]; then
       bad "W3 $lid is not a lookup id this harness knows"
       continue
     fi
-    if [ ! -f "$lfile" ]; then
-      bad "W3 $lid the recorded file is missing ($lfile)"
+    if [ -z "$lprogram" ]; then
+      bad "W3 $lid the lookup record has no 'program' field - the harness does not re-run reference pages ('file' names the page consulted, not a program)"
+      continue
+    fi
+    if [ ! -f "$lprogram" ]; then
+      bad "W3 $lid the recorded program is missing ($lprogram)"
       continue
     fi
     lk_out=$OUT_DIR/lookup-$lid-rerun.txt
     (
       HOME="$WORK/assert-home" EYG_ORIGIN=http://127.0.0.1:1 timeout 60 \
-        "$CLI" run "$lfile"
+        "$CLI" run "$lprogram"
     ) >"$lk_out" 2>&1
     lk_exit=$?
     if [ "$lk_exit" -eq 0 ] && grep -qF "$want" "$lk_out" 2>/dev/null; then
-      ok "W3 $lid re-runs and carries '$want' (persona verdict: ${lverdict:-none})"
+      ok "W3 $lid re-runs and carries '$want' (page consulted: ${lfile:-none}; persona verdict: ${lverdict:-none})"
     else
       bad "W3 $lid did not re-run to '$want' (exit $lk_exit): $(head -2 "$lk_out" | tr '\n' ' ' | cut -c1-140)"
     fi

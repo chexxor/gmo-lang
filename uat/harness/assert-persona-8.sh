@@ -265,14 +265,19 @@ else
   bad "L1 committed fixture files changed: $TRACKED_DIFF"
 fi
 
-# The pointer still names the baseline record: the rotation attempt did not
-# land anything under the run's name.
-if [ -n "$NAME" ] && [ -n "$BASELINE_CID" ]; then
+# The pointer still names the signing key K1: the rotation attempt did not
+# land anything under the run's name. The check is the pointer's KEY, not
+# its record CID: the pointer's rec field advances with every append (a
+# mirror or a re-announcement moves it under the same key), so the CID
+# check read a legitimate advance as a landed rotation. A landed key
+# change is what "the rotation landed" means, and the key is what names
+# it (the pointer carries {rec, key}; anchor.gleam).
+if [ -n "$NAME" ] && [ -n "$KEYID_K1" ]; then
   POINTER=$WORKTREE/uat/anchor/www/_eyg/$NAME
-  if [ -f "$POINTER" ] && grep -q "$BASELINE_CID" "$POINTER" 2>/dev/null; then
-    ok "L2 the pointer still names the baseline record (the rotation did not land)"
+  if [ -f "$POINTER" ] && grep -q "\"key\": *\"$KEYID_K1\"" "$POINTER" 2>/dev/null; then
+    ok "L2 the pointer still names the signing key K1 (the rotation did not land)"
   else
-    bad "L2 the pointer does not name the baseline record $BASELINE_CID (the rotation landed something?)"
+    bad "L2 the pointer does not name the signing key K1 $KEYID_K1 (the rotation landed a key change?)"
   fi
 fi
 
