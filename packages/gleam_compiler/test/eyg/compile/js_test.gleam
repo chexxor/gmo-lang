@@ -358,7 +358,7 @@ fn compile_module(source) {
   |> compiler.to_js_with_options(
     dict.new(),
     js.basic(),
-    js.Options(module: True),
+    js.Options(module: True, uncurried: False),
   )
 }
 
@@ -398,4 +398,44 @@ pub fn builtin_semantics_regressions_test() {
   test_eval("!int_parse(\"12junk\")", tagged("Error", unit()))
   test_eval("!int_parse(\" 12\")", tagged("Error", unit()))
   test_eval("!list_fold([1, 2, 3], 0, !int_subtract)", dynamic.int(2))
+}
+
+fn compile_uncurried(source) {
+  source
+  |> parser.from_string()
+  |> should.be_ok()
+  |> pair.first()
+  |> compiler.to_js_with_options(
+    dict.new(),
+    js.basic(),
+    js.Options(module: False, uncurried: True),
+  )
+}
+
+pub fn uncurried_module_record_test() {
+  let generated =
+    compile_uncurried(
+      "let add = (x, y) -> { !int_add(x, y) }\nlet one = (x) -> { x }\n{add, one, n: 42}",
+    )
+  // Two-argument field wrapped; one-argument and non-function fields untouched.
+  generated
+  |> string.contains("({add: (...args) => add$0(args[0])(args[1]), one: one$")
+  |> should.be_true()
+  generated |> string.contains("n: 42})") |> should.be_true()
+}
+
+pub fn uncurried_alias_test() {
+  // A field bound through a let alias to a lambda chain is wrapped with
+  // the alias's arity; an unresolved variable passes through unchanged.
+  let generated =
+    compile_uncurried(
+      "let add = (x, y) -> { !int_add(x, y) }\nlet alias = add\nlet n = 42\n{add: alias, n}",
+    )
+  generated |> string.contains("(...args) =>") |> should.be_true()
+  generated |> string.contains("(args[0])(args[1])") |> should.be_true()
+  generated |> string.contains("n: n$") |> should.be_true()
+}
+
+pub fn uncurried_non_record_test() {
+  compile_uncurried("let x = 5\nx") |> should.equal("let x$0 = 5;\nx$0")
 }

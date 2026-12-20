@@ -16,7 +16,7 @@ pub type Args {
   )
   Eval(input: source.Input, policy: Option(source.Input))
   Check(input: source.Input)
-  Compile(input: source.Input, module: Bool)
+  Compile(input: source.Input, module: Bool, uncurried: Bool)
   Parse(input: source.Input)
   Share(input: source.Input)
   Fetch(cid: String)
@@ -114,16 +114,19 @@ fn duplicated_format(words: List(String)) -> Bool {
 /// remaining words are exactly the shapes plain `compile` accepts.
 fn compile_args(rest) {
   let module = list.contains(rest, "--module")
-  let words = list.filter(rest, fn(word) { word != "--module" })
+  let uncurried = list.contains(rest, "--uncurried")
+  let words =
+    list.filter(rest, fn(word) { word != "--module" && word != "--uncurried" })
   case words {
-    ["-c", code] | ["--code", code] -> Compile(source.Code(code), module:)
-    ["-"] | ["--stdin"] -> Compile(source.Stdin, module:)
+    ["-c", code] | ["--code", code] ->
+      Compile(source.Code(code), module:, uncurried:)
+    ["-"] | ["--stdin"] -> Compile(source.Stdin, module:, uncurried:)
     ["#" <> _ as code] | ["@" <> _ as code] ->
-      Compile(source.Code(code), module:)
-    [file] -> Compile(source.File(file), module:)
+      Compile(source.Code(code), module:, uncurried:)
+    [file] -> Compile(source.File(file), module:, uncurried:)
     _ ->
       InvalidArguments(
-        "usage: eyg compile [--module] <file> | eyg compile [--module] -c <code> | eyg compile [--module] -",
+        "usage: eyg compile [--module] [--uncurried] <file> | eyg compile [--module] [--uncurried] -c <code> | eyg compile [--module] [--uncurried] -",
       )
   }
 }

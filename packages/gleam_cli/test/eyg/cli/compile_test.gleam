@@ -21,7 +21,7 @@ pub fn compile_module_test() {
       input,
       helpers.config,
       report.Text,
-      js.Options(module: True),
+      js.Options(module: True, uncurried: False),
     )
     |> sandbox.run(sandbox.sandbox())
   assert Ok(0) == output
