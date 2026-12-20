@@ -28,23 +28,13 @@ fetch("rules.js")
       return out
     }
     const isDone = (entry) => entry.completed.$T === "True"
-    const toJson = (s) => JSON.stringify({
-      todos: fromEygs(s.todos).map((t) => ({
-        id: t.id, title: t.title, completed: isDone(t),
-      })),
-      next_id: s.next_id,
-      filter: s.filter,
-    })
+    // Persistence shape lives in the EYG core (encode_state /
+    // decode_state); the host only moves the JSON string through
+    // localStorage.
+    const toJson = (s) => rules.encode_state(s)
     const fromJson = (text) => {
-      const saved = JSON.parse(text)
-      return {
-        todos: toEygs(saved.todos.map((t) => ({
-          id: t.id, title: t.title,
-          completed: t.completed ? { $T: "True", $V: {} } : { $T: "False", $V: {} },
-        }))),
-        next_id: saved.next_id,
-        filter: saved.filter,
-      }
+      const decoded = rules.decode_state(text)
+      return decoded.$T === "Ok" ? decoded.$V : rules.empty_state
     }
     const add = (s, title) => rules.add(s)(title)
     const toggle = (s, id) => rules.toggle(s)(id)
@@ -56,8 +46,7 @@ fetch("rules.js")
     const visible = (s) => fromEygs(rules.visible(s))
     const active_count = (s) => rules.active_count(s)
     const completed_count = (s) => rules.completed_count(s)
-    const all_completed = (s) =>
-      fromEygs(s.todos).length > 0 && fromEygs(s.todos).every(isDone)
+    const all_completed = (s) => rules.all_completed(s).$T === "True"
 
     const mainEl = document.getElementById("main")
     const footerEl = document.getElementById("footer")

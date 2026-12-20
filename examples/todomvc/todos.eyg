@@ -168,10 +168,641 @@ let visible = (state) -> {
 
 let completed_count = (state) -> { count_completed(state.todos) }
 
+let all_completed_state = (state) -> {
+  match !list_pop(state.todos) {
+    Error(_) -> { False({}) }
+    Ok(_) -> { all_completed(state.todos) }
+  }
+}
+
+// --- JSON persistence (pure; the host only does localStorage) ---
+//
+// The storage shape is JSON: {"todos":[{"id":1,"title":"...",
+// "completed":true}],"next_id":2,"filter":"all"}. Encoding escapes
+// quotes, backslashes and control characters; decoding parses the
+// same shape back into a State, rejecting anything else with
+// Error({}). No @json import: reference nodes have no JS backend.
+
+let reverse_list = !fix((self, xs, acc) -> {
+  match !list_pop(xs) {
+    Ok({head, tail}) -> { self(tail, [head, ..acc]) }
+    Error(_) -> { acc }
+  }
+})
+
+let hex_digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+  "a", "b", "c", "d", "e", "f"]
+
+let hex_digit = !fix((self, index, digits) -> {
+  match !list_pop(digits) {
+    Ok({head, tail}) -> {
+      match !int_compare(index, 0) {
+        Eq(_) -> { head }
+        | (_) -> { self(!int_subtract(index, 1), tail) }
+      }
+    }
+    Error(_) -> { "" }
+  }
+})
+
+let escape_byte = (byte) -> {
+  match !int_compare(byte, 34) {
+    Eq(_) -> { "\\\"" }
+    | (_) -> {
+      match !int_compare(byte, 92) {
+        Eq(_) -> { "\\\\" }
+        | (_) -> {
+          match !int_compare(byte, 10) {
+            Eq(_) -> { "\\n" }
+            | (_) -> {
+              match !int_compare(byte, 13) {
+                Eq(_) -> { "\\r" }
+                | (_) -> {
+                  match !int_compare(byte, 9) {
+                    Eq(_) -> { "\\t" }
+                    | (_) -> {
+                      match !int_compare(byte, 32) {
+                        Lt(_) -> {
+                          let hi = !int_divide(byte, 16)
+                          let lo = !int_subtract(byte, !int_multiply(hi, 16))
+                          !string_append(!string_append("\\u00", hex_digit(hi, hex_digits)), hex_digit(lo, hex_digits))
+                        }
+                        | (_) -> {
+                          match !string_from_binary(!binary_from_integers([byte])) {
+                            Ok(text) -> { text }
+                            Error(_) -> { "" }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+let escape_text = (text) -> {
+  let bytes = reverse_list(!binary_fold(!string_to_binary(text), [], (byte, acc) -> { [byte, ..acc] }), [])
+  !list_fold(bytes, "", (byte, acc) -> { !string_append(acc, escape_byte(byte)) })
+}
+
+let encode_string = (text) -> { !string_append(!string_append("\"", escape_text(text)), "\"") }
+
+let encode_todo = (entry) -> {
+  let done =
+    match entry.completed {
+      True(_) -> { "true" }
+      False(_) -> { "false" }
+    }
+  !string_append(
+    !string_append(
+      !string_append(
+        !string_append(
+          !string_append("{\"id\":", !int_to_string(entry.id)),
+          ",\"title\":"), encode_string(entry.title)),
+      ",\"completed\":"), !string_append(done, "}"))
+}
+
+let join_strings = !fix((self, items, acc) -> {
+  match !list_pop(items) {
+    Ok({head, tail}) -> {
+      match !int_compare(!list_fold(tail, 0, (entry, count) -> { !int_add(count, 1) }), 0) {
+        Eq(_) -> { !string_append(acc, head) }
+        | (_) -> { self(tail, !string_append(acc, !string_append(head, ","))) }
+      }
+    }
+    Error(_) -> { acc }
+  }
+})
+
+let encode_state = (state) -> {
+  let todos_json = join_strings(map_list(encode_todo, state.todos), "")
+  let head = !string_append(!string_append("{\"todos\":[", todos_json), "],\"next_id\":" )
+  let with_id = !string_append(head, !int_to_string(state.next_id))
+  let with_filter = !string_append(with_id, !string_append(",\"filter\":" , encode_string(state.filter)))
+  !string_append(with_filter, "}")
+}
+
 let active_count = (state) -> {
   !int_subtract(
     !list_fold(state.todos, 0, (entry, count) -> { !int_add(count, 1) }),
     completed_count(state))
+}
+
+// --- JSON decoding (byte-list parser; values are tagged records) ---
+// A parsed value is one of {kind: "string", text}, {kind: "integer",
+// value}, {kind: "boolean", value}, {kind: "array", items},
+// {kind: "object", fields} with fields a list of {key, value}.
+
+let bytes_of = (text) -> {
+  reverse_list(!binary_fold(!string_to_binary(text), [], (byte, acc) -> { [byte, ..acc] }), [])
+}
+
+let string_of_bytes = (bytes) -> {
+  match !string_from_binary(!binary_from_integers(bytes)) {
+    Ok(text) -> { text }
+    Error(_) -> { "" }
+  }
+}
+
+let skip_ws = !fix((self, bytes) -> {
+  match !list_pop(bytes) {
+    Ok({head, tail}) -> {
+      match !int_compare(head, 32) {
+        Eq(_) -> { self(tail) }
+        Lt(_) -> {
+          match !int_compare(head, 9) {
+            Eq(_) -> { self(tail) }
+            | (_) -> {
+              match !int_compare(head, 10) {
+                Eq(_) -> { self(tail) }
+                | (_) -> {
+                  match !int_compare(head, 13) {
+                    Eq(_) -> { self(tail) }
+                    | (_) -> { bytes }
+                  }
+                }
+              }
+            }
+          }
+        }
+        | (_) -> { bytes }
+      }
+    }
+    Error(_) -> { bytes }
+  }
+})
+
+let expect_byte = (bytes, target) -> {
+  match !list_pop(skip_ws(bytes)) {
+    Ok({head, tail}) -> {
+      match !equal(head, target) {
+        True(_) -> { Ok(tail) }
+        False(_) -> { Error({}) }
+      }
+    }
+    Error(_) -> { Error({}) }
+  }
+}
+
+let expect_literal = !fix((self, word, bytes) -> {
+  match !list_pop(word) {
+    Error(_) -> { Ok(bytes) }
+    Ok({head: expected, tail: rest_word}) -> {
+      match !list_pop(bytes) {
+        Ok({head, tail}) -> {
+          match !equal(head, expected) {
+            True(_) -> { self(rest_word, tail) }
+            False(_) -> { Error({}) }
+          }
+        }
+        Error(_) -> { Error({}) }
+      }
+    }
+  }
+})
+
+let hex_value = (byte) -> {
+  match !int_compare(byte, 48) {
+    Lt(_) -> { Error({}) }
+    Gt(_) -> {
+      match !int_compare(byte, 57) {
+        Gt(_) -> {
+          match !int_compare(byte, 97) {
+            Lt(_) -> {
+              match !int_compare(byte, 65) {
+                Lt(_) -> { Error({}) }
+                Gt(_) -> {
+                  match !int_compare(byte, 70) {
+                    Gt(_) -> { Error({}) }
+                    | (_) -> { Ok(!int_subtract(byte, 55)) }
+                  }
+                }
+                | (_) -> { Ok(10) }
+              }
+            }
+            | (_) -> {
+              match !int_compare(byte, 102) {
+                Gt(_) -> { Error({}) }
+                | (_) -> { Ok(!int_subtract(byte, 87)) }
+              }
+            }
+          }
+        }
+        | (_) -> { Ok(!int_subtract(byte, 48)) }
+      }
+    }
+    | (_) -> { Ok(0) }
+  }
+}
+
+let parse_hex4 = !fix((self, bytes, remaining, acc) -> {
+  match !int_compare(remaining, 0) {
+    Eq(_) -> { Ok({value: acc, rest: bytes}) }
+    | (_) -> {
+      match !list_pop(bytes) {
+        Ok({head, tail}) -> {
+          match hex_value(head) {
+            Ok(digit) -> { self(tail, !int_subtract(remaining, 1), !int_add(!int_multiply(acc, 16), digit)) }
+            Error(_) -> { Error({}) }
+          }
+        }
+        Error(_) -> { Error({}) }
+      }
+    }
+  }
+})
+
+let parse_string_body = !fix((self, bytes, acc) -> {
+  match !list_pop(bytes) {
+    Error(_) -> { Error({}) }
+    Ok({head, tail}) -> {
+      match !int_compare(head, 34) {
+        Eq(_) -> { Ok({value: string_of_bytes(reverse_list(acc, [])), rest: tail}) }
+        | (_) -> {
+          match !int_compare(head, 92) {
+            Eq(_) -> {
+              match !list_pop(tail) {
+                Error(_) -> { Error({}) }
+                Ok({head: esc, tail: rest}) -> {
+                  match !int_compare(esc, 34) {
+                    Eq(_) -> { self(rest, [34, ..acc]) }
+                    | (_) -> {
+                      match !int_compare(esc, 92) {
+                        Eq(_) -> { self(rest, [92, ..acc]) }
+                        | (_) -> {
+                          match !int_compare(esc, 47) {
+                            Eq(_) -> { self(rest, [47, ..acc]) }
+                            | (_) -> {
+                              match !int_compare(esc, 110) {
+                                Eq(_) -> { self(rest, [10, ..acc]) }
+                                | (_) -> {
+                                  match !int_compare(esc, 114) {
+                                    Eq(_) -> { self(rest, [13, ..acc]) }
+                                    | (_) -> {
+                                      match !int_compare(esc, 116) {
+                                        Eq(_) -> { self(rest, [9, ..acc]) }
+                                        | (_) -> {
+                                          match !int_compare(esc, 117) {
+                                            Eq(_) -> {
+                                              match parse_hex4(rest, 4, 0) {
+                                                Ok({value: code, rest: after}) -> {
+                                                  match !int_compare(code, 256) {
+                                                    Lt(_) -> { self(after, [code, ..acc]) }
+                                                    | (_) -> { Error({}) }
+                                                  }
+                                                }
+                                                Error(_) -> { Error({}) }
+                                              }
+                                            }
+                                            | (_) -> { Error({}) }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            | (_) -> { self(tail, [head, ..acc]) }
+          }
+        }
+      }
+    }
+  }
+})
+
+let parse_string = (bytes) -> {
+  match !list_pop(bytes) {
+    Ok({head, tail}) -> {
+      match !int_compare(head, 34) {
+        Eq(_) -> { parse_string_body(tail, []) }
+        | (_) -> { Error({}) }
+      }
+    }
+    Error(_) -> { Error({}) }
+  }
+}
+
+let neg_if = (negative, acc) -> {
+  match negative {
+    True(_) -> { !int_subtract(0, acc) }
+    False(_) -> { acc }
+  }
+}
+
+let parse_number = !fix((self, bytes, negative, acc, seen) -> {
+  match !list_pop(bytes) {
+    Ok({head, tail}) -> {
+      match !int_compare(head, 48) {
+        Lt(_) -> {
+          match !int_compare(head, 45) {
+            Eq(_) -> {
+              match seen {
+                True(_) -> { Error({}) }
+                False(_) -> { self(tail, True({}), acc, True({})) }
+              }
+            }
+            | (_) -> { Ok({value: neg_if(negative, acc), rest: bytes}) }
+          }
+        }
+        Gt(_) -> {
+          match !int_compare(head, 57) {
+            Gt(_) -> { Ok({value: neg_if(negative, acc), rest: bytes}) }
+            | (_) -> { self(tail, negative, !int_add(!int_multiply(acc, 10), !int_subtract(head, 48)), True({})) }
+          }
+        }
+        | (_) -> { self(tail, negative, !int_add(!int_multiply(acc, 10), !int_subtract(head, 48)), True({})) }
+      }
+    }
+    Error(_) -> { Ok({value: neg_if(negative, acc), rest: bytes}) }
+  }
+})
+
+let parse_array_dispatch = !fix((self, parse, bytes, acc) -> {
+  match expect_byte(bytes, 93) {
+    Ok(after) -> { Ok({value: reverse_list(acc, []), rest: after}) }
+    Error(_) -> {
+      match parse(bytes) {
+        Ok({value: item, rest: after}) -> {
+          match expect_byte(after, 44) {
+            Ok(rest) -> { self(parse, rest, [item, ..acc]) }
+            Error(_) -> {
+              match expect_byte(after, 93) {
+                Ok(closed) -> { Ok({value: reverse_list([item, ..acc], []), rest: closed}) }
+                Error(_) -> { Error({}) }
+              }
+            }
+          }
+        }
+        Error(_) -> { Error({}) }
+      }
+    }
+  }
+})
+
+let parse_object_dispatch = !fix((self, parse, bytes, acc) -> {
+  match expect_byte(bytes, 125) {
+    Ok(after) -> { Ok({value: reverse_list(acc, []), rest: after}) }
+    Error(_) -> {
+      match parse_string(skip_ws(bytes)) {
+        Ok({value: key, rest: after_key}) -> {
+          match expect_byte(after_key, 58) {
+            Ok(rest) -> {
+              match parse(rest) {
+                Ok({value: field_value, rest: after_value}) -> {
+                  match expect_byte(after_value, 44) {
+                    Ok(rest) -> { self(parse, rest, [{key, value: field_value}, ..acc]) }
+                    Error(_) -> {
+                      match expect_byte(after_value, 125) {
+                        Ok(closed) -> { Ok({value: reverse_list([{key, value: field_value}, ..acc], []), rest: closed}) }
+                        Error(_) -> { Error({}) }
+                      }
+                    }
+                  }
+                }
+                Error(_) -> { Error({}) }
+              }
+            }
+            Error(_) -> { Error({}) }
+          }
+        }
+        Error(_) -> { Error({}) }
+      }
+    }
+  }
+})
+
+let wrap_number = (bytes) -> {
+  match parse_number(bytes, False({}), 0, False({})) {
+    Ok({value: number, rest: after}) -> { Ok({value: {kind: "integer", value: number}, rest: after}) }
+    Error(_) -> { Error({}) }
+  }
+}
+
+let parse_value_dispatch = (parse, bytes) -> {
+  let rest = skip_ws(bytes)
+  match !list_pop(rest) {
+    Error(_) -> { Error({}) }
+    Ok({head, tail}) -> {
+      match !int_compare(head, 123) {
+        Eq(_) -> {
+          match parse_object_dispatch(parse, tail, []) {
+            Ok({value: fields, rest: after}) -> { Ok({value: {kind: "object", fields}, rest: after}) }
+            Error(_) -> { Error({}) }
+          }
+        }
+        | (_) -> {
+          match !int_compare(head, 91) {
+            Eq(_) -> {
+              match parse_array_dispatch(parse, tail, []) {
+                Ok({value: items, rest: after}) -> { Ok({value: {kind: "array", items}, rest: after}) }
+                Error(_) -> { Error({}) }
+              }
+            }
+            | (_) -> {
+              match !int_compare(head, 34) {
+                Eq(_) -> {
+                  match parse_string(rest) {
+                    Ok({value: text, rest: after}) -> { Ok({value: {kind: "string", text}, rest: after}) }
+                    Error(_) -> { Error({}) }
+                  }
+                }
+                | (_) -> {
+                  match !int_compare(head, 116) {
+                    Eq(_) -> {
+                      match expect_literal(bytes_of("true"), rest) {
+                        Ok(after) -> { Ok({value: {kind: "boolean", value: True({})}, rest: after}) }
+                        Error(_) -> { Error({}) }
+                      }
+                    }
+                    | (_) -> {
+                      match !int_compare(head, 102) {
+                        Eq(_) -> {
+                          match expect_literal(bytes_of("false"), rest) {
+                            Ok(after) -> { Ok({value: {kind: "boolean", value: False({})}, rest: after}) }
+                            Error(_) -> { Error({}) }
+                          }
+                        }
+                        | (_) -> {
+                          match !int_compare(head, 45) {
+                            Eq(_) -> { wrap_number(rest) }
+                            | (_) -> {
+                              match !int_compare(head, 48) {
+                                Lt(_) -> { Error({}) }
+                                Gt(_) -> {
+                                  match !int_compare(head, 57) {
+                                    Gt(_) -> { Error({}) }
+                                    | (_) -> { wrap_number(rest) }
+                                  }
+                                }
+                                | (_) -> { wrap_number(rest) }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+let parse_value = !fix((self, bytes) -> {
+  parse_value_dispatch(self, bytes)
+})
+
+let find_field = !fix((self, fields, key) -> {
+  match !list_pop(fields) {
+    Error(_) -> { Error({}) }
+    Ok({head, tail}) -> {
+      match !equal(head.key, key) {
+        True(_) -> { Ok(head.value) }
+        False(_) -> { self(tail, key) }
+      }
+    }
+  }
+})
+
+let as_integer = (value) -> {
+  match !equal(value.kind, "integer") {
+    True(_) -> { Ok(value.value) }
+    False(_) -> { Error({}) }
+  }
+}
+
+let as_string = (value) -> {
+  match !equal(value.kind, "string") {
+    True(_) -> { Ok(value.text) }
+    False(_) -> { Error({}) }
+  }
+}
+
+let as_boolean = (value) -> {
+  match !equal(value.kind, "boolean") {
+    True(_) -> { Ok(value.value) }
+    False(_) -> { Error({}) }
+  }
+}
+
+let decode_todo = (value) -> {
+  match !equal(value.kind, "object") {
+    True(_) -> {
+      match find_field(value.fields, "id") {
+        Ok(id_value) -> {
+          match as_integer(id_value) {
+            Ok(id) -> {
+              match find_field(value.fields, "title") {
+                Ok(title_value) -> {
+                  match as_string(title_value) {
+                    Ok(title) -> {
+                      match find_field(value.fields, "completed") {
+                        Ok(done_value) -> {
+                          match as_boolean(done_value) {
+                            Ok(completed) -> { Ok({id, title, completed}) }
+                            Error(_) -> { Error({}) }
+                          }
+                        }
+                        Error(_) -> { Error({}) }
+                      }
+                    }
+                    Error(_) -> { Error({}) }
+                  }
+                }
+                Error(_) -> { Error({}) }
+              }
+            }
+            Error(_) -> { Error({}) }
+          }
+        }
+        Error(_) -> { Error({}) }
+      }
+    }
+    | (_) -> { Error({}) }
+  }
+}
+
+let decode_todos = !fix((self, items, acc) -> {
+  match !list_pop(items) {
+    Error(_) -> { Ok(reverse_list(acc, [])) }
+    Ok({head, tail}) -> {
+      match decode_todo(head) {
+        Ok(entry) -> { self(tail, [entry, ..acc]) }
+        Error(_) -> { Error({}) }
+      }
+    }
+  }
+})
+
+let decode_state = (text) -> {
+  match parse_value(bytes_of(text)) {
+    Error(_) -> { Error({}) }
+    Ok({value, rest}) -> {
+      match !list_pop(skip_ws(rest)) {
+        Ok(_) -> { Error({}) }
+        Error(_) -> {
+          match !equal(value.kind, "object") {
+            True(_) -> {
+              match find_field(value.fields, "todos") {
+                Ok(todos_value) -> {
+                  match !equal(todos_value.kind, "array") {
+                    True(_) -> {
+                      match decode_todos(todos_value.items, []) {
+                        Ok(todos) -> {
+                          match find_field(value.fields, "next_id") {
+                            Ok(next_value) -> {
+                              match as_integer(next_value) {
+                                Ok(next_id) -> {
+                                  match find_field(value.fields, "filter") {
+                                    Ok(filter_value) -> {
+                                      match as_string(filter_value) {
+                                        Ok(filter) -> { Ok({todos, next_id, filter}) }
+                                        Error(_) -> { Error({}) }
+                                      }
+                                    }
+                                    Error(_) -> { Error({}) }
+                                  }
+                                }
+                                Error(_) -> { Error({}) }
+                              }
+                            }
+                            Error(_) -> { Error({}) }
+                          }
+                        }
+                        Error(_) -> { Error({}) }
+                      }
+                    }
+                    | (_) -> { Error({}) }
+                  }
+                }
+                Error(_) -> { Error({}) }
+              }
+            }
+            | (_) -> { Error({}) }
+          }
+        }
+      }
+    }
+  }
 }
 
 // The file ends with the record a host evaluates to get at the rules.
@@ -187,5 +818,8 @@ let todos = {
   visible,
   active_count,
   completed_count,
+  all_completed: all_completed_state,
+  encode_state,
+  decode_state,
 }
 todos
