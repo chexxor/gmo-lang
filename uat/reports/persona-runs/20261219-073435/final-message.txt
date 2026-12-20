@@ -1,0 +1,9 @@
+All three outcomes RESOLVED, verified re-running from the subscriber HOME under the dead origin:
+
+- **O1 (AFTER-DEAD-END)** — published via the record tier (`publishing_modules.md`): genesis record `bafyreigssfckp4dweq2yplvqc5kesaijwxcrp2527yeyluq5j3ct34am3m`, keyid `3B54A5757208B5185EFBDB387FEAD4F3DE721785562D657EDFD25C5D6B254890`, module CID `baguqeera246p6kwbxxtgel4rb436l7cxgvqfoxnw6bbxrfsw7pdxj7gha77q`. Dead ends recorded: `cultivar init --directory` refusing after a no-directory init (recovered via manual POST/PUT placement) and `eyg show`'s trailing newline breaking byte-exact resolve (recovered by stripping it — a DOC-MISSING finding). Subscriber project + `eyg.lock` print `135000`.
+- **O2 (FIRST-TRY)** — trust answers cited from `publishing_modules.md`, `packages.md`, `consuming_shared_modules.md`, and `name_resolution.md` §7 (keyid-only records, CID hash verification, pin-only trust, no TOFU, high-water rollback refusal).
+- **O3 (FIRST-TRY)** — `!string_split_once` and `!int_parse` from `builtins_reference.md`; `split.eyg` prints `rent 135000:30`, `parse.eyg` prints `4500`.
+
+Manifest, decision log, and report are written in `/tmp/eyg-uat-map-20261219-073435/work/`.
+
+MISSION: PASS

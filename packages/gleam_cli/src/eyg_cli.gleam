@@ -1,27 +1,39 @@
 import argv
+import eyg/cli/add
 import eyg/cli/args
+import eyg/cli/attest
 import eyg/cli/check
+import eyg/cli/cid
 import eyg/cli/compile
+import eyg/cli/diff
 import eyg/cli/elaborate
 import eyg/cli/eval
 import eyg/cli/fetch
+import eyg/cli/gc
 import eyg/cli/internal/config
+import eyg/cli/lock
 import eyg/cli/overlay
+import eyg/cli/pack
 import eyg/cli/parse
 import eyg/cli/policy_runner
+import eyg/cli/procure
 import eyg/cli/publish
+import eyg/cli/rebuild
+import eyg/cli/record
 import eyg/cli/report
+import eyg/cli/resolve
 import eyg/cli/run
 import eyg/cli/script
 import eyg/cli/share
 import eyg/cli/shell
 import eyg/cli/signatory
+import eyg/cli/trust
 import eyg/cli/tui
+import eyg/cli/upgrade
 import eyg/cli/version
 import gleam/javascript/promise
 import gleam/javascript/promisex
 import gleam/option.{None, Some}
-import gleam/result
 import loam/system
 
 pub fn main() -> promise.Promise(Nil) {
@@ -93,9 +105,9 @@ fn with_config(
   declared: args.Declared,
 ) -> promise.Promise(Result(Int, String)) {
   use config <- promise.await(config.load() |> system.run())
-  use config <- promisex.try_sync(
-    config |> result.replace_error("failed to load config"),
-  )
+  // The load error is already a sentence naming what was wrong; it travels
+  // as the command's own failure.
+  use config <- promisex.try_sync(config)
   // The dialect is the flag the command line can turn on, and the declared boundary is
   // the one the host names. Both are stamped on the config the commands read.
   let config =
@@ -127,18 +139,141 @@ fn with_config(
       policy_runner.eval(input, policy, config, format) |> system.run()
     args.Eval(input:, policy: None, classes: _) ->
       eval.execute(input, config, format) |> system.run()
-    args.Check(input:, classes: _) ->
-      check.execute(input, config, format) |> system.run()
-    args.Compile(input:, classes: _) ->
-      compile.execute(input, config, format) |> system.run()
+    args.Check(input:, classes: _, offline:) ->
+      check.execute(input, config, format, offline) |> system.run()
+    args.Compile(input:, classes: _, refs:, offline:) ->
+      compile.execute(input, config, format, refs, offline) |> system.run()
     args.Parse(input:, classes: _) ->
       parse.execute(input, config, format) |> system.run()
     args.Elaborate(input:, table:) ->
       elaborate.execute(input, table, config) |> system.run()
     args.Share(input:) -> share.execute(input, config) |> system.run()
+    args.Cid(input:) -> cid.execute(input) |> system.run()
+    args.Pack(entry:, out:, classes: _) ->
+      pack.execute(entry, out, config) |> system.run()
+    args.Add(file:, name:) -> add.execute(file, name, config) |> system.run()
+    args.Lock(input:, verify: False) ->
+      lock.execute(input, config, format) |> system.run()
+    args.Lock(input:, verify: True) ->
+      lock.verify(input, config, format) |> system.run()
+    args.LockMerge(base:, ours:, theirs:) ->
+      lock.merge(base, ours, theirs) |> system.run()
+    args.Upgrade(input:, name:, iface:) ->
+      upgrade.execute(upgrade.Request(input:, name:, iface:), config, format)
+      |> system.run()
     args.Fetch(cid:) -> fetch.execute(cid, config) |> system.run()
+    args.Diff(before:, after:, consumer:) ->
+      diff.diff(diff.Request(before:, after:, consumer:), config)
+      |> system.run()
+    args.Show(cid:) -> diff.show(diff.ShowRequest(cid:), config) |> system.run()
+    args.Rebuild(cid:, out:) ->
+      rebuild.execute(rebuild.Request(cid:, out:), config) |> system.run()
+    args.AttestShow(cid:) -> attest.show(cid, config) |> system.run()
+    args.AttestVerify(cid:, policy:) ->
+      attest.verify(attest.VerifyRequest(cid:, policy:), config)
+      |> system.run()
+    args.AttestAdd(file:) -> attest.add(file, config) |> system.run()
+    args.AttestSign(statement:, key:, out:) ->
+      attest.sign(attest.SignRequest(statement:, key:, out:))
+      |> system.run()
     args.Publish(package:, file:) ->
       publish.execute(package, file, config) |> system.run()
+    args.RecordInit(
+      name:,
+      keys:,
+      threshold:,
+      next:,
+      rotate:,
+      anchor:,
+      token_env:,
+      releases:,
+      latest:,
+      gateways:,
+      domain:,
+      witness:,
+    ) ->
+      record.init(
+        record.Request(
+          name:,
+          keys:,
+          threshold:,
+          next:,
+          rotate:,
+          anchor:,
+          token_env:,
+          releases:,
+          latest:,
+          gateways:,
+          domain:,
+          witness:,
+        ),
+        config,
+      )
+      |> system.run()
+    args.RecordPublish(
+      name:,
+      keys:,
+      threshold:,
+      next:,
+      rotate:,
+      anchor:,
+      token_env:,
+      releases:,
+      latest:,
+      gateways:,
+      domain:,
+      witness:,
+    ) ->
+      record.publish(
+        record.Request(
+          name:,
+          keys:,
+          threshold:,
+          next:,
+          rotate:,
+          anchor:,
+          token_env:,
+          releases:,
+          latest:,
+          gateways:,
+          domain:,
+          witness:,
+        ),
+        config,
+      )
+      |> system.run()
+    args.RecordShow(name:) -> record.show(name, config) |> system.run()
+    args.PackageResolve(name:, anchor:, fingerprint:, key:, force:) ->
+      resolve.execute(
+        resolve.Request(
+          name: name,
+          anchor: anchor,
+          fingerprint: fingerprint,
+          public_key_text: key,
+          force: force,
+        ),
+        config,
+      )
+      |> system.run()
+    args.CultivarProcure(name:) -> procure.execute(name, config) |> system.run()
+    args.Blame(name:) -> record.blame(name, config) |> system.run()
+    args.Gc(sweep:) -> gc.execute(sweep, config) |> system.run()
+    args.TrustAdd(name:, public_key:, from:, force:, anchor_kind:) ->
+      trust.add(
+        trust.Request(
+          name:,
+          public_key_text: public_key,
+          from:,
+          force:,
+          anchor_kind:,
+        ),
+        config,
+      )
+      |> system.run()
+    args.TrustList -> trust.list(config) |> system.run()
+    args.TrustExport(file:) -> trust.export(config, file) |> system.run()
+    args.TrustImport(file:, force:) ->
+      trust.import_pins(config, file, force) |> system.run()
     args.SignatoryInitial(name:) ->
       signatory.initial(name, config) |> system.run()
     args.SignatoryList -> signatory.list(config) |> system.run()

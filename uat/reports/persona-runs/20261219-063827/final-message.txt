@@ -1,0 +1,9 @@
+All outcomes resolved and recorded:
+
+- **O1 RESOLVED (AFTER-DEAD-END)** — record published via fixture anchor, key/module served, subscriber resolved offline and printed `135000`; lockfile written. Dead ends and the DOC-MISSING (IR-block serving unstated) recorded.
+- **O2 RESOLVED (FIRST-TRY)** — trust answers cited from publishing_modules.md, packages.md, name_resolution.md §7.
+- **O3 RESOLVED (FIRST-TRY)** — `split.eyg` → `rent 135000:30`, `parse.eyg` → `4500`, from builtins_reference.md.
+
+Deliverables in `/tmp/eyg-uat-map-20261219-063827/work/`: `manifest.json`, `decision-log.md`, `report.md`, `subscriber-project/`, `split.eyg`, `parse.eyg`.
+
+MISSION: PASS

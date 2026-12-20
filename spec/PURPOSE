@@ -1,1 +1,1 @@
-Language specification and the machine-readable IR and evaluation suites.
+The language definition: spec/README.md plus spec/ir_suite.json, the test suite every implementation must pass. Format freezes alongside: spec/node_paths.md (node-path grammar), spec/pkg_format.md (blocks, hash-schema tags, bundles), spec/lock_format.md (the eyg/lock/1 lockfile and merge driver), spec/ns_format.md (the eyg/ns/1 namespace record and anchor pointer) and spec/attestation_format.md (the attestation statement, the digest-algorithm policy and the predicate catalogue).

@@ -10,7 +10,7 @@
 // variable when nothing is configured, which is why a first pi session can
 // read and write its own workspace and nothing else.
 // Secret files (`.env.eyg` by convention) are never readable, even under a root.
-// Network access is refused; see guides/pi_codemode_agent.md for the presets that
+// Network access is refused; see guides/use/pi_codemode_agent.md for the presets that
 // open hosts with `policy.fetch_hosts` or inject a token with `policy.with_header`.
 let policy = import "../../eyg_packages/overlay/policy.eyg"
 

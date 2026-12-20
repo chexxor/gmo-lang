@@ -1,0 +1,78 @@
+ M docs/world/00-map.md
+ M docs/world/decisions/ADR-000-world-model.md
+ M docs/world/decisions/ADR-001-ir-as-the-stable-interface.md
+ M docs/world/decisions/ADR-001-world-model-import.md
+ M docs/world/decisions/ADR-002-ffi-two-axes.md
+ M docs/world/decisions/ADR-003-capability-ffi.md
+ M docs/world/decisions/ADR-004-performance-ffi.md
+ M docs/world/decisions/ADR-005-grant-precedence.md
+ M docs/world/decisions/ADR-006-host-binding-audit.md
+ M docs/world/decisions/ADR-007-one-report-two-encodings.md
+ M docs/world/decisions/ADR-008-bytes-in-characters-out.md
+ M docs/world/entities/agent.tooling.md
+ M docs/world/entities/analysis.reentrancy-check.md
+ M docs/world/entities/ci.workflows.md
+ M docs/world/entities/cli.effect-surface.md
+ M docs/world/entities/cli.ffi-declaration.md
+ M docs/world/entities/cli.prebuilt-binary.md
+ M docs/world/entities/cli.run-effect-path.md
+ M docs/world/entities/codemode.effect-surface.md
+ M docs/world/entities/compiler.guard-discharge.md
+ M docs/world/entities/eyg-packages.layout.md
+ M docs/world/entities/formal.audit-register.md
+ M docs/world/entities/formal.corpus.md
+ M docs/world/entities/formal.ir-mirror.md
+ M docs/world/entities/formal.lean-proof.md
+ M docs/world/entities/formal.mirror-coverage.md
+ M docs/world/entities/formal.proof-guide.md
+ M docs/world/entities/guide.compilation-pipeline.md
+ M docs/world/entities/guide.fence-gate.md
+ M docs/world/entities/guide.ffi-overview.md
+ M docs/world/entities/guide.ir-interpreter.md
+ M docs/world/entities/guides.index.md
+ M docs/world/entities/notes.format.md
+ M docs/world/entities/overlay.policy-gate.md
+ M docs/world/entities/packages.loam-effects.md
+ M docs/world/entities/pi.codemode-gate.md
+ M docs/world/entities/repo.entry-eyg.md
+ M docs/world/entities/spec.ir-suite.md
+ M docs/world/entities/spike.ffi-mechanism.md
+ M docs/world/entities/world-model.package.md
+ M docs/world/invariants.md
+ M docs/world/proposed/attestation-record.md
+ M docs/world/proposed/capability-records.md
+ M docs/world/proposed/codemode-effect-surface.md
+ M docs/world/proposed/doc-why-convention.md
+ M docs/world/proposed/ffi-layer.md
+ M docs/world/proposed/hole-vs-unreadable.md
+ M docs/world/proposed/ir-outbox.md
+ M docs/world/proposed/ir-source-bridge.md
+ M docs/world/proposed/ir-version-attribute.md
+ M docs/world/proposed/multiline-strings.md
+ M docs/world/proposed/origin-resolution.md
+ M docs/world/proposed/publish-check-gate.md
+ M docs/world/proposed/publish-dialect-parity.md
+ M docs/world/proposed/publish-local-gate.md
+ M docs/world/proposed/record-merge.md
+ M docs/world/proposed/release-attestation.md
+ M docs/world/proposed/repository-architecture.md
+ M docs/world/proposed/surface-envelope.md
+ M docs/world/proposed/surface-ir-bridge.md
+ M docs/world/runbooks/adding-a-backend.md
+ M docs/world/runbooks/adding-an-ir-node.md
+ M docs/world/runbooks/runbook.check-a-change.md
+ M docs/world/traps.md
+ M uat/harness/audit_transcript.py
+?? uat/anchor/www/.well-known/eyg/keys/C19D1783E6DF25A5445B5E5FDE587039344CA6A672F91BE0FAF003C634FB81F3
+?? uat/anchor/www/.well-known/eyg/keys/c19d1783e6df25a5445b5e5fde587039344ca6a672f91be0faf003c634fb81f3
+?? uat/anchor/www/.well-known/eyg/modules/baguqeerav7573zvsbhxirlmt7vqixxn5frippicgputyjumyzekzi2md4usa
+?? uat/anchor/www/_eyg/ta_uat1_20261218065706
+?? uat/anchor/www/_eyg/ta_uat1_20261218065706_tamper
+?? uat/anchor/www/records/bafyreialjtcpr3gjgyquggcnymvijjnv3gvke4izsu35llf2qzkac6nkrq
+?? uat/anchor/www/records/bafyreibxp4ufpz7j2zgayvhxvfj26q2ymii66z4prk7uufubm4h7prr4fq
+?? uat/anchor/www/records/bafyreifambm7gzxd5q2jmnkal4hsqa5nlzwb232wdzi5xsvkg5jbtauqia
+?? uat/harness/__pycache__/
+?? uat/harness/assert-persona-4.sh
+?? uat/harness/persona-4-brief.md
+?? uat/harness/run-persona-4.sh
+?? uat/reports/persona-runs/20261218-162225/

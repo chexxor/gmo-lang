@@ -4,7 +4,7 @@
 #   bin/agent/audit.sh                        audit the real tree
 #   SKILLS_DIR=/tmp/skills bin/agent/audit.sh audit a scratch copy (mutation proof)
 #
-# It checks four things, in order:
+# It checks five things, in order:
 #   1. every skill's frontmatter parses the way eyg_packages/overlay/skills.eyg
 #      and Pi parse it: name, description, and name matching the directory
 #   2. every repo-relative path named in a skill or in AGENTS.md still exists, and
@@ -13,11 +13,14 @@
 #   4. staleness and index drift, reported not fatal: a skill whose verified: date
 #      is older than 90 days, a note older than 90 days, a skill over the line
 #      budget, an index row pointing at a skill that is not there
+#   5. every file:line citation in guides/ resolves: the path suffix-matches a
+#      file in the tree, and the highest line named is within its line count
 #
-# Rules 1-3 exit non-zero. Rule 4 reports and exits zero: deciding a skill is dead
-# is a judgement, and a linter that deletes context is worse than one that stops.
+# Rules 1-3 and 5 exit non-zero. Rule 4 reports and exits zero: deciding a skill is
+# dead is a judgement, and a linter that deletes context is worse than one that stops.
 #
-# Cost: offline, under 0.2 s. If it gets slower, that is a bug to report.
+# Cost: offline, under 2 s (@measured 2026-12-18, 1.3 s - the citation scan
+# dominates). If it gets slower, that is a bug to report.
 set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
@@ -26,6 +29,8 @@ cd "$root"
 skills_dir="${SKILLS_DIR:-.agents/skills}"
 stale_days="${STALE_DAYS:-90}"
 budget="${SKILL_LINE_BUDGET:-80}"
+# GUIDES_DIR redirects the file:line citation scan (rule 5) for mutation proofs.
+guides_dir="${GUIDES_DIR:-guides}"
 
 errors=0
 warnings=0
@@ -171,6 +176,71 @@ if [ -f docs/world/00-map.md ]; then
     if grep -q "^id: $id$" docs/world/invariants.md docs/world/traps.md 2>/dev/null; then continue; fi
     fail "the tier-0 map indexes claim '$id' but no record for it is in docs/world/"
   done < <(awk -F'|' 'NF >= 5 { id = $2; gsub(/^[ 	]+|[ 	]+$/, "", id); if (id != "id" && id ~ /^[a-z][a-z0-9.-]*$/) print id }' docs/world/00-map.md | sort -u)
+fi
+
+# ---- 5. file:line citations in guides/ ----------------------------------------
+# A `path:line` or `path:start-end` citation is a claim about this tree: the path
+# suffix-matches a file in `git ls-files` (tail citations like `check.sh:86` are
+# the guides' convention for deep paths), and the highest line named is within
+# the file's line count. Recorded CLI output (```text fences) is excluded: those
+# name fixture files, not claims about the tree. Zero matches is an error - the
+# citation names a file that does not exist. Several matches is a warning (the
+# citation is under-specified) and the line check passes if any candidate has the
+# lines. Scope: path and line range, not what sits at the line - a quote that
+# moved within a still-long file is a content gap for the register, not a
+# resolution failure.
+if [ -d "$guides_dir" ]; then
+  cits=$(
+    find "$guides_dir" -name '*.md' -type f | sort | while IFS= read -r f; do
+      awk -v F="$f" '
+        /^```/ {
+          if (!inblock) { inblock = 1; intext = ($0 ~ /^```text/) } else { inblock = 0 }
+          next
+        }
+        !inblock || !intext {
+          line = $0
+          while (match(line, /[A-Za-z0-9_.\/-]+\.(gleam|md|eyg|json|sh|txt|erl|toml|yml|yaml):[0-9]+(-[0-9]+)?/)) {
+            print F "\t" substr(line, RSTART, RLENGTH)
+            line = substr(line, RSTART + RLENGTH)
+          }
+        }
+      ' "$f"
+    done | sort -u
+  )
+  tracked=$(git ls-files)
+  declare -A cand_cache
+  while IFS=$'\t' read -r src cit; do
+    [ -n "$cit" ] || continue
+    path="${cit%%:*}"
+    lines="${cit##*:}"
+    case "$lines" in *-*) maxline="${lines#*-}" ;; *) maxline="$lines" ;; esac
+    if [ -n "${cand_cache[$path]+x}" ]; then
+      cands="${cand_cache[$path]}"
+    else
+      cands=$(printf '%s\n' "$tracked" | awk -v p="$path" '{
+        n = length($0); m = length(p)
+        if (n >= m && substr($0, n - m + 1) == p && (n == m || substr($0, n - m, 1) == "/")) print
+      }')
+      cand_cache[$path]="$cands"
+    fi
+    n=$(printf '%s\n' "$cands" | grep -c . || true)
+    if [ "$n" -eq 0 ]; then
+      fail "$src: citation '$cit' names no file in the tree (suffix match)"
+    elif [ "$n" -gt 1 ]; then
+      ok=0
+      while IFS= read -r c; do
+        if [ -n "$c" ] && [ "$(wc -l < "$c")" -ge "$maxline" ]; then ok=1; fi
+      done <<< "$cands"
+      if [ "$ok" -eq 1 ]; then
+        warn "$src: '$cit' is under-specified - $n files in the tree end in '$path'; the line check passes on some candidate"
+      else
+        fail "$src: '$cit' - $n candidates, none has line $maxline"
+      fi
+    else
+      have=$(wc -l < "$cands")
+      [ "$have" -ge "$maxline" ] || fail "$src: '$cit' - $cands has $have lines, citation names line $maxline"
+    fi
+  done <<< "$cits"
 fi
 
 unwired=()

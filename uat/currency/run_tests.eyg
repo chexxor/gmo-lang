@@ -1,0 +1,39 @@
+let checks = import "./test.eyg"
+
+// The runner: compare every check, print a line per check, and exit
+// non-zero when any failed - the same shape the repository suite uses,
+// without the test framework, so the package tests run anywhere the
+// CLI runs.
+let results = !list_fold(checks, [], (check, acc) -> {
+  [{name: check.name, ok: !equal(check.value, check.expected)}, ..acc]
+})
+
+let failed = !list_fold(results, 0, (result, n) -> {
+  match result.ok {
+    True(_) -> { n }
+    False(_) -> { !int_add(n, 1) }
+  }
+})
+
+let total = !list_fold(results, 0, (_, n) -> { !int_add(n, 1) })
+
+{
+  script: (_) -> {
+    let _ = !list_fold(results, {}, (result, _) -> {
+      match result.ok {
+        True(_) -> { perform StandardOut(!string_append(!string_append("PASS  ", result.name), "\n")) }
+        False(_) -> { perform StandardOut(!string_append(!string_append("FAIL  ", result.name), "\n")) }
+      }
+    })
+    let passed = !int_subtract(total, failed)
+    let summary = !string_append(
+      !int_to_string(passed),
+      !string_append(" passed, ", !string_append(!int_to_string(failed), " failed\n"))
+    )
+    let _ = perform StandardOut(summary)
+    match !equal(failed, 0) {
+      True({}) -> { 0 }
+      False({}) -> { 1 }
+    }
+  },
+}

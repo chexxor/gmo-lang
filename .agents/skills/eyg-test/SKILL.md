@@ -11,7 +11,7 @@ whose tests are not collected by the root `entry.eyg` is not tested, no matter h
 many test files it contains.
 
 ## Read first
-- `guides/writing_tests_with_aok.md` - assertions and ordered effect expectations.
+- `guides/use/writing_tests_with_aok.md` - assertions and ordered effect expectations.
 - `eyg_packages/aok/` - `assert`, `expect`, and its own tests, which are the best
   worked examples in the repository.
 - A `fixtures/` directory beside the test is the convention, as in

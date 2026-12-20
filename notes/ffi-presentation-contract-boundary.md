@@ -71,7 +71,7 @@ And a third kind, which the count misses entirely: the JavaScript the backend wr
 not a Gleam `@external`, not in any contract, and now discharged by
 `packages/gleam_analysis/src/eyg/analysis/precondition.gleam` at call sites the term proves safe.
 
-**The behaviour claim that rests on all this** is in `guides/builtins_reference.md`: "Builtins have
+**The behaviour claim that rests on all this** is in `guides/use/builtins_reference.md`: "Builtins have
 the same behaviour over all EYG implementations." What makes it checkable is `spec/evaluation/`: 120
 fixtures across four suites, 13 of them asserting a break, 7 of those carrying a payload. That is the
 whole of the evidence, and it is `checked`, bounded to those fixtures.

@@ -56,7 +56,7 @@ This note is the second half of the pair: the *rules* are in
 `packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`.
 The three must not drift; see "Faithfulness discipline".
 
-New to the proof? Read [`guides/understanding_the_formal_proof.md`](../guides/understanding_the_formal_proof.md)
+New to the proof? Read [`guides/internals/understanding_the_formal_proof.md`](../guides/internals/understanding_the_formal_proof.md)
 first - it is the plain-language front door (layer map, what is proved at which layer, how the
 Lean file is organised for a reader who does not write tactics) - and
 [`formal/README.md`](../formal/README.md) for the reading order inside `Theorems.lean` and the
@@ -864,7 +864,7 @@ for n in choose_iff_select elab_iff candidates_already_unique unify_needs_no_fue
 
 ## Guide programs, as checked literals — not built
 
-The plan asked for `Guide.lean`: the two programs from `guides/class_dictionaries.md` as
+The plan asked for `Guide.lean`: the two programs from `guides/internals/class_dictionaries.md` as
 IR literals plus the class table as data, with their selection proved by `rfl`. They are
 cheap, and they are the one place the development touches a *literal* rather than a
 quantified variable, so a mismatch between the guide's prose and the encoding shows up as

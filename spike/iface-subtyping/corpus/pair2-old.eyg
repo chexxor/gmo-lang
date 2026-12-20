@@ -1,0 +1,5 @@
+// Pair 2, old side — baseline for "a new function added" (the roadmap's
+// first real change). Interface: {double}.
+let double = (n) -> { !int_multiply(n, 2) }
+
+{double: double}

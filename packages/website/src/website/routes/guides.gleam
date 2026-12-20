@@ -25,7 +25,7 @@ pub type Guide {
     slug: String,
     name: String,
     description: String,
-    group: String,
+    tier: String,
     order: Int,
     document: jot.Document,
   )
@@ -58,42 +58,70 @@ fn all(root) -> List(Guide) {
         |> string.lowercase
         |> string.trim,
       )
-    let group = list.key_find(front, "group") |> result.unwrap("Guides")
+    use tier <- result.try(tier_of(path))
     let order =
       list.key_find(front, "order")
       |> result.unwrap("")
       |> to_int
-    Ok(Guide(slug:, name:, description:, group:, order:, document:))
+    Ok(Guide(slug:, name:, description:, tier:, order:, document:))
   })
   |> list.sort(fn(a, b) { int.compare(a.order, b.order) })
+}
+
+/// The tier directory a guide lives in: the path segment right after
+/// `guides/`. The tier directories are the access layer of the docs
+/// (notes/guides-tier-classification.md) and the index mirrors them.
+/// A file outside a tier directory - PURPOSE at the root, for one - is
+/// not a guide: it has no tier and drops out of the surface.
+fn tier_of(path: String) -> Result(String, Nil) {
+  tier_loop(string.split(path, "/"))
+}
+
+/// Walks the path segments to the `guides/` directory and takes the
+/// segment after it as the tier. A file directly in guides/ (no tier
+/// segment between `guides/` and the file name) is not a guide.
+fn tier_loop(parts: List(String)) -> Result(String, Nil) {
+  case parts {
+    [] -> Error(Nil)
+    ["guides", tier, _file, ..] if tier != "" -> Ok(tier)
+    [_, ..remaining] -> tier_loop(remaining)
+  }
 }
 
 pub fn from_repo() {
   all("../../guides")
 }
 
-/// Guides grouped for the index, in order of their `order:` frontmatter.
-/// Group headings appear in a fixed order; within a group guides are sorted.
+/// The tiers in reading order. The index mirrors the tier directories of
+/// guides/ (the access layer): a first-time reader starts in Learn, a
+/// user wields Use, an extender builds with Build, and a language-changer
+/// studies Internals. Within a tier, guides follow their `order:`
+/// frontmatter.
+const tiers = [
+  #("learn", "Learn", "Start here: install EYG and write your first program."),
+  #("use", "Use", "How-tos, references and integrations for writing with EYG."),
+  #("build", "Build", "Embed EYG in your programs and extend the toolchain."),
+  #(
+    "internals",
+    "Internals",
+    "How EYG works inside: the IR, the pipeline and the type system.",
+  ),
+]
+
 fn grouped() {
-  let groups = [
-    "Start here",
-    "Language",
-    "Effects",
-    "Tooling",
-    "Embedding",
-    "Integrations",
-  ]
-  let by_group = from_repo() |> list.group(fn(guide) { guide.group })
-  list.flat_map(groups, fn(group) {
-    case dict.get(by_group, group) {
-      // dict.group reverses each group's list, so sort again to honour
+  let by_tier = from_repo() |> list.group(fn(guide) { guide.tier })
+  list.flat_map(tiers, fn(entry) {
+    let #(dir, heading, blurb) = entry
+    case dict.get(by_tier, dir) {
+      // list.group reverses each tier's list, so sort again to honour
       // the `order:` frontmatter.
       Ok(guides) ->
         case guides {
           [] -> []
           _ -> [
-            group_section(#(
-              group,
+            tier_section(#(
+              heading,
+              blurb,
               list.sort(guides, fn(a, b) { int.compare(a.order, b.order) }),
             )),
           ]
@@ -169,10 +197,11 @@ fn index_body() {
   ]
 }
 
-fn group_section(pair) {
-  let #(group, guides) = pair
+fn tier_section(pair) {
+  let #(heading, blurb, guides) = pair
   [
-    h.h2([a.class("mt-10 text-2xl font-bold")], [element.text(group)]),
+    h.h2([a.class("mt-10 text-2xl font-bold")], [element.text(heading)]),
+    h.p([a.class("mt-1 leading-6 text-gray-600")], [element.text(blurb)]),
     h.div([a.class("mt-4 grid gap-4 md:grid-cols-2")], list.map(guides, card)),
   ]
 }

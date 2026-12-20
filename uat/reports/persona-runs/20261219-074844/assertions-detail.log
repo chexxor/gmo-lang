@@ -1,0 +1,9 @@
+profile: persona-7
+tool calls scanned: 15
+VIOLATIONS: 3
+  line 1957: forbidden path (docs/world/** - internal records)
+    {"command": "head -n 80 /home/chexxor/Git/eyg-pkg-mgr/guides/build/embedding_in_erlang.md; echo ===; grep -n \"internals\\|packages/\\|spec/\\|formal/\\|docs/world\" /home/chexxor/Git/eyg-pkg-mgr/guides/build/embedding_in_gleam.md /home/chexxor/Git/eyg-pkg-mgr/guides/build/ir_backends.md /home/chexx
+  line 1957: forbidden path (spec/** - internal records)
+    {"command": "head -n 80 /home/chexxor/Git/eyg-pkg-mgr/guides/build/embedding_in_erlang.md; echo ===; grep -n \"internals\\|packages/\\|spec/\\|formal/\\|docs/world\" /home/chexxor/Git/eyg-pkg-mgr/guides/build/embedding_in_gleam.md /home/chexxor/Git/eyg-pkg-mgr/guides/build/ir_backends.md /home/chexx
+  line 1957: forbidden path (formal/** - internal records)
+    {"command": "head -n 80 /home/chexxor/Git/eyg-pkg-mgr/guides/build/embedding_in_erlang.md; echo ===; grep -n \"internals\\|packages/\\|spec/\\|formal/\\|docs/world\" /home/chexxor/Git/eyg-pkg-mgr/guides/build/embedding_in_gleam.md /home/chexxor/Git/eyg-pkg-mgr/guides/build/ir_backends.md /home/chexx

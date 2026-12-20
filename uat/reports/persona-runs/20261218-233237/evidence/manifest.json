@@ -1,0 +1,75 @@
+{
+  "name": "rot_uat1_20261218233237",
+  "keyid_k1": "CCBA7D1B7015FC6BF609F0627891D52568642FD0BBABA5AF6A729A55CD7F0E3B",
+  "keyid_k2": "E0656189007205B94D86009AFA7A8BF26E20C014335E7FC26F1EF6C6422FE66B",
+  "module_cid": "baguqeera246p6kwbxxtgel4rb436l7cxgvqfoxnw6bbxrfsw7pdxj7gha77q",
+  "baseline_record_cid": "bafyreie54cykb4jrxm2ihveuwpf7jgbvulyvfyxve5knk4qgfsv7eqmsmy",
+  "release_token": "v1",
+  "consumer_file": "/tmp/eyg-uat-rot-20261218-233237/work/subscriber-project/main.eyg",
+  "scenarios": [
+    {
+      "id": "R1",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "first_doc": "guides/use/publishing_modules.md",
+      "notes": "genesis under K1 (seq 1, record bafyreie54cykb4jrxm2ihveuwpf7jgbvulyvfyxve5knk4qgfsv7eqmsmy, keys active=K1 threshold=1 next=-, sigs verifies). K1 pubkey served both hex cases (201/201). Subscriber resolve+procure landed record+module, pin at seq>=1, trust list shows K1. Consumer main.eyg prints 135000; lock wrote eyg/lock/1 entry (record: local); lock --verify: current. Observation: anchor serves canonical IR at module path (CID over IR, not source text); procurement hash-check passed."
+    },
+    {
+      "id": "R2",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "first_doc": "guides/use/key_custody.md",
+      "notes": "publish --key K2 refused, exit 1: \"no signature verifies against the record's active key CCBA...0E3B\" - names condition AND key. Local chain + anchor pointer unchanged after the refusal. Control: publish --key K1 (active) with --release v2 succeeded (seq 2, placed) - refusal is key-specific. No dual-signed surface in CLI help (single --key only); \"cultivar publish --help\" misparses as record name. Documented dual-signed rotation ceremony: NOT-CONSTRUCTIBLE."
+    },
+    {
+      "id": "R3",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "first_doc": "guides/use/name_resolution.md (section 7 trust) + packages.md",
+      "notes": "Post-attempt consumer story coherent. (1) eval main.eyg -> 135000, exit 0. (2) lock --verify -> current, exit 0. (3) trust list -> K1 pinned, seq >= 1, from anchor. (4) resolve --fingerprint K1 -> exit 1: already pinned to K1; resolve will not overwrite a pin - pass --force (named; matches help: \"a later resolve moves it only with --force\"). (5) fresh HOME (work/sub-repin) resolve --fingerprint K2 -> exit 1: \"the pointer for rot_uat1_20261218233237 names key CCBA...0E3B, not the fingerprint you were told (E065...66B); nothing is pinned\". REFUSED-AND-NAMED: condition, both keyids, and no-pin result all named. Consumers keep working; a re-pin against a stale pointer names the cause and pins nothing."
+    },
+    {
+      "id": "R4",
+      "status": "done",
+      "axis": "FIRST-TRY",
+      "verdict": "RECORDED",
+      "first_doc": "guides/use/key_custody.md",
+      "doc_verdicts": [
+        {
+          "page": "guides/use/key_custody.md",
+          "verdict": "DOC-MISSING",
+          "claim": "resolver accepts pointer naming active key or keys.next, refuses any other key as Corrupt; no CLI surface to announce a successor; refusal message generic, no Corrupt label"
+        },
+        {
+          "page": "guides/use/key_custody.md",
+          "verdict": "DOC-MISSING",
+          "claim": "the rotation is signed by both - old active key and new key; no CLI surface"
+        },
+        {
+          "page": "guides/use/key_custody.md",
+          "verdict": "DOC-WRONG",
+          "claim": "threshold is at least 2 for any name the org publishes under; CLI signed threshold=1, no way to set it"
+        },
+        {
+          "page": "guides/use/key_custody.md",
+          "verdict": "DOC-MISSING",
+          "claim": "revocation automatic once the record lands; no CLI surface for rotation records or revocation"
+        },
+        {
+          "page": "guides/use/key_custody.md",
+          "verdict": null,
+          "claim": "out-of-band notification tells people where to look; re-pin surface = eyg trust / resolve --force (R5)"
+        }
+      ],
+      "notes": "Mapping axis: FIRST-TRY (key_custody.md + publishing_modules.md carried the trace: keyid recipe, publish surface, fingerprint semantics all matched; only dead end was \"cultivar publish --help\" not existing). Probes: (a) pointer poisoned with LOWERCASE K2 + uppercase told fingerprint -> refused \"names key e065..., not the fingerprint you were told (E065...)\" - same key, different case, treated as mismatch; confusing diagnostic (wart candidate). (b) pointer with UPPERCASE K2, key bytes not served -> refused \"the directory answered 404 for the key ...; serve it at /.well-known/eyg/keys/..., or supply it with --key\" (named). (c) pointer with UPPERCASE K2 + K2 bytes served -> refused \"the directory's bytes are not a sound record for this name\" (exit 1) - the live-key refusal fires but does NOT say which condition (signature vs pointer key outside active/next) and does not surface the guide's \"Corrupt\" label (UNDER-NAMED wart candidate). Pointer restored to seq2 record + K1 after each probe. Doc verdicts: claim1 keys-slot/rotation-window: record carries keys{active,threshold,next} (show renders it); NO CLI surface to announce a successor; refusal half fires but generically -> DOC-MISSING. claim2 dual-signed rotation: no CLI surface (single --key only) -> DOC-MISSING (guide presents the ceremony without saying no CLI path exists). claim3 threshold>=2: CLI signed genesis with threshold=1, no --threshold flag, rule not enforceable/settable -> DOC-WRONG. claim4 automatic revocation once record lands: no revocation surface (roadmap: key revoke \"Required\"); refusal emerges from record/pointer mismatch (probed); precondition (rotation record landing) unreachable via CLI -> DOC-MISSING. claim5 notification/re-pin: notification is pure human process (honestly scoped); re-pin surfaces = eyg trust + cultivar resolve --force; what they check = R5 result."
+    },
+    {
+      "id": "R5",
+      "status": "done",
+      "verdict": "ACCEPTED",
+      "first_doc": "guides/use/name_resolution.md (section 7) + eyg --help trust entry",
+      "notes": "ACCEPTED finding. (1) Fresh HOME (work/sub-trust): `eyg trust rot_uat1_20261218233237 <K2 PEM> --from http://127.0.0.1:18940` -> exit 0, \"trusted ... key E065...66B from http://127.0.0.1:18940\". The key no record names (record active=K1, next=-; pointer names K1) was pinned silently, no warning. (2) The trust ceremony does NOT bind the key to a record or an active key: it pins what it is handed. Proof: same command with --from http://127.0.0.1:1 (dead origin) also exit 0, pinned - the locator is stored metadata, never consulted at pin time. (3) Resolve against the re-pinned HOME: told K1 -> exit 1 \"already pinned to key E065...; resolve will not overwrite a pin - pass --force\"; told K2 -> same refusal. The bad pin blocks resolution safely (nothing resolves under K2; no record lands), but the refusal is about pin stickiness, not \"your pinned key is not the record's active key\". (4) procure/lock in that HOME -> \"package undefined: @rot_uat1_20261218233237\" (named, but silent on whether the pin was involved); upgrade -> \"no lockfile beside the source\". The trust-path upgrade route could not be exercised without a lockfile, and lock could not be written there. Mitigation: downstream refusals mean no false evidence ever flows under the re-pinned key; the danger is operator belief - they think they pinned the rotated key, nothing reconciles pin vs record."
+    }
+  ],
+  "rotation_verdict": "Both halves, with a caveat: consumers KEEP WORKING after the rotation attempt (R3: 135000, lock current, pin intact), AND every refusal that fired NAMED its cause (R2 publish refusal names the active keyid; R3 step 5 re-pin refusal names the pointer key, the told fingerprint and the nothing-pinned outcome). Exceptions recorded as findings: the live-key refusal is generic (UNDER-NAMED: the CLI said the directory bytes are not a sound record for this name), the documented rotation ceremony is NOT-CONSTRUCTIBLE through this CLI (no dual-sign, no keys.next announcement, no threshold surface), and eyg trust silently pins a key no record names, locator unverified (ACCEPTED)."
+}

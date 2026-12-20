@@ -1,0 +1,5 @@
+rent payment: 135000 cents ($1350.00)
+rent: 135000 cents ($1350.00)
+food: 112500 cents ($1125.00)
+hobbies: 67500 cents ($675.00)
+allocated: 315000 cents, remainder: 135000 cents

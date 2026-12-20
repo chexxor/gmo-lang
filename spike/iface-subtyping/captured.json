@@ -1,0 +1,473 @@
+{
+  "pair1-new.eyg": {
+    "file": "pair1-new.eyg",
+    "parse": "ok",
+    "check": "done",
+    "errors": 0,
+    "bindings": {
+      "get_location": {
+        "tag": "Fun",
+        "arg": {
+          "tag": "Var",
+          "key": [
+            true,
+            0
+          ]
+        },
+        "eff": {
+          "tag": "Empty"
+        },
+        "ret": {
+          "tag": "Union",
+          "rows": {
+            "tag": "RowExtend",
+            "label": "Ok",
+            "value": {
+              "tag": "Record",
+              "rows": {
+                "tag": "RowExtend",
+                "label": "city",
+                "value": {
+                  "tag": "String"
+                },
+                "tail": {
+                  "tag": "RowExtend",
+                  "label": "region",
+                  "value": {
+                    "tag": "String"
+                  },
+                  "tail": {
+                    "tag": "RowExtend",
+                    "label": "country",
+                    "value": {
+                      "tag": "String"
+                    },
+                    "tail": {
+                      "tag": "RowExtend",
+                      "label": "ip",
+                      "value": {
+                        "tag": "String"
+                      },
+                      "tail": {
+                        "tag": "RowExtend",
+                        "label": "loc",
+                        "value": {
+                          "tag": "String"
+                        },
+                        "tail": {
+                          "tag": "Empty"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "tail": {
+              "tag": "RowExtend",
+              "label": "Error",
+              "value": {
+                "tag": "String"
+              },
+              "tail": {
+                "tag": "Var",
+                "key": [
+                  true,
+                  79
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "pair1-old-raw.eyg": {
+    "file": "pair1-old-raw.eyg",
+    "parse": "fail",
+    "reason": "InsideOpen"
+  },
+  "pair2-new.eyg": {
+    "file": "pair2-new.eyg",
+    "parse": "ok",
+    "check": "done",
+    "errors": 0,
+    "bindings": {
+      "triple": {
+        "tag": "Fun",
+        "arg": {
+          "tag": "Integer"
+        },
+        "eff": {
+          "tag": "Empty"
+        },
+        "ret": {
+          "tag": "Integer"
+        }
+      },
+      "double": {
+        "tag": "Fun",
+        "arg": {
+          "tag": "Integer"
+        },
+        "eff": {
+          "tag": "Empty"
+        },
+        "ret": {
+          "tag": "Integer"
+        }
+      }
+    }
+  },
+  "pair2-old.eyg": {
+    "file": "pair2-old.eyg",
+    "parse": "ok",
+    "check": "done",
+    "errors": 0,
+    "bindings": {
+      "double": {
+        "tag": "Fun",
+        "arg": {
+          "tag": "Integer"
+        },
+        "eff": {
+          "tag": "Empty"
+        },
+        "ret": {
+          "tag": "Integer"
+        }
+      }
+    }
+  },
+  "pair3-new.eyg": {
+    "file": "pair3-new.eyg",
+    "parse": "ok",
+    "check": "done",
+    "errors": 0,
+    "bindings": {
+      "label": {
+        "tag": "Fun",
+        "arg": {
+          "tag": "Record",
+          "rows": {
+            "tag": "RowExtend",
+            "label": "a",
+            "value": {
+              "tag": "Integer"
+            },
+            "tail": {
+              "tag": "RowExtend",
+              "label": "b",
+              "value": {
+                "tag": "Integer"
+              },
+              "tail": {
+                "tag": "Var",
+                "key": [
+                  true,
+                  18
+                ]
+              }
+            }
+          }
+        },
+        "eff": {
+          "tag": "Empty"
+        },
+        "ret": {
+          "tag": "String"
+        }
+      }
+    }
+  },
+  "pair3-old.eyg": {
+    "file": "pair3-old.eyg",
+    "parse": "ok",
+    "check": "done",
+    "errors": 0,
+    "bindings": {
+      "label": {
+        "tag": "Fun",
+        "arg": {
+          "tag": "Record",
+          "rows": {
+            "tag": "RowExtend",
+            "label": "a",
+            "value": {
+              "tag": "Integer"
+            },
+            "tail": {
+              "tag": "Var",
+              "key": [
+                true,
+                4
+              ]
+            }
+          }
+        },
+        "eff": {
+          "tag": "Empty"
+        },
+        "ret": {
+          "tag": "String"
+        }
+      }
+    }
+  },
+  "pair4-new.eyg": {
+    "file": "pair4-new.eyg",
+    "parse": "ok",
+    "check": "done",
+    "errors": 0,
+    "bindings": {
+      "parse_or_fail": {
+        "tag": "Fun",
+        "arg": {
+          "tag": "Var",
+          "key": [
+            true,
+            0
+          ]
+        },
+        "eff": {
+          "tag": "Empty"
+        },
+        "ret": {
+          "tag": "Union",
+          "rows": {
+            "tag": "RowExtend",
+            "label": "Ok",
+            "value": {
+              "tag": "Integer"
+            },
+            "tail": {
+              "tag": "Var",
+              "key": [
+                true,
+                11
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "pair4-old.eyg": {
+    "file": "pair4-old.eyg",
+    "parse": "ok",
+    "check": "done",
+    "errors": 0,
+    "bindings": {
+      "parse_or_fail": {
+        "tag": "Fun",
+        "arg": {
+          "tag": "Var",
+          "key": [
+            true,
+            0
+          ]
+        },
+        "eff": {
+          "tag": "Empty"
+        },
+        "ret": {
+          "tag": "Union",
+          "rows": {
+            "tag": "RowExtend",
+            "label": "Ok",
+            "value": {
+              "tag": "Integer"
+            },
+            "tail": {
+              "tag": "RowExtend",
+              "label": "Error",
+              "value": {
+                "tag": "Record",
+                "rows": {
+                  "tag": "Empty"
+                }
+              },
+              "tail": {
+                "tag": "Empty"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "pair5-new.eyg": {
+    "file": "pair5-new.eyg",
+    "parse": "ok",
+    "check": "done",
+    "errors": 0,
+    "bindings": {
+      "greet": {
+        "tag": "Fun",
+        "arg": {
+          "tag": "Record",
+          "rows": {
+            "tag": "RowExtend",
+            "label": "a",
+            "value": {
+              "tag": "Integer"
+            },
+            "tail": {
+              "tag": "RowExtend",
+              "label": "c",
+              "value": {
+                "tag": "String"
+              },
+              "tail": {
+                "tag": "Var",
+                "key": [
+                  true,
+                  20
+                ]
+              }
+            }
+          }
+        },
+        "eff": {
+          "tag": "Empty"
+        },
+        "ret": {
+          "tag": "String"
+        }
+      }
+    }
+  },
+  "pair5-old.eyg": {
+    "file": "pair5-old.eyg",
+    "parse": "ok",
+    "check": "done",
+    "errors": 0,
+    "bindings": {
+      "greet": {
+        "tag": "Fun",
+        "arg": {
+          "tag": "Record",
+          "rows": {
+            "tag": "RowExtend",
+            "label": "a",
+            "value": {
+              "tag": "Integer"
+            },
+            "tail": {
+              "tag": "RowExtend",
+              "label": "b",
+              "value": {
+                "tag": "String"
+              },
+              "tail": {
+                "tag": "Var",
+                "key": [
+                  true,
+                  20
+                ]
+              }
+            }
+          }
+        },
+        "eff": {
+          "tag": "Empty"
+        },
+        "ret": {
+          "tag": "String"
+        }
+      }
+    }
+  },
+  "probe6-new.eyg": {
+    "file": "probe6-new.eyg",
+    "parse": "ok",
+    "check": "done",
+    "errors": 0,
+    "bindings": {
+      "fetch": {
+        "tag": "Fun",
+        "arg": {
+          "tag": "Var",
+          "key": [
+            true,
+            0
+          ]
+        },
+        "eff": {
+          "tag": "Empty"
+        },
+        "ret": {
+          "tag": "Union",
+          "rows": {
+            "tag": "RowExtend",
+            "label": "Ok",
+            "value": {
+              "tag": "Integer"
+            },
+            "tail": {
+              "tag": "RowExtend",
+              "label": "Timeout",
+              "value": {
+                "tag": "Record",
+                "rows": {
+                  "tag": "Empty"
+                }
+              },
+              "tail": {
+                "tag": "Var",
+                "key": [
+                  true,
+                  39
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "probe6-old.eyg": {
+    "file": "probe6-old.eyg",
+    "parse": "ok",
+    "check": "done",
+    "errors": 0,
+    "bindings": {
+      "fetch": {
+        "tag": "Fun",
+        "arg": {
+          "tag": "Var",
+          "key": [
+            true,
+            0
+          ]
+        },
+        "eff": {
+          "tag": "Empty"
+        },
+        "ret": {
+          "tag": "Union",
+          "rows": {
+            "tag": "RowExtend",
+            "label": "Ok",
+            "value": {
+              "tag": "Integer"
+            },
+            "tail": {
+              "tag": "RowExtend",
+              "label": "Error",
+              "value": {
+                "tag": "Record",
+                "rows": {
+                  "tag": "Empty"
+                }
+              },
+              "tail": {
+                "tag": "Empty"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

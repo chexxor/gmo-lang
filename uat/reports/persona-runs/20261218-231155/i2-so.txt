@@ -1,0 +1,6 @@
+error: StandardOut is not an effect this runtime compiles
+hint: compiled code has no host: the effects it can perform are Alert, Log - run this program with `eyg run` to use the effects your runtime has
+
+→ in assert-standardout.eyg:1
+ 1 | perform StandardOut("x")
+     ^^^^^^^^^^^^^^^^^^^

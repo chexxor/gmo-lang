@@ -1,0 +1,6 @@
+/tmp/eyg-uat-rot-20261218-233237/pub/.local/share/eyg/record-blocks/bafyreidddxjbn6dbr2xbi46p5nqq2xfszujyvof7jnulggqloggejphpj4
+/tmp/eyg-uat-rot-20261218-233237/pub/.local/share/eyg/record-blocks/bafyreie54cykb4jrxm2ihveuwpf7jgbvulyvfyxve5knk4qgfsv7eqmsmy
+/tmp/eyg-uat-rot-20261218-233237/pub/.local/share/eyg/name-records/rot_uat1_20261218233237/bafyreidddxjbn6dbr2xbi46p5nqq2xfszujyvof7jnulggqloggejphpj4.cbor
+/tmp/eyg-uat-rot-20261218-233237/pub/.local/share/eyg/name-records/rot_uat1_20261218233237/bafyreie54cykb4jrxm2ihveuwpf7jgbvulyvfyxve5knk4qgfsv7eqmsmy.cbor
+/tmp/eyg-uat-rot-20261218-233237/pub/.config/eyg/signatories/rot_uat1_20261218233237_k2.json
+/tmp/eyg-uat-rot-20261218-233237/pub/.config/eyg/signatories/rot_uat1_20261218233237_k1.json

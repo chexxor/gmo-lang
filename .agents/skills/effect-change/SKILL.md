@@ -16,7 +16,7 @@ its own. The pieces, in the order you will actually need them:
 - runtime wiring: `packages/loam/src/loam/platform/computer.gleam`, which composes
   Loam effects and never runs a shell
 - what agents are allowed to do: `eyg_packages/overlay/policy.eyg`
-- the prose contract: `guides/cli_effects_reference.md` and `guides/advanced_effects.md`
+- the prose contract: `guides/use/cli_effects_reference.md` and `guides/use/advanced_effects.md`
 
 ## Decision order
 1. Can existing effects compose to do it? Then this is not an effect change.

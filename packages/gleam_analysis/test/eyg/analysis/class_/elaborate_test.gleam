@@ -89,7 +89,7 @@ const call: String =
 
 fn elaborate_with(source: String, classes: List(canonical.Class)) {
   let assert Ok(node) = parser.all_from_string(source)
-  e.elaborate(node, classes, j.pure(), dict.new(), [])
+  e.elaborate(node, classes, j.pure(), j.ref_table(), [])
 }
 
 fn selections(
@@ -926,7 +926,13 @@ pub fn references_and_effects_do_not_change_selection_test() {
   let source = int_dictionary <> call
   let plain = elaborate_with(source, [monoid_class()])
   let with_context =
-    e.elaborate(parsed(source), [monoid_class()], j.unpure(), refs(), [])
+    e.elaborate(
+      parsed(source),
+      [monoid_class()],
+      j.unpure(),
+      j.RefTable(refs(), dict.new()),
+      [],
+    )
   should.equal(selections(with_context), selections(plain))
   should.equal(selections(with_context), ["monoid monoid_int int"])
 }
@@ -1023,7 +1029,7 @@ fn another_id() -> v1.Cid {
   )
 }
 
-/// The hole versions of the two programs in `guides/class_dictionaries.md`. The guide
+/// The hole versions of the two programs in `guides/internals/class_dictionaries.md`. The guide
 /// is the user-facing document for this functionality and `eyg elaborate` runs these
 /// same sources, so the selections it claims are pinned here as well as printed there.
 pub fn the_guide_programs_select_as_documented_test() {
@@ -1078,7 +1084,7 @@ fn elaborate_effects(
   #(ir.Node(#(Int, Int)), List(e.Selection)),
   List(e.Failure(#(Int, Int))),
 ) {
-  e.elaborate(parsed(source), classes, j.unpure(), dict.new(), [])
+  e.elaborate(parsed(source), classes, j.unpure(), j.ref_table(), [])
 }
 
 /// A program, the classes it uses, and the canonical instances that live in other
@@ -1090,7 +1096,13 @@ fn elaborate_published(
   references: Dict(v1.Cid, binding.Poly),
   externals: List(e.External),
 ) {
-  e.elaborate(parsed(source), classes, j.pure(), references, externals)
+  e.elaborate(
+    parsed(source),
+    classes,
+    j.pure(),
+    j.RefTable(references, dict.new()),
+    externals,
+  )
 }
 
 /// The type a published module would have, derived the way the CLI derives it: check

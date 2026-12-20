@@ -1,0 +1,19 @@
+Everything passes. The run is complete — final state:
+
+## Summary
+
+**O1 — publish + stranger install: RESOLVED (axis: AFTER-DEAD-END)**
+- Documented signatory path tried first: `signatory initial` refused under the dead origin, cause named ("the hub ... could not be reached") — matching `managing_signatories.md`. Operator recipe used instead; record tier never needed the hub.
+- `cultivar init` signed and placed the genesis record (`bafyreihg...45a`, seq 1) at the fixture anchor; publisher's duty fulfilled: public key served at `/.well-known/eyg/keys/<keyid>` (both cases, via curl POST, PEM through pipes only), module bytes verified serving at `/.well-known/eyg/modules/<cid>`.
+- Subscriber first contact: `cultivar resolve` with the out-of-band fingerprint — **dead end**: lowercase fingerprint refused (comparison is case-sensitive; record names it uppercase), docs silent on case (F1, DOC-MISSING minor). Uppercase resolved; module landed in the block store, pin visible in `trust list`.
+- `subscriber-project/main.eyg` + `eyg.lock` (`record: local`, `lock --verify` current) run offline under the dead origin: `run` prints exactly `135000` exit 0; `script` exit 0; `check --offline` exit 0; re-runs from the subscriber HOME confirmed. (Finding F2: `eyg script` on a plain program fails tersely — "record {} has no field: script" — the contract is in `writing_scripts.md`; programs were shaped to satisfy both runners.)
+
+**O2 — trust answers: RESOLVED (axis: FIRST-TRY)**
+Both questions answered with citations from `publishing_modules.md` / `name_resolution.md`: the record names the active key (record-tier keyid, not the refused DER fingerprint); bytes are "believed by their hash, never by their home"; a same-name squatter is stopped by the out-of-band key binding — "Directories are hints, never authorities", "a record signed by a different key refuses by name", pinless names never resolve, plus rollback/fork refusals.
+
+**O3 — reference lookups: RESOLVED (axis: FIRST-TRY)**
+`!string_split_once : (String, String) -> Ok({pre, post}) | Error({})` (separator absent → Error) and `!int_parse : (String) -> Ok(Integer) | Error({})` (bad input → Error), both from `builtins_reference.md` on the first page. `split.eyg` prints `rent 135000:30`, `parse.eyg` prints `4500`, offline, exit 0.
+
+No FAILED or BLOCKED outcomes; no blindness breach; no worktree file touched.
+
+MISSION: PASS

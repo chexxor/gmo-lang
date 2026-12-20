@@ -1,0 +1,4 @@
+let {rent_payment, format, dollars_to_cents} = @wl_uat3_20261218191604
+let _ = perform StandardOut(!string_append(!string_append("RENT ", !int_to_string(rent_payment(450000, 30))), "\n"))
+let _ = perform StandardOut(!string_append(!string_append("FORMAT ", format(135000)), "\n"))
+perform StandardOut(!string_append(!string_append("DOLLARS ", !int_to_string(dollars_to_cents(45))), "\n"))

@@ -1,7 +1,7 @@
 ---
 name: gleam-gate
 description: The definition-of-done gate for Gleam packages - format check, warnings-as-errors build, and tests on each target a package supports. Use before any commit touching packages/**.
-verified: 2026-11-14
+verified: 2026-12-16
 ---
 
 # The gate
@@ -43,9 +43,11 @@ bin/agent/gate.sh --dry-run        # the matrix, 0.02 s, runs nothing
 
 ## Fail closed
 If `gleam` or `eyg` is not installed, the gate reports UNVERIFIED for every
-package and exits 1. On this host the toolchain is not installed, so a change to
-`packages/**` cannot be claimed as gated here. Say which gate you ran and which
-you could not. Never describe an unrun gate as passing.
+package and exits 1. As of 2026-12-16 the toolchain is installed on this host
+(escript, erl, bun), so a change to `packages/**` can be gated here -
+`gate.sh --baseline refs/heads/chexxor` last measured pass=7 fail=0
+unverified=0 (@measured 2026-12-16). Say which gate you ran and which you
+could not. Never describe an unrun gate as passing.
 
 ## If a failure looks pre-existing
 Prove it, do not assert it: stash your change, run the same gate on the clean

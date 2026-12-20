@@ -1,0 +1,5 @@
+/tmp/eyg-uat-map-20261219-063827/pub/.local/share/eyg/records/wl_map_20261219063827.json
+/tmp/eyg-uat-map-20261219-063827/pub/.local/share/eyg/blocks/baguqeera246p6kwbxxtgel4rb436l7cxgvqfoxnw6bbxrfsw7pdxj7gha77q
+/tmp/eyg-uat-map-20261219-063827/pub/.local/share/eyg/record-blocks/bafyreia76al3um7p2lqiincgo5pw5qidb6m2z7ovsvntueorssglkwwt6a
+/tmp/eyg-uat-map-20261219-063827/pub/.local/share/eyg/name-records/wl_map_20261219063827/bafyreia76al3um7p2lqiincgo5pw5qidb6m2z7ovsvntueorssglkwwt6a.cbor
+/tmp/eyg-uat-map-20261219-063827/pub/.config/eyg/signatories/wl_map_20261219063827_pub.json

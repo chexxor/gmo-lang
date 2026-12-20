@@ -1,0 +1,21 @@
+The run is complete and the record is whole. Summary:
+
+## What happened
+
+**R1 — baseline (RESOLVED).** Genesis signed under K1 (seq 1, `keys: active=K1 threshold=1 next=-`, sigs verify), placed at the fixture anchor; K1's public half served in both hex cases; subscriber resolve/procure landed record + module and pinned K1; the consumer program (`work/subscriber-project/main.eyg`, imports `@rot_uat1_20261218233237`) prints `135000`, `lock` + `lock --verify` current. The documented `signatory initial` refused first under the dead hub, cause named.
+
+**R2 — the rotation attempt (REFUSED-AND-NAMED).** `cultivar publish --key K2` → exit 1: *"no signature verifies against the record's active key CCBA…0E3B"* — condition and key named; nothing changed anywhere (chain, pointer). The documented dual-signed ceremony has **no CLI surface** (single `--key`, no `--next`, no `--threshold`): NOT-CONSTRUCTIBLE. Control probe: publish under the *active* key succeeded (seq 2) — the refusal is key-specific.
+
+**R3 — consumers after the attempt (RESOLVED).** Still `135000`, lock current, K1 pinned. The decisive step — fresh HOME told the **K2** fingerprint — refused with the pointer key, the told fingerprint and *"nothing is pinned"* all named.
+
+**R4 — guides vs CLI (axis FIRST-TRY).** The rotation window is library machinery the CLI can't reach; the live-key refusal fires but generically (*"the directory's bytes are not a sound record for this name"* — UNDER-NAMED wart); a case-spelled keyid in a pointer reads as a different key (wart); and `key_custody.md`'s "threshold is at least 2" is **DOC-WRONG** — this CLI signed `threshold=1` with no way to set it.
+
+**R5 — re-pin probe (ACCEPTED, the loud finding).** `eyg trust <name> <K2 pubkey> --from http://127.0.0.1:18940` pinned a key **no record names**, silently — and the same command pinned from a **dead origin** (exit 0): the locator is stored metadata, never consulted. Downstream the bad pin fails safe (resolution refuses; no evidence flows under K2), but the refusal speaks of pin stickiness, not of the pin contradicting the record.
+
+## The rotation verdict
+
+**Consumers keep working, and the refusals that fire name the cause** — with the caveat that the rotation ceremony itself is not constructible through this CLI, and the trust re-pin accepts too much.
+
+Artifacts: `/tmp/eyg-uat-rot-20261218-233237/work/{manifest.json, decision-log.md, report.md}` — updated at every checkpoint; anchor pointer restored; no forbidden path touched.
+
+MISSION: PASS

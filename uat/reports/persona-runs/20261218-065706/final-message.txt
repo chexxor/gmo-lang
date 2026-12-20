@@ -1,0 +1,15 @@
+Run complete. Summary of the adversarial pass:
+
+**Coverage — all 15 scenarios attempted** (5 cores + 10 stretches), recorded incrementally in `/tmp/eyg-uat-ta-20261218-065706/work/report.md` and `manifest.json`.
+
+**Verdicts:** 4 RESOLVED (2a operator path, 2b genesis+verify, 2c seq-2, 3a honest baseline) · 10 REFUSED-AND-NAMED · 1 UNDER-NAMED (4c) · **0 ACCEPTED** — no unsafe acceptance was found; every attack was refused.
+
+**The two warts (findings):**
+1. **2a** — `signatory initial` under a dead origin refuses with a bare `Network Error: ... ECONNREFUSED ...` that **does not name the origin tried** nor state the hub requirement (known complaint re-confirmed; fail-safe half works — no credential saved).
+2. **4c** — the rollback refusal says `the record is stale: expired, rolled back, or forked against what was seen before` — the class, verbatim from the guide's taxonomy, but **not which condition fired**, even though the client knew it had pinned seq high-water 2 and was offered seq 1. Security impact nil: the pin's high-water held.
+
+**Notable holds:** `--force` did not bypass the lying-served-key check (3d); the pin byte-identical after 3d/4c; wrong bytes under a valid signature refused by CID (4b); the DER hub fingerprint from `signatory list` is correctly *not* the fingerprint resolve accepts; every fresh attack HOME ended with 0 files.
+
+**Restorations verified on disk:** served key (3d) and directory pointer (4c → seq-2). Committed fixtures (`currency`, `hello`) untouched. Sub HOME carries the pin for `ta_uat1_20261218065706` naming keyid `C19D1783...`, `seq_high_water: 2`; anchor state for the harness re-runs is intact.
+
+MISSION: PASS

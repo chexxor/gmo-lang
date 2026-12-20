@@ -85,25 +85,88 @@ pub fn run_policy_is_documented_test() {
 }
 
 pub fn check_stdin_test() {
-  assert args.Check(source.Stdin, None) == command(["check", "-"])
+  assert args.Check(source.Stdin, classes: None, offline: False)
+    == command(["check", "-"])
 }
 
 pub fn check_stdin_long_flag_test() {
-  assert args.Check(source.Stdin, None) == command(["check", "--stdin"])
+  assert args.Check(source.Stdin, classes: None, offline: False)
+    == command(["check", "--stdin"])
+}
+
+pub fn check_offline_flag_test() {
+  assert args.Check(source.File("main.eyg"), classes: None, offline: True)
+    == command(["check", "--offline", "main.eyg"])
+}
+
+pub fn check_offline_is_documented_test() {
+  assert string.contains(args.help_text, "check --offline")
+}
+
+pub fn compile_offline_flag_is_documented_test() {
+  assert string.contains(args.help_text, "compile --offline")
+}
+
+pub fn compile_refs_is_documented_test() {
+  assert string.contains(args.help_text, "compile --refs <file>")
 }
 
 pub fn compile_code_test() {
   let code = "!int_add(1, 1)"
-  assert args.Compile(source.Code(code), None)
+  assert args.Compile(
+      source.Code(code),
+      classes: None,
+      refs: None,
+      offline: False,
+    )
     == command(["compile", "-c", code])
 }
 
 pub fn compile_stdin_test() {
-  assert args.Compile(source.Stdin, None) == command(["compile", "-"])
+  assert args.Compile(source.Stdin, classes: None, refs: None, offline: False)
+    == command(["compile", "-"])
 }
 
 pub fn compile_stdin_long_flag_test() {
-  assert args.Compile(source.Stdin, None) == command(["compile", "--stdin"])
+  assert args.Compile(source.Stdin, classes: None, refs: None, offline: False)
+    == command(["compile", "--stdin"])
+}
+
+pub fn compile_refs_test() {
+  assert args.Compile(
+      source.File("main.eyg"),
+      classes: None,
+      refs: Some("refs.json"),
+      offline: False,
+    )
+    == command(["compile", "--refs", "refs.json", "main.eyg"])
+}
+
+pub fn compile_offline_test() {
+  assert args.Compile(
+      source.File("main.eyg"),
+      classes: None,
+      refs: None,
+      offline: True,
+    )
+    == command(["compile", "--offline", "main.eyg"])
+}
+
+pub fn compile_refs_and_offline_test() {
+  assert args.Compile(
+      source.File("main.eyg"),
+      classes: None,
+      refs: Some("refs.json"),
+      offline: True,
+    )
+    == command(["compile", "main.eyg", "--refs", "refs.json", "--offline"])
+}
+
+pub fn compile_refs_without_file_test() {
+  case command(["compile", "--refs"]) {
+    args.InvalidArguments(_) -> Nil
+    _ -> panic as "expected a refusal for a --refs without a file"
+  }
 }
 
 pub fn script_from_cid_test() {
@@ -161,12 +224,18 @@ pub fn overlay_without_file_shows_usage_test() {
 /// Text is the default, so nothing about the existing commands changes.
 pub fn format_defaults_to_text_test() {
   assert args.parse(["check", "-c", "1"])
-    == #(args.Check(source.Code("1"), None), report.Text)
+    == #(
+      args.Check(source.Code("1"), classes: None, offline: False),
+      report.Text,
+    )
 }
 
 pub fn format_json_after_the_command_test() {
   assert args.parse(["check", "--format", "json", "-c", "1"])
-    == #(args.Check(source.Code("1"), None), report.Json)
+    == #(
+      args.Check(source.Code("1"), classes: None, offline: False),
+      report.Json,
+    )
 }
 
 pub fn format_json_before_the_command_test() {
@@ -354,7 +423,7 @@ pub fn classes_flag_is_taken_before_the_command_test() {
       Some(source.File("classes.json")),
     )
   assert command(["--classes", "-", "check", "-c", "1"])
-    == args.Check(source.Code("1"), Some(source.Stdin))
+    == args.Check(source.Code("1"), Some(source.Stdin), False)
   assert command(["elaborate", "--classes", "classes.json", "main.eyg"])
     == args.Elaborate(source.File("main.eyg"), source.File("classes.json"))
 }
@@ -416,7 +485,222 @@ pub fn declaration_flags_need_their_argument_test() {
   let assert Error(reason) = args.take_declared(["run", "main.eyg", "--ffi"])
   assert string.contains(reason, "--ffi needs a module")
   let assert Error(reason) = args.take_declared(["--contract"])
-  assert string.contains(reason, "--contract needs the contract file")
+  assert string.contains(reason, "--contract needs a contract file or CID")
   let assert Error(reason) = args.take_declared(["--certificate"])
   assert string.contains(reason, "--certificate needs the certificate file")
+}
+
+pub fn pack_file_test() {
+  assert args.Pack(source.File("main.eyg"), out: "hello.eygpkg", classes: None)
+    == command(["bundle", "--entry", "main.eyg", "--out", "hello.eygpkg"])
+}
+
+pub fn pack_stdin_test() {
+  assert args.Pack(source.Stdin, out: "hello.eygpkg", classes: None)
+    == command(["bundle", "--entry", "-", "--out", "hello.eygpkg"])
+}
+
+pub fn pack_content_reference_test() {
+  let code = "#baguqeera"
+  assert args.Pack(source.Code(code), out: "hello.eygpkg", classes: None)
+    == command(["bundle", "--entry", code, "--out", "hello.eygpkg"])
+}
+
+/// `--classes` is pulled out before the command is read, so it may sit on either
+/// side of `pack`, and the table it names rides on the `Pack` command.
+pub fn pack_with_classes_threads_the_table_test() {
+  assert args.Pack(
+      source.File("main.eyg"),
+      out: "hello.eygpkg",
+      classes: Some(source.File("monoid.json")),
+    )
+    == command([
+      "--classes",
+      "monoid.json",
+      "bundle",
+      "--entry",
+      "main.eyg",
+      "--out",
+      "hello.eygpkg",
+    ])
+}
+
+pub fn pack_without_an_output_is_usage_test() {
+  let assert args.InvalidArguments(message) =
+    command(["bundle", "--entry", "main.eyg"])
+  assert string.contains(message, "usage: eyg bundle")
+}
+
+pub fn bundle_is_documented_test() {
+  assert string.contains(args.help_text, "bundle --entry <ref> --out <file>")
+  assert string.contains(args.help_text, "cultivar resolve <name>")
+  assert string.contains(args.help_text, "cultivar (package)")
+}
+
+pub fn add_file_test() {
+  assert args.Add(file: "hello.eygpkg", name: None)
+    == command(["add", "hello.eygpkg"])
+}
+
+pub fn add_with_a_name_test() {
+  assert args.Add(file: "hello.eygpkg", name: Some("greeting"))
+    == command(["add", "hello.eygpkg", "--as", "greeting"])
+  assert args.Add(file: "hello.eygpkg", name: Some("greeting"))
+    == command(["add", "--as", "greeting", "hello.eygpkg"])
+}
+
+pub fn add_without_a_file_is_usage_test() {
+  let assert args.InvalidArguments(message) = command(["add"])
+  assert string.contains(message, "usage: eyg add")
+}
+
+pub fn add_is_documented_test() {
+  assert string.contains(args.help_text, "add <file>")
+}
+
+pub fn lock_file_test() {
+  assert args.Lock(input: source.File("main.eyg"), verify: False)
+    == command(["lock", "main.eyg"])
+}
+
+pub fn lock_code_test() {
+  let code = "@hello"
+  assert args.Lock(input: source.Code(code), verify: False)
+    == command(["lock", "-c", code])
+}
+
+pub fn lock_stdin_test() {
+  assert args.Lock(input: source.Stdin, verify: False) == command(["lock", "-"])
+}
+
+pub fn lock_verify_test() {
+  // The flag sits anywhere among the source words.
+  assert args.Lock(input: source.File("main.eyg"), verify: True)
+    == command(["lock", "--verify", "main.eyg"])
+  assert args.Lock(input: source.File("main.eyg"), verify: True)
+    == command(["lock", "main.eyg", "--verify"])
+}
+
+pub fn lock_merge_test() {
+  assert args.LockMerge(base: "a", ours: "b", theirs: "c")
+    == command(["lock", "--merge", "a", "b", "c"])
+}
+
+pub fn lock_merge_needs_three_lockfiles_test() {
+  let assert args.InvalidArguments(message) = command(["lock", "--merge", "a"])
+  assert string.contains(message, "usage: eyg lock --merge")
+  let assert args.InvalidArguments(message) =
+    command(["lock", "--merge", "a", "b", "c", "d"])
+  assert string.contains(message, "usage: eyg lock --merge")
+}
+
+pub fn lock_refuses_reference_sources_test() {
+  // A lockfile needs a home beside a project source; neither reference form
+  // has one, so both are refused with the usage line.
+  let assert args.InvalidArguments(message) = command(["lock", "#abc123"])
+  assert string.contains(message, "usage: eyg lock")
+  let assert args.InvalidArguments(message) = command(["lock", "@hello"])
+  assert string.contains(message, "usage: eyg lock")
+}
+
+pub fn lock_without_a_source_is_usage_test() {
+  let assert args.InvalidArguments(message) = command(["lock"])
+  assert string.contains(message, "usage: eyg lock")
+}
+
+pub fn lock_is_documented_test() {
+  assert string.contains(args.help_text, "lock <file>")
+  assert string.contains(args.help_text, "lock --verify <src>")
+  assert string.contains(args.help_text, "lock --merge <base> <ours> <theirs>")
+}
+
+// ---------------------------------------------------------------------------
+// cultivar resolve
+// ---------------------------------------------------------------------------
+
+pub fn cultivar_resolve_parses_test() {
+  assert args.PackageResolve(
+      name: "hello",
+      anchor: Some("https://directory.test"),
+      fingerprint: Some("abcd"),
+      key: None,
+      force: False,
+    )
+    == command([
+      "cultivar",
+      "resolve",
+      "hello",
+      "--directory",
+      "https://directory.test",
+      "--fingerprint",
+      "abcd",
+    ])
+}
+
+pub fn cultivar_resolve_key_form_parses_test() {
+  assert args.PackageResolve(
+      name: "hello",
+      anchor: None,
+      fingerprint: None,
+      key: Some("deadbeef"),
+      force: False,
+    )
+    == command(["cultivar", "resolve", "hello", "--key", "deadbeef"])
+}
+
+pub fn cultivar_resolve_force_parses_test() {
+  let assert args.PackageResolve(force: True, ..) =
+    command(["cultivar", "resolve", "hello", "--force"])
+}
+
+pub fn cultivar_resolve_without_a_name_is_usage_test() {
+  let assert args.InvalidArguments(message) = command(["cultivar", "resolve"])
+  assert string.contains(message, "resolve needs a name")
+}
+
+pub fn cultivar_resolve_refuses_a_repeated_flag_test() {
+  let assert args.InvalidArguments(message) =
+    command([
+      "cultivar",
+      "resolve",
+      "hello",
+      "--directory",
+      "a",
+      "--directory",
+      "b",
+    ])
+  assert string.contains(message, "given twice")
+}
+
+pub fn cultivar_resolve_refuses_the_old_flag_test() {
+  let assert args.InvalidArguments(message) =
+    command(["cultivar", "resolve", "hello", "--anchor", "a"])
+  assert string.contains(message, "unknown flag '--anchor'")
+}
+
+pub fn cultivar_resolve_refuses_an_unknown_flag_test() {
+  let assert args.InvalidArguments(message) =
+    command(["cultivar", "resolve", "hello", "--nope"])
+  assert string.contains(message, "unknown flag '--nope'")
+}
+
+pub fn cultivar_resolve_needs_a_value_test() {
+  let assert args.InvalidArguments(message) =
+    command(["cultivar", "resolve", "hello", "--fingerprint"])
+  assert string.contains(message, "--fingerprint needs a fingerprint")
+}
+
+pub fn cultivar_procure_parses_test() {
+  assert args.CultivarProcure(name: "hello")
+    == command(["cultivar", "procure", "hello"])
+}
+
+pub fn cultivar_procure_without_a_name_is_usage_test() {
+  let assert args.InvalidArguments(message) = command(["cultivar", "procure"])
+  assert string.contains(message, "procure needs a name")
+}
+
+pub fn the_old_package_name_is_a_redirect_test() {
+  let assert args.InvalidArguments(message) = command(["package", "init", "x"])
+  assert string.contains(message, "is now `eyg cultivar`")
 }

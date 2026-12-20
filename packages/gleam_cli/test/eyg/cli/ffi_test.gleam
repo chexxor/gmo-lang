@@ -18,6 +18,7 @@ import eyg/cli/run
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
+import loam/os
 import loam/sandbox
 import touch_grass/source
 
@@ -87,7 +88,7 @@ fn checked(
   code: String,
 ) -> #(Result(Int, String), sandbox.Sandbox(Nil)) {
   let assert #(sandbox.Returned(result), sandbox) =
-    check.execute(source.Code(code), config, report.Text)
+    check.execute(source.Code(code), config, report.Text, False)
     |> sandbox.run(sandbox.sandbox())
   #(result, sandbox)
 }
@@ -273,5 +274,78 @@ pub fn a_reentrant_callback_performing_another_label_is_refused_test() {
 /// whatever row is in scope, so the identical program checks.
 pub fn an_open_callback_set_admits_any_row_test() {
   let #(output, _sandbox) = checked(helpers.config, fold_performing_stdout)
+  assert Ok(0) == output
+}
+
+// ------------------------------------------------- declaration provenance
+
+// Finding 2 of the conformance sweep: a fetched declaration is browsable,
+// never grantable. The landing zones the package manager owns - where
+// `eyg add` extracts bundle bytes - are named by the config's directories;
+// the check is lexical, so the zones never need to exist for the rule to run.
+
+const managed_dirs =
+  os.Directories(
+    config_dir: "/tmp/eyg-provenance",
+    cache_dir: "/tmp/eyg-provenance",
+    data_dir: "/tmp/eyg-provenance",
+  )
+
+fn managed_with(certificates: List(String)) -> config.Config {
+  config.Config(
+    ..helpers.config,
+    dirs: managed_dirs,
+    opt_in: config.OptIn(
+      classes: None,
+      contract: None,
+      ffi: [],
+      certificates: certificates,
+    ),
+  )
+}
+
+/// A certificate whose path resolves inside the content store arrived by
+/// bundle extraction: browsable, never grantable. The refusal happens where
+/// the declaration is read, and it names the provenance - not just "unreadable".
+pub fn a_certificate_inside_the_store_is_refused_as_a_grant_test() {
+  let #(output, _sandbox) =
+    checked(
+      managed_with(["/tmp/eyg-provenance/eyg/blocks/baguqeera4v3oyrgmwk3"]),
+      "1",
+    )
+  assert refused(output, "bundle extraction")
+  assert refused(output, "browsable")
+  assert refused(output, "/tmp/eyg-provenance/eyg/blocks/baguqeera4v3oyrgmwk3")
+  assert refused(output, "/tmp/eyg-provenance/eyg")
+}
+
+/// A detour through `..` does not walk out of the rule: the segments expand
+/// before the comparison, so the path still resolves inside the store.
+pub fn a_certificate_cannot_walk_out_of_the_store_test() {
+  let #(output, _sandbox) =
+    checked(
+      managed_with(["/tmp/eyg-provenance/eyg/blocks/../../eyg/blocks/x"]),
+      "1",
+    )
+  assert refused(output, "bundle extraction")
+}
+
+/// The record registry is a landing zone too: a certificate there is
+/// refused as well.
+pub fn a_certificate_inside_the_record_registry_is_refused_test() {
+  let #(output, _sandbox) =
+    checked(managed_with(["/tmp/eyg-provenance/eyg/records/hello.json"]), "1")
+  assert refused(output, "bundle extraction")
+}
+
+/// A sibling directory that only shares the name prefix is not the store:
+/// the rule does not over-block. The certificate is a real file outside any
+/// landing zone and still grants.
+pub fn a_certificate_outside_the_landing_zones_is_still_granted_test() {
+  let #(output, _sandbox) =
+    ran(
+      managed_with([self_certifying]),
+      "perform StandardOut(!shout(\"quiet\"))",
+    )
   assert Ok(0) == output
 }

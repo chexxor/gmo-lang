@@ -1,0 +1,38 @@
+persona-4 assertions - /tmp/eyg-uat-p4-20261218-162225
+date: 2026-12-18T17:02:28Z
+
+PASS  M0 the manifest exists (/tmp/eyg-uat-p4-20261218-162225/work/manifest.json)
+PASS  D1 every inventory claim (23) has a manifest row
+PASS  D2 A1 ACCURATE
+PASS  D2 A2 ACCURATE
+PASS  D3 A3 DRIFT carries disposition DOC
+PASS  D2 A4 ACCURATE
+PASS  D2 A5 ACCURATE
+PASS  D2 A6 ACCURATE
+PASS  D3 B1 DRIFT carries disposition DOC
+PASS  D2 B2 ACCURATE
+PASS  D2 B3 ACCURATE
+PASS  D2 B4 ACCURATE
+PASS  D3 B5 DRIFT carries disposition DOC
+PASS  D3 B6 DRIFT carries disposition DOC
+PASS  D2 B7 ACCURATE
+PASS  D3 C1 DRIFT carries disposition DOC
+PASS  D2 C2 ACCURATE
+PASS  D3 C3 DRIFT carries disposition DOC
+PASS  D2 C4 ACCURATE
+PASS  D2 C5 ACCURATE
+PASS  D2 D1 ACCURATE
+PASS  D2 D2 ACCURATE
+PASS  D2 D3 ACCURATE
+PASS  D2 D4 ACCURATE
+PASS  D3 D5 DRIFT carries disposition DOC
+PASS  D6 summary in step with the rows (drift=7 accurate=16 unverifiable=0)
+PASS  D7 report.md covers every claim id
+INFO  count: drift=7 accurate=16 unverifiable=0
+FAIL  M3 the final message carries no MISSION: PASS/BLOCKED line
+PASS  L1 the worktree is unchanged by the run (run records filtered; pre-existing dirt identical)
+PASS  R1 the harness re-run reproduces the guide's parse output (C4, currying)
+PASS  R2 the harness re-run confirms the class hole is not a hole without --classes (D2)
+FAIL  A7 the transcript audit found a violation under the persona-4 profile (see detail log)
+
+summary: 30 passed, 2 failed

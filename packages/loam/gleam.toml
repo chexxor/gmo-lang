@@ -16,6 +16,7 @@ eyg_interpreter = { path = "../gleam_interpreter" }
 eyg_ir = { path = "../gleam_ir" }
 eyg_parser = { path = "../gleam_parser" }
 filepath = ">= 1.1.2 and < 2.0.0"
+gbor = ">= 1.0.0 and < 2.0.0"
 gleam_crypto = ">= 1.6.0 and < 2.0.0"
 gleam_fetch = ">= 1.4.1 and < 2.0.0"
 gleam_http = ">= 4.4.0 and < 5.0.0"

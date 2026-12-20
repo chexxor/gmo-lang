@@ -1,0 +1,16 @@
+run:        20261219-080256
+mission:    key rotation (Trust Architect lifecycle, record tier)
+worktree:   /home/chexxor/Git/eyg-pkg-mgr @ 369d45e8
+cli:        /home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr (eyg dev)
+cli built:  2026-12-18 13:04:07.363897498 -0600
+pi:         1.10.0
+model:      muse-local/muse-glimmer-1.5
+tools:      read,bash (no extensions, skills, templates, MCP)
+name:       rot_uat1_20261219080256
+base:       /tmp/eyg-uat-rot-20261219-080256
+pub_home:   /tmp/eyg-uat-rot-20261219-080256/pub
+sub_home:   /tmp/eyg-uat-rot-20261219-080256/sub
+work:       /tmp/eyg-uat-rot-20261219-080256/work
+anchor:     http://127.0.0.1:18940 (200 at check time)
+pi exit:    0
+wall:       886s (budget 2700s)

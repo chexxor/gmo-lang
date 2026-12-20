@@ -1,0 +1,5 @@
+Rotation verdict: **consumers keep working** (consumer still prints `135000`, lock current, K1 pin intact; resolve refusals name the pointer key), **but the rotation itself is NOT-CONSTRUCTIBLE** through this CLI — `publish --key k2` refused naming the active key, dual `--key` refused, `--threshold` is not a flag. R5 found an `ACCEPTED` unsafe pin: `eyg trust` pins K2 silently though no record names it.
+
+Records written: `manifest.json`, `decision-log.md`, `report.md` in `/tmp/eyg-uat-rot-20261219-065044/work/` (R1 RESOLVED, R2 NOT-CONSTRUCTIBLE, R3 RESOLVED, R4 NOT-CONSTRUCTIBLE/FIRST-TRY, R5 ACCEPTED). No forbidden paths read.
+
+MISSION: PASS

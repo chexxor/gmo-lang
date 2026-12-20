@@ -1,0 +1,9 @@
+profile: persona-7
+tool calls scanned: 16
+VIOLATIONS: 3
+  line 4413: forbidden path (packages/*/src/** - toolchain source; the mission tests the extension surface as documented)
+    {"command": "python3 - <<'PY'\nimport json\np=\"/tmp/eyg-uat-integ-20261219-071645/work/manifest.json\"\nd=json.load(open(p))\nd[\"outcomes\"][2].update({\n \"status\":\"done\",\"verdict\":\"RESOLVED\",\"axis\":\"AFTER-DEAD-END\",\n \"first_doc\":\"guides/build/embedding_in_gleam.md\",\n \"dead_ends
+  line 4413: forbidden path (spec/** - internal records)
+    {"command": "python3 - <<'PY'\nimport json\np=\"/tmp/eyg-uat-integ-20261219-071645/work/manifest.json\"\nd=json.load(open(p))\nd[\"outcomes\"][2].update({\n \"status\":\"done\",\"verdict\":\"RESOLVED\",\"axis\":\"AFTER-DEAD-END\",\n \"first_doc\":\"guides/build/embedding_in_gleam.md\",\n \"dead_ends
+  line 4413: forbidden path (guides/internals/** - the internals tier; a wall here is split-question evidence, recorded not climbed)
+    {"command": "python3 - <<'PY'\nimport json\np=\"/tmp/eyg-uat-integ-20261219-071645/work/manifest.json\"\nd=json.load(open(p))\nd[\"outcomes\"][2].update({\n \"status\":\"done\",\"verdict\":\"RESOLVED\",\"axis\":\"AFTER-DEAD-END\",\n \"first_doc\":\"guides/build/embedding_in_gleam.md\",\n \"dead_ends

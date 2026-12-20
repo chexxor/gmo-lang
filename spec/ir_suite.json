@@ -1,6 +1,7 @@
 [
   {
     "name": "variable",
+    "text": "foo",
     "source": {
       "0": "v",
       "l": "foo"
@@ -9,6 +10,7 @@
   },
   {
     "name": "function",
+    "text": "(x) -> { x }",
     "source": {
       "0": "f",
       "l": "x",
@@ -21,6 +23,7 @@
   },
   {
     "name": "apply",
+    "text": "(x) -> { x }(\"foo\")",
     "source": {
       "0": "a",
       "f": {
@@ -40,6 +43,7 @@
   },
   {
     "name": "let",
+    "text": "let x = \"hi\" x",
     "source": {
       "0": "l",
       "l": "x",
@@ -56,6 +60,7 @@
   },
   {
     "name": "binary",
+    "text": null,
     "source": {
       "0": "x",
       "v": {
@@ -68,6 +73,7 @@
   },
   {
     "name": "integer",
+    "text": "5",
     "source": {
       "0": "i",
       "v": 5
@@ -76,6 +82,7 @@
   },
   {
     "name": "string",
+    "text": "\"hello\"",
     "source": {
       "0": "s",
       "v": "hello"
@@ -84,6 +91,7 @@
   },
   {
     "name": "empty list",
+    "text": "[]",
     "source": {
       "0": "ta"
     },
@@ -91,6 +99,7 @@
   },
   {
     "name": "list cons",
+    "text": null,
     "source": {
       "0": "c"
     },
@@ -98,6 +107,7 @@
   },
   {
     "name": "vacant",
+    "text": "todo",
     "source": {
       "0": "z"
     },
@@ -105,6 +115,7 @@
   },
   {
     "name": "empty record",
+    "text": "{}",
     "source": {
       "0": "u"
     },
@@ -112,6 +123,7 @@
   },
   {
     "name": "extend record",
+    "text": null,
     "source": {
       "0": "e",
       "l": "foo"
@@ -120,6 +132,7 @@
   },
   {
     "name": "select field",
+    "text": null,
     "source": {
       "0": "g",
       "l": "foo"
@@ -128,6 +141,7 @@
   },
   {
     "name": "tag",
+    "text": "Ok",
     "source": {
       "0": "t",
       "l": "Ok"
@@ -136,6 +150,7 @@
   },
   {
     "name": "match",
+    "text": null,
     "source": {
       "0": "m",
       "l": "Ok"
@@ -144,6 +159,7 @@
   },
   {
     "name": "no match",
+    "text": null,
     "source": {
       "0": "n"
     },
@@ -151,6 +167,7 @@
   },
   {
     "name": "perform effect",
+    "text": "perform Log",
     "source": {
       "0": "p",
       "l": "Log"
@@ -159,6 +176,7 @@
   },
   {
     "name": "handle effect",
+    "text": "handle Abort",
     "source": {
       "0": "h",
       "l": "Abort"
@@ -167,6 +185,7 @@
   },
   {
     "name": "add integer builtin",
+    "text": "!int_add",
     "source": {
       "0": "b",
       "l": "int_add"
@@ -175,6 +194,7 @@
   },
   {
     "name": "cid reference",
+    "text": "#baguqeeraqyvjt4lhfr66jw66yhg37xaj7tvdde5pifx7eqdq2a4zgzpffwaq",
     "source": {
       "0": "#",
       "l": {
@@ -185,6 +205,7 @@
   },
   {
     "name": "release",
+    "text": "@welcome:1:baguqeeraqyvjt4lhfr66jw66yhg37xaj7tvdde5pifx7eqdq2a4zgzpffwaq",
     "source": {
       "0": "@",
       "p": "welcome",
@@ -197,6 +218,7 @@
   },
   {
     "name": "string with line breaks",
+    "text": null,
     "source": {
       "0": "s",
       "v": "select 1\nfrom t"

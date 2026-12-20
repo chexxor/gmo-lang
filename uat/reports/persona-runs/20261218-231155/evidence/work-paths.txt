@@ -1,0 +1,15 @@
+/tmp/eyg-uat-integ-20261218-231155/work/log.js
+/tmp/eyg-uat-integ-20261218-231155/work/printing.compile.err
+/tmp/eyg-uat-integ-20261218-231155/work/printing.js
+/tmp/eyg-uat-integ-20261218-231155/work/pure.bun.out
+/tmp/eyg-uat-integ-20261218-231155/work/pure.compile.err
+/tmp/eyg-uat-integ-20261218-231155/work/pure.js
+/tmp/eyg-uat-integ-20261218-231155/work/printing.eyg
+/tmp/eyg-uat-integ-20261218-231155/work/pure.eyg
+/tmp/eyg-uat-integ-20261218-231155/work/i1_one_answer.out
+/tmp/eyg-uat-integ-20261218-231155/work/i1_no_answers.out
+/tmp/eyg-uat-integ-20261218-231155/work/i1_answers.out
+/tmp/eyg-uat-integ-20261218-231155/work/cli_help.txt
+/tmp/eyg-uat-integ-20261218-231155/work/report.md
+/tmp/eyg-uat-integ-20261218-231155/work/decision-log.md
+/tmp/eyg-uat-integ-20261218-231155/work/manifest.json

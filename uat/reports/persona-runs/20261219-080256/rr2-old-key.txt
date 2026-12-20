@@ -1,0 +1,6 @@
+resolved rot_uat1_20261219080256 from the directory
+  record: bafyreianovjd24ccp7itsxafhnwt5phky53gajurdafpapvzevgry6ymvm (seq 2)
+  key: B5E883CA122FF5512693C77EBAF77E9B2F46441C1686D560B258A020FA67759E
+  module: baguqeera246p6kwbxxtgel4rb436l7cxgvqfoxnw6bbxrfsw7pdxj7gha77q (v1) - landed in the store
+  pinned: when the directory loses the record bytes, a later resolve answers through the witness tier
+

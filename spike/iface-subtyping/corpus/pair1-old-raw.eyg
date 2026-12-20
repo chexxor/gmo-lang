@@ -1,0 +1,38 @@
+let {http: http, result: result, string: string} = @standard
+let {parse: parse, decode: decode} = @json
+
+let get_location = (_) -> {
+  let request = http.get("ipinfo.io")
+  let request = http.path(request, "/json")
+  match http.send(request) {
+    Ok({body: body}) -> {
+      match string.from_binary(body) {
+        Ok(json_string) -> {
+          let decoder = decode.object((decoded) -> {
+            let city = decode.field("city", decode.string, decoded)
+            let region = decode.field("region", decode.string, decoded)
+            let country = decode.field("country", decode.string, decoded)
+            let ip = decode.field("ip", decode.string, decoded)
+            let loc = decode.field("loc", decode.string, decoded)
+            {city: city, region: region, country: country, ip: ip, loc: loc}
+          })
+          match parse(json_string, decoder) {
+            Ok(location) -> { location }
+            Error(err) -> { {error: err} }
+          }
+        }
+        Error(_) -> { {error: "failed to read response body"} }
+      }
+    }
+    Error(err) -> { {error: "failed to fetch location"} }
+  }
+}
+
+let get_city = (_) -> {
+  match get_location({}) {
+    {error: err} -> { "Unknown" }
+    location -> { location.city }
+  }
+}
+
+{get_location: get_location, get_city: get_city}

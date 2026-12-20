@@ -1,0 +1,21 @@
+Run complete. All records are written and consistent.
+
+## Run summary
+
+**I1 — host answer surface: RESOLVED / FIRST-TRY** (`guides/build/extern.md`)
+The guide contained the entire CLI answer surface, and all three runs against the fixture matched its pinned behaviour verbatim:
+- both answers → `[sent] Receipt for ada@example.com | AUTH-2500`, exit 0
+- no answers → `error: tried to run a todo`, exit 1
+- one answer → `link error: undefined symbol: send_receipt`, exit 1
+
+**I2 — compile to target: RESOLVED / MIS-MAPPED**
+The workflow ran end to end: pure program compiled (exit 0, JavaScript on stdout → `pure.js`), ran under bun (exit 0, silent — no output surface), printing program refused (exit 1, empty stdout, `error: StandardOut is not an effect this runtime compiles`; emitted handler verified to contain exactly `Alert`/`Log`). But the build-tier page that owns the compile surface actively misdescribes the boundary: `guides/build/ffi_overview.md` claims "`compile` does not check at all and emits the JavaScript backend's own handler (a map of `Alert`, `Ask`, `Log`, `StandardOut`)" and shows a compiled demo printing — **DOC-WRONG** for this build. The true boundary is pinned only in the use tier (`reading_error_messages.md` UnsupportedEffect, `errors.md` E2).
+
+**I3 — split probe: recorded, recommendation `EXPERIMENTER-SPLIT`**
+- Reader E (embedding): `embedding_in_gleam.md` → `extern.md` seam → `builtins_reference.md`. Walls: registry fetch + host APIs (`eyg/parser`, `eyg/interpreter/*`, `eyg/analysis/*`) no tier introduces; the externs/`loam/link` example is verifiable nowhere, and the embedding guide extern.md delegates to never mentions linking (one-way cross-reference).
+- Reader I (backend): `implementing.md` → `ir_backends.md` → `use/cli.md`/`reading_error_messages.md`. Walls: the backend guide delegates its core content to the IR semantics reference, which lives in `guides/internals/` — outside learn/use/build (walled, not climbed); plus source/spec pointers. The tier's two backend pages don't even link each other.
+- Shared surface: exactly one page (`learn/overview.md`); divergent walls; divergent altitudes (E above the IR, I at/below it).
+
+No FAILED/BLOCKED outcomes; no forbidden path read; no network reached; no worktree file touched. Records: `manifest.json`, `decision-log.md`, `report.md` in the work dir, checkpointed after every attempt.
+
+MISSION: PASS

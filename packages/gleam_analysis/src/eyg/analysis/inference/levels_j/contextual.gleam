@@ -10,6 +10,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result.{try}
 import gleam/set
+import multiformats/cid/v1
 
 // A builtin a program is allowed to name, with the shape the contract declares
 // for it. `callbacks` is ["*"] when the entry resumes with whatever effect row
@@ -153,21 +154,55 @@ fn check_expected_type(analysis, expected, level) {
   }
 }
 
-pub fn check_with_references(context: Context, refs, source: ir.Node(_)) {
-  loop_with_references(check(context, source), refs)
+/// A table of reference types: what inference consults when a program
+/// references a module. The content-id-keyed dict answers content references
+/// and pinned references - the shape `check_with_references` always took, and
+/// the shape a bundle's own blocks answer by. The reference-keyed dict answers
+/// the references a program's source writes - bare names, versions and relative
+/// imports - by the canonical spelling `ir.reference_to_string` gives them, the
+/// spelling the lookup ladder answers and the reports name references by. A
+/// reference in neither dict is reported, not guessed at.
+pub type RefTable {
+  RefTable(
+    by_cid: Dict(v1.Cid, binding.Poly),
+    by_reference: Dict(String, binding.Poly),
+  )
 }
 
-fn loop_with_references(step, refs) {
+/// An empty table: every reference is reported, none is guessed at.
+pub fn ref_table() -> RefTable {
+  RefTable(dict.new(), dict.new())
+}
+
+pub fn check_with_references(context: Context, refs, source: ir.Node(_)) {
+  loop_with_ref_table(check(context, source), RefTable(refs, dict.new()))
+}
+
+/// The same loop with a table that answers every reference kind: content and
+/// pinned by content id, names, versions and relative imports by their
+/// canonical spelling. This is the loop `eyg check` runs with effects, made
+/// pure over a table the caller resolved - H10: the elaboration pass runs over
+/// a program that imports modules, and the pass answers those imports from the
+/// table the caller resolved through the lookup ladder.
+pub fn check_with_ref_table(
+  context: Context,
+  table: RefTable,
+  source: ir.Node(_),
+) {
+  loop_with_ref_table(check(context, source), table)
+}
+
+fn loop_with_ref_table(step: Step(Analysis(_)), table: RefTable) {
   case step {
     Done(analysis) -> analysis
     Lookup(reference:, resume:) -> {
       let result = case reference {
         ir.Content(cid) | ir.Pinned(ir.Release(module: cid, ..)) ->
-          dict.get(refs, cid)
+          dict.get(table.by_cid, cid)
 
-        _ -> Error(Nil)
+        _ -> dict.get(table.by_reference, ir.reference_to_string(reference))
       }
-      loop_with_references(resume(result), refs)
+      loop_with_ref_table(resume(result), table)
     }
   }
 }

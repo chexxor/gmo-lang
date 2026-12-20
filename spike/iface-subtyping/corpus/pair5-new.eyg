@@ -1,0 +1,6 @@
+// Pair 5, new side — .b renamed to .c. A dependent passing {a, b} no
+// longer fits the new argument; a dependent reading .b of the return
+// (here the argument record) breaks too. The judgment must say NO.
+let greet = (user) -> { !string_append(!int_to_string(user.a), user.c) }
+
+{greet: greet}

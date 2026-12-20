@@ -1,0 +1,58 @@
+// Mission: 30% of a $4,500.00 monthly salary as rent,
+// and a bucket split 30% rent / 25% food / 15% hobbies.
+// Amounts in the currency package are integer cents.
+let {bucket, rent_payment, split, format} = @currency
+
+let salary = 450000 // $4,500.00 in cents
+
+let rent_cents = rent_payment(salary, 30)
+
+let split_result = split(salary, [
+  {name: "rent", percent: 30},
+  {name: "food", percent: 25},
+  {name: "hobbies", percent: 15},
+])
+
+let bucket_lines = !list_fold(split_result.buckets, "", (b, acc) -> {
+  !string_append(
+    acc,
+    !string_append(
+      b.name,
+      !string_append(
+        ": ",
+        !string_append(
+          !int_to_string(b.cents),
+          !string_append(
+            " cents = ",
+            !string_append(format(b.cents), "\n")
+          )
+        )
+      )
+    )
+  )
+})
+
+perform StandardOut(
+  !string_append(
+    !string_append(
+      "rent: ",
+      !string_append(
+        !int_to_string(rent_cents),
+        !string_append(" cents = ", !string_append(format(rent_cents), "\n"))
+      )
+    ),
+    !string_append(
+      bucket_lines,
+      !string_append(
+        "allocated: ",
+        !string_append(
+          !int_to_string(split_result.allocated),
+          !string_append(
+            " cents, remainder: ",
+            !string_append(!int_to_string(split_result.remainder), " cents\n")
+          )
+        )
+      )
+    )
+  )
+)

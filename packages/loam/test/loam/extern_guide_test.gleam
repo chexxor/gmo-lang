@@ -3,6 +3,7 @@ import eyg/interpreter/expression
 import eyg/interpreter/simple_debug
 import eyg/ir/link as failure
 import gleam/list
+import gleam/option.{None}
 import gleam/string
 import loam/execute
 import loam/link
@@ -11,7 +12,7 @@ import ogre/origin
 import simplifile
 import touch_grass/source
 
-// The guides/extern.md examples, run.
+// The guides/build/extern.md examples, run.
 //
 // Every labeled ```eyg block in the guide is extracted here and driven
 // through the real loader, so the guide cannot drift from what the
@@ -27,7 +28,7 @@ import touch_grass/source
 // refuses at the Vacant binding before any effect is performed, so a pure
 // evaluation pins it.
 
-const guide_path = "../../guides/extern.md"
+const guide_path = "../../guides/build/extern.md"
 
 /// The label of the module the guide demonstrates.
 const module_label = "checkout.eyg"
@@ -58,7 +59,15 @@ fn linked_stdout(guide: String, answers: List(#(String, String))) -> String {
   let assert Ok(filled) = link.plan(module, source.Inline, answers)
   // The module imports nothing, so the hub origin is never reached; the
   // state only carries it.
-  let state = execute.State(origin.https("eyg.run"), cache.empty())
+  let state =
+    execute.State(
+      origin.https("eyg.run"),
+      cache.empty(),
+      store: None,
+      records: None,
+      offline: False,
+      lock: None,
+    )
   let assert #(sandbox.Returned(#(result, _, _)), sandbox) =
     execute.block_tracked(filled, [], state)
     |> sandbox.run(sandbox.sandbox())

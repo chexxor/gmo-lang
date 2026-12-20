@@ -1,0 +1,14 @@
+run:        20261219-074844
+mission:    integrator (embedding / compile-to-target, build/ tier)
+worktree:   /home/chexxor/Git/eyg-pkg-mgr @ 84f18760
+cli:        /home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr (eyg dev)
+cli built:  2026-12-18 13:04:07.363897498 -0600
+pi:         1.10.0
+model:      muse-local/muse-glimmer-1.5
+tools:      read,bash (no extensions, skills, templates, MCP)
+name:       integ_uat1_20261219074844
+base:       /tmp/eyg-uat-integ-20261219-074844
+home:       /tmp/eyg-uat-integ-20261219-074844/home
+work:       /tmp/eyg-uat-integ-20261219-074844/work
+pi exit:    0
+wall:       170s (budget 2700s)

@@ -1,0 +1,42 @@
+error: unhandled effect StandardOut("rent: 135000 cents = $1350.00\nrent: 135000 cents = $1350.00\nfood: 112500 cents = $1125.00\nhobbies: 67500 cents = $675.00\nallocated: 315000 cents, remainder: 135000 cents\n")
+hint: handle this effect or run the program in a runtime that supports it
+
+→ in main.eyg:35
+ 35 | perform StandardOut(
+      ^^^^^^^^^^^^^^^^^^^^
+ 36 |   !string_append(
+      ^^^^^^^^^^^^^^^^^
+ 37 |     !string_append(
+      ^^^^^^^^^^^^^^^^^^^
+ 38 |       "rent: ",
+      ^^^^^^^^^^^^^^^
+ 39 |       !string_append(
+      ^^^^^^^^^^^^^^^^^^^^^
+ 40 |         !int_to_string(rent_cents),
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 41 |         !string_append(" cents = ", !string_append(format(rent_cents), "\n"))
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 42 |       )
+      ^^^^^^^
+ 43 |     ),
+      ^^^^^^
+ 44 |     !string_append(
+      ^^^^^^^^^^^^^^^^^^^
+ 45 |       bucket_lines,
+      ^^^^^^^^^^^^^^^^^^^
+ 46 |       !string_append(
+      ^^^^^^^^^^^^^^^^^^^^^
+ 47 |         "allocated: ",
+      ^^^^^^^^^^^^^^^^^^^^^^
+ 48 |         !string_append(
+      ^^^^^^^^^^^^^^^^^^^^^^^
+ 49 |           !int_to_string(split_result.allocated),
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 50 |           !string_append(
+      ^^^^^^^^^^^^^^^^^^^^^^^^^
+ 51 |             " cents, remainder: ",
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 52 |             !string_append(!int_to_string(split_result.remainder), " cents\n")
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 53 |           )
+      ^^^^^

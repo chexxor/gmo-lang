@@ -1,0 +1,13 @@
+// Probe 6, new side — the error channel is renamed from Error to Timeout
+// (a variant added, the old one kept out). Exhaustive matchers on Error
+// break; constructors of Ok are unaffected. The judgment cannot see
+// dependents' usage, so any answer here is a policy choice - this pair
+// measures which one the first-cut rule makes.
+let fetch = (_) -> {
+  match !int_parse("42") {
+    Ok(n) -> { Ok(n) }
+    Error(_) -> { Timeout({}) }
+  }
+}
+
+{fetch: fetch}

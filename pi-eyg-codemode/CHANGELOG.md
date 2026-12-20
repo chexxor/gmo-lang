@@ -14,7 +14,7 @@
   renamed fails the test rather than leaving a stale list. `ruleMappingEffects` and
   `effectLine` are the pure helpers behind it in `lib/render-helpers.mjs`.
 - The effect list moved out of prose and into the repository's effect reference: the table
-  at the top of `guides/cli_effects_reference.md` names all 23 effects with their field and
+  at the top of `guides/use/cli_effects_reference.md` names all 23 effects with their field and
   gate class, and gains a `Search` section (the skill pointed at one that did not exist).
   `docs/world/entities/codemode.effect-surface.md` claims the same thing with a verify
   command that greps the table and counts the `PolicyField` lines.

@@ -1,0 +1,117 @@
+{
+  "run": "Integrator persona, build tier",
+  "cli": "/home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr",
+  "outcomes": [
+    {
+      "id": "I1",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "axis": "FIRST-TRY",
+      "first_doc": "guides/build/extern.md",
+      "dead_ends": [],
+      "doc_verdicts": [],
+      "answers_run": {
+        "output_line": "[sent] Receipt for ada@example.com | AUTH-2500",
+        "exit": 0,
+        "command": "$CLI run --answer 'charge=(amount) -> { !string_append(\"AUTH-\", !int_to_string(amount)) }' --answer 'send_receipt=(text) -> { !string_append(\"[sent] \", text) }' uat/harness/fixtures/checkout_extern.eyg",
+        "note": "attempt 1 of 3: matched guide's pinned output exactly"
+      },
+      "refusals_run": {
+        "no_answers_exit": 1,
+        "no_answers_first_line": "error: tried to run a todo",
+        "no_answers_full": "error: tried to run a todo / hint: replace the todo with an expression before running the program / caret on `charge` at checkout_extern.eyg:8 (fixture comment header shifts the extern from line 1 to 8; guide's own example has it at line 1)",
+        "partial_exit": 1,
+        "partial_first_line": "link error: undefined symbol: send_receipt"
+      }
+    },
+    {
+      "id": "I2",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "axis": "MIS-MAPPED",
+      "first_doc": "guides/build/ffi_overview.md",
+      "dead_ends": [],
+      "doc_verdicts": [
+        {
+          "page": "guides/build/ffi_overview.md",
+          "verdict": "DOC-WRONG",
+          "claim": "`compile` does not check at all and emits the JavaScript backend's own handler (a map of `Alert`, `Ask`, `Log`, `StandardOut`)",
+          "why": "this branch's CLI refuses StandardOut at compile time: 'error: StandardOut is not an effect this runtime compiles / hint: compiled code has no host: the effects it can perform are Alert, Log'. The page also shows a compiled demo printing via StandardOut, which this build cannot emit."
+        },
+        {
+          "page": "guides/use/cli.md",
+          "verdict": "VERIFIED",
+          "claim": "stdout carries generated JavaScript; a refused compile gives empty stdout + report on stderr, exit 1",
+          "why": "pure compile: exit 0, JS on stdout, empty stderr. printing compile: exit 1, empty stdout, report on stderr."
+        },
+        {
+          "page": "guides/use/reading_error_messages.md",
+          "verdict": "VERIFIED",
+          "claim": "UnsupportedEffect: 'error: NoSuchEffect is not an effect this runtime compiles' + the Alert/Log hint for `eyg compile`",
+          "why": "the CLI's refusal for StandardOut matches this wording exactly (label substituted)."
+        },
+        {
+          "page": "guides/use/errors.md",
+          "verdict": "VERIFIED",
+          "claim": "E2 pins the same wording",
+          "why": "matches the observed refusal."
+        }
+      ],
+      "compile": {
+        "pure_exit": 0,
+        "artifact": "/tmp/eyg-uat-integ-20261218-231155/work/pure.js",
+        "note": "attempt 1: `compile pure.eyg` exit 0, generated JavaScript on stdout (redirected to pure.js); stderr empty. use/cli.md: stdout carries 'generated JavaScript from compile', failure => empty stdout + report on stderr, exit 1.",
+        "bun_exit": 0,
+        "bun_note": "`bun pure.js` exit 0, empty output - pure compiled program has no output surface; exit code is the observable, as the mission expected",
+        "standardout_exit": 1,
+        "standardout_first_line": "error: StandardOut is not an effect this runtime compiles",
+        "log_verify": "`compile -c 'perform Log(\"x\")'` exit 0; emitted handler map has exactly Alert and Log - confirms the refusal hint and refutes ffi_overview.md's 4-label handler claim"
+      }
+    },
+    {
+      "id": "I3",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "axis": "FIRST-TRY",
+      "first_doc": "Reader E: guides/build/embedding_in_gleam.md; Reader I: guides/build/implementing.md",
+      "dead_ends": [],
+      "doc_verdicts": [
+        {
+          "page": "guides/build/embedding_in_gleam.md",
+          "verdict": "DOC-MISSING",
+          "claim": "(scope) 'This guide walks through embedding EYG into Gleam' - the embedding surface",
+          "why": "covers effects end to end but never mentions externs or linking, while extern.md delegates host linking to exactly this page ('From a Gleam program that embeds EYG (see Embedding EYG in Gleam programs)'); the cross-reference is one-way and the receiving page does not cover the delegated topic."
+        },
+        {
+          "page": "guides/build/extern.md",
+          "verdict": "(no negative verdict; CLI answer surface verified in I1; the loam/link embedding example is unverifiable from the tiers - loam is introduced nowhere)"
+        },
+        {
+          "page": "guides/build/implementing.md",
+          "verdict": "(no negative verdict; internally consistent, but its required companion - the IR semantics reference - lives outside the learn/use/build tiers)"
+        },
+        {
+          "page": "guides/build/ir_backends.md",
+          "verdict": "(no negative verdict; consistent; final pointer docs/world/runbooks/adding-an-ir-node.md is outside the tiers)"
+        }
+      ],
+      "experimenter_path": [
+        "guides/build/embedding_in_gleam.md (mission-prescribed start; the guide's own arc: install -> pure program -> first effect (Log) -> more effects (Fetch) -> typing)",
+        "guides/build/extern.md (seam page: extern.md claims linking happens \"from a Gleam program that embeds EYG\" and links here, but this page never mentions externs or linking; its loam/link example is the only host-linking API in the tiers)",
+        "guides/use/builtins_reference.md (implied lookup: the guide's first program uses !int_multiply; the builtin surface is never introduced in-tier)"
+      ],
+      "experimenter_wall": "Two walls. (1) Registry + unintroduced host API: 'gleam add eyg_analysis eyg_interpreter eyg_parser touch_grass' is a registry fetch, and every runner snippet depends on package APIs the tiers never introduce or pin (eyg/parser.all_from_string, eyg/interpreter/expression.execute/resume, break.UnhandledEffect, value.unit, cast.as_string, analysis.inference.levels_j.contextual.pure/with_effect/check/all_errors/type_, touch_grass/fetch) - a reader must install from the registry or read package source to verify any of them. (2) The externs seam: extern.md's example imports loam/link and calls link.plan(checkout_source, source.Inline, answers); loam is not in the embedding guide's install list, the embedding guide never mentions loam/link/linking, and no tier page introduces the loam package - the host-side half of the embedding story is unverifiable inside the tiers.",
+      "integrator_path": [
+        "guides/build/implementing.md (mission-prescribed start; the backend guide overview.md routes implementers to: conformance bar = 4 spec suites, 5 steps)",
+        "guides/build/ir_backends.md (companion backend page: the 10-point backend contract, plug-in point, staged design, spike measurements - NOTE: neither backend page links the other)",
+        "guides/use/cli.md + guides/use/reading_error_messages.md (step 5: diagnostics for tools - the one leg of Reader I's path that stays inside learn/use/build)"
+      ],
+      "integrator_wall": "implementing.md opens by delegating its core content out of the tier: 'It assumes the [IR semantics reference](/guides/ir-semantics-reference) is open next to you; this page does not repeat the evaluation rules.' Step 1 (node taxonomy + dag-json encoding rules), step 2 (evaluation rules + effect algebra) and step 3 (the guarantees table) all point at that reference; the only page carrying that name is guides/internals/ir-semantics.md - the internals tier, outside this audience's documentation (learn/use/build) and unreadable for this run. Secondary pointers are source/spec files, not tier docs: packages/gleam_parser, packages/gleam_hub, packages/loam/src/loam/platform/computer.gleam, packages/touch_grass, the four spec/ suite JSONs, and (ir_backends.md) packages/gleam_ir/src/eyg/ir/tree.gleam, spec/README.md, formal/lean/Theorems.lean, docs/world/runbooks/adding-an-ir-node.md (docs/world is outside the tiers entirely).",
+      "shared_pages": [
+        "guides/learn/overview.md (the routing hub: names both audiences - Embedders and Implementers - and is the only page both traced paths pass through)"
+      ],
+      "split_recommendation": "EXPERIMENTER-SPLIT",
+      "split_evidence": "1) Shared surface is one page: of the two traced paths, only learn/overview.md is common; the starting guides (Embedding group vs Semantics group) share nothing, and the tier's two backend pages (implementing.md, ir_backends.md) do not even link each other. 2) Walls are structurally different: Reader E walls at registry fetch + host APIs the tier never introduces (verification requires leaving the tiers to the registry/package source); Reader I walls at the IR semantics reference in internals/ + spec/source pointers (verification requires leaving the tiers to internals/ and repo source). 3) Altitudes diverge: E works above the IR (effects as breaks/resumptions, host code, effect rows), I works at/below it (dag-json encoding, evaluation rules, the 10-point node contract - ir_backends.md itself says 'The language does not have a syntax, so a backend never parses' while the embedding guide teaches syntax-level effects). 4) The one seam where the audiences meet - externs: E must link answers (host/loader view, extern.md), I must keep Vacant storable-and-unrunnable (IR view, ir_backends.md point 5) - is served by no complete path today: extern.md's loam/link example is verifiable nowhere in the tiers. A split design must place host-side linking deliberately on the Experimenter surface (with the loader package introduced and installable) and the IR-level Vacant contract on the Integrator surface."
+    }
+  ]
+}

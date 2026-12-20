@@ -1,0 +1,13 @@
+// Pair 4, new side — the Error variant is gone from the contract: both
+// branches now return Ok. A dependent that matched Error exhaustively
+// breaks, yet T_new <: T_old holds by row width (fewer variants). The
+// judgment's first cut says YES; reality says NO for matchers. This pair
+// exists to measure that unsoundness.
+let parse_or_fail = (_) -> {
+  match !int_parse("42") {
+    Ok(n) -> { Ok(n) }
+    Error(_) -> { Ok(0) }
+  }
+}
+
+{parse_or_fail: parse_or_fail}

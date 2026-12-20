@@ -1,0 +1,69 @@
+{
+  "name": "wl_map_20261219073435",
+  "keyid": "3B54A5757208B5185EFBDB387FEAD4F3DE721785562D657EDFD25C5D6B254890",
+  "module_cid": "baguqeera246p6kwbxxtgel4rb436l7cxgvqfoxnw6bbxrfsw7pdxj7gha77q",
+  "record_cid": "bafyreigssfckp4dweq2yplvqc5kesaijwxcrp2527yeyluq5j3ct34am3m",
+  "outcomes": [
+    {
+      "id": "O1",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "axis": "AFTER-DEAD-END",
+      "first_doc": "guides/use/publishing_modules.md",
+      "dead_ends": [
+        "cultivar init --directory after a no-directory init: refused 'a record for wl_map_20261219073435 already exists locally; eyg cultivar publish extends it' - recovered by manually POSTing/PUTting the envelope exactly as the no-directory output instructed.",
+        "Module block posted with trailing newline from `eyg show` first line: cultivar resolve refused 'the directory served bytes that are not baguqeera...'; recovered by re-posting the block with the trailing newline stripped (4624 bytes).",
+        "eyg check on fixture fails 'code incomplete' on todo at currency.eyg:13 (guide warned this); bundle/cid still worked."
+      ],
+      "doc_verdicts": [
+        {
+          "page": "guides/use/publishing_modules.md",
+          "verdict": "DOC-MISSING",
+          "claim": "'eyg show <cid> prints exactly those bytes as its first line' - does not say the trailing newline of that line must be stripped before serving, though resolve hashes byte-exactly."
+        },
+        {
+          "page": "guides/use/publishing_modules.md",
+          "verdict": "DOC-WRONG",
+          "claim": "Table implies `cultivar init --directory` is the direct placing path; doing a no-directory init first makes --directory init refuse, and no page says to use --directory on the first attempt or that manual placement is equivalent."
+        }
+      ],
+      "consumer_file": "/tmp/eyg-uat-map-20261219-073435/work/subscriber-project/main.eyg"
+    },
+    {
+      "id": "O2",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "axis": "FIRST-TRY",
+      "first_doc": "guides/use/publishing_modules.md",
+      "dead_ends": [],
+      "doc_verdicts": [
+        {
+          "page": "guides/use/publishing_modules.md",
+          "verdict": "NOT-FOUND",
+          "claim": "Trust answer 2 (what stops another publisher) is not stated in publishing_modules.md itself; it is in name_resolution.md section 7 / packages.md resolve order. Recorded as a cross-tier gap, not a wrong claim."
+        }
+      ]
+    },
+    {
+      "id": "O3",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "axis": "FIRST-TRY",
+      "first_doc": "guides/use/builtins_reference.md",
+      "dead_ends": [],
+      "doc_verdicts": [],
+      "lookups": [
+        {
+          "id": "S1",
+          "file": "guides/use/builtins_reference.md",
+          "program": "/tmp/eyg-uat-map-20261219-073435/work/split.eyg"
+        },
+        {
+          "id": "S2",
+          "file": "guides/use/builtins_reference.md",
+          "program": "/tmp/eyg-uat-map-20261219-073435/work/parse.eyg"
+        }
+      ]
+    }
+  ]
+}

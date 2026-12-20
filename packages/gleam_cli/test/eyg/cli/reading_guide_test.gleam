@@ -1,6 +1,6 @@
 // The guide's examples, run.
 //
-// Every `eyg` command documented in guides/reading_error_messages.md is executed
+// Every `eyg` command documented in guides/use/reading_error_messages.md is executed
 // here through the real command module, in the loam sandbox, and the recorded
 // message line and exit code are asserted. The guide cannot drift from what the
 // CLI prints without this suite going red: an example that no longer produces its
@@ -24,7 +24,7 @@ import loam/system
 import simplifile
 import touch_grass/source
 
-const guide_path = "../../guides/reading_error_messages.md"
+const guide_path = "../../guides/use/reading_error_messages.md"
 
 /// One documented example: the command line as the guide writes it, the inline
 /// code it carries (`-c`), the file path it names, the `--answer` pairs it
@@ -189,11 +189,13 @@ fn check_example(
       let sandbox = sandbox.with_files(sandbox.sandbox(), files)
       let effect = case command.command, command.answers {
         "eval", _ -> eval.execute(input, helpers.config, command.format)
-        "check", _ -> check.execute(input, helpers.config, command.format)
+        "check", _ ->
+          check.execute(input, helpers.config, command.format, False)
         "run", [] -> run.execute(input, helpers.config, command.format)
         "run", answers ->
           run.linked_execute(input, helpers.config, command.format, answers)
-        "compile", _ -> compile.execute(input, helpers.config, command.format)
+        "compile", _ ->
+          compile.execute(input, helpers.config, command.format, None, False)
         other, _ -> {
           let message =
             "the guide documents a command this test does not know: " <> other

@@ -6,6 +6,8 @@ import eyg/cli/diagnostics
 import eyg/cli/internal/config
 import eyg/cli/internal/contract
 import eyg/cli/internal/opt_in
+import eyg/cli/internal/project_lock
+import eyg/cli/internal/resolve
 import eyg/cli/report
 import eyg/hub/cache
 import eyg/ir/tree as ir
@@ -13,12 +15,14 @@ import eyg/parser
 import filepath
 import gleam/dict
 import gleam/list
-import gleam/option.{Some}
+import gleam/option.{type Option, Some}
 import loam/execute
+import loam/lock
 import loam/platform/computer
+import loam/records
 import loam/source as source_io
+import loam/store
 import loam/system
-import touch_grass/file_system
 import touch_grass/interface
 import touch_grass/source
 
@@ -26,6 +30,7 @@ pub fn execute(
   input: source.Input,
   config: config.Config,
   format: report.Format,
+  offline: Bool,
 ) -> system.Effect(Result(Int, String)) {
   use cwd <- system.then(system.cwd())
   use cwd <- system.try(cwd)
@@ -38,7 +43,26 @@ pub fn execute(
     source.parse_diagnostic_with(code, input, cwd, opt_in.blocks(config.opt_in)),
     format,
   )
-  opt_in.with_classes(node, cwd, config, fn(program) {
+  // The project lockfile beside the source, when there is one (M1.75): a
+  // name pinned in it resolves through the pinned CID, records and the hub
+  // only after.
+  use lock_result <- system.then(project_lock.load(node, cwd))
+  case lock_result {
+    Error(reason) -> system.Done(Error(reason))
+    Ok(locked) -> checked(code, node, cwd, config, format, offline, locked)
+  }
+}
+
+fn checked(
+  code: String,
+  source: ir.Node(source.Location),
+  cwd: String,
+  config: config.Config,
+  format: report.Format,
+  offline: Bool,
+  locked: Option(lock.Lockfile),
+) -> system.Effect(Result(Int, String)) {
+  opt_in.with_classes(source, cwd, config, fn(program) {
     // The two halves of the surface, both declared data: which labels the program
     // may perform, and which primitives it may name. See ADR-003.
     use grant <- system.then(contract.declare(config))
@@ -48,7 +72,18 @@ pub fn execute(
       |> infer.with_effects(interface.types(computer.effects()))
       |> infer.with_declarations(extern_declarations(code))
       |> infer.with_builtins(grant)
-    let state = execute.State(config.client.origin, cache.empty())
+    let state =
+      execute.State(
+        config.client.origin,
+        cache.empty(),
+        store: Some(store.open(config.dirs)),
+        records: Some(records.open(config.dirs)),
+        // Offline: the store, the record registry and the file system still
+        // answer; the hub is refused. `--offline` is a checker flag: a check
+        // that succeeds offline is served entirely from what is on disk.
+        offline: offline,
+        lock: locked,
+      )
 
     use #(_poly, type_, errors, _) <- system.then(check_from(
       program,
@@ -74,6 +109,69 @@ pub fn execute(
       }
     }
   })
+}
+
+/// The prove half of `eyg upgrade` (W1): check the program with the lock the
+/// upgrade is about to write, on the same path `eyg check` runs - the lock
+/// tier resolves the pinned name through the new CID, the store and the hub
+/// answer. The diagnostics go on the diagnostic channel exactly as a check's
+/// do; the return value is the upgrade's: `Ok(Nil)` is the proof, `Error` the
+/// named refusal the upgrade prints under them. Nothing is written here - the
+/// caller writes the lockfile only on `Ok`.
+pub fn prove(
+  code: String,
+  program: ir.Node(source.Location),
+  cwd: String,
+  config: config.Config,
+  format: report.Format,
+  locked: lock.Lockfile,
+) -> system.Effect(Result(Nil, String)) {
+  use outcome <- system.then(
+    opt_in.with_classes(program, cwd, config, fn(p) {
+      use grant <- system.then(contract.declare(config))
+      use #(grant, _foreign) <- system.try(grant)
+      let context =
+        infer.pure()
+        |> infer.with_effects(interface.types(computer.effects()))
+        |> infer.with_declarations(extern_declarations(code))
+        |> infer.with_builtins(grant)
+      let state =
+        execute.State(
+          config.client.origin,
+          cache.empty(),
+          store: Some(store.open(config.dirs)),
+          records: Some(records.open(config.dirs)),
+          // The proof is not an offline check: the hub is allowed to answer a
+          // miss. The upgrade's own fetch step has already refused when the
+          // block was unreachable.
+          offline: False,
+          lock: Some(locked),
+        )
+
+      use #(_poly, _type_, errors, _) <- system.then(check_from(
+        p,
+        cwd,
+        context,
+        state,
+      ))
+      case errors {
+        [] -> system.Done(Ok(0))
+        _ -> {
+          use Nil <- report.write(
+            report.diagnostics(diagnostics.from_analysis(errors, cwd)),
+            format,
+          )
+          system.Done(Error(
+            "type-error: the program does not typecheck against the new pin",
+          ))
+        }
+      }
+    }),
+  )
+  case outcome {
+    Ok(_) -> system.Done(Ok(Nil))
+    Error(reason) -> system.Done(Error(reason))
+  }
 }
 
 /// The module's extern declaration table as checker types: each ascription
@@ -123,88 +221,8 @@ pub fn check_from(
   let step = infer.check(context, source)
   // Imported modules evaluate in an empty scope without top-level effects.
   let dependency_context = infer.pure()
-  check_loop(step, dependency_context, dir, state, [], [path])
+  resolve.check_loop(step, dependency_context, dir, state, [], [path])
 }
-
-/// A diagnostic is the shape; the text is the renderer's. See `eyg/cli/diagnostics`.
-fn check_loop(
-  step: infer.Step(infer.Analysis(source.Location)),
-  context: infer.Context,
-  directory: String,
-  state: execute.State,
-  errors: List(infer.Report(source.Location)),
-  visited: List(String),
-) -> system.Effect(#(Poly, Mono, _, _)) {
-  case step {
-    infer.Done(analysis) ->
-      system.Done(#(
-        infer.poly_type(analysis),
-        infer.type_(analysis),
-        list.append(errors, infer.all_reports(analysis)),
-        analysis,
-      ))
-    infer.Lookup(reference:, resume:) -> {
-      use #(type_, state, errors) <- system.then(case reference {
-        ir.Content(cid:) ->
-          execute.take_type(execute.lookup_reference(cid, state), errors)
-        ir.Package(package:) ->
-          execute.take_type(execute.lookup_package(package, state), errors)
-        ir.Version(package:, version:) ->
-          execute.take_type(
-            execute.lookup_version(package, version, state),
-            errors,
-          )
-        ir.Pinned(release:) ->
-          execute.take_type(execute.lookup_pinned(release, state), errors)
-        ir.Relative(location:) ->
-          case file_system.resolve_path(Some(directory), location) {
-            Ok(path) ->
-              case cycle_check(visited, path) {
-                Ok(Nil) -> {
-                  use code <- system.then(system.read_file(path))
-                  case code {
-                    Ok(code) ->
-                      case source.parse_input(code, source.File(location)) {
-                        Ok(dependency) -> {
-                          let check =
-                            check_loop(
-                              infer.check(context, dependency),
-                              context,
-                              filepath.directory_name(path),
-                              state,
-                              errors,
-                              [path, ..visited],
-                            )
-                          use #(poly, _type_, errors, _) <- system.map(check)
-                          #(Ok(poly), state, errors)
-                        }
-                        Error(_reason) ->
-                          system.Done(#(Error(Nil), state, errors))
-                      }
-                    Error(_reason) -> system.Done(#(Error(Nil), state, errors))
-                  }
-                }
-                Error(_cycle) -> system.Done(#(Error(Nil), state, errors))
-              }
-
-            Error(_reason) -> system.Done(#(Error(Nil), state, errors))
-          }
-      })
-      type_
-      |> resume()
-      |> check_loop(context, directory, state, errors, visited)
-    }
-  }
-}
-
-pub fn cycle_check(visited, path) {
-  do_cycle_check(visited, path, [])
-}
-
-fn do_cycle_check(visited, path, acc) {
-  case visited {
-    [] -> Ok(Nil)
-    [parent, ..] if parent == path -> Error([path, ..acc])
-    [parent, ..rest] -> do_cycle_check(rest, path, [parent, ..acc])
-  }
-}
+/// The lookup loop and the reference table live in `eyg/cli/internal/resolve`
+/// (H10): the elaboration pass walks the same imports through the same ladder,
+/// and Gleam carries no import cycles, so the loop is not here.

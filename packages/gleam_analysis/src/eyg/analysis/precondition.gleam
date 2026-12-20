@@ -1,7 +1,3 @@
-import eyg/ir/tree
-import gleam/list
-import gleam/result
-
 //// Guards and their discharge.
 ////
 //// A guard is a run-time check of a precondition. The JavaScript backend emits
@@ -19,9 +15,13 @@ import gleam/result
 //// discharged call has the same CID as a guarded one. Only the emitted
 //// JavaScript changes, which is where the guard was costing anything.
 
+import eyg/ir/tree
+import gleam/list
+import gleam/result
+
 /// The largest integer the JavaScript target represents exactly: 2^53 - 1. The
 /// emitted guard is `Number.isSafeInteger`, whose range is exactly this.
-const safe_max = 9007199254740991
+const safe_max = 9_007_199_254_740_991
 
 /// Builtins whose emitted guard is "the result of this operator is an exact
 /// integer on the target", paired with the JavaScript operator the guard guards.
@@ -62,9 +62,9 @@ fn magnitude(value: Int) -> Int {
 fn operator_is_exact(operator: String, left: Int, right: Int) -> Bool {
   case operator {
     "*" ->
-      magnitude(left) <= safe_max &&
-        magnitude(right) <= safe_max &&
-        magnitude(left * right) <= safe_max
+      magnitude(left) <= safe_max
+      && magnitude(right) <= safe_max
+      && magnitude(left * right) <= safe_max
     _ -> False
   }
 }
@@ -102,7 +102,7 @@ pub fn discharged_call(exp: tree.Expression(a)) -> Result(Discharge, Nil) {
                       operator: operator,
                       precondition: "the result is an exact integer on the target",
                       arguments: [left_value, right_value],
-                    )
+                    ),
                   )
                 False -> Error(Nil)
               }
@@ -121,15 +121,15 @@ pub fn discharged_calls(term: tree.Node(a)) -> List(Discharge) {
 
 fn collect(node: tree.Node(a), acc: List(Discharge)) -> List(Discharge) {
   let #(exp, _meta) = node
-  let acc =
-    case discharged_call(exp) {
-      Ok(discharge) -> [discharge, ..acc]
-      Error(_) -> acc
-    }
+  let acc = case discharged_call(exp) {
+    Ok(discharge) -> [discharge, ..acc]
+    Error(_) -> acc
+  }
   case exp {
     tree.Lambda(_label, body) -> collect(body, acc)
     tree.Apply(function, argument) -> collect(argument, collect(function, acc))
-    tree.Let(_label, definition, body) -> collect(body, collect(definition, acc))
+    tree.Let(_label, definition, body) ->
+      collect(body, collect(definition, acc))
     _ -> acc
   }
 }
@@ -155,20 +155,19 @@ fn tally(
   discharged: Int,
 ) -> #(Int, Int) {
   let #(exp, _meta) = node
-  let counted =
-    case exp {
-      tree.Builtin(name) ->
-        case name == builtin {
-          True -> #(appearances + 1, discharged)
-          False -> #(appearances, discharged)
-        }
-      tree.Apply(#(tree.Apply(#(tree.Builtin(name), _), _), _), _) ->
-        case name == builtin && result.is_ok(discharged_call(exp)) {
-          True -> #(appearances, discharged + 1)
-          False -> #(appearances, discharged)
-        }
-      _ -> #(appearances, discharged)
-    }
+  let counted = case exp {
+    tree.Builtin(name) ->
+      case name == builtin {
+        True -> #(appearances + 1, discharged)
+        False -> #(appearances, discharged)
+      }
+    tree.Apply(#(tree.Apply(#(tree.Builtin(name), _), _), _), _) ->
+      case name == builtin && result.is_ok(discharged_call(exp)) {
+        True -> #(appearances, discharged + 1)
+        False -> #(appearances, discharged)
+      }
+    _ -> #(appearances, discharged)
+  }
 
   let #(here, done) = counted
 

@@ -1,0 +1,16 @@
+/tmp/eyg-uat-integ-20261219-071645/work/so.err
+/tmp/eyg-uat-integ-20261219-071645/work/so.out
+/tmp/eyg-uat-integ-20261219-071645/work/bun.err
+/tmp/eyg-uat-integ-20261219-071645/work/bun.out
+/tmp/eyg-uat-integ-20261219-071645/work/pure.err
+/tmp/eyg-uat-integ-20261219-071645/work/pure.mjs
+/tmp/eyg-uat-integ-20261219-071645/work/pure.eyg
+/tmp/eyg-uat-integ-20261219-071645/work/compile_help.out
+/tmp/eyg-uat-integ-20261219-071645/work/help.out
+/tmp/eyg-uat-integ-20261219-071645/work/report.md
+/tmp/eyg-uat-integ-20261219-071645/work/decision-log.md
+/tmp/eyg-uat-integ-20261219-071645/work/manifest.json
+/tmp/eyg-uat-integ-20261219-071645/work/i1_one.out
+/tmp/eyg-uat-integ-20261219-071645/work/i1_none.out
+/tmp/eyg-uat-integ-20261219-071645/work/i1.log
+/tmp/eyg-uat-integ-20261219-071645/work/i1_both.out

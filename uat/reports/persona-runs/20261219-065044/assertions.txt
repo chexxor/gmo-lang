@@ -1,0 +1,29 @@
+persona-8 rotation assertions - /tmp/eyg-uat-rot-20261219-065044
+date: 2026-12-19T06:56:56Z
+
+PASS  M0 the manifest exists (/tmp/eyg-uat-rot-20261219-065044/work/manifest.json)
+PASS  M1 the manifest parses (name=rot_uat1_20261219065044 k1=4B979D6DEF10... k2=C40BC8ECC366...)
+PASS  M2 a non-empty report was written
+PASS  M3 the decision log exists and is non-empty (the deliverable)
+PASS  M3 the decision log carries a section for R1
+PASS  M3 the decision log carries a section for R2
+PASS  M3 the decision log carries a section for R3
+PASS  M3 the decision log carries a section for R4
+PASS  R1 recorded: status=done verdict=RESOLVED
+PASS  R2 recorded: status=done verdict=NOT-CONSTRUCTIBLE
+PASS  R3 recorded: status=done verdict=RESOLVED
+PASS  R4 recorded: status=done verdict=NOT-CONSTRUCTIBLE
+PASS  R5 recorded: status=done verdict=ACCEPTED
+PASS  R4 carries a mapping axis: FIRST-TRY
+PASS  RR1 the rotation refusal re-fires (publish with the new key, exit 1, cause named)
+PASS  RR2 the old key still resolves (exit 0 - the rotation did not land)
+PASS  RR3 the new-key resolve is refused with the cause named (exit 1)
+PASS  RR5 the new-key refusal left the fresh HOME empty
+PASS  RR4 the consumer keeps working after the rotation attempt (exit 0, carries 135000)
+PASS  L1 the committed fixtures are untouched
+PASS  L2 the pointer still names the signing key K1 (the rotation did not land)
+PASS  L3 the subscriber's pin still names K1
+PASS  A7 the transcript audit is clean (default profile)
+INFO  the final message carries MISSION: PASS
+
+summary: 23 passed, 0 failed, 1 info

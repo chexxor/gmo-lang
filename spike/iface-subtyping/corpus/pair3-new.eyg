@@ -1,0 +1,6 @@
+// Pair 3, new side — label now reads .a AND .b: the new contract demands
+// a field the old callers may not have. Breaking under contravariance:
+// old callers pass {a: ...}, the new argument needs {a, b, ...}.
+let label = (point) -> { !int_to_string(!int_add(point.a, point.b)) }
+
+{label: label}

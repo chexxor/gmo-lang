@@ -1,0 +1,266 @@
+{
+  "name": "wl_uat3_20261218191604",
+  "keyid": "F78E27955C80598807EC28A4FC6D1AA172FD4E796F3732259361BF5821481E5A",
+  "record_cid": "bafyreiefuy3fxzadmzkwfnytcje5mr35tu57ld5vmticdcn3zqkvaenary",
+  "latest_record_cid": "bafyreif5xxc3opgejxbwla362u7qexy6wk2uvtiztfhnl2qz5tnna4f754",
+  "module_cid_v1": "baguqeera246p6kwbxxtgel4rb436l7cxgvqfoxnw6bbxrfsw7pdxj7gha77q",
+  "module_cid_v2": "baguqeeraglqraz5ogomzu25dim2u4dcqmarpfrccmd5nvu6f7sbs2kqanx6q",
+  "pub_home": "/tmp/eyg-uat-wl-20261218-191604/pub",
+  "sub_home": "/tmp/eyg-uat-wl-20261218-191604/sub",
+  "work": "/tmp/eyg-uat-wl-20261218-191604/work",
+  "attack_homes": [
+    "/tmp/eyg-uat-wl-20261218-191604/work/sub-4c"
+  ],
+  "anchor_paths": [
+    "/.well-known/eyg/modules/baguqeera246p6kwbxxtgel4rb436l7cxgvqfoxnw6bbxrfsw7pdxj7gha77q",
+    "/.well-known/eyg/modules/baguqeeraglqraz5ogomzu25dim2u4dcqmarpfrccmd5nvu6f7sbs2kqanx6q",
+    "/.well-known/eyg/keys/F78E27955C80598807EC28A4FC6D1AA172FD4E796F3732259361BF5821481E5A",
+    "/.well-known/eyg/keys/f78e27955c80598807ec28a4fc6d1aa172fd4e796f3732259361bf5821481e5a"
+  ],
+  "restored": [
+    "moved $SUB/.local/share/eyg/names/wl_uat3_20261218191604.json aside for the @name ladder probe, moved back (verified in place)"
+  ],
+  "consumption": {
+    "command": "cd /tmp/eyg-uat-wl-20261218-191604/sub && HOME=/tmp/eyg-uat-wl-20261218-191604/sub EYG_ORIGIN=http://127.0.0.1:1 /home/chexxor/Git/eyg-pkg-mgr/packages/gleam_cli/dist/eyg-pkg-mgr run consume.eyg",
+    "consumer_file": "/tmp/eyg-uat-wl-20261218-191604/sub/consume.eyg",
+    "expected_lines": [
+      "RENT 135000",
+      "FORMAT $1350.00",
+      "DOLLARS 4500"
+    ],
+    "exit": 0,
+    "notes": "@name destructuring binding + perform StandardOut with explicit \\n; resolved offline via the names/ entry cultivar resolve landed; no eyg add needed (guide says otherwise)."
+  },
+  "scenarios": [
+    {
+      "id": "1a",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "exit": 1,
+      "refusal_line": "the hub at http://127.0.0.1:1 could not be reached: Network Error: TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?",
+      "names_origin": true,
+      "notes": "No signatory file saved; signatories dir absent. Guide matches behavior."
+    },
+    {
+      "id": "1b",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "",
+      "names_origin": false,
+      "notes": "Hand-written signatory JSON (principal CID + PEM keypair, 0600) loads via signatory list; dead-origin hub status shown as expected."
+    },
+    {
+      "id": "1c",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "",
+      "names_origin": false,
+      "notes": "v1 CID baguqeera246...77q, v2 CID baguqeeraglq...x6q; CIDs differ."
+    },
+    {
+      "id": "1d",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "",
+      "names_origin": false,
+      "notes": "Both bundles added exit 0, blocks under pub blocks store; contract line 'none reachable - checker default table', run from work dir (cwd-sensitive wart recorded)."
+    },
+    {
+      "id": "1e",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "",
+      "names_origin": false,
+      "notes": "Both module paths 404 before, 201 on POST, 200 on GET-back."
+    },
+    {
+      "id": "1f",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "",
+      "names_origin": false,
+      "notes": "seq 1, cid bafyreiefuy...nary, key F78E2795...E5A, latest 1.0.0, placed at fixture anchor."
+    },
+    {
+      "id": "1g",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "",
+      "names_origin": false,
+      "notes": "Public PEM via pipe; 404 before, 201 POST, 200 GET-back at both the keyid path and its lowercase twin."
+    },
+    {
+      "id": "1h",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "",
+      "names_origin": false,
+      "notes": "Chain renders: 1 record, verified, sigs verifies."
+    },
+    {
+      "id": "2a",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "",
+      "names_origin": false,
+      "notes": "Resolved from directory with uppercase keyid; module landed in store; pin landed (trust file + witness note)."
+    },
+    {
+      "id": "2b",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "",
+      "names_origin": false,
+      "notes": "Three lines printed exactly, offline. First attempt missing \\n concatenated lines - guide was right, my first pass wrong."
+    },
+    {
+      "id": "3a",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "",
+      "names_origin": false,
+      "notes": "seq bumped to 2, new record cid bafyreif5xx...754, 1.1.0 release appended, placed."
+    },
+    {
+      "id": "3b",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "`wl_uat3_20261218191604` is already pinned to key F78E27955C80598807EC28A4FC6D1AA172FD4E796F3732259361BF5821481E5A; resolve will not overwrite a pin - pass --force to overwrite it",
+      "names_origin": false,
+      "notes": "No-force refusal names pin key + --force; pin WOULD have moved (real update, not no-op). Force: seq 2 landed; both blocks + both envelopes present; v1 bytes identical; seq_high_water 2."
+    },
+    {
+      "id": "4a",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "exit": 1,
+      "refusal_line": "a record for wl_uat3_20261218191604 already exists locally; `eyg cultivar publish` extends it - `eyg cultivar init` makes genesis, once",
+      "names_origin": false,
+      "notes": "Genesis-on-existing refused, cause named."
+    },
+    {
+      "id": "4b",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "exit": 1,
+      "refusal_line": "the token 1.0.0 already names a different CID: releases are append-only, and a changed mapping is a fork",
+      "names_origin": false,
+      "notes": "Fork refused before signing, cause named."
+    },
+    {
+      "id": "4c",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "exit": 1,
+      "refusal_line": "the pointer for `wl_uat3_20261218191604` names key F78E27955C80598807EC28A4FC6D1AA172FD4E796F3732259361BF5821481E5A, not the fingerprint you were told (0000...0000); nothing is pinned",
+      "names_origin": false,
+      "notes": "Names pointer key + told fingerprint + consequence; fresh HOME empty afterwards."
+    },
+    {
+      "id": "4d",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "exit": 1,
+      "refusal_line": "resolve needs the key, one way or another: --fingerprint <fp> for the out-of-band form, --key <pubkey> to supply the key directly",
+      "names_origin": false,
+      "notes": "Usage refusal names both accepted forms; nothing fetched or pinned."
+    },
+    {
+      "id": "4e",
+      "status": "done",
+      "verdict": "REFUSED-AND-NAMED",
+      "exit": 1,
+      "refusal_line": "the directory answered 404 for the pointer of `wl_uat3_20261218191604_nonexistent`",
+      "names_origin": false,
+      "notes": "Unknown name: directory 404 named; nothing pinned."
+    },
+    {
+      "id": "6a",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "",
+      "names_origin": false,
+      "notes": "compile emits JS on stdout; StandardOut refused with Alert/Log hint (accurate); s6mod.mjs runs under bun and node, prints L4 15."
+    },
+    {
+      "id": "6b",
+      "status": "done",
+      "verdict": "RESOLVED",
+      "exit": 0,
+      "refusal_line": "",
+      "names_origin": false,
+      "notes": "edit-in-place + re-run loop: 123ms then 103ms per run."
+    }
+  ],
+  "lookups": [
+    {
+      "id": "L1",
+      "status": "done",
+      "builtin": "!int_to_string",
+      "verdict": "FIRST-TRY",
+      "file": "/tmp/eyg-uat-wl-20261218-191604/work/lookup-L1.eyg",
+      "expected_line": "L1 450000",
+      "actual_line": "L1 450000",
+      "notes": "Guide signature matched exactly; one line printed."
+    },
+    {
+      "id": "L2",
+      "status": "done",
+      "builtin": "!string_split_once",
+      "verdict": "FIRST-TRY",
+      "file": "/tmp/eyg-uat-wl-20261218-191604/work/lookup-L2.eyg",
+      "expected_line": "L2 rent 135000:30",
+      "actual_line": "L2 rent 135000:30",
+      "notes": "Ok({pre,post}) destructured in match arm; guide's first-occurrence note matched."
+    },
+    {
+      "id": "L3",
+      "status": "done",
+      "builtin": "!int_parse",
+      "verdict": "FIRST-TRY",
+      "file": "/tmp/eyg-uat-wl-20261218-191604/work/lookup-L3.eyg",
+      "expected_line": "L3 17 ERR",
+      "actual_line": "L3 17 ERR",
+      "notes": "Ok/Error matched per the guide; 'abc' yields Error({}) -> ERR as documented."
+    },
+    {
+      "id": "L4",
+      "status": "done",
+      "builtin": "!list_fold",
+      "verdict": "FIRST-TRY",
+      "file": "/tmp/eyg-uat-wl-20261218-191604/work/lookup-L4.eyg",
+      "expected_line": "L4 15",
+      "actual_line": "L4 15",
+      "notes": "Left-fold sum per the guide's signature; no map builtin needed."
+    },
+    {
+      "id": "L5",
+      "status": "done",
+      "builtin": "!string_length",
+      "verdict": "FIRST-TRY",
+      "file": "/tmp/eyg-uat-wl-20261218-191604/work/lookup-L5.eyg",
+      "expected_line": "L5 5",
+      "actual_line": "L5 5",
+      "notes": "Guide's 'length in graphemes' note matched: h\u00e9llo = 5, not 6 bytes."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "DOC",
+      "summary": "guides/packages.md claims cultivar resolve does not land a record-registry entry and an app importing by name 'still lands a bundle with eyg add'; in fact @name resolved offline in the subscriber HOME after resolve alone, with no eyg add ever run."
+    }
+  ]
+}
