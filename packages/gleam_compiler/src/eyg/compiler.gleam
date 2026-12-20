@@ -12,6 +12,15 @@ pub fn to_js(
   refs: dict.Dict(v1.Cid, binding.Poly),
   handler: String,
 ) -> String {
+  to_js_with_options(program, refs, handler, js.Options(module: False))
+}
+
+pub fn to_js_with_options(
+  program: tree.Node(a),
+  refs: dict.Dict(v1.Cid, binding.Poly),
+  handler: String,
+  options: js.Options,
+) -> String {
   program
   |> infer_purity(refs)
   |> ir.alpha
@@ -19,7 +28,7 @@ pub fn to_js(
   |> ir.unnest
   |> monadic()
   |> tree.clear_annotation()
-  |> js.render(handler)
+  |> js.render_with(handler, options)
 }
 
 fn infer_purity(program, refs) {

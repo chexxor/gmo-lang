@@ -86,15 +86,34 @@ pub fn check_stdin_long_flag_test() {
 
 pub fn compile_code_test() {
   let code = "!int_add(1, 1)"
-  assert args.Compile(source.Code(code)) == command(["compile", "-c", code])
+  assert args.Compile(source.Code(code), module: False)
+    == command(["compile", "-c", code])
 }
 
 pub fn compile_stdin_test() {
-  assert args.Compile(source.Stdin) == command(["compile", "-"])
+  assert args.Compile(source.Stdin, module: False) == command(["compile", "-"])
 }
 
 pub fn compile_stdin_long_flag_test() {
-  assert args.Compile(source.Stdin) == command(["compile", "--stdin"])
+  assert args.Compile(source.Stdin, module: False)
+    == command(["compile", "--stdin"])
+}
+
+pub fn compile_module_code_test() {
+  let code = "!int_add(1, 1)"
+  assert args.Compile(source.Code(code), module: True)
+    == command(["compile", "--module", "-c", code])
+}
+
+pub fn compile_module_after_code_test() {
+  let code = "!int_add(1, 1)"
+  assert args.Compile(source.Code(code), module: True)
+    == command(["compile", "-c", code, "--module"])
+}
+
+pub fn compile_module_file_test() {
+  assert args.Compile(source.File("main.eyg"), module: True)
+    == command(["compile", "--module", "main.eyg"])
 }
 
 pub fn script_from_cid_test() {

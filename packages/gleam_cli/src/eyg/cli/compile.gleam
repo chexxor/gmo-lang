@@ -24,8 +24,18 @@ import touch_grass/source
 
 pub fn execute(
   input: source.Input,
+  config: config.Config,
+  format: report.Format,
+) -> system.Effect(Result(Int, String)) {
+  execute_with_options(input, config, format, js.Options(module: False))
+}
+
+/// As `execute`, with host options threaded into `compiler.to_js_with_options`.
+pub fn execute_with_options(
+  input: source.Input,
   _config: config.Config,
   format: report.Format,
+  options: js.Options,
 ) -> system.Effect(Result(Int, String)) {
   use cwd <- system.then(system.cwd())
   use cwd <- system.try(cwd)
@@ -38,7 +48,12 @@ pub fn execute(
   let refused = diagnostics.from_capability(capability.unsupported(node), cwd)
   use Nil <- report.halt_on(refused, format)
   use Nil <- system.then(
-    system.stdout(compiler.to_js(node, dict.new(), js.basic())),
+    system.stdout(compiler.to_js_with_options(
+      node,
+      dict.new(),
+      js.basic(),
+      options,
+    )),
   )
   system.Done(Ok(0))
 }

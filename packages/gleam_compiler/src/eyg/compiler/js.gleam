@@ -50,10 +50,26 @@ pub fn basic() -> String {
   ])
 }
 
+/// Host options for code generation. `module` emits the program as an ES
+/// module whose default export is the program's value, so a host imports
+/// it instead of evaluating a script. It defaults to `False` through
+/// `render`, which keeps plain `eyg compile` output byte-for-byte stable.
+pub type Options {
+  Options(module: Bool)
+}
+
 pub fn render(exp: ir.Node(Nil), handler: String) -> String {
+  render_with(exp, handler, Options(module: False))
+}
+
+pub fn render_with(
+  exp: ir.Node(Nil),
+  handler: String,
+  options: Options,
+) -> String {
   let used = ir.list_builtins(exp)
   let #(definitions, program) = case needs_effect_runtime(exp) {
-    False -> #(list.map(used, render_builtin), do_render(exp))
+    False -> #(list.map(used, render_builtin), exp)
     True -> {
       let used = [
         "bind",
@@ -62,14 +78,44 @@ pub fn render(exp: ir.Node(Nil), handler: String) -> String {
       ]
       #(
         ["let extrinsic = " <> handler, ..list.map(used, render_builtin)],
-        do_render(assign_to(exp, "program")),
+        assign_to(exp, "program"),
       )
     }
+  }
+  let program = case options.module {
+    False -> do_render(program)
+    True -> render_module(program)
   }
   list.append(definitions, [program])
   |> list.filter(fn(x) { x != "" })
   |> list.intersperse(";\n")
   |> string.concat
+}
+
+/// Peel the top-level `let` chain so each binding is its own statement and
+/// the final expression becomes the module's default export. `do_render` on
+/// a `Let` embeds `;\n` inside the expression, which cannot be placed after
+/// `export default`, so the chain is split here instead.
+fn render_module(source: ir.Node(Nil)) -> String {
+  let #(lets, final) = peel_lets(source, [])
+  let statements =
+    list.map(lets, fn(binding) {
+      "let " <> binding.0 <> " = " <> do_render(binding.1)
+    })
+  list.append(statements, ["export default " <> do_render(final)])
+  |> list.intersperse(";\n")
+  |> string.concat
+}
+
+fn peel_lets(
+  source: ir.Node(Nil),
+  acc: List(#(String, ir.Node(Nil))),
+) -> #(List(#(String, ir.Node(Nil))), ir.Node(Nil)) {
+  let #(exp, _meta) = source
+  case exp {
+    ir.Let(x, value, then) -> peel_lets(then, list.append(acc, [#(x, value)]))
+    _ -> #(acc, source)
+  }
 }
 
 fn needs_effect_runtime(node: ir.Node(Nil)) {
