@@ -179,3 +179,56 @@ pub fn corpus_holes_all_classify_test() {
   should.equal(checked + boundary, total)
   should.be_true(checked > 0)
 }
+
+// ---------------------------------------------------------------------------
+// T1B: type_at — the all-node map from one checker run
+// ---------------------------------------------------------------------------
+
+pub fn type_at_let_definition_test() {
+  // `let x = 1 in x` — the definition node [0] is Integer.
+  let doc = corpus_ir("let x = 1\nx")
+  let assert Ok(Some(node_type)) = expect.type_at(doc, [0])
+  should.equal(expect.render_node_type(node_type), "Integer")
+}
+
+pub fn type_at_apply_argument_test() {
+  // `!int_add(1, 2)` — the second argument [1] is Integer.
+  let doc = corpus_ir("!int_add(1, 2)")
+  let assert Ok(Some(node_type)) = expect.type_at(doc, [1])
+  should.equal(expect.render_node_type(node_type), "Integer")
+}
+
+pub fn type_at_lambda_body_test() {
+  // `\x -> x + 1` — the lambda body [0] is Integer.
+  let doc = corpus_ir("(x) -> { !int_add(x, 1) }")
+  let assert Ok(Some(node_type)) = expect.type_at(doc, [0])
+  should.equal(expect.render_node_type(node_type), "Integer")
+}
+
+pub fn type_at_unbound_is_unknown_test() {
+  // `let x = todo in x` — the hole [0] is unconstrained: honest Unknown.
+  let doc = corpus_ir("let x = todo\nx")
+  let assert Ok(Some(node_type)) = expect.type_at(doc, [0])
+  should.equal(expect.render_node_type(node_type), "Unknown")
+}
+
+pub fn type_at_missing_path_is_none_test() {
+  let doc = corpus_ir("42")
+  should.equal(expect.type_at(doc, [0, 0]), Ok(None))
+}
+
+pub fn expect_all_with_types_holes_match_expect_all_test() {
+  let doc = corpus_ir("!int_add(todo, 1)")
+  let assert Ok(#(holes, _types)) = expect.expect_all_with_types(doc)
+  let assert Ok(holes_only) = expect.expect_all(doc)
+  should.equal(list.length(holes), list.length(holes_only))
+  should.be_true(
+    list.all(holes, fn(entry) {
+      let #(_, e) = entry
+      case e {
+        Unknown -> False
+        Expected(_) -> True
+      }
+    }),
+  )
+}
