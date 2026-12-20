@@ -1,20 +1,14 @@
 // Headless smoke test for the compiled EYG to-do core.
 // Run: node examples/todomvc/smoke.mjs
 //
-// The page and this test use the same integration: evaluate the
-// compiled file's text; its last expression is the todos record.
-import { readFileSync } from "node:fs"
+// The page and this test use the same integration: import the
+// compiled ES module; its default export is the todos record, with
+// the --uncurried façade taking ordinary multi-argument calls.
+// EYG lists are cons-pairs, not JS arrays: [1, 2] is [1, [2, []]],
+// and booleans are {$T: "True"}.
 import { strict as assert } from "node:assert"
-
-const here = new URL(".", import.meta.url)
-const src = readFileSync(new URL("rules.js", here), "utf8")
-const todos = eval(src)
-
-// EYG curries, and the compiled functions keep that shape: they take
-// one argument and return a function. EYG lists are cons-pairs, not JS
-// arrays: [1, 2] is [1, [2, []]], and booleans are {$T: "True"}.
+import todos from "./rules.js"
 // Adapt once at the edge, as the page does.
-const toEygs = (xs) => xs.reduceRight((tail, x) => [x, tail], [])
 const fromEygs = (xs) => {
   const out = []
   let node = xs
@@ -26,13 +20,13 @@ const fromEygs = (xs) => {
 }
 const done = (entry) => entry.completed.$T === "True"
 
-const add = (state, title) => todos.add(state)(title)
-const toggle = (state, id) => todos.toggle(state)(id)
+const add = (state, title) => todos.add(state, title)
+const toggle = (state, id) => todos.toggle(state, id)
 const toggle_all = (state) => todos.toggle_all(state)
-const edit = (state, id, title) => todos.edit(state)(id)(title)
-const remove = (state, id) => todos.remove(state)(id)
+const edit = (state, id, title) => todos.edit(state, id, title)
+const remove = (state, id) => todos.remove(state, id)
 const clear_completed = (state) => todos.clear_completed(state)
-const set_filter = (state, filter) => todos.set_filter(state)(filter)
+const set_filter = (state, filter) => todos.set_filter(state, filter)
 const visible = (state) => fromEygs(todos.visible(state))
 const active_count = (state) => todos.active_count(state)
 const completed_count = (state) => todos.completed_count(state)
