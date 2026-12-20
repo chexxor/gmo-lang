@@ -16,7 +16,7 @@ pub type Args {
   )
   Eval(input: source.Input, policy: Option(source.Input))
   Check(input: source.Input)
-  Compile(input: source.Input)
+  Compile(input: source.Input, module: Bool)
   Parse(input: source.Input)
   Share(input: source.Input)
   Fetch(cid: String)
@@ -109,6 +109,25 @@ fn duplicated_format(words: List(String)) -> Bool {
   list.contains(words, "--format")
 }
 
+/// `compile [--module] <source>`: `--module` may sit before or after the
+/// source, and is stripped before the source forms are matched, so the
+/// remaining words are exactly the shapes plain `compile` accepts.
+fn compile_args(rest) {
+  let module = list.contains(rest, "--module")
+  let words = list.filter(rest, fn(word) { word != "--module" })
+  case words {
+    ["-c", code] | ["--code", code] -> Compile(source.Code(code), module:)
+    ["-"] | ["--stdin"] -> Compile(source.Stdin, module:)
+    ["#" <> _ as code] | ["@" <> _ as code] ->
+      Compile(source.Code(code), module:)
+    [file] -> Compile(source.File(file), module:)
+    _ ->
+      InvalidArguments(
+        "usage: eyg compile [--module] <file> | eyg compile [--module] -c <code> | eyg compile [--module] -",
+      )
+  }
+}
+
 fn command(args) {
   case args {
     [] -> Shell(None)
@@ -139,12 +158,7 @@ fn command(args) {
     ["check", "#" <> _ as code] | ["check", "@" <> _ as code] ->
       Check(source.Code(code))
     ["check", file] -> Check(source.File(file))
-    ["compile", "-c", code] | ["compile", "--code", code] ->
-      Compile(source.Code(code))
-    ["compile", "-"] | ["compile", "--stdin"] -> Compile(source.Stdin)
-    ["compile", "#" <> _ as code] | ["compile", "@" <> _ as code] ->
-      Compile(source.Code(code))
-    ["compile", file] -> Compile(source.File(file))
+    ["compile", ..rest] -> compile_args(rest)
     ["parse", "-c", code] | ["parse", "--code", code] ->
       Parse(source.Code(code))
     ["parse", "-"] | ["parse", "--stdin"] -> Parse(source.Stdin)
@@ -223,7 +237,8 @@ commands:
                          run EYG source with every effect decided by the policy
                          module <m>; <src> is a file, -, --stdin, -c <code> or #<cid>
   run #<mod>, @<pkg>     run a module or package
-  compile <file>         compile a script to JavaScript
+  compile [--module] <file>  compile a script to JavaScript; --module
+                         emits an ES module default-exporting the value
   compile -, --stdin     compile EYG source read from stdin
   compile -c, --code <code>
                          compile inline EYG source to JavaScript
