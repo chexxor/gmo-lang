@@ -168,7 +168,12 @@ let visible = (state) -> {
 
 let completed_count = (state) -> { count_completed(state.todos) }
 
-let all_completed_state = (state) -> { all_completed(state.todos) }
+let all_completed_state = (state) -> {
+  match !list_pop(state.todos) {
+    Error(_) -> { False({}) }
+    Ok(_) -> { all_completed(state.todos) }
+  }
+}
 
 // --- JSON persistence (pure; the host only does localStorage) ---
 //
@@ -348,7 +353,7 @@ let expect_byte = (bytes, target) -> {
 let expect_literal = !fix((self, word, bytes) -> {
   match !list_pop(word) {
     Error(_) -> { Ok(bytes) }
-    Ok({expected, rest_word}) -> {
+    Ok({head: expected, tail: rest_word}) -> {
       match !list_pop(bytes) {
         Ok({head, tail}) -> {
           match !equal(head, expected) {
@@ -424,7 +429,7 @@ let parse_string_body = !fix((self, bytes, acc) -> {
             Eq(_) -> {
               match !list_pop(tail) {
                 Error(_) -> { Error({}) }
-                Ok({esc, rest}) -> {
+                Ok({head: esc, tail: rest}) -> {
                   match !int_compare(esc, 34) {
                     Eq(_) -> { self(rest, [34, ..acc]) }
                     | (_) -> {
@@ -581,6 +586,13 @@ let parse_object_dispatch = !fix((self, parse, bytes, acc) -> {
   }
 })
 
+let wrap_number = (bytes) -> {
+  match parse_number(bytes, False({}), 0, False({})) {
+    Ok({value: number, rest: after}) -> { Ok({value: {kind: "integer", value: number}, rest: after}) }
+    Error(_) -> { Error({}) }
+  }
+}
+
 let parse_value_dispatch = (parse, bytes) -> {
   let rest = skip_ws(bytes)
   match !list_pop(rest) {
@@ -627,17 +639,17 @@ let parse_value_dispatch = (parse, bytes) -> {
                         }
                         | (_) -> {
                           match !int_compare(head, 45) {
-                            Eq(_) -> { parse_number(rest, False({}), 0, False({})) }
+                            Eq(_) -> { wrap_number(rest) }
                             | (_) -> {
                               match !int_compare(head, 48) {
                                 Lt(_) -> { Error({}) }
                                 Gt(_) -> {
                                   match !int_compare(head, 57) {
                                     Gt(_) -> { Error({}) }
-                                    | (_) -> { parse_number(rest, False({}), 0, False({})) }
+                                    | (_) -> { wrap_number(rest) }
                                   }
                                 }
-                                | (_) -> { parse_number(rest, False({}), 0, False({})) }
+                                | (_) -> { wrap_number(rest) }
                               }
                             }
                           }
