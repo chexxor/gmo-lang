@@ -1,0 +1,17 @@
+/* TodoMVC styles, local to this example. The app is dependency-free
+   (no npm step), so this replaces todomvc-app-css: same look and
+   behaviour, written for the EYG hybrid host. */
+body { font-family: system-ui, sans-serif; max-width: 34rem; margin: 3rem auto; padding: 0 1rem; }
+input, button { font: inherit; padding: 0.3rem 0.6rem; }
+#new-todo { width: 100%; box-sizing: border-box; }
+#toggle-all { margin: 0.5rem 0; }
+li.completed .todo-text { text-decoration: line-through; color: #888; }
+li .destroy { display: none; }
+li:hover .destroy { display: inline; }
+li.editing .toggle, li.editing .destroy, li.editing .todo-text { display: none; }
+li.editing .edit { display: inline; }
+li .edit { display: none; width: 100%; box-sizing: border-box; }
+.filters a { text-decoration: none; color: #57606a; padding: 0.2rem 0.5rem; }
+.filters a.selected { font-weight: bold; border-bottom: 2px solid #1a7f37; }
+#footer { color: #57606a; font-size: 0.9rem; }
+#footer .clear-completed { float: right; }
