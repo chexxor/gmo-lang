@@ -1340,6 +1340,6 @@ default:   return ((_$3343) => {
 })($.$V)
 }})(parse_value$2813(bytes_of$1098(text$3162)));
 });
-let todos$3366 = ({empty_state: empty_state$0, add: add$162, toggle: toggle$229, toggle_all: toggle_all$309, edit: edit$349, remove: remove$387, clear_completed: clear_completed$410, set_filter: set_filter$442, visible: visible$450, active_count: active_count$1075, completed_count: completed_count$541, all_completed: all_completed_state$548, encode_state: encode_state$1022, decode_state: decode_state$3161});
+let todos$3366 = ({empty_state: empty_state$0, add: (...args) => add$162(args[0])(args[1]), toggle: (...args) => toggle$229(args[0])(args[1]), toggle_all: toggle_all$309, edit: (...args) => edit$349(args[0])(args[1])(args[2]), remove: (...args) => remove$387(args[0])(args[1]), clear_completed: clear_completed$410, set_filter: (...args) => set_filter$442(args[0])(args[1]), visible: visible$450, active_count: active_count$1075, completed_count: completed_count$541, all_completed: all_completed_state$548, encode_state: encode_state$1022, decode_state: decode_state$3161});
 let program = todos$3366;
-run(program)
+export default run(program)

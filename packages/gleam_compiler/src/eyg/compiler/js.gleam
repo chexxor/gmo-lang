@@ -103,10 +103,25 @@ pub fn render_with(
 /// wrappers, everything else renders as written.
 fn render_program(source: ir.Node(Nil), options: Options) -> String {
   let #(lets, final) = peel_lets(source, [])
-  let statements =
-    list.map(lets, fn(binding) {
-      "let " <> binding.0 <> " = " <> do_render(binding.1)
-    })
+  // A program that needs the effect runtime is wrapped by `assign_to`
+  // as `let program = <program>; run(program)`, so the record a host
+  // wants may sit in a `let` binding rather than as the final
+  // expression. Uncurry record-valued bindings as well as the final
+  // expression, so the façade survives the wrap.
+  let render_binding = fn(binding: #(String, ir.Node(Nil))) {
+    "let "
+    <> binding.0
+    <> " = "
+    <> case options.uncurried {
+      True ->
+        case uncurried_record(binding.1, lets) {
+          Some(rendered) -> rendered
+          None -> do_render(binding.1)
+        }
+      False -> do_render(binding.1)
+    }
+  }
+  let statements = list.map(lets, render_binding)
   let final = case options.uncurried {
     True ->
       case uncurried_record(final, lets) {

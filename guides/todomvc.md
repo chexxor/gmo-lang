@@ -43,7 +43,7 @@ page: compile once, call forever, and prove it without a browser.
 
 ## The rules core
 
-`examples/todomvc/todos.eyg` ends with the record a host evaluates
+`examples/todomvc/todos.eyg` ends with the record a host imports
 to get at the rules. The transitions are plain functions over
 records and lists, built on `!fix` recursion and `!list_fold`:
 
@@ -64,14 +64,14 @@ the smoke test asserts that too.
 ## Compile it to JavaScript
 
 ```sh
-eyg compile examples/todomvc/todos.eyg > examples/todomvc/rules.js
+eyg compile --module --uncurried examples/todomvc/todos.eyg > examples/todomvc/rules.js
 ```
 
-The compiled file is self-contained and evaluates to the rules
-record, so getting the API is just evaluating the file's text:
+The compiled file is a self-contained ES module whose default
+export is the rules record, so getting the API is an import:
 
 ```js
-let todos = eval(compiledSource)
+import rules from "./rules.js"
 ```
 
 ## Let the page call it
@@ -79,14 +79,17 @@ let todos = eval(compiledSource)
 Three small differences between EYG and JavaScript shapes, adapted
 once at the edge:
 
-1. **EYG curries every function.** It is `todos.add(state)(title)`,
-   not `todos.add(state, title)`.
-2. **EYG lists are cons-pairs**, not JS arrays: `[1, 2]` is really
+Two differences between EYG and JavaScript shapes remain, adapted
+once at the edge. The third — EYG currying — is removed by
+`--uncurried`, which wraps every multi-argument field of the final
+record as `(...args) => f(args[0])(args[1])...`, so the host calls
+`rules.add(state, title)` like any other function:
+
+1. **EYG lists are cons-pairs**, not JS arrays: `[1, 2]` is really
    `[1, [2, []]]`, and the empty list is `[]`.
-3. **Booleans cross as `{$T: "True"}` / `{$T: "False"}`**.
+2. **Booleans cross as `{$T: "True"}` / `{$T: "False"}`**.
 
 ```js
-const toEygs = (xs) => xs.reduceRight((tail, x) => [x, tail], [])
 const fromEygs = (xs) => {
   const out = []
   let node = xs
@@ -96,8 +99,8 @@ const fromEygs = (xs) => {
   }
   return out
 }
-const add = (state, title) => todos.add(state)(title)
-const visible = (state) => fromEygs(todos.visible(state))
+const add = (s, title) => rules.add(s, title)
+const visible = (s) => fromEygs(rules.visible(s))
 ```
 
 After that, the page reads like ordinary native code. Every event
@@ -107,13 +110,13 @@ native side only.
 
 ## Run it
 
-The page loads the compiled rules with `fetch`, which needs `http`,
-not `file://`, so serve the folder with any static server:
+The page imports the compiled module, which needs `http`, not
+`file://`, so serve the folder with any static server:
 
 ```sh
 cd examples/todomvc
-python3 -m http.server 8000
-# open http://localhost:8000
+python3 -m http.server 8081
+# open http://localhost:8081
 ```
 
 Add a todo, toggle it, filter, rename it by double-clicking, reload
@@ -121,7 +124,7 @@ the page — the list is still there.
 
 ## Prove it without a browser
 
-The same integration — evaluate the compiled file's text — works
+The same integration — import the compiled module — works
 headlessly in Node, so `examples/todomvc/smoke.mjs` drives the
 core directly:
 
