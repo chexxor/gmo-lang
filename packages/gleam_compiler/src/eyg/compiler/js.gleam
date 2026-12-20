@@ -263,13 +263,22 @@ fn render_program(source: ir.Node(Nil), options: Options) -> String {
       False -> do_render(binding.1)
     }
   }
-  let statements = list.map(lets, render_binding)
-  let final = case options.uncurried {
-    True ->
-      case uncurried_record(final, lets) {
-        Some(rendered) -> rendered
-        None -> do_render(final)
+  // The last binding is the one `assign_to` adds when a program needs
+  // the effect runtime (`let program = bind(...); run(program)`), and
+  // the record a host wants sits at the tail of the bind chain, not
+  // at the head `peel_lets` can see. Render the last binding and the
+  // final expression through `render_tail`, which descends bind
+  // continuations and uncurries only a record in tail position.
+  let last_index = list.length(lets) - 1
+  let statements =
+    list.index_map(lets, fn(binding, index) {
+      case options.uncurried && index == last_index {
+        True -> "let " <> binding.0 <> " = " <> render_tail(binding.1, lets)
+        False -> render_binding(binding)
       }
+    })
+  let final = case options.uncurried {
+    True -> render_tail(final, lets)
     False -> do_render(final)
   }
   let tail = case options.module {
@@ -279,6 +288,93 @@ fn render_program(source: ir.Node(Nil), options: Options) -> String {
   list.append(statements, [tail])
   |> list.intersperse(";\n")
   |> string.concat
+}
+
+/// Render a tail position: the last binding of a program wrapped by
+/// `assign_to`, or the final expression. `monadic` turns an impure
+/// `Let` into `bind(value, (x) => body)`, so the record a host
+/// wants may sit at the tail of a chain of bind continuations rather
+/// than at the head of a peeled `let`. Descend continuations and
+/// `Let`s, uncurrying a record only when it is the tail - a record
+/// bound by a `let` whose continuation just returns it, or a record
+/// expression in tail position - and render everything else exactly
+/// as `do_render` does. Only the tail is uncurried: an intermediate
+/// record's function fields are called curried by the program itself.
+fn render_tail(
+  source: ir.Node(Nil),
+  env: List(#(String, ir.Node(Nil))),
+) -> String {
+  let #(exp, _meta) = source
+  case exp {
+    ir.Let(x, value, then) ->
+      "let "
+      <> x
+      <> " = "
+      <> render_let_value(value, then, x, env)
+      <> ";\n"
+      <> render_tail(then, env)
+    ir.Apply(#(ir.Apply(#(ir.Builtin("bind"), _), value), _), then) ->
+      case then.0 {
+        ir.Lambda(x, body) ->
+          "bind("
+          <> do_render(value)
+          <> ", (("
+          <> x
+          <> ") => {\n"
+          <> render_body_tail(body, env)
+          <> ";\n})"
+          <> ")"
+        _ -> do_render(source)
+      }
+    _ ->
+      case uncurried_record(source, env) {
+        Some(rendered) -> rendered
+        None -> do_render(source)
+      }
+  }
+}
+
+/// The body of a bind continuation, in tail position: `Let`s are
+/// peeled with `do_render` values (except a record `let` that just
+/// returns the binding, which is uncurried), and the tail goes
+/// through `render_tail`.
+fn render_body_tail(
+  source: ir.Node(Nil),
+  env: List(#(String, ir.Node(Nil))),
+) -> String {
+  let #(body, _meta) = source
+  case body {
+    ir.Let(x, v, t) ->
+      "  let "
+      <> x
+      <> " = "
+      <> render_let_value(v, t, x, env)
+      <> ";\n"
+      <> render_body_tail(t, env)
+    _other -> "  return " <> render_tail(source, env)
+  }
+}
+
+/// A `let` value, uncurried when it is a record whose continuation
+/// just returns the binding (through further `let`s).
+fn render_let_value(
+  value: ir.Node(Nil),
+  then: ir.Node(Nil),
+  name: String,
+  env: List(#(String, ir.Node(Nil))),
+) -> String {
+  case uncurried_record(value, env), ends_in_variable(then, name) {
+    Some(rendered), True -> rendered
+    _, _ -> do_render(value)
+  }
+}
+
+fn ends_in_variable(node: ir.Node(Nil), name: String) -> Bool {
+  case node.0 {
+    ir.Variable(x) -> x == name
+    ir.Let(_, _, then) -> ends_in_variable(then, name)
+    _ -> False
+  }
 }
 
 /// The final record, with multi-argument function fields wrapped. `None`

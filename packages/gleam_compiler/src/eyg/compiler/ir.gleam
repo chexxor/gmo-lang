@@ -91,7 +91,15 @@ fn do_k(node, safe, i) {
       let #(f, i) = do_k(f, False, i)
       let #(a, i) = do_k(a, False, i)
       let call = #(ir.Apply(f, a), pure)
-      case safe || pure {
+      // A match chain (`Apply(Apply(Case(label), branch), otherwise)`, and
+      // the scrutinee application on top of it) is pure selection: the
+      // branches are lambdas evaluated when the switch runs. Wrapping
+      // any link in a `Let` here splits the chain across `bind`s, and
+      // `js.do_render` only recognises the intact chain - a bare
+      // `Apply(Case(label), branch)` reaches it as an unsupported
+      // expression. Leave the chain whole; `monadic` sequencing still
+      // applies to the scrutinee and to `Let`s around the match.
+      case safe || pure || is_case_chain(f) {
         True -> #(call, i)
         False -> {
           let var = string.append("$k", int.to_string(i))
@@ -100,6 +108,18 @@ fn do_k(node, safe, i) {
       }
     }
     other -> #(other, i)
+  }
+}
+
+/// Whether `node` is a match chain or a link of one: its head, followed
+/// down through applications, is a `Case`. `Apply(Case(label), branch)`
+/// is a link, `Apply(chain, otherwise)` extends it, and
+/// `Apply(chain, scrutinee)` applies it - all three are one match.
+fn is_case_chain(node: ir.Node(Bool)) -> Bool {
+  case node.0 {
+    ir.Case(_) -> True
+    ir.Apply(f, _) -> is_case_chain(f)
+    _ -> False
   }
 }
 // could go to list of lets

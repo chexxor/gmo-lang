@@ -1,7 +1,13 @@
-let extrinsic = (label, value) => {
+let eygHost = (label, value) => {
   const effects = {Alert: (x) => window.alert(x), Log: (x) => console.log(x)};
   if (!Object.hasOwn(effects, label)) throw {eygBreak: {UnsupportedEffect: label}};
   return effects[label](value);
+};
+let extrinsic = (label, value) => {
+  if (typeof eygHost === "function") return eygHost(label, value);
+  const handler = eygHost[label];
+  if (handler === undefined) throw {eygBreak: {UnhandledEffect: {label, value}}};
+  return handler(value);
 };
 function Eff(label, value, k) {
   this.label = label;
@@ -66,15 +72,27 @@ let list_fold = (items) => (acc) => (f) => {
   }
   return acc
 };
-let int_add = (x) => (y) => x + y;
-let int_subtract = (x) => (y) => x - y;
+let int_add = (x) => (y) => {
+  const result = x + y;
+  if (!Number.isSafeInteger(result)) throw {eygBreak: {Unrepresentable: {builtin: "int_add", args: [x, y]}}};
+  return result;
+};
+let int_subtract = (x) => (y) => {
+  const result = x - y;
+  if (!Number.isSafeInteger(result)) throw {eygBreak: {Unrepresentable: {builtin: "int_subtract", args: [x, y]}}};
+  return result;
+};
 let int_compare = (x) => (y) => {
   if (x < y) return {$T: "Lt", $V: {}}
   if (x > y) return {$T: "Gt", $V: {}}
   return {$T: "Eq", $V: {}}
 };
 let int_divide = (x) => (y) => y === 0 ? {$T: "Error", $V: {}} : {$T: "Ok", $V: Math.trunc(x / y)};
-let int_multiply = (x) => (y) => x * y;
+let int_multiply = (x) => (y) => {
+  const result = x * y;
+  if (!Number.isSafeInteger(result)) throw {eygBreak: {Unrepresentable: {builtin: "int_multiply", args: [x, y]}}};
+  return result;
+};
 let string_append = (x) => (y) => x + y;
 let string_from_binary = (x) => {
   try { return {$T: 'Ok', $V: new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(x)}; }
@@ -373,7 +391,7 @@ case 'Error':   return ((_$719) => {
 });
 });
 }));
-let escape_byte$725 = ((byte$726) => {
+let program = bind(((byte$726) => {
   return (function($) { switch ($.$T) {
 case 'Eq':   return ((_$731) => {
   return "\\\"";
@@ -402,8 +420,21 @@ default:   return ((_$761) => {
   return (function($) { switch ($.$T) {
 case 'Lt':   return ((_$766) => {
   let hi$767 = int_divide(byte$726)(16);
-  let lo$773 = int_subtract(byte$726)(int_multiply(hi$767)(16));
-  return string_append(string_append("\\u00")(hex_digit$676(hi$767)(hex_digits$610)))(hex_digit$676(lo$773)(hex_digits$610));
+  return bind(int_multiply(hi$767), (($k9) => {
+  return bind(int_subtract(byte$726)(bind($k9(16), (($k10) => {
+  return $k10;
+}))), ((lo$773) => {
+  return bind(hex_digit$676(hi$767), (($k11) => {
+  return bind(string_append(bind(string_append("\\u00")(bind($k11(hex_digits$610), (($k12) => {
+  return $k12;
+}))), (($k13) => {
+  return $k13;
+}))), (($k14) => {
+  return $k14;
+}))(hex_digit$676(lo$773)(hex_digits$610));
+}));
+}));
+}));
 })($.$V)
 default:   return ((_$800) => {
   return (function($) { switch ($.$T) {
@@ -420,8 +451,8 @@ case 'Error':   return ((_$810) => {
 })($)}})(int_compare(byte$726)(10));
 })($)}})(int_compare(byte$726)(92));
 })($)}})(int_compare(byte$726)(34));
-});
-let escape_text$852 = ((text$853) => {
+}), ((escape_byte$725) => {
+  let escape_text$852 = ((text$853) => {
   let bytes$854 = reverse_list$573(binary_fold(string_to_binary(text$853))([])(((byte$866) => {
   return ((acc$867) => {
   return [byte$866, acc$867];
@@ -433,10 +464,10 @@ let escape_text$852 = ((text$853) => {
 });
 }));
 });
-let encode_string$889 = ((text$890) => {
+  let encode_string$889 = ((text$890) => {
   return string_append(string_append("\"")(escape_text$852(text$890)))("\"");
 });
-let encode_todo$902 = ((entry$903) => {
+  let encode_todo$902 = ((entry$903) => {
   let done$904 = (function($) { switch ($.$T) {
 case 'True':   return ((_$909) => {
   return "true";
@@ -447,7 +478,7 @@ case 'False':   return ((_$914) => {
 }})(entry$903.completed);
   return string_append(string_append(string_append(string_append(string_append("{\"id\":")(int_to_string(entry$903.id)))(",\"title\":"))(encode_string$889(entry$903.title)))(",\"completed\":"))(string_append(done$904)("}"));
 });
-let join_strings$953 = fix(((self$956) => {
+  let join_strings$953 = fix(((self$956) => {
   return ((items$957) => {
   return ((acc$958) => {
   return (function($) { switch ($.$T) {
@@ -459,8 +490,8 @@ case 'Eq':   return ((_$976) => {
   return string_append(acc$958)(head$964);
 })($.$V)
 default:   return ((_$982) => {
-  return bind(self$956(tail$968), (($k9) => {
-  return $k9(string_append(acc$958)(string_append(head$964)(",")));
+  return bind(self$956(tail$968), (($k15) => {
+  return $k15(string_append(acc$958)(string_append(head$964)(",")));
 }));
 })($)}})(int_compare(list_fold(tail$968)(0)(((entry$1005) => {
   return ((count$1006) => {
@@ -475,28 +506,28 @@ case 'Error':   return ((_$1016) => {
 });
 });
 }));
-let encode_state$1022 = ((state$1023) => {
+  let encode_state$1022 = ((state$1023) => {
   let todos_json$1024 = join_strings$953(map_list$14(encode_todo$902)(state$1023.todos))("");
   let head$1036 = string_append(string_append("{\"todos\":[")(todos_json$1024))("],\"next_id\":");
   let with_id$1046 = string_append(head$1036)(int_to_string(state$1023.next_id));
   let with_filter$1056 = string_append(with_id$1046)(string_append(",\"filter\":")(encode_string$889(state$1023.filter)));
   return string_append(with_filter$1056)("}");
 });
-let active_count$1075 = ((state$1076) => {
+  let active_count$1075 = ((state$1076) => {
   return int_subtract(list_fold(state$1076.todos)(0)(((entry$1088) => {
   return ((count$1089) => {
   return int_add(count$1089)(1);
 });
 })))(completed_count$541(state$1076));
 });
-let bytes_of$1098 = ((text$1099) => {
+  let bytes_of$1098 = ((text$1099) => {
   return reverse_list$573(binary_fold(string_to_binary(text$1099))([])(((byte$1111) => {
   return ((acc$1112) => {
   return [byte$1111, acc$1112];
 });
 })))([]);
 });
-let string_of_bytes$1119 = ((bytes$1120) => {
+  let string_of_bytes$1119 = ((bytes$1120) => {
   return (function($) { switch ($.$T) {
 case 'Ok':   return ((text$1125) => {
   return text$1125;
@@ -506,7 +537,7 @@ case 'Error':   return ((_$1130) => {
 })($.$V)
 }})(string_from_binary(binary_from_integers(bytes$1120)));
 });
-let skip_ws$1138 = fix(((self$1141) => {
+  let skip_ws$1138 = fix(((self$1141) => {
   return ((bytes$1142) => {
   return (function($) { switch ($.$T) {
 case 'Ok':   return (($$1147) => {
@@ -547,7 +578,7 @@ case 'Error':   return ((_$1221) => {
 }})(list_pop(bytes$1142));
 });
 }));
-let expect_byte$1227 = ((bytes$1228) => {
+  let expect_byte$1227 = ((bytes$1228) => {
   return ((target$1229) => {
   return (function($) { switch ($.$T) {
 case 'Ok':   return (($$1234) => {
@@ -568,7 +599,7 @@ case 'Error':   return ((_$1267) => {
 }})(list_pop(skip_ws$1138(bytes$1228)));
 });
 });
-let expect_literal$1277 = fix(((self$1280) => {
+  let expect_literal$1277 = fix(((self$1280) => {
   return ((word$1281) => {
   return ((bytes$1282) => {
   return (function($) { switch ($.$T) {
@@ -584,8 +615,8 @@ case 'Ok':   return (($$1307) => {
   let tail$1312 = $$1307.tail;
   return (function($) { switch ($.$T) {
 case 'True':   return ((_$1320) => {
-  return bind(self$1280(rest_word$1299), (($k10) => {
-  return $k10(tail$1312);
+  return bind(self$1280(rest_word$1299), (($k16) => {
+  return $k16(tail$1312);
 }));
 })($.$V)
 case 'False':   return ((_$1329) => {
@@ -602,7 +633,7 @@ case 'Error':   return ((_$1342) => {
 });
 });
 }));
-let hex_value$1354 = ((byte$1355) => {
+  let hex_value$1354 = ((byte$1355) => {
   return (function($) { switch ($.$T) {
 case 'Lt':   return ((_$1360) => {
   return {$T: "Error", $V: ({})};
@@ -647,7 +678,7 @@ default:   return ((_$1460) => {
   return {$T: "Ok", $V: 0};
 })($)}})(int_compare(byte$1355)(48));
 });
-let parse_hex4$1469 = fix(((self$1472) => {
+  let parse_hex4$1469 = fix(((self$1472) => {
   return ((bytes$1473) => {
   return ((remaining$1474) => {
   return ((acc$1475) => {
@@ -662,9 +693,9 @@ case 'Ok':   return (($$1497) => {
   let tail$1502 = $$1497.tail;
   return (function($) { switch ($.$T) {
 case 'Ok':   return ((digit$1510) => {
-  return bind(self$1472(tail$1502), (($k11) => {
-  return bind($k11(int_subtract(remaining$1474)(1)), (($k12) => {
-  return $k12;
+  return bind(self$1472(tail$1502), (($k17) => {
+  return bind($k17(int_subtract(remaining$1474)(1)), (($k18) => {
+  return $k18;
 }))(int_add(int_multiply(acc$1475)(16))(digit$1510));
 }));
 })($.$V)
@@ -682,7 +713,7 @@ case 'Error':   return ((_$1544) => {
 });
 });
 }));
-let parse_string_body$1557 = fix(((self$1560) => {
+  let parse_string_body$1557 = fix(((self$1560) => {
   return ((bytes$1561) => {
   return ((acc$1562) => {
   return (function($) { switch ($.$T) {
@@ -708,57 +739,57 @@ case 'Ok':   return (($$1622) => {
   let rest$1627 = $$1622.tail;
   return (function($) { switch ($.$T) {
 case 'Eq':   return ((_$1635) => {
-  return bind(self$1560(rest$1627), (($k13) => {
-  return $k13([34, acc$1562]);
+  return bind(self$1560(rest$1627), (($k19) => {
+  return $k19([34, acc$1562]);
 }));
 })($.$V)
 default:   return ((_$1645) => {
   return (function($) { switch ($.$T) {
 case 'Eq':   return ((_$1650) => {
-  return bind(self$1560(rest$1627), (($k14) => {
-  return $k14([92, acc$1562]);
+  return bind(self$1560(rest$1627), (($k20) => {
+  return $k20([92, acc$1562]);
 }));
 })($.$V)
 default:   return ((_$1660) => {
   return (function($) { switch ($.$T) {
 case 'Eq':   return ((_$1665) => {
-  return bind(self$1560(rest$1627), (($k15) => {
-  return $k15([47, acc$1562]);
+  return bind(self$1560(rest$1627), (($k21) => {
+  return $k21([47, acc$1562]);
 }));
 })($.$V)
 default:   return ((_$1675) => {
   return (function($) { switch ($.$T) {
 case 'Eq':   return ((_$1680) => {
-  return bind(self$1560(rest$1627), (($k16) => {
-  return $k16([10, acc$1562]);
+  return bind(self$1560(rest$1627), (($k22) => {
+  return $k22([10, acc$1562]);
 }));
 })($.$V)
 default:   return ((_$1690) => {
   return (function($) { switch ($.$T) {
 case 'Eq':   return ((_$1695) => {
-  return bind(self$1560(rest$1627), (($k17) => {
-  return $k17([13, acc$1562]);
+  return bind(self$1560(rest$1627), (($k23) => {
+  return $k23([13, acc$1562]);
 }));
 })($.$V)
 default:   return ((_$1705) => {
   return (function($) { switch ($.$T) {
 case 'Eq':   return ((_$1710) => {
-  return bind(self$1560(rest$1627), (($k18) => {
-  return $k18([9, acc$1562]);
+  return bind(self$1560(rest$1627), (($k24) => {
+  return $k24([9, acc$1562]);
 }));
 })($.$V)
 default:   return ((_$1720) => {
   return (function($) { switch ($.$T) {
 case 'Eq':   return ((_$1725) => {
-  return bind(parse_hex4$1469(rest$1627)(4), (($k20) => {
+  return bind(parse_hex4$1469(rest$1627)(4), (($k26) => {
   return (function($) { switch ($.$T) {
 case 'Ok':   return (($$1730) => {
   let code$1731 = $$1730.value;
   let after$1735 = $$1730.rest;
   return (function($) { switch ($.$T) {
 case 'Lt':   return ((_$1743) => {
-  return bind(self$1560(after$1735), (($k19) => {
-  return $k19([code$1731, acc$1562]);
+  return bind(self$1560(after$1735), (($k25) => {
+  return $k25([code$1731, acc$1562]);
 }));
 })($.$V)
 default:   return ((_$1753) => {
@@ -768,7 +799,7 @@ default:   return ((_$1753) => {
 case 'Error':   return ((_$1765) => {
   return {$T: "Error", $V: ({})};
 })($.$V)
-}})($k20(0));
+}})($k26(0));
 }));
 })($.$V)
 default:   return ((_$1777) => {
@@ -784,8 +815,8 @@ default:   return ((_$1777) => {
 }})(list_pop(tail$1579));
 })($.$V)
 default:   return ((_$1820) => {
-  return bind(self$1560(tail$1579), (($k21) => {
-  return $k21([head$1575, acc$1562]);
+  return bind(self$1560(tail$1579), (($k27) => {
+  return $k27([head$1575, acc$1562]);
 }));
 })($)}})(int_compare(head$1575)(92));
 })($)}})(int_compare(head$1575)(34));
@@ -794,7 +825,7 @@ default:   return ((_$1820) => {
 });
 });
 }));
-let parse_string$1844 = ((bytes$1845) => {
+  let parse_string$1844 = ((bytes$1845) => {
   return (function($) { switch ($.$T) {
 case 'Ok':   return (($$1850) => {
   let head$1851 = $$1850.head;
@@ -812,7 +843,7 @@ case 'Error':   return ((_$1881) => {
 })($.$V)
 }})(list_pop(bytes$1845));
 });
-let neg_if$1889 = ((negative$1890) => {
+  let neg_if$1889 = ((negative$1890) => {
   return ((acc$1891) => {
   return (function($) { switch ($.$T) {
 case 'True':   return ((_$1896) => {
@@ -824,7 +855,7 @@ case 'False':   return ((_$1905) => {
 }})(negative$1890);
 });
 });
-let parse_number$1909 = fix(((self$1912) => {
+  let parse_number$1909 = fix(((self$1912) => {
   return ((bytes$1913) => {
   return ((negative$1914) => {
   return ((acc$1915) => {
@@ -842,11 +873,11 @@ case 'True':   return ((_$1944) => {
   return {$T: "Error", $V: ({})};
 })($.$V)
 case 'False':   return ((_$1951) => {
-  return bind(self$1912(tail$1926), (($k22) => {
-  return bind(bind($k22({$T: "True", $V: ({})}), (($k23) => {
-  return $k23;
-}))(acc$1915), (($k24) => {
-  return $k24;
+  return bind(self$1912(tail$1926), (($k28) => {
+  return bind(bind($k28({$T: "True", $V: ({})}), (($k29) => {
+  return $k29;
+}))(acc$1915), (($k30) => {
+  return $k30;
 }))({$T: "True", $V: ({})});
 }));
 })($.$V)
@@ -862,21 +893,21 @@ case 'Gt':   return ((_$1996) => {
   return {$T: "Ok", $V: ({value: neg_if$1889(negative$1914)(acc$1915), rest: bytes$1913})};
 })($.$V)
 default:   return ((_$2012) => {
-  return bind(self$1912(tail$1926), (($k25) => {
-  return bind(bind($k25(negative$1914), (($k26) => {
-  return $k26;
-}))(int_add(int_multiply(acc$1915)(10))(int_subtract(head$1922)(48))), (($k27) => {
-  return $k27;
+  return bind(self$1912(tail$1926), (($k31) => {
+  return bind(bind($k31(negative$1914), (($k32) => {
+  return $k32;
+}))(int_add(int_multiply(acc$1915)(10))(int_subtract(head$1922)(48))), (($k33) => {
+  return $k33;
 }))({$T: "True", $V: ({})});
 }));
 })($)}})(int_compare(head$1922)(57));
 })($.$V)
 default:   return ((_$2041) => {
-  return bind(self$1912(tail$1926), (($k28) => {
-  return bind(bind($k28(negative$1914), (($k29) => {
-  return $k29;
-}))(int_add(int_multiply(acc$1915)(10))(int_subtract(head$1922)(48))), (($k30) => {
-  return $k30;
+  return bind(self$1912(tail$1926), (($k34) => {
+  return bind(bind($k34(negative$1914), (($k35) => {
+  return $k35;
+}))(int_add(int_multiply(acc$1915)(10))(int_subtract(head$1922)(48))), (($k36) => {
+  return $k36;
 }))({$T: "True", $V: ({})});
 }));
 })($)}})(int_compare(head$1922)(48));
@@ -890,7 +921,7 @@ case 'Error':   return ((_$2073) => {
 });
 });
 }));
-let parse_array_dispatch$2093 = fix(((self$2096) => {
+  let parse_array_dispatch$2093 = fix(((self$2096) => {
   return ((parse$2097) => {
   return ((bytes$2098) => {
   return ((acc$2099) => {
@@ -899,16 +930,16 @@ case 'Ok':   return ((after$2104) => {
   return {$T: "Ok", $V: ({value: reverse_list$573(acc$2099)([]), rest: after$2104})};
 })($.$V)
 case 'Error':   return ((_$2123) => {
-  return bind(parse$2097(bytes$2098), (($k33) => {
+  return bind(parse$2097(bytes$2098), (($k39) => {
   return (function($) { switch ($.$T) {
 case 'Ok':   return (($$2128) => {
   let item$2129 = $$2128.value;
   let after$2133 = $$2128.rest;
   return (function($) { switch ($.$T) {
 case 'Ok':   return ((rest$2141) => {
-  return bind(self$2096(parse$2097), (($k31) => {
-  return bind($k31(rest$2141), (($k32) => {
-  return $k32;
+  return bind(self$2096(parse$2097), (($k37) => {
+  return bind($k37(rest$2141), (($k38) => {
+  return $k38;
 }))([item$2129, acc$2099]);
 }));
 })($.$V)
@@ -927,7 +958,7 @@ case 'Error':   return ((_$2184) => {
 case 'Error':   return ((_$2203) => {
   return {$T: "Error", $V: ({})};
 })($.$V)
-}})($k33);
+}})($k39);
 }));
 })($.$V)
 }})(expect_byte$1227(bytes$2098)(93));
@@ -935,7 +966,7 @@ case 'Error':   return ((_$2203) => {
 });
 });
 }));
-let parse_object_dispatch$2217 = fix(((self$2220) => {
+  let parse_object_dispatch$2217 = fix(((self$2220) => {
   return ((parse$2221) => {
   return ((bytes$2222) => {
   return ((acc$2223) => {
@@ -950,16 +981,16 @@ case 'Ok':   return (($$2252) => {
   let after_key$2257 = $$2252.rest;
   return (function($) { switch ($.$T) {
 case 'Ok':   return ((rest$2265) => {
-  return bind(parse$2221(rest$2265), (($k36) => {
+  return bind(parse$2221(rest$2265), (($k42) => {
   return (function($) { switch ($.$T) {
 case 'Ok':   return (($$2270) => {
   let field_value$2271 = $$2270.value;
   let after_value$2275 = $$2270.rest;
   return (function($) { switch ($.$T) {
 case 'Ok':   return ((rest$2283) => {
-  return bind(self$2220(parse$2221), (($k34) => {
-  return bind($k34(rest$2283), (($k35) => {
-  return $k35;
+  return bind(self$2220(parse$2221), (($k40) => {
+  return bind($k40(rest$2283), (($k41) => {
+  return $k41;
 }))([({key: key$2253, value: field_value$2271}), acc$2223]);
 }));
 })($.$V)
@@ -978,7 +1009,7 @@ case 'Error':   return ((_$2342) => {
 case 'Error':   return ((_$2361) => {
   return {$T: "Error", $V: ({})};
 })($.$V)
-}})($k36);
+}})($k42);
 }));
 })($.$V)
 case 'Error':   return ((_$2372) => {
@@ -996,8 +1027,8 @@ case 'Error':   return ((_$2385) => {
 });
 });
 }));
-let wrap_number$2401 = ((bytes$2402) => {
-  return bind(parse_number$1909(bytes$2402)({$T: "False", $V: ({})}), (($k37) => {
+  let wrap_number$2401 = ((bytes$2402) => {
+  return bind(parse_number$1909(bytes$2402)({$T: "False", $V: ({})}), (($k43) => {
   return (function($) { switch ($.$T) {
 case 'Ok':   return (($$2407) => {
   let number$2408 = $$2407.value;
@@ -1007,12 +1038,12 @@ case 'Ok':   return (($$2407) => {
 case 'Error':   return ((_$2438) => {
   return {$T: "Error", $V: ({})};
 })($.$V)
-}})(bind($k37(0), (($k38) => {
-  return $k38;
+}})(bind($k43(0), (($k44) => {
+  return $k44;
 }))({$T: "False", $V: ({})}));
 }));
 });
-let parse_value_dispatch$2456 = ((parse$2457) => {
+  return bind(((parse$2457) => {
   return ((bytes$2458) => {
   let rest$2459 = skip_ws$1138(bytes$2458);
   return (function($) { switch ($.$T) {
@@ -1022,9 +1053,9 @@ case 'Error':   return ((_$2467) => {
 case 'Ok':   return (($$2474) => {
   let head$2475 = $$2474.head;
   let tail$2479 = $$2474.tail;
-  return bind((function($) { switch ($.$T) {
+  return (function($) { switch ($.$T) {
 case 'Eq':   return ((_$2487) => {
-  return bind(parse_object_dispatch$2217(parse$2457), (($k39) => {
+  return bind(parse_object_dispatch$2217(parse$2457), (($k45) => {
   return (function($) { switch ($.$T) {
 case 'Ok':   return (($$2492) => {
   let fields$2493 = $$2492.value;
@@ -1034,15 +1065,15 @@ case 'Ok':   return (($$2492) => {
 case 'Error':   return ((_$2523) => {
   return {$T: "Error", $V: ({})};
 })($.$V)
-}})(bind($k39(tail$2479), (($k40) => {
-  return $k40;
+}})(bind($k45(tail$2479), (($k46) => {
+  return $k46;
 }))([]));
 }));
 })($.$V)
 default:   return ((_$2535) => {
   return (function($) { switch ($.$T) {
 case 'Eq':   return ((_$2540) => {
-  return bind(parse_array_dispatch$2093(parse$2457), (($k41) => {
+  return bind(parse_array_dispatch$2093(parse$2457), (($k47) => {
   return (function($) { switch ($.$T) {
 case 'Ok':   return (($$2545) => {
   let items$2546 = $$2545.value;
@@ -1052,13 +1083,13 @@ case 'Ok':   return (($$2545) => {
 case 'Error':   return ((_$2576) => {
   return {$T: "Error", $V: ({})};
 })($.$V)
-}})(bind($k41(tail$2479), (($k42) => {
-  return $k42;
+}})(bind($k47(tail$2479), (($k48) => {
+  return $k48;
 }))([]));
 }));
 })($.$V)
 default:   return ((_$2588) => {
-  return bind((function($) { switch ($.$T) {
+  return (function($) { switch ($.$T) {
 case 'Eq':   return ((_$2593) => {
   return (function($) { switch ($.$T) {
 case 'Ok':   return (($$2598) => {
@@ -1120,23 +1151,19 @@ default:   return ((_$2770) => {
 })($)}})(int_compare(head$2475)(45));
 })($)}})(int_compare(head$2475)(102));
 })($)}})(int_compare(head$2475)(116));
-})($)}}), (($k43) => {
-  return $k43(int_compare(head$2475)(34));
-}));
+})($)}})(int_compare(head$2475)(34));
 })($)}})(int_compare(head$2475)(91));
-})($)}}), (($k44) => {
-  return $k44(int_compare(head$2475)(123));
-}));
+})($)}})(int_compare(head$2475)(123));
 })($.$V)
 }})(list_pop(rest$2459));
 });
-});
-let parse_value$2813 = fix(((self$2816) => {
+}), ((parse_value_dispatch$2456) => {
+  let parse_value$2813 = fix(((self$2816) => {
   return ((bytes$2817) => {
   return parse_value_dispatch$2456(self$2816)(bytes$2817);
 });
 }));
-let find_field$2823 = fix(((self$2826) => {
+  let find_field$2823 = fix(((self$2826) => {
   return ((fields$2827) => {
   return ((key$2828) => {
   return (function($) { switch ($.$T) {
@@ -1151,8 +1178,8 @@ case 'True':   return ((_$2853) => {
   return {$T: "Ok", $V: head$2841.value};
 })($.$V)
 case 'False':   return ((_$2862) => {
-  return bind(self$2826(tail$2845), (($k45) => {
-  return $k45(key$2828);
+  return bind(self$2826(tail$2845), (($k49) => {
+  return $k49(key$2828);
 }));
 })($.$V)
 }})(equal(head$2841.key)(key$2828));
@@ -1161,7 +1188,7 @@ case 'False':   return ((_$2862) => {
 });
 });
 }));
-let as_integer$2880 = ((value$2881) => {
+  let as_integer$2880 = ((value$2881) => {
   return (function($) { switch ($.$T) {
 case 'True':   return ((_$2886) => {
   return {$T: "Ok", $V: value$2881.value};
@@ -1171,7 +1198,7 @@ case 'False':   return ((_$2895) => {
 })($.$V)
 }})(equal(value$2881.kind)("integer"));
 });
-let as_string$2907 = ((value$2908) => {
+  let as_string$2907 = ((value$2908) => {
   return (function($) { switch ($.$T) {
 case 'True':   return ((_$2913) => {
   return {$T: "Ok", $V: value$2908.text};
@@ -1181,7 +1208,7 @@ case 'False':   return ((_$2922) => {
 })($.$V)
 }})(equal(value$2908.kind)("string"));
 });
-let as_boolean$2934 = ((value$2935) => {
+  let as_boolean$2934 = ((value$2935) => {
   return (function($) { switch ($.$T) {
 case 'True':   return ((_$2940) => {
   return {$T: "Ok", $V: value$2935.value};
@@ -1191,7 +1218,7 @@ case 'False':   return ((_$2949) => {
 })($.$V)
 }})(equal(value$2935.kind)("boolean"));
 });
-let decode_todo$2961 = ((value$2962) => {
+  let decode_todo$2961 = ((value$2962) => {
   return (function($) { switch ($.$T) {
 case 'True':   return ((_$2967) => {
   return (function($) { switch ($.$T) {
@@ -1242,7 +1269,7 @@ default:   return ((_$3091) => {
   return {$T: "Error", $V: ({})};
 })($)}})(equal(value$2962.kind)("object"));
 });
-let decode_todos$3102 = fix(((self$3105) => {
+  let decode_todos$3102 = fix(((self$3105) => {
   return ((items$3106) => {
   return ((acc$3107) => {
   return (function($) { switch ($.$T) {
@@ -1254,8 +1281,8 @@ case 'Ok':   return (($$3123) => {
   let tail$3128 = $$3123.tail;
   return (function($) { switch ($.$T) {
 case 'Ok':   return ((entry$3136) => {
-  return bind(self$3105(tail$3128), (($k46) => {
-  return $k46([entry$3136, acc$3107]);
+  return bind(self$3105(tail$3128), (($k50) => {
+  return $k50([entry$3136, acc$3107]);
 }));
 })($.$V)
 case 'Error':   return ((_$3149) => {
@@ -1267,7 +1294,7 @@ case 'Error':   return ((_$3149) => {
 });
 });
 }));
-let decode_state$3161 = ((text$3162) => {
+  let decode_state$3161 = ((text$3162) => {
   return (function($) { switch ($.$T) {
 case 'Error':   return ((_$3167) => {
   return {$T: "Error", $V: ({})};
@@ -1340,6 +1367,8 @@ default:   return ((_$3343) => {
 })($.$V)
 }})(parse_value$2813(bytes_of$1098(text$3162)));
 });
-let todos$3366 = ({empty_state: empty_state$0, add: (...args) => add$162(args[0])(args[1]), toggle: (...args) => toggle$229(args[0])(args[1]), toggle_all: toggle_all$309, edit: (...args) => edit$349(args[0])(args[1])(args[2]), remove: (...args) => remove$387(args[0])(args[1]), clear_completed: clear_completed$410, set_filter: (...args) => set_filter$442(args[0])(args[1]), visible: visible$450, active_count: active_count$1075, completed_count: completed_count$541, all_completed: all_completed_state$548, encode_state: encode_state$1022, decode_state: decode_state$3161});
-let program = todos$3366;
+  let todos$3366 = ({empty_state: empty_state$0, add: (...args) => add$162(args[0])(args[1]), toggle: (...args) => toggle$229(args[0])(args[1]), toggle_all: toggle_all$309, edit: (...args) => edit$349(args[0])(args[1])(args[2]), remove: (...args) => remove$387(args[0])(args[1]), clear_completed: clear_completed$410, set_filter: (...args) => set_filter$442(args[0])(args[1]), visible: visible$450, active_count: active_count$1075, completed_count: completed_count$541, all_completed: all_completed_state$548, encode_state: encode_state$1022, decode_state: decode_state$3161});
+  return todos$3366;
+}));
+}));
 export default run(program)

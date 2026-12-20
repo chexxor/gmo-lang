@@ -26,7 +26,7 @@
 
 /// The compiler pipeline version. Bump when `eyg/compiler.gleam`'s
 /// transforms change the emitted JavaScript for the same input tree.
-pub const version = "1"
+pub const version = "2"
 
 /// The backend handler version. Bump when the handler a compile renders with
 /// changes its output - `js.basic()` today.
