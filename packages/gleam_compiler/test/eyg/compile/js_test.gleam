@@ -389,6 +389,46 @@ int_add(1)(2)",
   test_eval("!list_fold([1, 2, 3], 0, !int_add)", dynamic.int(6))
 }
 
+fn compile_module(source) {
+  source
+  |> parser.from_string()
+  |> should.be_ok()
+  |> pair.first()
+  |> compiler.to_js_with_options(
+    dict.new(),
+    js.basic(),
+    [], js.Options(module: True, uncurried: False),
+  )
+}
+
+pub fn module_pure_test() {
+  let generated = compile_module("let num = 5\nnum")
+  generated |> should.equal("let num$0 = 5;\nexport default num$0")
+  generated |> string.contains("export default") |> should.be_true()
+  // Default (non-module) output for the same program is unchanged.
+  let plain =
+    "let num = 5\nnum"
+    |> parser.from_string()
+    |> should.be_ok()
+    |> pair.first()
+    |> compiler.to_js(dict.new(), js.basic())
+  plain |> should.equal("let num$0 = 5;\nnum$0")
+}
+
+pub fn module_effect_test() {
+  let generated = compile_module("let x = perform Log({})\nx")
+  generated |> string.contains("let extrinsic = ") |> should.be_true()
+  generated |> string.contains("export default") |> should.be_true()
+  generated |> string.contains("run(") |> should.be_true()
+  // The effect runtime is still emitted before the export, not after it.
+  let assert Ok(export_at) = string.split_once(generated, "export default")
+  export_at.0 |> string.contains("let extrinsic") |> should.be_true()
+}
+
+pub fn module_literal_test() {
+  compile_module("3") |> should.equal("export default 3")
+}
+
 // Regressions from the compiler investigation, before replacing the backend.
 pub fn builtin_semantics_regressions_test() {
   test_eval("!int_compare(2, 1)", tagged("Gt", unit()))

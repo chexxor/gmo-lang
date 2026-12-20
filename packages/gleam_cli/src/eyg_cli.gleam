@@ -141,8 +141,16 @@ fn with_config(
       eval.execute(input, config, format) |> system.run()
     args.Check(input:, classes: _, offline:) ->
       check.execute(input, config, format, offline) |> system.run()
-    args.Compile(input:, classes: _, refs:, offline:) ->
-      compile.execute(input, config, format, refs, offline) |> system.run()
+    args.Compile(input:, classes: _, refs:, offline:, module:, uncurried:) ->
+      compile.execute_with_options(
+        input,
+        config,
+        format,
+        refs,
+        offline,
+        compile_js.Options(module:, uncurried:),
+      )
+      |> system.run()
     args.Parse(input:, classes: _) ->
       parse.execute(input, config, format) |> system.run()
     args.Elaborate(input:, table:) ->

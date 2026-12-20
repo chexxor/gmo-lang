@@ -34,6 +34,8 @@ pub type Args {
     classes: Option(source.Input),
     refs: Option(String),
     offline: Bool,
+    module: Bool,
+    uncurried: Bool,
   )
   Parse(input: source.Input, classes: Option(source.Input))
   Elaborate(input: source.Input, table: source.Input)
@@ -883,15 +885,19 @@ fn check_source(words: List(String)) -> Result(source.Input, String) {
 // words; the source itself is exactly one of the usual forms, and anything left
 // over is a usage error rather than a guess.
 const compile_usage =
-  "usage: eyg compile <file> | -c <code> | - [--refs <file>] [--offline]"
+  "usage: eyg compile <file> | -c <code> | - [--refs <file>] [--offline] [--module] [--uncurried]"
 
 fn compile_args(rest: List(String), classes: Option(source.Input)) -> Args {
-  case take_compile_flags(rest, None, False, []) {
+  let module = list.contains(rest, "--module")
+  let uncurried = list.contains(rest, "--uncurried")
+  let words =
+    list.filter(rest, fn(word) { word != "--module" && word != "--uncurried" })
+  case take_compile_flags(words, None, False, []) {
     Error(message) -> InvalidArguments(message)
     Ok(#(refs, offline, remaining)) ->
       case compile_source(remaining) {
         Error(message) -> InvalidArguments(message)
-        Ok(input) -> Compile(input:, classes:, refs:, offline:)
+        Ok(input) -> Compile(input:, classes:, refs:, offline:, module:, uncurried:)
       }
   }
 }

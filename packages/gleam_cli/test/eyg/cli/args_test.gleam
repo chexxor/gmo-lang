@@ -118,17 +118,33 @@ pub fn compile_code_test() {
       classes: None,
       refs: None,
       offline: False,
+      module: False,
+      uncurried: False,
     )
     == command(["compile", "-c", code])
 }
 
 pub fn compile_stdin_test() {
-  assert args.Compile(source.Stdin, classes: None, refs: None, offline: False)
+  assert args.Compile(
+      source.Stdin,
+      classes: None,
+      refs: None,
+      offline: False,
+      module: False,
+      uncurried: False,
+    )
     == command(["compile", "-"])
 }
 
 pub fn compile_stdin_long_flag_test() {
-  assert args.Compile(source.Stdin, classes: None, refs: None, offline: False)
+  assert args.Compile(
+      source.Stdin,
+      classes: None,
+      refs: None,
+      offline: False,
+      module: False,
+      uncurried: False,
+    )
     == command(["compile", "--stdin"])
 }
 
@@ -138,6 +154,8 @@ pub fn compile_refs_test() {
       classes: None,
       refs: Some("refs.json"),
       offline: False,
+      module: False,
+      uncurried: False,
     )
     == command(["compile", "--refs", "refs.json", "main.eyg"])
 }
@@ -148,6 +166,8 @@ pub fn compile_offline_test() {
       classes: None,
       refs: None,
       offline: True,
+      module: False,
+      uncurried: False,
     )
     == command(["compile", "--offline", "main.eyg"])
 }
@@ -158,6 +178,8 @@ pub fn compile_refs_and_offline_test() {
       classes: None,
       refs: Some("refs.json"),
       offline: True,
+      module: False,
+      uncurried: False,
     )
     == command(["compile", "main.eyg", "--refs", "refs.json", "--offline"])
 }
@@ -167,6 +189,56 @@ pub fn compile_refs_without_file_test() {
     args.InvalidArguments(_) -> Nil
     _ -> panic as "expected a refusal for a --refs without a file"
   }
+}
+
+pub fn compile_module_code_test() {
+  let code = "!int_add(1, 1)"
+  assert args.Compile(
+      source.Code(code),
+      classes: None,
+      refs: None,
+      offline: False,
+      module: True,
+      uncurried: False,
+    )
+    == command(["compile", "--module", "-c", code])
+}
+
+pub fn compile_module_after_code_test() {
+  let code = "!int_add(1, 1)"
+  assert args.Compile(
+      source.Code(code),
+      classes: None,
+      refs: None,
+      offline: False,
+      module: True,
+      uncurried: False,
+    )
+    == command(["compile", "-c", code, "--module"])
+}
+
+pub fn compile_module_file_test() {
+  assert args.Compile(
+      source.File("main.eyg"),
+      classes: None,
+      refs: None,
+      offline: False,
+      module: True,
+      uncurried: False,
+    )
+    == command(["compile", "--module", "main.eyg"])
+}
+
+pub fn compile_module_uncurried_test() {
+  assert args.Compile(
+      source.File("main.eyg"),
+      classes: None,
+      refs: None,
+      offline: False,
+      module: True,
+      uncurried: True,
+    )
+    == command(["compile", "main.eyg", "--uncurried", "--module"])
 }
 
 pub fn script_from_cid_test() {

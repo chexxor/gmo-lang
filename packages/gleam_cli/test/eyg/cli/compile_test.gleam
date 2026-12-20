@@ -2,6 +2,7 @@ import eyg/cli/compile
 import eyg/cli/helpers
 import eyg/cli/internal/config
 import eyg/cli/report
+import eyg/compiler/js
 import eyg/ir/cid
 import eyg/ir/dag_json
 import gleam/bit_array
@@ -53,6 +54,22 @@ pub fn compile_simple_expression_test() {
     |> sandbox.run(sandbox.sandbox())
   assert Ok(0) == output
   assert ["3"] == sandbox.stdout
+}
+
+pub fn compile_module_test() {
+  let input = source.Code("let num = 5\nnum")
+  let assert #(sandbox.Returned(output), sandbox) =
+    compile.execute_with_options(
+      input,
+      helpers.config,
+      report.Text,
+      None,
+      False,
+      js.Options(module: True, uncurried: False),
+    )
+    |> sandbox.run(sandbox.sandbox())
+  assert Ok(0) == output
+  assert ["let num$0 = 5;\nexport default num$0"] == sandbox.stdout
 }
 
 pub fn compile_stdin_test() {

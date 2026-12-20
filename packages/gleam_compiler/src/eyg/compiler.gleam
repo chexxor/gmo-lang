@@ -29,6 +29,22 @@ pub fn to_js_with(
   handler: String,
   foreign: List(js.Foreign),
 ) -> String {
+  to_js_with_options(
+    program,
+    refs,
+    handler,
+    foreign,
+    js.Options(module: False, uncurried: False),
+  )
+}
+
+pub fn to_js_with_options(
+  program: tree.Node(a),
+  refs: dict.Dict(v1.Cid, binding.Poly),
+  handler: String,
+  foreign: List(js.Foreign),
+  options: js.Options,
+) -> String {
   program
   |> infer_purity(refs)
   |> ir.alpha
@@ -37,7 +53,7 @@ pub fn to_js_with(
   |> monadic()
   |> tree.clear_annotation()
   |> name_foreign(foreign)
-  |> js.render_with(handler, foreign)
+  |> js.render_with(_, handler, foreign, options)
 }
 
 fn name_foreign(

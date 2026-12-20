@@ -63,6 +63,24 @@ pub fn execute(
   refs: Option(String),
   offline: Bool,
 ) -> system.Effect(Result(Int, String)) {
+  execute_with_options(
+    input,
+    config,
+    format,
+    refs,
+    offline,
+    js.Options(module: False, uncurried: False),
+  )
+}
+
+pub fn execute_with_options(
+  input: source.Input,
+  config: config.Config,
+  format: report.Format,
+  refs: Option(String),
+  offline: Bool,
+  options: js.Options,
+) -> system.Effect(Result(Int, String)) {
   use cwd <- system.then(system.cwd())
   use cwd <- system.try(cwd)
   use input <- system.try(source.normalize_input(cwd, input))
@@ -131,7 +149,7 @@ pub fn execute(
         foreign: foreign_digest(foreign),
         backend: version.backend_version,
       )
-    use hit <- system.then(compile_cache.fetch(cache, key))
+    use hit <- system.then(fetch_cached(cache, key, options))
     case hit {
       Ok(cached) -> {
         use Nil <- system.then(system.stdout(cached))
@@ -148,15 +166,32 @@ pub fn execute(
             )
           })
         let js_text =
-          compiler.to_js_with(program, dict.new(), js.basic(), emitted)
+          compiler.to_js_with_options(program, dict.new(), js.basic(), emitted, options)
         // Best effort: a cache that cannot be written does not fail the
         // compile that fills it.
-        use _ <- system.then(compile_cache.store(cache, key, js_text))
+        use _ <- system.then(case options.module || options.uncurried {
+          True -> system.Done(Nil)
+          False -> compile_cache.store(cache, key, js_text)
+        })
         use Nil <- system.then(system.stdout(js_text))
         system.Done(Ok(0))
       }
     }
   })
+}
+
+/// A non-default codegen option (module / uncurried) is not part of the
+/// cache key, so such compiles skip the cache rather than risk serving
+/// default bytes for a module-shaped request.
+fn fetch_cached(
+  cache: compile_cache.Cache,
+  key: compile_cache.Key,
+  options: js.Options,
+) -> system.Effect(Result(String, Nil)) {
+  case options.module || options.uncurried {
+    True -> system.Done(Error(Nil))
+    False -> compile_cache.fetch(cache, key)
+  }
 }
 
 /// The compile cache key's program component: the CID of the canonical
