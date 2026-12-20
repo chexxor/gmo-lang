@@ -31,6 +31,7 @@ import eyg/cli/trust
 import eyg/cli/tui
 import eyg/cli/upgrade
 import eyg/cli/version
+import eyg/compiler/js as compile_js
 import gleam/javascript/promise
 import gleam/javascript/promisex
 import gleam/option.{None, Some}

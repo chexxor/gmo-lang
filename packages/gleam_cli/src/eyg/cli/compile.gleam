@@ -166,11 +166,17 @@ pub fn execute_with_options(
             )
           })
         let js_text =
-          compiler.to_js_with_options(program, dict.new(), js.basic(), emitted, options)
+          compiler.to_js_with_options(
+            program,
+            dict.new(),
+            js.basic(),
+            emitted,
+            options,
+          )
         // Best effort: a cache that cannot be written does not fail the
         // compile that fills it.
         use _ <- system.then(case options.module || options.uncurried {
-          True -> system.Done(Nil)
+          True -> system.Done(Ok(Nil))
           False -> compile_cache.store(cache, key, js_text)
         })
         use Nil <- system.then(system.stdout(js_text))

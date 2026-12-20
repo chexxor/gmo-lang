@@ -69,7 +69,6 @@ pub type Options {
   Options(module: Bool, uncurried: Bool)
 }
 
-
 pub fn render(exp: ir.Node(Nil), handler: String) -> String {
   render_with(exp, handler, [], Options(module: False, uncurried: False))
 }
@@ -384,7 +383,6 @@ fn peel_lets(
     _ -> #(acc, source)
   }
 }
-
 
 fn needs_effect_runtime(node: ir.Node(Nil)) {
   case node.0 {

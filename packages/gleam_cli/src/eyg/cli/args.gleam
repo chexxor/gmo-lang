@@ -327,7 +327,14 @@ pub fn classes(parsed: Args) -> Option(source.Input) {
     Script(input: _, arguments: _, policy: _, classes: classes) -> classes
     Eval(input: _, policy: _, classes: classes) -> classes
     Check(input: _, classes: classes, offline: _) -> classes
-    Compile(input: _, classes: classes, refs: _, offline: _) -> classes
+    Compile(
+      input: _,
+      classes: classes,
+      refs: _,
+      offline: _,
+      module: _,
+      uncurried: _,
+    ) -> classes
     Parse(input: _, classes: classes) -> classes
     Pack(entry: _, out: _, classes: classes) -> classes
     _ -> option.None
@@ -897,7 +904,8 @@ fn compile_args(rest: List(String), classes: Option(source.Input)) -> Args {
     Ok(#(refs, offline, remaining)) ->
       case compile_source(remaining) {
         Error(message) -> InvalidArguments(message)
-        Ok(input) -> Compile(input:, classes:, refs:, offline:, module:, uncurried:)
+        Ok(input) ->
+          Compile(input:, classes:, refs:, offline:, module:, uncurried:)
       }
   }
 }

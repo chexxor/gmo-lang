@@ -397,7 +397,8 @@ fn compile_module(source) {
   |> compiler.to_js_with_options(
     dict.new(),
     js.basic(),
-    [], js.Options(module: True, uncurried: False),
+    [],
+    js.Options(module: True, uncurried: False),
   )
 }
 

@@ -53,7 +53,7 @@ pub fn to_js_with_options(
   |> monadic()
   |> tree.clear_annotation()
   |> name_foreign(foreign)
-  |> js.render_with(_, handler, foreign, options)
+  |> js.render_with(handler, foreign, options)
 }
 
 fn name_foreign(
