@@ -22,6 +22,19 @@ async function main() {
   const evidence = [];
   const log = (step, detail) => { evidence.push([step, detail]); console.log("[" + step + "] " + detail); };
 
+  // Inline `? : T` decoration (T1A): the empty root hole carries one, as a
+  // DOM sibling of its shard; the status names the selection kind.
+  const deco = await page.$eval("#canvas .decoration", (el) => el.textContent.trim()).catch(() => "");
+  const initialStatus = await page.$eval("#status", (el) => el.textContent.trim());
+  log("decoration", `deco=${JSON.stringify(deco)} status=${JSON.stringify(initialStatus)}`);
+  if (!deco.startsWith("? : ")) throw new Error("hole has no ? : T decoration, got: " + JSON.stringify(deco));
+  if (!initialStatus.includes("EXP / Expression hole")) throw new Error("status does not name selection kind, got: " + initialStatus);
+  // Clicking a decoration must not move the cursor (it is not a shard;
+  // pointer-events: none, so dispatch the event directly).
+  await page.$eval("#canvas .decoration", (el) => el.dispatchEvent(new MouseEvent("click", { bubbles: true })) );
+  const afterDecoClick = await page.$eval("#status", (el) => el.textContent.trim());
+  if (!afterDecoClick.includes("sel 0-0")) throw new Error("clicking decoration moved the cursor: " + afterDecoClick);
+
   // Build {name: "A", age: 31} through the UI only (F-G1 in the browser).
   await page.click('button[data-motion="empty"]');
   await page.selectOption("#member-kind", "record");
@@ -62,7 +75,8 @@ async function main() {
   log("invalid-token", `invalid=${JSON.stringify(invalid)}`);
   if (invalid !== "!") throw new Error("in-progress invalid token not rendered red, got: " + JSON.stringify(invalid));
   await page.keyboard.press("Escape");
-  const abandoned = await page.$eval("#canvas", (el) => el.textContent.trim());
+  // Shard-only text: `? : T` decorations are siblings, not canvas text.
+  const abandoned = await page.$$eval("#canvas .shard", (els) => els.map((e) => e.textContent).join(""));
   log("invalid-abandoned", `canvas=${JSON.stringify(abandoned)}`);
   if (abandoned !== "todo") throw new Error("Escape did not restore the hole, got: " + abandoned);
 
@@ -83,6 +97,10 @@ async function main() {
   const holes = await page.$eval("#holes", (el) => el.textContent.trim());
   log("holes", holes);
   if (!holes.includes("Integer")) throw new Error("expected hole expectation Integer, got: " + holes);
+  // The argument hole's decoration shows the same expectation inline.
+  const argDeco = await page.$eval("#canvas .decoration", (el) => el.textContent.trim()).catch(() => "");
+  log("arg-decoration", argDeco);
+  if (argDeco !== "? : Integer") throw new Error("expected argument hole decoration '? : Integer', got: " + JSON.stringify(argDeco));
 
   // Membrane: filling that hole with a string goes inside the hole and the
   // verdict renders in the membranes panel; the document keeps its hole.
@@ -95,7 +113,7 @@ async function main() {
   await page.fill("#label", "hello");
   await page.click("#fill-string");
   const membranes = await page.$eval("#membranes", (el) => el.textContent.trim());
-  const afterFill = await page.$eval("#canvas", (el) => el.textContent.trim());
+  const afterFill = await page.$$eval("#canvas .shard", (els) => els.map((e) => e.textContent).join(""));
   const fillStatus = await page.$eval("#status", (el) => el.textContent.trim());
   log("membrane", `status=${JSON.stringify(fillStatus)} membranes=${JSON.stringify(membranes)} canvas=${JSON.stringify(afterFill)}`);
   if (!membranes.includes("supplied String, hole requires Integer")) throw new Error("expected membrane mismatch verdict, got: " + membranes);
@@ -106,7 +124,7 @@ async function main() {
   await page.click("#save");
   await page.click("#new");
   await page.click("#load");
-  const reloaded = await page.$eval("#canvas", (el) => el.textContent.trim());
+  const reloaded = await page.$$eval("#canvas .shard", (els) => els.map((e) => e.textContent).join(""));
   const reloadedMembranes = await page.$eval("#membranes", (el) => el.textContent.trim());
   log("persistence", `canvas=${JSON.stringify(reloaded)} membranes=${JSON.stringify(reloadedMembranes)}`);
   if (reloaded !== "!int_add(todo)") throw new Error("load did not restore the document: " + reloaded);
@@ -124,7 +142,7 @@ async function main() {
   if (!refusedStatus.includes("REFUSED")) throw new Error("garbage import did not refuse: " + refusedStatus);
   await page.fill("#saved-text", exported);
   await page.click("#import");
-  const imported = await page.$eval("#canvas", (el) => el.textContent.trim());
+  const imported = await page.$$eval("#canvas .shard", (els) => els.map((e) => e.textContent).join(""));
   log("import", `canvas=${JSON.stringify(imported)}`);
   if (imported !== "!int_add(todo)") throw new Error("import did not restore the document: " + imported);
 

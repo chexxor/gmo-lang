@@ -24,6 +24,9 @@
       .shard:hover { background: #efe8cf; }
       .shard.selected { background: #e8dfc0; }
       .shard.hole { display: inline-block; color: var(--hole-red); background: #fdecec; padding: 0 0.35em; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+      /* Inline `? : T` decoration (T1A): sibling of the hole shard, outside
+         its span; presentation only, never a shard and never clickable. */
+      .decoration { color: var(--olive); font-size: 0.85em; margin: 0 0.25em; pointer-events: none; }
       /* In-progress token (§6b): shown live on the hole before Enter. */
       .shard.token { text-decoration: underline dashed var(--olive); text-underline-offset: 3px; }
       /* Invalid preview: not yet a token shape the core will accept —

@@ -26,7 +26,7 @@ import { save as storageSave, load_state as storageLoadState } from "../build/de
 import { to_list as dictToList } from "../build/dev/javascript/gleam_stdlib/gleam/dict.mjs";
 import { Empty } from "../build/dev/javascript/grout/gleam.mjs";
 import { parse as parseSource, to_ir } from "../build/dev/javascript/eyg_parser/eyg/parser/cst.mjs";
-import { clear_annotation, children as irChildren, Expression$isVacant, integer as irInteger, string as irString } from "../build/dev/javascript/eyg_ir/eyg/ir/tree.mjs";
+import { clear_annotation, children as irChildren, Expression$isVacant, Expression$isApply, Expression$isLet, Expression$isLambda, Expression$isVariable, Expression$isInteger, Expression$isString, Expression$isBuiltin, Expression$isTag, Expression$isCons, Expression$isExtend, Expression$isEmpty, Expression$isTail, Expression$isSelect, Expression$isCase, Expression$isBinary, integer as irInteger, string as irString } from "../build/dev/javascript/eyg_ir/eyg/ir/tree.mjs";
 
 const $ = (sel) => document.querySelector(sel);
 let state = initial();
@@ -51,6 +51,29 @@ function countHoles(node) {
 
 function countMembranes(membranes) {
   return listToArray(dictToList(membranes)).length;
+}
+
+// Selection-kind naming for the status line (T1A, host presentation only):
+// the constructor kind of the node the focus shard addresses. Holes get
+// the Hazel-style "Expression hole"; leaves name their literal kind.
+function kindName(exp) {
+  if (Expression$isVacant(exp)) return "Expression hole";
+  if (Expression$isApply(exp)) return "Apply";
+  if (Expression$isLet(exp)) return "Let expression";
+  if (Expression$isLambda(exp)) return "Lambda";
+  if (Expression$isVariable(exp)) return "Variable";
+  if (Expression$isInteger(exp)) return "Integer literal";
+  if (Expression$isString(exp)) return "String literal";
+  if (Expression$isBuiltin(exp)) return "Builtin";
+  if (Expression$isTag(exp)) return "Tag";
+  if (Expression$isCons(exp)) return "List cons";
+  if (Expression$isExtend(exp)) return "Record extend";
+  if (Expression$isEmpty(exp)) return "Empty";
+  if (Expression$isTail(exp)) return "List tail";
+  if (Expression$isSelect(exp)) return "Field access";
+  if (Expression$isCase(exp)) return "Match";
+  if (Expression$isBinary(exp)) return "Binary";
+  return "Expression";
 }
 
 // Display-only preview of token_commit's lexical shapes (create.gleam):
@@ -100,6 +123,15 @@ function renderAll() {
   }
   const text = Projected$Projected$text(proj[0]);
   const shards = listToArray(Projected$Projected$shards(proj[0]));
+  // One checker run per render: index expect_all by path for the hole
+  // decorations below and the holes panel after it — never re-run it.
+  const expectations = expect_all(doc);
+  const expectationByPath = new Map();
+  if (expectations.constructor.name === "Ok") {
+    for (const [path, exp] of listToArray(expectations[0])) {
+      expectationByPath.set(JSON.stringify(path), exp);
+    }
+  }
   canvas.textContent = "";
   shards.forEach((shard, i) => {
     // Shard spans cover tokens only; emit the whitespace gap between the
@@ -123,20 +155,44 @@ function renderAll() {
       if (!tokenLooksComplete(state.token)) span.classList.add("token-invalid");
     }
     if (i >= Math.min(state.sel.anchor, state.sel.focus) && i <= Math.max(state.sel.anchor, state.sel.focus)) span.classList.add("selected");
-    if (Expression$isVacant(docAt(shard.path)[0])) span.classList.add("hole");
+    const isHole = Expression$isVacant(docAt(shard.path)[0]);
+    if (isHole) span.classList.add("hole");
     span.addEventListener("click", () => goToShard(i));
     canvas.appendChild(span);
+    // Inline `? : T` decoration (T1A): a DOM sibling AFTER the hole shard,
+    // outside its span — Projected.text, shard spans and Sel are untouched.
+    // No click listener: clicking a decoration never moves the cursor.
+    // The expectation is the hole's required type (Unknown stays honest).
+    if (isHole && expectationByPath.has(JSON.stringify(shard.path))) {
+      const deco = document.createElement("span");
+      deco.className = "decoration";
+      deco.textContent = "? : " + renderExpectation(expectationByPath.get(JSON.stringify(shard.path)));
+      canvas.appendChild(deco);
+    }
   });
-  status.textContent = `status: ${countHoles(doc) === 0 ? "complete" : "editing"} | holes: ${countHoles(doc)} | sel ${state.sel.anchor}-${state.sel.focus} | membranes: ${countMembranes(state.membranes)}${state.token !== "" ? ` | token: ${JSON.stringify(state.token)}` : ""} | ${lastNote}`;
+  // Selection-kind status (T1A): EXP / <kind> [: <expected type>] for the
+  // focus shard's node, plus the membrane verdict when the focus carries
+  // one. Hole expectations come from the cached expect_all above.
+  let selectionInfo = "";
+  const focusShard = shards[state.sel.focus];
+  if (focusShard) {
+    const focusExp = docAt(focusShard.path)[0];
+    selectionInfo = "EXP / " + kindName(focusExp);
+    if (Expression$isVacant(focusExp) && expectationByPath.has(JSON.stringify(focusShard.path))) {
+      selectionInfo += " : " + renderExpectation(expectationByPath.get(JSON.stringify(focusShard.path)));
+    }
+    const focusMembrane = listToArray(dictToList(state.membranes)).find(([path, _m]) => JSON.stringify(path) === JSON.stringify(focusShard.path));
+    if (focusMembrane) selectionInfo += " | membrane: " + renderMembrane(focusMembrane[1]);
+  }
+  status.textContent = `status: ${countHoles(doc) === 0 ? "complete" : "editing"} | holes: ${countHoles(doc)} | sel ${state.sel.anchor}-${state.sel.focus} | membranes: ${countMembranes(state.membranes)}${state.token !== "" ? ` | token: ${JSON.stringify(state.token)}` : ""} | ${selectionInfo} | ${lastNote}`;
   try {
     panel.textContent = render(run(doc));
   } catch (e) {
     panel.textContent = "panel: " + String(e);
   }
-  // Holes panel: one line per hole, expectation from the ONE checker
-  // (expect_all). A Lookup stops the map at an import — say so, never guess.
+  // Holes panel: one line per hole, expectation from the cached ONE
+  // checker run above. A Lookup stops the map at an import — say so, never guess.
   const holesEl = $("#holes");
-  const expectations = expect_all(doc);
   if (expectations.constructor.name === "Ok") {
     const entries = listToArray(expectations[0]);
     holesEl.textContent = entries.length === 0
