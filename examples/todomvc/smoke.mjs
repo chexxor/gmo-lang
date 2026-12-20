@@ -80,6 +80,30 @@ assert.deepEqual(fromEygs(clear_completed(state).todos).map((t) => t.id), [2])
 // remove: drops one todo.
 assert.deepEqual(fromEygs(remove(state, 2).todos).map((t) => t.id), [1])
 
+// all_completed: true only when there is at least one todo and every
+// todo is completed (empty state is not all-completed).
+assert.equal(todos.all_completed(empty).$T, "False")
+assert.equal(todos.all_completed(state).$T, "False")
+assert.equal(todos.all_completed(toggle(state, 2)).$T, "True")
+
+// encode_state / decode_state: the persistence shape lives in the
+// EYG core. Exact JSON for a known state, a round-trip, escaping,
+// and malformed input rejected with Error.
+assert.equal(
+  todos.encode_state(empty),
+  '{"todos":[],"next_id":1,"filter":"all"}')
+const roundTripped = todos.decode_state(todos.encode_state(state))
+assert.equal(roundTripped.$T, "Ok")
+assert.deepEqual(fromEygs(roundTripped.$V.todos).map((t) => t.id), [2, 1])
+assert.equal(roundTripped.$V.next_id, 3)
+assert.equal(roundTripped.$V.filter, "all")
+const tricky = add(empty, 'He said "hi" \\ back\nline')
+const trickyBack = todos.decode_state(todos.encode_state(tricky))
+assert.equal(trickyBack.$T, "Ok")
+assert.equal(fromEygs(trickyBack.$V.todos)[0].title, 'He said "hi" \\ back\nline')
+assert.equal(todos.decode_state("{nope}").$T, "Error")
+assert.equal(todos.decode_state('{"todos":[],"next_id":1}').$T, "Error")
+
 // Purity: the same inputs give the same answer, and inputs are not
 // mutated by a transition.
 const again = add(empty, "Buy milk")
