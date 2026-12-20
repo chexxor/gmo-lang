@@ -12,7 +12,12 @@ pub fn to_js(
   refs: dict.Dict(v1.Cid, binding.Poly),
   handler: String,
 ) -> String {
-  to_js_with_options(program, refs, handler, js.Options(module: False))
+  to_js_with_options(
+    program,
+    refs,
+    handler,
+    js.Options(module: False, uncurried: False),
+  )
 }
 
 pub fn to_js_with_options(

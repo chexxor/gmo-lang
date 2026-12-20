@@ -27,7 +27,12 @@ pub fn execute(
   config: config.Config,
   format: report.Format,
 ) -> system.Effect(Result(Int, String)) {
-  execute_with_options(input, config, format, js.Options(module: False))
+  execute_with_options(
+    input,
+    config,
+    format,
+    js.Options(module: False, uncurried: False),
+  )
 }
 
 /// As `execute`, with host options threaded into `compiler.to_js_with_options`.

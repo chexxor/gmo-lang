@@ -1,6 +1,7 @@
 import eyg/ir/tree as ir
 import gleam/int
 import gleam/list
+import gleam/option.{type Option, None, Some}
 import gleam/string
 
 // can't wrap program in `()` because js assumes expression and breaks with let
@@ -55,11 +56,11 @@ pub fn basic() -> String {
 /// it instead of evaluating a script. It defaults to `False` through
 /// `render`, which keeps plain `eyg compile` output byte-for-byte stable.
 pub type Options {
-  Options(module: Bool)
+  Options(module: Bool, uncurried: Bool)
 }
 
 pub fn render(exp: ir.Node(Nil), handler: String) -> String {
-  render_with(exp, handler, Options(module: False))
+  render_with(exp, handler, Options(module: False, uncurried: False))
 }
 
 pub fn render_with(
@@ -82,9 +83,9 @@ pub fn render_with(
       )
     }
   }
-  let program = case options.module {
+  let program = case options.module || options.uncurried {
     False -> do_render(program)
-    True -> render_module(program)
+    True -> render_program(program, options)
   }
   list.append(definitions, [program])
   |> list.filter(fn(x) { x != "" })
@@ -96,15 +97,123 @@ pub fn render_with(
 /// the final expression becomes the module's default export. `do_render` on
 /// a `Let` embeds `;\n` inside the expression, which cannot be placed after
 /// `export default`, so the chain is split here instead.
-fn render_module(source: ir.Node(Nil)) -> String {
+/// Peel the top-level `let` chain so each binding is its own statement.
+/// With `uncurried`, a final record gets a host façade: fields resolving
+/// to two-or-more-argument functions become `(...args) => f(args[0])...`
+/// wrappers, everything else renders as written.
+fn render_program(source: ir.Node(Nil), options: Options) -> String {
   let #(lets, final) = peel_lets(source, [])
   let statements =
     list.map(lets, fn(binding) {
       "let " <> binding.0 <> " = " <> do_render(binding.1)
     })
-  list.append(statements, ["export default " <> do_render(final)])
+  let final = case options.uncurried {
+    True ->
+      case uncurried_record(final, lets) {
+        Some(rendered) -> rendered
+        None -> do_render(final)
+      }
+    False -> do_render(final)
+  }
+  let tail = case options.module {
+    True -> "export default " <> final
+    False -> final
+  }
+  list.append(statements, [tail])
   |> list.intersperse(";\n")
   |> string.concat
+}
+
+/// The final record, with multi-argument function fields wrapped. `None`
+/// when the final expression is not a record built by `Extend` onto
+/// `Empty`, in which case the caller renders it as written.
+fn uncurried_record(
+  source: ir.Node(Nil),
+  env: List(#(String, ir.Node(Nil))),
+) -> Option(String) {
+  let #(exp, _meta) = source
+  case exp {
+    ir.Apply(#(ir.Apply(#(ir.Extend(label), _), value), _), rest) -> {
+      let #(fields, tail) = gather_extends(rest, [#(label, value)])
+      case tail.0 {
+        ir.Empty -> {
+          let rendered =
+            list.map(fields, fn(field) {
+              string.concat([field.0, ": ", uncurried_field(field.1, env)])
+            })
+            |> list.intersperse(", ")
+            |> string.concat
+          Some("({" <> rendered <> "})")
+        }
+        _ -> None
+      }
+    }
+    _ -> None
+  }
+}
+
+/// One record field: a `(...args) =>` wrapper when the field resolves
+/// through top-level `let` aliases to a lambda chain of arity >= 2,
+/// otherwise the field rendered as written.
+fn uncurried_field(
+  node: ir.Node(Nil),
+  env: List(#(String, ir.Node(Nil))),
+) -> String {
+  case lambda_arity(resolve_alias(node, env, [])) {
+    arity if arity >= 2 -> {
+      let base = case node.0 {
+        ir.Variable(name) -> name
+        _ -> do_render(node)
+      }
+      "(...args) => "
+      <> base
+      <> {
+        arg_indices(arity - 1)
+        |> list.map(fn(i) { "(args[" <> int.to_string(i) <> "])" })
+        |> string.concat
+      }
+    }
+    _ -> do_render(node)
+  }
+}
+
+/// Follow `Variable` aliases through the top-level `let` environment.
+/// The visited list keeps a cyclic alias from looping forever.
+fn resolve_alias(
+  node: ir.Node(Nil),
+  env: List(#(String, ir.Node(Nil))),
+  visited: List(String),
+) -> ir.Node(Nil) {
+  case node.0 {
+    ir.Variable(name) ->
+      case list.contains(visited, name) {
+        True -> node
+        False ->
+          case list.find(env, fn(binding) { binding.0 == name }) {
+            Ok(binding) ->
+              resolve_alias(binding.1, env, list.append(visited, [name]))
+            Error(Nil) -> node
+          }
+      }
+    _ -> node
+  }
+}
+
+/// The number of nested `Lambda`s at the head of a node (0 when the head
+/// is not a lambda). Aliases are followed by the caller first, so a field
+/// bound to a lambda through a `let` alias counts its arguments.
+fn lambda_arity(node: ir.Node(Nil)) -> Int {
+  case node.0 {
+    ir.Lambda(_, body) -> 1 + lambda_arity(body)
+    _ -> 0
+  }
+}
+
+fn arg_indices(n: Int) -> List(Int) {
+  case n < 0 {
+    True -> []
+    False -> list.append(arg_indices(n - 1), [n])
+  }
 }
 
 fn peel_lets(

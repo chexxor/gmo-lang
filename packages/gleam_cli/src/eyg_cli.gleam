@@ -96,12 +96,12 @@ fn with_config(
     args.Eval(input:, policy: None) ->
       eval.execute(input, config, format) |> system.run()
     args.Check(input:) -> check.execute(input, config, format) |> system.run()
-    args.Compile(input:, module:) ->
+    args.Compile(input:, module:, uncurried:) ->
       compile.execute_with_options(
         input,
         config,
         format,
-        compile_js.Options(module:),
+        compile_js.Options(module:, uncurried:),
       )
       |> system.run()
     args.Parse(input:) -> parse.execute(input, config, format) |> system.run()
