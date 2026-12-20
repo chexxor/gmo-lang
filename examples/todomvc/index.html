@@ -2,160 +2,36 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>TodoMVC — EYG rules core</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 34rem; margin: 3rem auto; padding: 0 1rem; }
-    input, button { font: inherit; padding: 0.3rem 0.6rem; }
-    #new-title { width: 100%; box-sizing: border-box; }
-    li.completed span { text-decoration: line-through; color: #888; }
-    .filters button[aria-pressed="true"] { font-weight: bold; text-decoration: underline; }
-    #footer { color: #57606a; font-size: 0.9rem; }
-  </style>
+  <title>TodoMVC — EYG</title>
+  <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-  <h1>TodoMVC</h1>
-  <p>
-    The state machine is <a href="todos.eyg">EYG</a>, compiled to
-    JavaScript. This page owns rendering, input and storage; EYG
-    owns the rules. See <a href="../../guides/todomvc.md">the guide</a>.
-  </p>
-  <input id="new-title" type="text" placeholder="What needs to be done?"
-         aria-label="New to-do title">
-  <p>
-    <button id="toggle-all">Toggle all</button>
-    <button id="clear-completed">Clear completed</button>
-  </p>
-  <ul id="todos"></ul>
-  <p class="filters" id="filters">
-    <button data-filter="all">All</button>
-    <button data-filter="active">Active</button>
-    <button data-filter="completed">Completed</button>
-  </p>
-  <p id="footer"></p>
-
-  <script>
-    // The compiled rules file ends with its API record, so evaluating
-    // its text is all the integration there is. Serve this folder with
-    // any static server (fetch needs http, not file://).
-    let rules = null
-    fetch("rules.js")
-      .then((r) => r.text())
-      .then((src) => {
-        rules = eval(src)
-        // EYG curries every function, lists are cons-pairs, and
-        // booleans cross as {$T: "True"} / {$T: "False"}. Adapt once
-        // at the edge so the page below reads like native code.
-        const toEygs = (xs) => xs.reduceRight((tail, x) => [x, tail], [])
-        const fromEygs = (xs) => {
-          const out = []
-          let node = xs
-          while (Array.isArray(node) && node.length === 2) {
-            out.push(node[0])
-            node = node[1]
-          }
-          return out
-        }
-        const isDone = (entry) => entry.completed.$T === "True"
-        const toJson = (state) => JSON.stringify({
-          todos: fromEygs(state.todos).map((t) => ({
-            id: t.id, title: t.title, completed: isDone(t),
-          })),
-          next_id: state.next_id,
-          filter: state.filter,
-        })
-        const fromJson = (text) => {
-          const saved = JSON.parse(text)
-          return {
-            todos: toEygs(saved.todos.map((t) => ({
-              id: t.id, title: t.title,
-              completed: t.completed ? { $T: "True", $V: {} } : { $T: "False", $V: {} },
-            }))),
-            next_id: saved.next_id,
-            filter: saved.filter,
-          }
-        }
-        const add = (state, title) => rules.add(state)(title)
-        const toggle = (state, id) => rules.toggle(state)(id)
-        const toggle_all = (state) => rules.toggle_all(state)
-        const edit = (state, id, title) => rules.edit(state)(id)(title)
-        const remove = (state, id) => rules.remove(state)(id)
-        const clear_completed = (state) => rules.clear_completed(state)
-        const set_filter = (state, filter) => rules.set_filter(state)(filter)
-        const visible = (state) => fromEygs(rules.visible(state))
-        const active_count = (state) => rules.active_count(state)
-        const completed_count = (state) => rules.completed_count(state)
-
-        let state = null
-        const saved = localStorage.getItem("todomvc-state")
-        state = saved ? fromJson(saved) : rules.empty_state
-
-        const listEl = document.getElementById("todos")
-        const footerEl = document.getElementById("footer")
-
-        function render() {
-          listEl.textContent = ""
-          for (const entry of visible(state)) {
-            const li = document.createElement("li")
-            if (isDone(entry)) li.className = "completed"
-            const check = document.createElement("input")
-            check.type = "checkbox"
-            check.checked = isDone(entry)
-            check.setAttribute("aria-label", "Toggle " + entry.title)
-            check.onchange = () => { state = toggle(state, entry.id); commit() }
-            const label = document.createElement("span")
-            label.textContent = entry.title
-            label.title = "Double-click to rename"
-            label.ondblclick = () => {
-              const input = document.createElement("input")
-              input.type = "text"
-              input.value = entry.title
-              label.replaceWith(input)
-              input.focus()
-              input.select()
-              const commitEdit = () => {
-                if (input.value.trim()) state = edit(state, entry.id, input.value.trim())
-                commit()
-              }
-              input.onblur = commitEdit
-              input.onkeydown = (e) => { if (e.key === "Enter") input.blur() }
-            }
-            const del = document.createElement("button")
-            del.textContent = "×"
-            del.setAttribute("aria-label", "Delete " + entry.title)
-            del.onclick = () => { state = remove(state, entry.id); commit() }
-            li.append(check, label, del)
-            listEl.appendChild(li)
-          }
-          document.querySelectorAll("#filters button").forEach((b) => {
-            b.setAttribute("aria-pressed", String(b.dataset.filter === state.filter))
-          })
-          footerEl.textContent =
-            active_count(state) + " item(s) left, " + completed_count(state) + " completed"
-        }
-
-        // Persistence lives on the native side only; EYG never
-        // touches localStorage.
-        function commit() {
-          localStorage.setItem("todomvc-state", toJson(state))
-          render()
-        }
-
-        const newTitle = document.getElementById("new-title")
-        newTitle.onkeydown = (e) => {
-          if (e.key !== "Enter") return
-          const title = newTitle.value.trim()
-          if (!title) return
-          state = add(state, title)
-          newTitle.value = ""
-          commit()
-        }
-        document.getElementById("toggle-all").onclick = () => { state = toggle_all(state); commit() }
-        document.getElementById("clear-completed").onclick = () => { state = clear_completed(state); commit() }
-        document.querySelectorAll("#filters button").forEach((b) => {
-          b.onclick = () => { state = set_filter(state, b.dataset.filter); commit() }
-        })
-        render()
-      })
-  </script>
+  <section class="todoapp">
+    <header>
+      <h1>todos</h1>
+      <input id="new-todo" type="text" placeholder="What needs to be done?"
+             aria-label="New to-do title" autofocus>
+    </header>
+    <section id="main">
+      <input id="toggle-all" type="checkbox" aria-label="Mark all as complete">
+      <label for="toggle-all">Mark all as complete</label>
+      <ul id="todo-list"></ul>
+    </section>
+    <footer id="footer">
+      <span id="todo-count"></span>
+      <ul class="filters">
+        <li><a href="#/" data-filter="all" class="selected">All</a></li>
+        <li><a href="#/active" data-filter="active">Active</a></li>
+        <li><a href="#/completed" data-filter="completed">Completed</a></li>
+      </ul>
+      <button id="clear-completed">Clear completed</button>
+    </footer>
+    <p>
+      The state machine is <a href="todos.eyg">EYG</a>, compiled to
+      JavaScript. This page owns rendering, input and storage; EYG
+      owns the rules. See <a href="../../guides/todomvc.md">the guide</a>.
+    </p>
+  </section>
+  <script src="js/app.js"></script>
 </body>
 </html>

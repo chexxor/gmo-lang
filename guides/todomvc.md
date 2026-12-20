@@ -19,8 +19,10 @@ The full code is in `examples/todomvc/`:
 - `todos.eyg` — the rules core, in EYG.
 - `rules.js` — the compiled core (a build artifact, committed so the
   page runs without recompiling).
-- `index.html` — the native host page.
+- `index.html`, `js/app.js`, `css/app.css` — the native host page,
+  split the way the TodoMVC template recommends.
 - `smoke.mjs` — a headless test that drives the compiled core.
+- `README.md` — run/test instructions and spec deviations.
 
 ## Two languages, one app
 
@@ -130,6 +132,36 @@ node examples/todomvc/smoke.mjs
 
 It covers add, toggle, toggle-all, edit, remove, clear-completed,
 filters, counts, and purity. Run it after every change to the core.
+
+## TodoMVC spec conformance
+
+This app follows the [TodoMVC application specification](https://github.com/tastejs/todomvc/blob/master/app-spec.md):
+
+- **Routing**: `#/` (all, default), `#/active`, `#/completed`.
+  Filters are links; the selected one gets the `selected` class,
+  and the active filter is persisted with the state.
+- **Mark all**: a checkbox reflecting whether every todo is
+  completed, updated whenever a single todo changes.
+- **Items**: checkbox toggles `completed` and the `completed` class;
+  double-clicking the label enters `.editing` mode; the remove
+  button (`.destroy`) appears on hover.
+- **Editing**: input is focused on entry; save on blur and Enter;
+  Escape discards; the title is trimmed, and an empty title
+  destroys the todo instead of saving it.
+- **Counter**: the active count is wrapped in `<strong>` and
+  pluralized (`1 item`, `2 items`).
+- **Visibility**: `#main` and `#footer` are hidden when there are
+  no todos; Clear completed is hidden when nothing is completed.
+- **Persistence**: `localStorage` under the `todos-eyg` key, with
+  items as `{id, title, completed}`; editing mode is never saved.
+- **New todo**: the input is `autofocus`ed; Enter trims and
+  ignores empty input.
+
+Two intentional deviations, because this is an EYG example rather
+than a framework entry: there is no `package.json` / npm step
+(`todomvc-common`, `todomvc-app-css` are not used — `css/app.css`
+is local), and the app is dependency-free static files served by
+any http server.
 
 ## Where next
 
