@@ -52,6 +52,9 @@ async function main() {
   log("record", `canvas=${JSON.stringify(canvas)} status=${JSON.stringify(status)}`);
   if (canvas !== '{name: "A", age: 31}') throw new Error("expected two-member record, got: " + canvas);
   if (!status.includes("holes: 0")) throw new Error("expected holes: 0, got: " + status);
+  // T1B: the focus shard is a non-hole (the integer 31) — the status
+  // names its actual inferred type, not just a hole expectation.
+  if (!status.includes("EXP / Integer literal : Integer")) throw new Error("expected actual type in status, got: " + status);
 
   // The result panel is derived from the document (V5): a complete record shows.
   const panel = await page.$eval("#panel", (el) => el.textContent.trim());

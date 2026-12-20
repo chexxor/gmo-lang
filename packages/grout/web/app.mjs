@@ -20,7 +20,7 @@ import { Sel$Sel } from "../build/dev/javascript/grout/grout/cursor.mjs";
 import { empty as historyEmpty } from "../build/dev/javascript/grout/grout/history.mjs";
 import { empty as membraneEmpty } from "../build/dev/javascript/grout/grout/membrane.mjs";
 import { Option$None$const } from "../build/dev/javascript/gleam_stdlib/gleam/option.mjs";
-import { expect_all, render as renderExpectation } from "../build/dev/javascript/grout/grout/expect.mjs";
+import { expect_all_with_types, render as renderExpectation, render_node_type as renderNodeType } from "../build/dev/javascript/grout/grout/expect.mjs";
 import { render as renderMembrane } from "../build/dev/javascript/grout/grout/membrane.mjs";
 import { save as storageSave, load_state as storageLoadState } from "../build/dev/javascript/grout/grout/storage.mjs";
 import { to_list as dictToList } from "../build/dev/javascript/gleam_stdlib/gleam/dict.mjs";
@@ -123,13 +123,18 @@ function renderAll() {
   }
   const text = Projected$Projected$text(proj[0]);
   const shards = listToArray(Projected$Projected$shards(proj[0]));
-  // One checker run per render: index expect_all by path for the hole
-  // decorations below and the holes panel after it — never re-run it.
-  const expectations = expect_all(doc);
+  // One checker run per render (T1B): expect_all_with_types gives both
+  // the hole expectations (decorations + holes panel) and every node's
+  // actual type (selection status) — index both, never re-run it.
+  const expectations = expect_all_with_types(doc);
   const expectationByPath = new Map();
+  const typeByPath = new Map();
   if (expectations.constructor.name === "Ok") {
-    for (const [path, exp] of listToArray(expectations[0])) {
+    for (const [path, exp] of listToArray(expectations[0][0])) {
       expectationByPath.set(JSON.stringify(path), exp);
+    }
+    for (const [path, nodeType] of listToArray(expectations[0][1])) {
+      typeByPath.set(JSON.stringify(path), nodeType);
     }
   }
   canvas.textContent = "";
@@ -170,16 +175,20 @@ function renderAll() {
       canvas.appendChild(deco);
     }
   });
-  // Selection-kind status (T1A): EXP / <kind> [: <expected type>] for the
-  // focus shard's node, plus the membrane verdict when the focus carries
-  // one. Hole expectations come from the cached expect_all above.
+  // Selection-kind status (T1A/T1B): EXP / <kind> : <type> for the focus
+  // shard's node — the expected type for a hole, its actual (inferred)
+  // type otherwise — plus the membrane verdict when the focus carries
+  // one. Both come from the cached single checker run above.
   let selectionInfo = "";
   const focusShard = shards[state.sel.focus];
   if (focusShard) {
     const focusExp = docAt(focusShard.path)[0];
     selectionInfo = "EXP / " + kindName(focusExp);
-    if (Expression$isVacant(focusExp) && expectationByPath.has(JSON.stringify(focusShard.path))) {
-      selectionInfo += " : " + renderExpectation(expectationByPath.get(JSON.stringify(focusShard.path)));
+    const focusKey = JSON.stringify(focusShard.path);
+    if (Expression$isVacant(focusExp) && expectationByPath.has(focusKey)) {
+      selectionInfo += " : " + renderExpectation(expectationByPath.get(focusKey));
+    } else if (typeByPath.has(focusKey)) {
+      selectionInfo += " : " + renderNodeType(typeByPath.get(focusKey));
     }
     const focusMembrane = listToArray(dictToList(state.membranes)).find(([path, _m]) => JSON.stringify(path) === JSON.stringify(focusShard.path));
     if (focusMembrane) selectionInfo += " | membrane: " + renderMembrane(focusMembrane[1]);
@@ -194,7 +203,7 @@ function renderAll() {
   // checker run above. A Lookup stops the map at an import — say so, never guess.
   const holesEl = $("#holes");
   if (expectations.constructor.name === "Ok") {
-    const entries = listToArray(expectations[0]);
+    const entries = listToArray(expectations[0][0]);
     holesEl.textContent = entries.length === 0
       ? "holes: none — the program is complete"
       : "holes:\n" + entries.map(([path, exp]) => `  [${listToArray(path).join(", ")}]: ${renderExpectation(exp)}`).join("\n");

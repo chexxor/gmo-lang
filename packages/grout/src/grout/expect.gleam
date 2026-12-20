@@ -89,6 +89,60 @@ pub fn expect_all(
   }
 }
 
+/// The resolved type of an arbitrary node, or `Unbound` when the checker
+/// left its type a free variable (the honest unknown — never fabricated).
+pub type NodeType {
+  Typed(typ: binding.Mono)
+  Unbound
+}
+
+/// Render a node type for a reader, or `"Unknown"` when unbound.
+pub fn render_node_type(node_type: NodeType) -> String {
+  case node_type {
+    Typed(typ) -> debug.render_type(typ)
+    Unbound -> "Unknown"
+  }
+}
+
+/// Run the ONE checker once and return both maps: every hole's expectation
+/// (as `expect_all`) and every node's resolved type, keyed by path. The
+/// walk is the same slot table as `go_collect` over the same inferred
+/// tree — one inference run, two views of it, never a second checker.
+pub fn expect_all_with_types(
+  doc: ir.Node(Nil),
+) -> Result(
+  #(List(#(List(Int), Expectation)), List(#(List(Int), NodeType))),
+  ir.Reference,
+) {
+  case infer.check(infer.pure(), doc) {
+    infer.Done(analysis) ->
+      Ok(go_collect_all(analysis.tree, analysis.bindings, [], [], []))
+    infer.Lookup(reference: reference, resume: _) -> Error(reference)
+  }
+}
+
+/// The type at a single path, or `None` when the path names no node.
+/// Reuses `expect_all_with_types` — one checker run per call, as with
+/// `expect_at`.
+pub fn type_at(
+  doc: ir.Node(Nil),
+  path: List(Int),
+) -> Result(Option(NodeType), ir.Reference) {
+  case expect_all_with_types(doc) {
+    Error(reference) -> Error(reference)
+    Ok(#(_, types)) ->
+      case
+        list.find(types, fn(entry) {
+          let #(node, _) = entry
+          node == path
+        })
+      {
+        Ok(#(_, node_type)) -> Ok(Some(node_type))
+        Error(Nil) -> Ok(None)
+      }
+  }
+}
+
 /// The expectation at a single path, or `None` when the path names no hole.
 pub fn expect_at(
   doc: ir.Node(Nil),
@@ -148,6 +202,69 @@ fn go_collect(
       [#(path, expectation), ..acc]
     }
     _ -> go_children(child_slots(node), bindings, path, 0, acc)
+  }
+}
+
+fn node_type_of(
+  annot: InfAnn,
+  bindings: Dict(Int, binding.Binding),
+) -> NodeType {
+  let #(_, typ, _, _) = annot
+  case binding.resolve(typ, bindings) {
+    t.Var(_) -> Unbound
+    resolved -> Typed(resolved)
+  }
+}
+
+fn go_collect_all(
+  node: ir.Node(InfAnn),
+  bindings: Dict(Int, binding.Binding),
+  path: List(Int),
+  holes: List(#(List(Int), Expectation)),
+  types: List(#(List(Int), NodeType)),
+) -> #(List(#(List(Int), Expectation)), List(#(List(Int), NodeType))) {
+  let #(exp, annot) = node
+  let types = [#(path, node_type_of(annot, bindings)), ..types]
+  case exp {
+    ir.Vacant -> {
+      let expectation = case node_type_of(annot, bindings) {
+        Typed(typ) -> Expected(typ)
+        Unbound -> Unknown
+      }
+      go_children_all(
+        child_slots(node),
+        bindings,
+        path,
+        0,
+        [#(path, expectation), ..holes],
+        types,
+      )
+    }
+    _ -> go_children_all(child_slots(node), bindings, path, 0, holes, types)
+  }
+}
+
+fn go_children_all(
+  children: List(ir.Node(InfAnn)),
+  bindings: Dict(Int, binding.Binding),
+  path: List(Int),
+  index: Int,
+  holes: List(#(List(Int), Expectation)),
+  types: List(#(List(Int), NodeType)),
+) -> #(List(#(List(Int), Expectation)), List(#(List(Int), NodeType))) {
+  case children {
+    [] -> #(holes, types)
+    [child, ..rest] -> {
+      let #(holes, types) =
+        go_collect_all(
+          child,
+          bindings,
+          list.append(path, [index]),
+          holes,
+          types,
+        )
+      go_children_all(rest, bindings, path, index + 1, holes, types)
+    }
   }
 }
 
