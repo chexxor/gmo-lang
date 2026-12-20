@@ -190,65 +190,173 @@ let reverse_list = !fix((self, xs, acc) -> {
   }
 })
 
-let hex_digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
-  "a", "b", "c", "d", "e", "f"]
-
-let hex_digit = !fix((self, index, digits) -> {
-  match !list_pop(digits) {
-    Ok({head, tail}) -> {
-      match !int_compare(index, 0) {
-        Eq(_) -> { head }
-        | (_) -> { self(!int_subtract(index, 1), tail) }
-      }
-    }
-    Error(_) -> { "" }
+// Byte predicates, one place each: the rest of the codec asks
+// `is_ws`, `is_quote`, ... instead of re-deriving ranges from
+// `!int_compare` every time. All return True({}) or False({}).
+let byte_lt = (byte, bound) -> {
+  match !int_compare(byte, bound) {
+    Lt(_) -> { True({}) }
+    | (_) -> { False({}) }
   }
-})
+}
 
-let escape_byte = (byte) -> {
-  match !int_compare(byte, 34) {
-    Eq(_) -> { "\\\"" }
-    | (_) -> {
-      match !int_compare(byte, 92) {
-        Eq(_) -> { "\\\\" }
+let byte_gt = (byte, bound) -> {
+  match !int_compare(byte, bound) {
+    Gt(_) -> { True({}) }
+    | (_) -> { False({}) }
+  }
+}
+
+let is_quote = (byte) -> { !equal(byte, 34) }
+let is_backslash = (byte) -> { !equal(byte, 92) }
+let is_ws = (byte) -> {
+  match !int_compare(byte, 32) {
+    Eq(_) -> { True({}) }
+    Lt(_) -> {
+      match !int_compare(byte, 9) {
+        Eq(_) -> { True({}) }
         | (_) -> {
           match !int_compare(byte, 10) {
-            Eq(_) -> { "\\n" }
+            Eq(_) -> { True({}) }
             | (_) -> {
               match !int_compare(byte, 13) {
-                Eq(_) -> { "\\r" }
-                | (_) -> {
-                  match !int_compare(byte, 9) {
-                    Eq(_) -> { "\\t" }
-                    | (_) -> {
-                      match !int_compare(byte, 32) {
-                        Lt(_) -> {
-                          let hi = !int_divide(byte, 16)
-                          let lo = !int_subtract(byte, !int_multiply(hi, 16))
-                          !string_append(!string_append("\\u00", hex_digit(hi, hex_digits)), hex_digit(lo, hex_digits))
-                        }
-                        | (_) -> {
-                          match !string_from_binary(!binary_from_integers([byte])) {
-                            Ok(text) -> { text }
-                            Error(_) -> { "" }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
+                Eq(_) -> { True({}) }
+                | (_) -> { False({}) }
               }
             }
           }
         }
       }
     }
+    | (_) -> { False({}) }
   }
 }
 
+// Look a key up in a list of records, extracting key and value with
+// the two given functions. The codec's byte tables are data, not
+// ladders: adding a byte is adding a row.
+let lookup = !fix((self, table, key, get_key, get_value) -> {
+  match !list_pop(table) {
+    Ok({head, tail}) -> {
+      match !equal(get_key(head), key) {
+        True(_) -> { Ok(get_value(head)) }
+        | (_) -> { self(tail, key, get_key, get_value) }
+      }
+    }
+    Error(_) -> { Error({}) }
+  }
+})
+
+let hex_value_table = [
+  {byte: 48, value: 0}, {byte: 49, value: 1}, {byte: 50, value: 2},
+  {byte: 51, value: 3}, {byte: 52, value: 4}, {byte: 53, value: 5},
+  {byte: 54, value: 6}, {byte: 55, value: 7}, {byte: 56, value: 8},
+  {byte: 57, value: 9}, {byte: 65, value: 10}, {byte: 66, value: 11},
+  {byte: 67, value: 12}, {byte: 68, value: 13}, {byte: 69, value: 14},
+  {byte: 70, value: 15}, {byte: 97, value: 10}, {byte: 98, value: 11},
+  {byte: 99, value: 12}, {byte: 100, value: 13}, {byte: 101, value: 14},
+  {byte: 102, value: 15}
+]
+
+let hex_value = (byte) -> {
+  lookup(hex_value_table, byte, (entry) -> { entry.byte }, (entry) -> { entry.value })
+}
+
+let is_digit = (byte) -> {
+  match hex_value(byte) {
+    Ok(_) -> { True({}) }
+    Error(_) -> { False({}) }
+  }
+}
+
+let hex_char_table = [
+  {index: 0, char: "0"}, {index: 1, char: "1"}, {index: 2, char: "2"},
+  {index: 3, char: "3"}, {index: 4, char: "4"}, {index: 5, char: "5"},
+  {index: 6, char: "6"}, {index: 7, char: "7"}, {index: 8, char: "8"},
+  {index: 9, char: "9"}, {index: 10, char: "a"}, {index: 11, char: "b"},
+  {index: 12, char: "c"}, {index: 13, char: "d"}, {index: 14, char: "e"},
+  {index: 15, char: "f"}
+]
+
+let hex_char = (index) -> {
+  match lookup(hex_char_table, index, (entry) -> { entry.index }, (entry) -> { entry.char }) {
+    Ok(char) -> { char }
+    Error(_) -> { "" }
+  }
+}
+
+let char_of_byte = (byte) -> {
+  match !string_from_binary(!binary_from_integers([byte])) {
+    Ok(text) -> { text }
+    Error(_) -> { "" }
+  }
+}
+
+// A control character (byte < 32) as a `\\u00XX` escape. `!int_divide`
+// returns Ok/Error, so `hi` is unwrapped before use.
+let unicode_escape = (byte) -> {
+  match !int_divide(byte, 16) {
+    Ok(hi) -> {
+      let lo = !int_subtract(byte, !int_multiply(hi, 16))
+      !string_append(!string_append("\\u00", hex_char(hi)), hex_char(lo))
+    }
+    Error(_) -> { "" }
+  }
+}
+
+let escape_byte_table = [
+  {byte: 34, escaped: "\\\""}, {byte: 92, escaped: "\\\\"},
+  {byte: 10, escaped: "\\n"}, {byte: 13, escaped: "\\r"},
+  {byte: 9, escaped: "\\t"}
+]
+
+let escape_byte = (byte) -> {
+  match lookup(escape_byte_table, byte, (entry) -> { entry.byte }, (entry) -> { entry.escaped }) {
+    Ok(escaped) -> { escaped }
+    Error(_) -> {
+      match byte_lt(byte, 32) {
+        True(_) -> { unicode_escape(byte) }
+        | (_) -> { char_of_byte(byte) }
+      }
+    }
+  }
+}
+
+// One byte-list pass, and only for the bytes the replacements
+// below cannot reach: control characters other than \n, \r and
+// \t (already escaped by then). Everything else passes through
+// as its own character.
+let escape_control_bytes = !fix((self, bytes, acc) -> {
+  match !list_pop(bytes) {
+    Ok({head, tail}) -> {
+      match byte_lt(head, 32) {
+        True(_) -> { self(tail, !string_append(acc, escape_byte(head))) }
+        False(_) -> { self(tail, !string_append(acc, char_of_byte(head))) }
+      }
+    }
+    Error(_) -> { acc }
+  }
+})
+
+// Escape a string for inclusion between JSON double-quotes.
+// Backslash first, so the escapes added by the later replacements
+// are not themselves escaped; the common escapes are plain
+// replacements on the string, and only sub-32 control characters
+// still need a byte pass (they become \u00XX via escape_byte).
 let escape_text = (text) -> {
-  let bytes = reverse_list(!binary_fold(!string_to_binary(text), [], (byte, acc) -> { [byte, ..acc] }), [])
-  !list_fold(bytes, "", (byte, acc) -> { !string_append(acc, escape_byte(byte)) })
+  let escaped =
+    !string_replace(
+      !string_replace(
+        !string_replace(
+          !string_replace(
+            !string_replace(text, "\\", "\\\\"),
+            "\"", "\\\""),
+          "\n", "\\n"),
+        "\r", "\\r"),
+      "\t", "\\t")
+  let bytes =
+    reverse_list(!binary_fold(!string_to_binary(escaped), [], (byte, acc) -> { [byte, ..acc] }), [])
+  escape_control_bytes(bytes, "")
 }
 
 let encode_string = (text) -> { !string_append(!string_append("\"", escape_text(text)), "\"") }
@@ -313,25 +421,9 @@ let string_of_bytes = (bytes) -> {
 let skip_ws = !fix((self, bytes) -> {
   match !list_pop(bytes) {
     Ok({head, tail}) -> {
-      match !int_compare(head, 32) {
-        Eq(_) -> { self(tail) }
-        Lt(_) -> {
-          match !int_compare(head, 9) {
-            Eq(_) -> { self(tail) }
-            | (_) -> {
-              match !int_compare(head, 10) {
-                Eq(_) -> { self(tail) }
-                | (_) -> {
-                  match !int_compare(head, 13) {
-                    Eq(_) -> { self(tail) }
-                    | (_) -> { bytes }
-                  }
-                }
-              }
-            }
-          }
-        }
-        | (_) -> { bytes }
+      match is_ws(head) {
+        True(_) -> { self(tail) }
+        False(_) -> { bytes }
       }
     }
     Error(_) -> { bytes }
@@ -367,40 +459,6 @@ let expect_literal = !fix((self, word, bytes) -> {
   }
 })
 
-let hex_value = (byte) -> {
-  match !int_compare(byte, 48) {
-    Lt(_) -> { Error({}) }
-    Gt(_) -> {
-      match !int_compare(byte, 57) {
-        Gt(_) -> {
-          match !int_compare(byte, 97) {
-            Lt(_) -> {
-              match !int_compare(byte, 65) {
-                Lt(_) -> { Error({}) }
-                Gt(_) -> {
-                  match !int_compare(byte, 70) {
-                    Gt(_) -> { Error({}) }
-                    | (_) -> { Ok(!int_subtract(byte, 55)) }
-                  }
-                }
-                | (_) -> { Ok(10) }
-              }
-            }
-            | (_) -> {
-              match !int_compare(byte, 102) {
-                Gt(_) -> { Error({}) }
-                | (_) -> { Ok(!int_subtract(byte, 87)) }
-              }
-            }
-          }
-        }
-        | (_) -> { Ok(!int_subtract(byte, 48)) }
-      }
-    }
-    | (_) -> { Ok(0) }
-  }
-}
-
 let parse_hex4 = !fix((self, bytes, remaining, acc) -> {
   match !int_compare(remaining, 0) {
     Eq(_) -> { Ok({value: acc, rest: bytes}) }
@@ -418,66 +476,54 @@ let parse_hex4 = !fix((self, bytes, remaining, acc) -> {
   }
 })
 
+// The single-character escapes a JSON string may contain, as data:
+// the byte after a backslash and the byte it stands for. `\\u` is
+// handled separately, through parse_hex4.
+let decode_escape_table = [
+  {byte: 34, replacement: 34}, {byte: 92, replacement: 92},
+  {byte: 47, replacement: 47}, {byte: 110, replacement: 10},
+  {byte: 114, replacement: 13}, {byte: 116, replacement: 9}
+]
+
+let decode_escape = (esc) -> {
+  lookup(decode_escape_table, esc, (entry) -> { entry.byte }, (entry) -> { entry.replacement })
+}
+
 let parse_string_body = !fix((self, bytes, acc) -> {
   match !list_pop(bytes) {
     Error(_) -> { Error({}) }
     Ok({head, tail}) -> {
-      match !int_compare(head, 34) {
-        Eq(_) -> { Ok({value: string_of_bytes(reverse_list(acc, [])), rest: tail}) }
-        | (_) -> {
-          match !int_compare(head, 92) {
-            Eq(_) -> {
+      match is_quote(head) {
+        True(_) -> { Ok({value: string_of_bytes(reverse_list(acc, [])), rest: tail}) }
+        False(_) -> {
+          match is_backslash(head) {
+            True(_) -> {
               match !list_pop(tail) {
                 Error(_) -> { Error({}) }
                 Ok({head: esc, tail: rest}) -> {
-                  match !int_compare(esc, 34) {
-                    Eq(_) -> { self(rest, [34, ..acc]) }
-                    | (_) -> {
-                      match !int_compare(esc, 92) {
-                        Eq(_) -> { self(rest, [92, ..acc]) }
-                        | (_) -> {
-                          match !int_compare(esc, 47) {
-                            Eq(_) -> { self(rest, [47, ..acc]) }
-                            | (_) -> {
-                              match !int_compare(esc, 110) {
-                                Eq(_) -> { self(rest, [10, ..acc]) }
-                                | (_) -> {
-                                  match !int_compare(esc, 114) {
-                                    Eq(_) -> { self(rest, [13, ..acc]) }
-                                    | (_) -> {
-                                      match !int_compare(esc, 116) {
-                                        Eq(_) -> { self(rest, [9, ..acc]) }
-                                        | (_) -> {
-                                          match !int_compare(esc, 117) {
-                                            Eq(_) -> {
-                                              match parse_hex4(rest, 4, 0) {
-                                                Ok({value: code, rest: after}) -> {
-                                                  match !int_compare(code, 256) {
-                                                    Lt(_) -> { self(after, [code, ..acc]) }
-                                                    | (_) -> { Error({}) }
-                                                  }
-                                                }
-                                                Error(_) -> { Error({}) }
-                                              }
-                                            }
-                                            | (_) -> { Error({}) }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
-                              }
-                            }
+                  match !equal(esc, 117) {
+                    True(_) -> {
+                      match parse_hex4(rest, 4, 0) {
+                        Ok({value: code, rest: after}) -> {
+                          match byte_lt(code, 256) {
+                            True(_) -> { self(after, [code, ..acc]) }
+                            False(_) -> { Error({}) }
                           }
                         }
+                        Error(_) -> { Error({}) }
+                      }
+                    }
+                    False(_) -> {
+                      match decode_escape(esc) {
+                        Ok(replacement) -> { self(rest, [replacement, ..acc]) }
+                        Error(_) -> { Error({}) }
                       }
                     }
                   }
                 }
               }
             }
-            | (_) -> { self(tail, [head, ..acc]) }
+            False(_) -> { self(tail, [head, ..acc]) }
           }
         }
       }
@@ -488,9 +534,9 @@ let parse_string_body = !fix((self, bytes, acc) -> {
 let parse_string = (bytes) -> {
   match !list_pop(bytes) {
     Ok({head, tail}) -> {
-      match !int_compare(head, 34) {
-        Eq(_) -> { parse_string_body(tail, []) }
-        | (_) -> { Error({}) }
+      match is_quote(head) {
+        True(_) -> { parse_string_body(tail, []) }
+        False(_) -> { Error({}) }
       }
     }
     Error(_) -> { Error({}) }
@@ -532,7 +578,7 @@ let parse_number = !fix((self, bytes, negative, acc, seen) -> {
   }
 })
 
-let parse_array_dispatch = !fix((self, parse, bytes, acc) -> {
+let parse_array = !fix((self, parse, bytes, acc) -> {
   match expect_byte(bytes, 93) {
     Ok(after) -> { Ok({value: reverse_list(acc, []), rest: after}) }
     Error(_) -> {
@@ -554,7 +600,7 @@ let parse_array_dispatch = !fix((self, parse, bytes, acc) -> {
   }
 })
 
-let parse_object_dispatch = !fix((self, parse, bytes, acc) -> {
+let parse_object = !fix((self, parse, bytes, acc) -> {
   match expect_byte(bytes, 125) {
     Ok(after) -> { Ok({value: reverse_list(acc, []), rest: after}) }
     Error(_) -> {
@@ -593,14 +639,14 @@ let wrap_number = (bytes) -> {
   }
 }
 
-let parse_value_dispatch = (parse, bytes) -> {
+let parse_value_inner = (parse, bytes) -> {
   let rest = skip_ws(bytes)
   match !list_pop(rest) {
     Error(_) -> { Error({}) }
     Ok({head, tail}) -> {
       match !int_compare(head, 123) {
         Eq(_) -> {
-          match parse_object_dispatch(parse, tail, []) {
+          match parse_object(parse, tail, []) {
             Ok({value: fields, rest: after}) -> { Ok({value: {kind: "object", fields}, rest: after}) }
             Error(_) -> { Error({}) }
           }
@@ -608,7 +654,7 @@ let parse_value_dispatch = (parse, bytes) -> {
         | (_) -> {
           match !int_compare(head, 91) {
             Eq(_) -> {
-              match parse_array_dispatch(parse, tail, []) {
+              match parse_array(parse, tail, []) {
                 Ok({value: items, rest: after}) -> { Ok({value: {kind: "array", items}, rest: after}) }
                 Error(_) -> { Error({}) }
               }
@@ -668,8 +714,18 @@ let parse_value_dispatch = (parse, bytes) -> {
 }
 
 let parse_value = !fix((self, bytes) -> {
-  parse_value_dispatch(self, bytes)
+  parse_value_inner(self, bytes)
 })
+
+// Chain an Ok/Error value into the next step: the decoders below
+// read as a pipeline instead of a pyramid of identical
+// `Ok -> recurse, Error -> Error({})` nests.
+let bind_ok = (result, f) -> {
+  match result {
+    Ok(value) -> { f(value) }
+    Error(_) -> { Error({}) }
+  }
+}
 
 let find_field = !fix((self, fields, key) -> {
   match !list_pop(fields) {
@@ -704,38 +760,29 @@ let as_boolean = (value) -> {
   }
 }
 
+// Fetch one field and check its kind in one step.
+let field_int = (fields, key) -> {
+  bind_ok(find_field(fields, key), as_integer)
+}
+
+let field_string = (fields, key) -> {
+  bind_ok(find_field(fields, key), as_string)
+}
+
+let field_bool = (fields, key) -> {
+  bind_ok(find_field(fields, key), as_boolean)
+}
+
 let decode_todo = (value) -> {
   match !equal(value.kind, "object") {
     True(_) -> {
-      match find_field(value.fields, "id") {
-        Ok(id_value) -> {
-          match as_integer(id_value) {
-            Ok(id) -> {
-              match find_field(value.fields, "title") {
-                Ok(title_value) -> {
-                  match as_string(title_value) {
-                    Ok(title) -> {
-                      match find_field(value.fields, "completed") {
-                        Ok(done_value) -> {
-                          match as_boolean(done_value) {
-                            Ok(completed) -> { Ok({id, title, completed}) }
-                            Error(_) -> { Error({}) }
-                          }
-                        }
-                        Error(_) -> { Error({}) }
-                      }
-                    }
-                    Error(_) -> { Error({}) }
-                  }
-                }
-                Error(_) -> { Error({}) }
-              }
-            }
-            Error(_) -> { Error({}) }
-          }
-        }
-        Error(_) -> { Error({}) }
-      }
+      bind_ok(field_int(value.fields, "id"), (id) -> {
+        bind_ok(field_string(value.fields, "title"), (title) -> {
+          bind_ok(field_bool(value.fields, "completed"), (completed) -> {
+            Ok({id, title, completed})
+          })
+        })
+      })
     }
     | (_) -> { Error({}) }
   }
@@ -753,6 +800,17 @@ let decode_todos = !fix((self, items, acc) -> {
   }
 })
 
+let as_todos = (value) -> {
+  match !equal(value.kind, "array") {
+    True(_) -> { decode_todos(value.items, []) }
+    | (_) -> { Error({}) }
+  }
+}
+
+let field_todos = (fields, key) -> {
+  bind_ok(find_field(fields, key), as_todos)
+}
+
 let decode_state = (text) -> {
   match parse_value(bytes_of(text)) {
     Error(_) -> { Error({}) }
@@ -762,40 +820,13 @@ let decode_state = (text) -> {
         Error(_) -> {
           match !equal(value.kind, "object") {
             True(_) -> {
-              match find_field(value.fields, "todos") {
-                Ok(todos_value) -> {
-                  match !equal(todos_value.kind, "array") {
-                    True(_) -> {
-                      match decode_todos(todos_value.items, []) {
-                        Ok(todos) -> {
-                          match find_field(value.fields, "next_id") {
-                            Ok(next_value) -> {
-                              match as_integer(next_value) {
-                                Ok(next_id) -> {
-                                  match find_field(value.fields, "filter") {
-                                    Ok(filter_value) -> {
-                                      match as_string(filter_value) {
-                                        Ok(filter) -> { Ok({todos, next_id, filter}) }
-                                        Error(_) -> { Error({}) }
-                                      }
-                                    }
-                                    Error(_) -> { Error({}) }
-                                  }
-                                }
-                                Error(_) -> { Error({}) }
-                              }
-                            }
-                            Error(_) -> { Error({}) }
-                          }
-                        }
-                        Error(_) -> { Error({}) }
-                      }
-                    }
-                    | (_) -> { Error({}) }
-                  }
-                }
-                Error(_) -> { Error({}) }
-              }
+              bind_ok(field_todos(value.fields, "todos"), (todos) -> {
+                bind_ok(field_int(value.fields, "next_id"), (next_id) -> {
+                  bind_ok(field_string(value.fields, "filter"), (filter) -> {
+                    Ok({todos, next_id, filter})
+                  })
+                })
+              })
             }
             | (_) -> { Error({}) }
           }
