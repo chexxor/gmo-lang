@@ -28,5 +28,24 @@ model of this effort.
 | `scratch/opts3-foundations` (/home/chexxor/Git/eyg-er-split) | `9f06e0bc` | 5 | Diagnostic geometry/channel work; same separate line as `/tmp/eyg-chexxor-fix`. Not merged; left intact. |
 | Main tree `/home/chexxor/Git/eyg-lang` | (dirty, ~250 paths) | — | Pre-existing uncommitted work preserved throughout; only the `chexxor` ref was moved with `update-ref`, never the worktree. |
 
-Remaining non-ancestor branches after this commit: `formal/improve` and
-`scratch/opts3-foundations` only, both separate efforts accounted for above.
+Remaining non-ancestor branches after this commit fall into pre-existing
+parallel efforts, none of them this effort's:
+
+- **Error-reporting chain** (`er/*`, `er2/*`, `error-reporting-*`,
+  `docs-nav-structure`, `docs/tui-notes`, `tui-improvements`,
+  `scratch/opts3-foundations`, `pre-layout-tidy/*`, `backup/*`) — the
+  diagnostic-geometry / corpus / stage-message line, 1–57 commits ahead
+  each, including `scratch/opts3-foundations` (5).
+- **`formal/improve`** (122) — the Lean formal-proof effort.
+- **`feat/structured-editors`** (44), **`feat/literate-snippets`** (4),
+  **`feat/literate-weave-tangle`** (7), **`spike/m15-*`** (11–12),
+  **`spike/m35-version-b`** (1), **`fix/compile-empty-match-honest-error`**
+  (1), **`notes/coverage-guide`** (1) — separate feature efforts.
+- **`feat/extern-check`** (4), **`docs/module-distribution-research`** (1),
+  **`docs/relative-import-limitations`** (1) — still show "ahead" only
+  because their content was cherry-picked (new commits), not merged; the
+  original tips are duplicate content, not stranded work.
+
+`git for-each-ref` census taken 2026-12-21 after the cherry-picks: 70 local
+branches, every one accounted for above or in the table. No branch from
+the externs / pantry / TodoMVC effort remains unlanded.
