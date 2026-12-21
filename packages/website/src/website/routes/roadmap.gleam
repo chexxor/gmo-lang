@@ -608,8 +608,18 @@ fn content() {
             "The name gmo-lang is unclaimed as checked on 2026-12-21: no GitHub organisation or crowdhailer/gmo-lang repository, no npm package, and no hex package of that name.",
           ),
         ],
+        [
+          t.text(
+            "Finishing the rename also means finishing the identity work behind it: decentralized package resolution (procure/resolve over signed namespace records) becomes the default path, with the hub demoted to one optional transport — this project does not need to own a hub instance. The independent gmo binary/CLI (separate binary, install assets and versioning, targeting the upstream EYG-IR spec with a pinned IR dependency) is tracked in notes/gmo-independent-binary-plan.md.",
+          ),
+        ],
+        [
+          t.text(
+            "A frozen GMO syntax contract (grammar, error corpus, conformance suite separate from the upstream ir_suite) and a content manifest for what moves to a new repository versus what stays upstream decide when a whole-new GitHub repository becomes a good idea: only once a gmo binary can install and resolve packages with no hub reachable. Until then, a renamed fork is strictly better than a duplicate repository.",
+          ),
+        ],
       ],
-      "the project is presented as gmo-lang everywhere a user meets it, with the experimental, LLM-generated-code framing in the README and on the website.",
+      "the project is presented as gmo-lang everywhere a user meets it, with the experimental, LLM-generated-code framing in the README and on the website; the no-stability-until-first-release framing is stated on both; decentralized resolution is the default and the gmo binary exists.",
       Pending,
     ),
   ]

@@ -167,6 +167,11 @@ pub fn view() {
                 "An experimental language for predictable, useful and confident development — written substantially by LLMs, kept honest by its gates.",
               ),
             ]),
+            h.p([a.class("max-w-lg text-lg text-gray-600")], [
+              element.text(
+                "A language experiment for now: no promise of stability until a first release. Syntax, IR, CLI and packages may change incompatibly.",
+              ),
+            ]),
             // h.div([a.class("flex gap-2 mt-4 flex-wrap")], [
             //   h.a(
             //     [
