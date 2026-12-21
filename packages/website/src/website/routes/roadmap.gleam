@@ -120,7 +120,7 @@ fn badge(class, message) {
 }
 
 fn project_commit_link(hash) {
-  let url = "https://github.com/CrowdHailer/gmo-lang/commit/" <> hash
+  let url = "https://github.com/chexxor/gmo-lang/commit/" <> hash
   h.a([a.href(url), a.target("_blank")], [icons.github()])
 }
 
@@ -236,7 +236,7 @@ fn content() {
           t.text("The "),
           t.link(
             "Intermediate Representation (IR)",
-            "https://github.com/CrowdHailer/gmo-lang/tree/main/spec",
+            "https://github.com/chexxor/gmo-lang/tree/main/spec",
           ),
           t.text(
             " of EYG has been effectively stable for a long time, only small changes to the set of builtin functions have happened.",
@@ -605,7 +605,7 @@ fn content() {
         ],
         [
           t.text(
-            "The name gmo-lang is unclaimed as checked on 2026-12-21: no GitHub organisation or crowdhailer/gmo-lang repository, no npm package, and no hex package of that name.",
+            "The name gmo-lang is unclaimed as checked on 2026-12-21: no GitHub organisation or chexxor/gmo-lang repository, no npm package, and no hex package of that name.",
           ),
         ],
         [

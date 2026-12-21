@@ -12,7 +12,7 @@
 		reverse_proxy backend:8080
 	}
 	handle /install {
-		redir https://raw.githubusercontent.com/CrowdHailer/gmo-lang/main/install.sh
+		redir https://raw.githubusercontent.com/chexxor/gmo-lang/main/install.sh
 	}
 	handle /overlay {
 		root * /var/overlay

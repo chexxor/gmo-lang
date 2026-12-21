@@ -15,7 +15,7 @@ set -euo pipefail
 #
 #   curl -fsSL https://eyg.run/install | bash -s -- gleam_cli-v0.0.0
 
-REPO="CrowdHailer/gmo-lang"
+REPO="chexxor/gmo-lang"
 VERSION="${1:-latest}"
 install_dir="$HOME/.local/bin"
 

@@ -8,7 +8,7 @@ date: 2026-12-21
 
 Status: plan only; no (C) work until the goal task list is updated from this plan.
 Baseline: `chexxor` at `17574d22` (2026-12-21). Name check (2026-12-21, re-verify
-at execution): GitHub org + `crowdhailer/gmo-lang` 404, npm not found, hex 404.
+at execution): GitHub org + `chexxor/gmo-lang` 404, npm not found, hex 404.
 
 ## Why
 
@@ -22,7 +22,7 @@ docs surface present as gmo-lang while the language stays EYG.
 
 ### C1. Identity facts
 
-- Canonical repo: `crowdhailer/gmo-lang` (rename on GitHub; keep a redirect
+- Canonical repo: `chexxor/gmo-lang` (rename on GitHub; keep a redirect
   from `eyg-lang` — GitHub does this automatically; do not delete the old repo).
 - Remote `chexxor` (`git@github.com:chexxor/eyg-lang.git`) is the operator's
   fork: rename there too, or keep the fork name and point it at the renamed
@@ -40,7 +40,7 @@ docs surface present as gmo-lang while the language stays EYG.
   "Eat Your Greens" philosophy section (it is EYG's identity) under a
   gmo-lang heading. Install snippet unchanged in form (`eyg.run/install`),
   plus a note that the project is now gmo-lang.
-- `install.sh`: `REPO="CrowdHailer/eyg-lang"` → `CrowdHailer/gmo-lang`
+- `install.sh`: `REPO="CrowdHailer/eyg-lang"` → `chexxor/gmo-lang`
   (after the GitHub rename lands; keep a fallback comment only if the
   redirect is relied on — verify with a dry run).
 - `packages/website/src/website/routes/home/*`, `news/archive.gleam`,
@@ -68,7 +68,7 @@ docs surface present as gmo-lang while the language stays EYG.
 
 ### C4. Verification of name availability (at execution)
 
-Re-check before any rename: GitHub `CrowdHailer/gmo-lang` and
+Re-check before any rename: GitHub `chexxor/gmo-lang` and
 `chexxor/gmo-lang` unclaimed, npm `gmo-lang` not found, hex `gmo`/`gmo_lang`
 404. Record date + commands in the commit message. If claimed in the
 meantime, stop and ask the operator — do not pick a fallback name unilaterally.

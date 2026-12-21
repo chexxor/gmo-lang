@@ -3,7 +3,7 @@ version = "1.0.0"
 
 description = "A type-safe implementation of evaluating questions using the Jev mode from typesafe.ai."
 licences = ["Apache-2.0"]
-repository = { type = "github", user = "crowdhailer", repo = "gmo-lang", path = "packages/intelligence", tag_prefix = "intelligence-" }
+repository = { type = "github", user = "chexxor", repo = "gmo-lang", path = "packages/intelligence", tag_prefix = "intelligence-" }
 links = []
 
 [dependencies]

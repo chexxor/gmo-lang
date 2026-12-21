@@ -12,7 +12,7 @@ It's been really nice to see the sparks of a community in the Discord.
 
 In the end it wasn't that painful, EYG has syntax and now it has syntax highlighting.
 
-![EYG syntax highlighting in VS Code](https://raw.githubusercontent.com/CrowdHailer/gmo-lang/main/packages/vscode-eyg/images/eyg-vscode.png)
+![EYG syntax highlighting in VS Code](https://raw.githubusercontent.com/chexxor/gmo-lang/main/packages/vscode-eyg/images/eyg-vscode.png)
 
 The highlighting uses a TextMate grammar.
 It is available in [VS Code](https://marketplace.visualstudio.com/items?itemName=eyg.eyg).
@@ -91,7 +91,7 @@ Ray, who has been following EYG for a while, featured it in his [talk](https://w
 
 - A better foundation clarifying the role of harness, platform and system inspired by the Hardware Abstraction Layer (HAL) from the Rust ecosystem.
   I will have more to write about this in the future.
-  If you want to dive in now check out the [pal package](https://github.com/CrowdHailer/gmo-lang/tree/main/packages/pal)
+  If you want to dive in now check out the [pal package](https://github.com/chexxor/gmo-lang/tree/main/packages/pal)
 
 ## New guides
 
@@ -122,7 +122,7 @@ This includes new commands and new flags, better output and easier installation.
 
 ## New CLI commands and flags
 
-The [CLI](https://github.com/CrowdHailer/gmo-lang/tree/main/packages/gleam_cli) has gained the commands `eval`, `check` `script` and `shell`.
+The [CLI](https://github.com/chexxor/gmo-lang/tree/main/packages/gleam_cli) has gained the commands `eval`, `check` `script` and `shell`.
 
 - With `eval` you can evaluate source code without running any effects and print the resulting value.
 - Type check any expression using the `check` command.
@@ -154,7 +154,7 @@ Building cross platform binaries is now done in CI.
 Installing the correct binary for your machine is now a single line command.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/CrowdHailer/gmo-lang/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/chexxor/gmo-lang/main/install.sh | bash
 ```
 
 There are even more improvements in the CLI.
@@ -193,7 +193,7 @@ To end, a few extra improvements that don't fit above include:
 
 - A new builtin `binary_compare` to sort binary values
 - Inline pinning of releases, see the [syntax guide](https://eyg.run/guides/eyg-syntax-guide) for details
-- EYG packages for encoding JSON, for working with DAG JSON (the reason for the new builtin), encoding/decoding base32 and base64 values and finally a [module](https://github.com/CrowdHailer/gmo-lang/blob/main/eyg_packages/eyg/ast.eyg) to parse and serialize the EYG intermediate representation.
+- EYG packages for encoding JSON, for working with DAG JSON (the reason for the new builtin), encoding/decoding base32 and base64 values and finally a [module](https://github.com/chexxor/gmo-lang/blob/main/eyg_packages/eyg/ast.eyg) to parse and serialize the EYG intermediate representation.
 ",
   ),
 
@@ -201,9 +201,9 @@ To end, a few extra improvements that don't fit above include:
     "2026-05-11",
     "An unreasonably practical update for EYG.",
     "
-The text syntax for EYG is now [properly documented](https://github.com/CrowdHailer/gmo-lang/blob/main/guides/syntax.md).
+The text syntax for EYG is now [properly documented](https://github.com/chexxor/gmo-lang/blob/main/guides/syntax.md).
 New filesystem effects in the CLI make useful shell scripts possible.
-Installing the CLI from source has its [own guide](https://github.com/CrowdHailer/gmo-lang/blob/main/guides/install_from_source.md)
+Installing the CLI from source has its [own guide](https://github.com/chexxor/gmo-lang/blob/main/guides/install_from_source.md)
 
 All this makes using EYG much easier and brings the goal of a \"a better bash\" much closer.
 
@@ -215,7 +215,7 @@ That said, there are good reasons to have a text syntax.
 A text parser to EYG has been part of the project, just undocumented, for a good while.
 
 Having the text syntax but not documenting it is simply a wasted opportunity.
-So the [simple syntax guide](https://github.com/CrowdHailer/gmo-lang/blob/main/guides/syntax.md) is now complete,
+So the [simple syntax guide](https://github.com/chexxor/gmo-lang/blob/main/guides/syntax.md) is now complete,
 covering every feature supported by the parser.
 
 I will emphasise that both approaches are supported from now on.
@@ -242,9 +242,9 @@ hint: import paths must be string literals, e.g. `import \"./module.eyg.json\"`
 The CLI now implements `ReadFile`, `WriteFile`, `AppendFile` and `ReadDirectory`.
 Together with the existing `Print` and `Fetch` effects, this is enough to write small scripts that do real work on your computer.
 
-The full list of effects implemented by the CLI is documented in the [effects reference](https://github.com/CrowdHailer/gmo-lang/blob/main/guides/cli_effects_reference.md).
+The full list of effects implemented by the CLI is documented in the [effects reference](https://github.com/chexxor/gmo-lang/blob/main/guides/cli_effects_reference.md).
 
-The [modifying text guide](https://github.com/CrowdHailer/gmo-lang/blob/main/guides/modifying_text_files.md) shows how you can use scripts to replace use of shell tools like `ls`, `find` and `grep`.
+The [modifying text guide](https://github.com/chexxor/gmo-lang/blob/main/guides/modifying_text_files.md) shows how you can use scripts to replace use of shell tools like `ls`, `find` and `grep`.
 Full parity with these tools will likely take a few more guides but the foundation is there.
 Of course EYG is a nice language to work with so creating your own utility modules is a good way forward.
 
@@ -258,7 +258,7 @@ The builtin functions `binary_size` and `binary_concat` have been added.
 The CLI has had a round of polish.
 The commands `eyg help` and `eyg --version` now do what you would expect.
 
-Installing the CLI is explained in the [install from source](https://github.com/CrowdHailer/gmo-lang/blob/main/guides/install_from_source.md) guide.
+Installing the CLI is explained in the [install from source](https://github.com/chexxor/gmo-lang/blob/main/guides/install_from_source.md) guide.
 
 ## Under the hood
 
@@ -279,7 +279,7 @@ Development priority is now to build functionality around sharing and publishing
 Run EYG in your shell. Technically you always could via node and npx but it's a lot easier now.
 This edition introduces the new CLI where you can interpret or compile EYG code, or start a REPL.
 
-EYG semantics make it easy to run in lots of environments and there is also a [guide](https://github.com/CrowdHailer/gmo-lang/blob/main/guides/embedding_in_gleam.md) to build a runner for your own environment.
+EYG semantics make it easy to run in lots of environments and there is also a [guide](https://github.com/chexxor/gmo-lang/blob/main/guides/embedding_in_gleam.md) to build a runner for your own environment.
 
 ## Building a CLI
 
@@ -299,11 +299,11 @@ bun build build/dev/javascript/eyg_cli/eyg_cli.mjs \\
 --outfile ./dist/eyg
 ```
 
-The [CLI](https://github.com/CrowdHailer/gmo-lang/tree/main/packages/gleam_cli) package has instructions to get started with the CLI.
+The [CLI](https://github.com/chexxor/gmo-lang/tree/main/packages/gleam_cli) package has instructions to get started with the CLI.
 
 ## Embedding EYG in a Gleam program
 
-Want your own runtime and tight control over side effects? This [guide](https://github.com/CrowdHailer/gmo-lang/blob/main/guides/embedding_in_gleam.md) explains how to build your own EYG runner within a Gleam program.
+Want your own runtime and tight control over side effects? This [guide](https://github.com/chexxor/gmo-lang/blob/main/guides/embedding_in_gleam.md) explains how to build your own EYG runner within a Gleam program.
 Implementing your own effects is a great reason to look at building your own EYG runner.
 Don't forget because Gleam targets JavaScript and BEAM, your effects could describe a program:
 
@@ -342,7 +342,7 @@ Experiments in the Eat Your Greens project have been [many](https://vimeo.com/10
 I've always been happy to talk about my work and the source code has been available since the beginning.
 
 Thus far I had not attached a license to the code.
-That has changed and to signal that I am open to contributions there are two obvious changes in the [repo](https://github.com/CrowdHailer/gmo-lang/).
+That has changed and to signal that I am open to contributions there are two obvious changes in the [repo](https://github.com/chexxor/gmo-lang/).
 
 - An Apache 2.0 license is in the `LICENSE` file.
 - There is much less code and it's all Gleam.
@@ -400,7 +400,7 @@ My goal for this year is to make it easy for other people to implement one more 
     "1.0 release of EYG IR and type safe eval.",
     "
   EYG's Intermediate Representation (IR) is now stable.
-  The spec for the IR format is available on [github](https://github.com/CrowdHailer/gmo-lang/tree/main/spec).
+  The spec for the IR format is available on [github](https://github.com/chexxor/gmo-lang/tree/main/spec).
 
   The IR is built on [dag-json](https://ipld.io/docs/codecs/known/dag-json/) and so the hash references of expressions are also stable.
   This completes two key tasks on the [roadmap](https://eyg.run/roadmap/).
@@ -649,6 +649,6 @@ run()
 
 Documentation describing the JSON format for EYG programs is now available on github.
 
-[https://github.com/CrowdHailer/gmo-lang/tree/main/ir](https://github.com/CrowdHailer/gmo-lang/tree/main/ir)",
+[https://github.com/chexxor/gmo-lang/tree/main/ir](https://github.com/chexxor/gmo-lang/tree/main/ir)",
   ),
 ]

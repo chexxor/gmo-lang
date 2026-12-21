@@ -3,7 +3,7 @@ version = "0.6.0"
 
 description = "A JavaScript inspired textual syntax for EYG."
 licences = ["Apache-2.0"]
-repository = { type = "github", user = "crowdhailer", repo = "gmo-lang", path = "packages/gleam_parser", tag_prefix = "gleam_parser-" }
+repository = { type = "github", user = "chexxor", repo = "gmo-lang", path = "packages/gleam_parser", tag_prefix = "gleam_parser-" }
 links = [{ title = "Website", href = "https://eyg.run" }]
 
 [dependencies]
