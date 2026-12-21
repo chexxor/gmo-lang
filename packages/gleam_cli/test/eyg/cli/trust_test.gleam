@@ -29,11 +29,13 @@ import gleam/dict
 import gleam/http
 import gleam/http/request.{type Request}
 import gleam/http/response
+import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import kryptos/eddsa
 import loam/anchor
+import loam/dns_anchor
 import loam/ns
 import loam/ns_errors
 import loam/ns_record
@@ -1024,4 +1026,152 @@ pub fn pin_contradicting_local_record_refuses_test() {
       test_config(),
     )
     |> sandbox.run(sandbox)
+}
+
+// ---------------------------------------------------------------------------
+// the pin's anchor kind picks the ladder track on re-resolution
+// ---------------------------------------------------------------------------
+
+fn doh_txt_value(pointer_json: String) -> String {
+  let escaped = string.replace(in: pointer_json, each: "\\", with: "\\\\")
+  string.replace(in: escaped, each: "\"", with: "\\\"")
+  |> fn(escaped) { "\"" <> escaped <> "\"" }
+}
+
+fn doh_body(txt: String) -> BitArray {
+  bit_array.from_string(
+    json.to_string(
+      json.object([
+        #("Status", json.int(0)),
+        #(
+          "Answer",
+          json.array(
+            from: [
+              json.object([
+                #("name", json.string("_eyg.math.")),
+                #("type", json.int(16)),
+                #("TTL", json.int(300)),
+                #("data", json.string(txt)),
+              ]),
+            ],
+            of: fn(x) { x },
+          ),
+        ),
+      ]),
+    ),
+  )
+}
+
+pub fn a_dns_txt_pin_resolves_pointer_over_doh_and_bytes_over_the_mirrors_test() {
+  let kp = fresh_keypair()
+  let sandbox = offline_sandbox()
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    trust.add(
+      kind_request("math", kp, "https://doh.test", Some("dns-txt")),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+
+  let genesis = genesis_record(kp)
+  let #(genesis_cid, sandbox) = cid_of(genesis, sandbox)
+  let pointer_json =
+    anchor.pointer_to_json(anchor.Pointer(rec: genesis_cid, key: keyid(kp)))
+  let envelope = envelope_of(genesis, kp)
+  let record_cid_text = v1.to_string(genesis_cid)
+  let responder = fn(req: Request(BitArray), state: List(Request(BitArray))) {
+    case req.host, req.method, req.path {
+      "doh.test", http.Get, _ ->
+        case string.contains(req.path, dns_anchor.query_path("math")) {
+          True -> #(
+            Ok(response.Response(
+              status: 200,
+              headers: [],
+              body: doh_body(doh_txt_value(pointer_json)),
+            )),
+            [req, ..state],
+          )
+          False -> #(
+            Ok(response.Response(status: 404, headers: [], body: <<>>)),
+            [req, ..state],
+          )
+        }
+      "hub.test", http.Get, "/records/" <> served ->
+        case served == record_cid_text {
+          True -> #(
+            Ok(response.Response(status: 200, headers: [], body: envelope)),
+            [req, ..state],
+          )
+          False -> #(
+            Ok(response.Response(status: 404, headers: [], body: <<>>)),
+            [req, ..state],
+          )
+        }
+      _, _, _ -> #(Ok(response.Response(status: 404, headers: [], body: <<>>)), [
+        req,
+        ..state
+      ])
+    }
+  }
+  let sandbox = sandbox |> sandbox.with_network(responder, [])
+  let assert #(sandbox.Returned(Ok(resolved)), sandbox) =
+    trust.resolve(test_config(), "math") |> sandbox.run(sandbox)
+  assert "math" == resolved.record.name
+  assert v1.to_string(genesis_cid) == v1.to_string(resolved.cid)
+  // The pointer came from DoH first; the bytes came from the configured
+  // origin as a byte mirror only - the hub never serves a pointer.
+  let asked = hosts_asked(sandbox)
+  let assert ["doh.test", ..] = list.reverse(asked)
+  assert list.contains(asked, "hub.test")
+}
+
+pub fn a_well_known_pin_resolves_from_the_well_known_prefix_test() {
+  let kp = fresh_keypair()
+  let sandbox = offline_sandbox()
+  let assert #(sandbox.Returned(Ok(0)), sandbox) =
+    trust.add(
+      kind_request("math", kp, "https://well.test", Some("well-known")),
+      test_config(),
+    )
+    |> sandbox.run(sandbox)
+
+  let genesis = genesis_record(kp)
+  let #(genesis_cid, sandbox) = cid_of(genesis, sandbox)
+  let pointer_json =
+    anchor.pointer_to_json(anchor.Pointer(rec: genesis_cid, key: keyid(kp)))
+  let envelope = envelope_of(genesis, kp)
+  let record_cid_text = v1.to_string(genesis_cid)
+  let responder = fn(req: Request(BitArray), state: List(Request(BitArray))) {
+    case req.host, req.method, req.path {
+      "well.test", http.Get, "/.well-known/eyg/math" -> #(
+        Ok(response.Response(
+          status: 200,
+          headers: [#("content-type", "application/json")],
+          body: bit_array.from_string(pointer_json),
+        )),
+        [req, ..state],
+      )
+      "well.test", http.Get, "/.well-known/eyg/records/" <> served ->
+        case served == record_cid_text {
+          True -> #(
+            Ok(response.Response(status: 200, headers: [], body: envelope)),
+            [req, ..state],
+          )
+          False -> #(
+            Ok(response.Response(status: 404, headers: [], body: <<>>)),
+            [req, ..state],
+          )
+        }
+      _, _, _ -> #(Ok(response.Response(status: 404, headers: [], body: <<>>)), [
+        req,
+        ..state
+      ])
+    }
+  }
+  let sandbox = sandbox |> sandbox.with_network(responder, [])
+  let assert #(sandbox.Returned(Ok(resolved)), sandbox) =
+    trust.resolve(test_config(), "math") |> sandbox.run(sandbox)
+  assert "math" == resolved.record.name
+  assert v1.to_string(genesis_cid) == v1.to_string(resolved.cid)
+  let asked = hosts_asked(sandbox)
+  let assert [] = list.filter(asked, fn(host) { host != "well.test" })
 }
