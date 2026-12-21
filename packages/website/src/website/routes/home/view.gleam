@@ -161,10 +161,10 @@ pub fn view() {
       page_area([
         h.div([a.class("home-hero expand mx-auto w-full max-w-6xl")], [
           h.div([a.class("m-2")], [
-            h.p([a.class("text-4xl font-bold")], [element.text("EYG")]),
+            h.p([a.class("text-4xl font-bold")], [element.text("gmo-lang")]),
             h.p([a.class("max-w-lg text-2xl")], [
               element.text(
-                "A programming language for predictable, useful and confident development.",
+                "An experimental language for predictable, useful and confident development — written substantially by LLMs, kept honest by its gates.",
               ),
             ]),
             // h.div([a.class("flex gap-2 mt-4 flex-wrap")], [

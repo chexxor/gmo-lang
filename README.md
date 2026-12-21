@@ -1,6 +1,17 @@
 ![penelopea mascot for EYG](https://eyg.run/assets/pea.8C463682609CAA4A5A638D66BAA7C5F8115EB83B6ED1D7FA3DE7ABC8F2CAB5AA.webp)
 
+# gmo-lang
+
 Source code for the EYG language and Overlay harness.
+
+**Experimental.** gmo-lang is an experiment in building a language and its
+toolchain with large language models doing most of the writing. A human
+sets the direction and reviews the work; the gates in `bin/agent/` — format,
+tests, audits and the world-model checks — are what keep it honest. Treat
+it as research software: expect sharp edges and breaking changes.
+
+The project is presented as **gmo-lang**; the language itself is still EYG
+and the CLI binary is still `eyg`.
 
 Try them out on the [website](https://eyg.run) or install the CLI locally:
 

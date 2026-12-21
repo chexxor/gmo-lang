@@ -120,7 +120,7 @@ fn badge(class, message) {
 }
 
 fn project_commit_link(hash) {
-  let url = "https://github.com/CrowdHailer/eyg-lang/commit/" <> hash
+  let url = "https://github.com/CrowdHailer/gmo-lang/commit/" <> hash
   h.a([a.href(url), a.target("_blank")], [icons.github()])
 }
 
@@ -236,7 +236,7 @@ fn content() {
           t.text("The "),
           t.link(
             "Intermediate Representation (IR)",
-            "https://github.com/CrowdHailer/eyg-lang/tree/main/spec",
+            "https://github.com/CrowdHailer/gmo-lang/tree/main/spec",
           ),
           t.text(
             " of EYG has been effectively stable for a long time, only small changes to the set of builtin functions have happened.",

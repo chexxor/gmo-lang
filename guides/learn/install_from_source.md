@@ -6,7 +6,7 @@ order: 12
 ---
 
 Manage EYG projects with a self-contained binary.
-The source is in [`packages/gleam_cli`](https://github.com/CrowdHailer/eyg-lang/tree/main/packages/gleam_cli). 
+The source is in [`packages/gleam_cli`](https://github.com/CrowdHailer/gmo-lang/tree/main/packages/gleam_cli). 
 
 To install without the Gleam and Bun toolchains, follow the
 [install a prebuilt binary](/guides/install-a-prebuilt-binary) guide instead.
@@ -29,8 +29,8 @@ curl -fsSL https://bun.sh/install | bash
 ## Build and install
 
 ```sh
-git clone https://github.com/CrowdHailer/eyg-lang.git
-cd eyg-lang/packages/gleam_cli
+git clone https://github.com/CrowdHailer/gmo-lang.git
+cd gmo-lang/packages/gleam_cli
 ./bin/install
 ```
 
