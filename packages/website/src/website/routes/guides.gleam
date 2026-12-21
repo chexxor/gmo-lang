@@ -165,8 +165,7 @@ pub fn route() {
     index: route_builder.Page(index_page()),
     items: list.flat_map(guides, fn(guide) {
       let Guide(slug:, document:, ..) = guide
-      let md_content =
-        djot.to_markup(document, djot.default())(bit_array.from_string)
+      let md_content = to_markup(document)
       [
         #(
           slug,
@@ -185,6 +184,32 @@ pub fn route() {
       ]
     }),
   )
+}
+
+/// Render a document in bounded chunks. `djot.to_markup` is
+/// continuation-passing (`midas/continuation.each` over the top-level
+/// containers), so invoking it recurses once per container and a long
+/// guide overflows Node's default stack. Each chunk renders with the
+/// same separator `each` joins with, so the output is unchanged.
+fn to_markup(document: jot.Document) -> BitArray {
+  document.content
+  |> chunks_of(16)
+  |> list.map(fn(chunk) {
+    djot.to_markup(jot.Document(..document, content: chunk), djot.default())(
+      bit_array.from_string,
+    )
+    |> bit_array.to_string
+    |> result.unwrap("")
+  })
+  |> string.join("\n")
+  |> bit_array.from_string
+}
+
+fn chunks_of(list: List(a), size: Int) -> List(List(a)) {
+  case list {
+    [] -> []
+    _ -> [list.take(list, size), ..chunks_of(list.drop(list, size), size)]
+  }
 }
 
 fn layout(path, title, description, body) {
@@ -263,16 +288,21 @@ pub fn index_page() {
 fn guide_body(guide, slug_by_path) {
   let Guide(document:, path:, ..) = guide
   let content =
-    lustre.to_lustre(document, guide_highlight.renderer(path, slug_by_path))(
-      fn(x) { x },
-    )
+    document.content
+    |> chunks_of(16)
+    |> list.map(fn(chunk) {
+      lustre.to_lustre(
+        jot.Document(..document, content: chunk),
+        guide_highlight.renderer(path, slug_by_path),
+      )(fn(x) { x })
+    })
   [
     components.header(),
     h.main([a.class("mx-auto w-full max-w-4xl px-4 pt-20 pb-16")], [
       h.a([a.href("/guides"), a.class("font-bold underline")], [
         element.text("Guides"),
       ]),
-      h.article([a.class("pamphlet mt-4")], [content]),
+      h.article([a.class("pamphlet mt-4")], content),
     ]),
     components.footer(),
   ]

@@ -173,7 +173,10 @@ fn classify_link_target(
           case list.contains(guide_paths, resolved) {
             True -> Ok(Nil)
             False ->
-              case simplifile.is_file(resolved), simplifile.is_directory(resolved) {
+              case
+                simplifile.is_file(resolved),
+                simplifile.is_directory(resolved)
+              {
                 Ok(True), _ -> Ok(Nil)
                 _, Ok(True) -> Ok(Nil)
                 _, _ ->
