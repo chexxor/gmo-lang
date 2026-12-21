@@ -9,6 +9,8 @@
 // export, the arity and the type. The checker infers against that declaration,
 // so a wrong argument is a check error before the program runs - not a crash.
 
+let {integer, string} = import "../../eyg_packages/pantry/index.eyg"
+
 let text = "the quick brown fox jumps over the lazy fox"
 
 // Two ordinary expressions. Both are typed from the certificate: word_count
@@ -18,9 +20,9 @@ let fox = !most_frequent(text)
 
 // The program raises its own effect, `Log`, for every line it wants to emit.
 let report = (_) -> {
-  let _ = perform Log(!string_append(!int_to_string(words), " words\n"))
+  let _ = perform Log(string.append(integer.to_string(words), " words\n"))
   match fox {
-    Just(word) -> { perform Log(!string_append("most frequent: ", word)) }
+    Just(word) -> { perform Log(string.append("most frequent: ", word)) }
     Nothing(_) -> { perform Log("no words\n") }
   }
 }

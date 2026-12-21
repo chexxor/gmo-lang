@@ -4,7 +4,8 @@
 // primitives, but they are ambient: any file can use them with no
 // import and no signpost. Pantry re-exports them - and the small
 // helpers built on them - as ordinary named functions in sub-records:
-// `integer`, `list`, `boolean`, `equality`. Application code imports
+// `integer`, `list`, `boolean`, `equality`, `string`, `result`.
+// Application code imports
 // what it uses and names it:
 //
 //     let pantry = import "../eyg_packages/pantry/index.eyg"
@@ -25,6 +26,7 @@
   integer: {
     add: (a, b) -> { !int_add(a, b) },
     subtract: (a, b) -> { !int_subtract(a, b) },
+    to_string: (value) -> { !int_to_string(value) },
   },
 
   list: {
@@ -76,5 +78,51 @@
 
   equality: {
     equal: (a, b) -> { !equal(a, b) },
+  },
+
+  string: {
+    append: (a, b) -> { !string_append(a, b) },
+    length: (value) -> { !string_length(value) },
+    uppercase: (value) -> { !string_uppercase(value) },
+    lowercase: (value) -> { !string_lowercase(value) },
+    starts_with: (value, prefix) -> { !string_starts_with(value, prefix) },
+    ends_with: (value, suffix) -> { !string_ends_with(value, suffix) },
+    replace: (value, from, to) -> { !string_replace(value, from, to) },
+    // `split` returns {head, tail}: the first piece and the rest as a flat list.
+    split: (value, separator) -> { !string_split(value, separator) },
+    // `split_once` returns Ok({pre, post}) or Error({}) if absent.
+    split_once: (value, separator) -> { !string_split_once(value, separator) },
+    to_binary: (value) -> { !string_to_binary(value) },
+    from_binary: (value) -> { !string_from_binary(value) },
+  },
+
+  result: {
+    ok: (value) -> { Ok(value) },
+    error: (value) -> { Error(value) },
+    is_ok: (value) -> {
+      match value {
+        Ok(_) -> { True({}) }
+        Error(_) -> { False({}) }
+      }
+    },
+    is_error: (value) -> {
+      match value {
+        Ok(_) -> { False({}) }
+        Error(_) -> { True({}) }
+      }
+    },
+    // `map` leaves an Error untouched; only the Ok value is transformed.
+    map: (f, value) -> {
+      match value {
+        Ok(v) -> { Ok(f(v)) }
+        Error(e) -> { Error(e) }
+      }
+    },
+    unwrap_or: (value, fallback) -> {
+      match value {
+        Ok(v) -> { v }
+        Error(_) -> { fallback }
+      }
+    },
   },
 }
