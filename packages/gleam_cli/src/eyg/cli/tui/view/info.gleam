@@ -3,6 +3,7 @@ import etui/style
 import eyg/analysis/type_/binding/debug
 import eyg/analysis/type_/binding/error
 import eyg/analysis/type_/isomorphic
+import eyg/cli/diagnostics
 import eyg/cli/tui/state
 import eyg/hub/cache
 import eyg/interpreter/simple_debug
@@ -122,7 +123,7 @@ pub fn status(state: state.State) -> List(span.Line) {
                   )
                 False ->
                   span.span_styled(
-                    debug.reason(reason),
+                    diagnostics.from_reason(reason).message,
                     style.default_style() |> style.with_fg(style.Indexed(1)),
                   )
               }
@@ -133,7 +134,7 @@ pub fn status(state: state.State) -> List(span.Line) {
               )
             Error(#(reason, _)) ->
               span.span_styled(
-                debug.reason(reason),
+                diagnostics.from_reason(reason).message,
                 style.default_style() |> style.with_fg(style.Indexed(1)),
               )
           }
