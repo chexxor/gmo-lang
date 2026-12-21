@@ -19,6 +19,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 | packages/ | Gleam packages: the toolchain (ir, parser, analysis, interpreter, cli), runtimes (loam, unixfs), the hub and the website. |
 | pi-eyg-codemode/ | pi-eyg-codemode/: a pi package that gives a pi agent EYG instead of JavaScript as its coding tool, so its only channel to the outside world is the EYG effects the host policy gate allows. |
 | pi-simple-world-model/ | The pi package that implements the world model: bin CLIs, lib parser, one extension, one skill, one prompt, templates. |
+| research/ | no PURPOSE file - add one |
 | scripts/ | scripts/: executable proofs that run the suites against deliberate mutations, so a committed rule is shown to be necessary rather than claimed. |
 | spaces/ | Overlay agent contexts (a context layer per person), each with its own .overlay.eyg and secrets file. |
 | spec/ | The language definition: spec/README.md plus spec/ir_suite.json, the test suite every implementation must pass. Format freezes alongside: spec/node_paths.md (node-path grammar), spec/pkg_format.md (blocks, hash-schema tags, bundles), spec/lock_format.md (the eyg/lock/1 lockfile and merge driver), spec/ns_format.md (the eyg/ns/1 namespace record and anchor pointer) and spec/attestation_format.md (the attestation statement, the digest-algorithm policy and the predicate catalogue). |
