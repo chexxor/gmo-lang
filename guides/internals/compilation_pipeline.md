@@ -157,7 +157,7 @@ flowchart LR
 ```
 
 See [`guides/internals/class_dictionaries.md`](/guides/class-dictionaries) for the semantics and
-[`notes/metatheory-class-dictionaries.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/metatheory-class-dictionaries.md) for the
+[`notes/metatheory-class-dictionaries.md`](../../notes/metatheory-class-dictionaries.md) for the
 normative rules.
 
 ### 5. Type inference (optional)
@@ -333,10 +333,10 @@ The behaviour of the language is fixed by suites, not by prose:
 
 | suite | cases | what it fixes |
 | --- | --- | --- |
-| [`spec/ir_suite.json`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/ir_suite.json) | one per constructor | the dag-json encoding and the CID of each node |
-| [`spec/evaluation/core_suite.json`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/evaluation/core_suite.json) | 27 | evaluation of the core constructors |
-| [`spec/evaluation/builtins_suite.json`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/evaluation/builtins_suite.json) | 70 | every builtin, including edge cases |
-| [`spec/evaluation/effects_suite.json`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/evaluation/effects_suite.json) | 10 | `perform` and `handle` semantics |
+| [`spec/ir_suite.json`](../../spec/ir_suite.json) | one per constructor | the dag-json encoding and the CID of each node |
+| [`spec/evaluation/core_suite.json`](../../spec/evaluation/core_suite.json) | 27 | evaluation of the core constructors |
+| [`spec/evaluation/builtins_suite.json`](../../spec/evaluation/builtins_suite.json) | 70 | every builtin, including edge cases |
+| [`spec/evaluation/effects_suite.json`](../../spec/evaluation/effects_suite.json) | 10 | `perform` and `handle` semantics |
 
 A change that passes these suites is a compatible change. `eyg script entry.eyg` from the
 repository root runs every suite in `eyg_packages/`.

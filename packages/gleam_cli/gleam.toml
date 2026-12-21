@@ -4,7 +4,7 @@ target = "javascript"
 
 description = "CLI for running EYG programs and interacting with the EYG hub."
 licences = ["Apache-2.0"]
-repository = { type = "github", user = "crowdhailer", repo = "eyg-lang", path = "packages/gleam_cli", tag_prefix = "gleam_cli-" }
+repository = { type = "github", user = "crowdhailer", repo = "gmo-lang", path = "packages/gleam_cli", tag_prefix = "gleam_cli-" }
 links = [{ title = "Website", href = "https://eyg.run" }]
 
 [dependencies]

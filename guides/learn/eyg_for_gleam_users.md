@@ -15,7 +15,7 @@ this page to unlearn the few things that differ.
 ## There is no official syntax
 
 Gleam's surface syntax is the public interface. EYG's is the opposite: the
-[IR](https://github.com/CrowdHailer/eyg-lang/tree/main/spec) is the stable
+[IR](../../spec) is the stable
 interface, stored as content-addressed JSON. The curly-brace text you type is
 a convenience parsed into that IR — tools can target the IR directly without
 parsing anything.

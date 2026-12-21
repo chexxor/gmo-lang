@@ -1,4 +1,4 @@
-import gleam/dict
+import gleam/dict.{type Dict}
 import gleam/javascript/array.{type Array}
 import gleam/list
 import gleam/option.{Some}
@@ -6,16 +6,28 @@ import gleam/string
 import lustre/attribute as a
 import lustre/element
 import lustre/element/html as h
+import midas/continuation
 import pamphlet/lustre
 
 /// Highlight supported code fences during static rendering, using Shiki's bundled
 /// languages and the shared EYG VS Code grammar. Unknown and unlabelled languages
 /// use Pamphlet's default code-block renderer.
 /// Reference tables scroll independently so long signatures fit narrow screens.
-pub fn renderer() -> lustre.Renderer(msg, t) {
+/// Render a guide, rewriting its links from repo-relative file paths to
+/// website-relative URLs: a link to another guide becomes `/guides/<slug>`,
+/// a link to any other repo file becomes `/<path>`. Absolute URLs and
+/// in-page anchors pass through untouched. Guides therefore carry no
+/// domain names; the rewrite is the only place that knows the URL shape.
+pub fn renderer(
+  from_path: String,
+  slug_by_path: Dict(String, String),
+) -> lustre.Renderer(msg, t) {
   let default = lustre.default()
   lustre.Renderer(
     ..default,
+    resolve_url: fn(href) {
+      continuation.return(rewrite_link(href, from_path, slug_by_path))
+    },
     render_table: fn(attrs, children) {
       fn(continue) {
         let render = default.render_table(attrs, children)
@@ -78,6 +90,66 @@ pub fn renderer() -> lustre.Renderer(msg, t) {
       }
     },
   )
+}
+
+fn rewrite_link(
+  href: String,
+  from_path: String,
+  slug_by_path: Dict(String, String),
+) -> String {
+  case is_external(href) {
+    True -> href
+    False -> {
+      let #(target, fragment) = split_fragment(href)
+      let resolved = resolve_relative(from_path, target)
+      let base = case dict.get(slug_by_path, resolved) {
+        Ok(slug) -> "/guides/" <> slug
+        Error(_) -> "/" <> resolved
+      }
+      case fragment {
+        "" -> base
+        _ -> base <> "#" <> fragment
+      }
+    }
+  }
+}
+
+fn is_external(href: String) -> Bool {
+  string.starts_with(href, "http://")
+  || string.starts_with(href, "https://")
+  || string.starts_with(href, "mailto:")
+  || string.starts_with(href, "#")
+  || href == ""
+}
+
+fn split_fragment(href: String) -> #(String, String) {
+  case string.split(href, "#") {
+    [target, ..rest] -> #(target, string.join(rest, "#"))
+    [] -> #(href, "")
+  }
+}
+
+/// Resolve `target` against the directory of `from_path` (a repo-relative
+/// path such as `guides/use/cli.md`), collapsing `.` and `..` segments.
+fn resolve_relative(from_path: String, target: String) -> String {
+  let parts = string.split(from_path, "/")
+  let segments = list.take(parts, list.length(parts) - 1)
+  let resolved =
+    list.fold(string.split(target, "/"), segments, fn(stack, seg) {
+      case seg {
+        "" | "." -> stack
+        ".." -> drop_last(stack)
+        _ -> list.append(stack, [seg])
+      }
+    })
+  string.join(resolved, "/")
+}
+
+fn drop_last(stack: List(String)) -> List(String) {
+  case stack {
+    [] | [_only] -> []
+    [head, ..rest] -> [head, ..drop_last(rest)]
+  }
 }
 
 @external(javascript, "../guide_highlight_ffi.mjs", "supportsLanguage")

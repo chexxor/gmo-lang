@@ -1,6 +1,6 @@
 # Results: definition duplicate rate, eyg_packages corpus
 
-Measured 2026-12-15, worktree `/home/chexxor/Git/eyg-pkg-mgr` @
+Measured 2026-12-15, worktree `../eyg-pkg-mgr` @
 `94c4f5bc`, harness `measure.mjs` (run twice, byte-identical output).
 Methodology and caveats: `README.md`.
 

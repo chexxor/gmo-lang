@@ -168,7 +168,7 @@ names a toolchain elan cannot find makes them **download one**:
 rm -rf ~/.elan
 cd formal/lean && ~/.local/share/elan/bin/lake --version
 # -> info: downloading https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst
-# -> info: installing /home/chexxor/.elan/toolchains/leanprover--lean4---v4.36.0
+# -> info: installing ~/.elan/toolchains/leanprover--lean4---v4.36.0
 # -> Lake version 5.0.0-src+611c117 (Lean version 4.36.0)     exit=0, and 3.1G under ~/.elan
 ```
 
@@ -1010,8 +1010,8 @@ build is 150-240 s; `wc -l` reads 3125 because the citation comments re-wrapped)
 lean --version                             Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
 lake --version                             Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
 glibc (ldd --version)                      ldd (GNU libc) 2.44
-toolchain path                             /home/chexxor/.local/lib/lean4/lean-4.36.0-linux
-ELAN_HOME (exported)                       /home/chexxor/.local/share/elan
+toolchain path                             ~/.local/lib/lean4/lean-4.36.0-linux
+ELAN_HOME (exported)                       ~/.local/share/elan
 elan toolchain list                        leanprover/lean4:v4.36.0 v4.36.0 
 ~/.elan                                    absent (no elan download)
 grep -c '^theorem ' Theorems.lean          92

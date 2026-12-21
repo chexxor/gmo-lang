@@ -16,13 +16,13 @@ It is informal but comprehensive, the way the
 **Normative status.** The suites are the contract; this page explains them.
 Where prose and suite disagree, the suite is right:
 
-- [`spec/ir_suite.json`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/ir_suite.json)
+- [`spec/ir_suite.json`](../../spec/ir_suite.json)
   - IR encoding, decoding and hashing (every implementation must pass).
-- [`spec/evaluation/core_suite.json`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/evaluation/core_suite.json)
+- [`spec/evaluation/core_suite.json`](../../spec/evaluation/core_suite.json)
   - evaluation of the core language.
-- [`spec/evaluation/effects_suite.json`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/evaluation/effects_suite.json)
+- [`spec/evaluation/effects_suite.json`](../../spec/evaluation/effects_suite.json)
   - effect raising and handling.
-- [`spec/evaluation/builtins_suite.json`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/evaluation/builtins_suite.json)
+- [`spec/evaluation/builtins_suite.json`](../../spec/evaluation/builtins_suite.json)
   - behaviour of every builtin.
 
 To build against these suites, see [Implementing EYG](/guides/implementing-eyg).

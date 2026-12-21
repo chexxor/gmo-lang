@@ -31,7 +31,7 @@ curl -fsSL https://eyg.run/install \
 ## Install a release asset by hand
 
 Download the asset for your platform from the
-[latest release](https://github.com/CrowdHailer/eyg-lang/releases/latest):
+[latest release](https://github.com/CrowdHailer/gmo-lang/releases/latest):
 
 | Platform | Asset |
 |---|---|

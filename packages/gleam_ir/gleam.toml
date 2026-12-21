@@ -3,7 +3,7 @@ version = "3.2.0"
 
 description = "Data structures for the EYG IR"
 licences = ["Apache-2.0"]
-repository = { type = "github", user = "crowdhailer", repo = "eyg-lang", path = "packages/gleam_ir", tag_prefix = "gleam_ir-" }
+repository = { type = "github", user = "crowdhailer", repo = "gmo-lang", path = "packages/gleam_ir", tag_prefix = "gleam_ir-" }
 links = [{ title = "Website", href = "https://eyg.run" }]
 
 [dependencies]

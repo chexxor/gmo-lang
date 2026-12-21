@@ -3,7 +3,7 @@ version = "0.4.4"
 
 description = "Common effect types, decoders and encoders for your Eat Your Greens (EYG) runtime."
 licences = ["Apache-2.0"]
-repository = { type = "github", user = "crowdhailer", repo = "eyg-lang", path = "packages/touch_grass", tag_prefix = "touch_grass-" }
+repository = { type = "github", user = "crowdhailer", repo = "gmo-lang", path = "packages/touch_grass", tag_prefix = "touch_grass-" }
 links = [{ title = "Website", href = "https://eyg.run" }]
 
 [dependencies]

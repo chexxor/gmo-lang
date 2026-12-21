@@ -1,6 +1,6 @@
 # Results: the interface-subtyping judgment, five real changes
 
-Measured 2026-12-15, worktree `/home/chexxor/Git/eyg-pkg-mgr` @
+Measured 2026-12-15, worktree `../eyg-pkg-mgr` @
 `322e1b68`, harness `capture.mjs` + `judgment.mjs` + `measure.mjs`
 (rerun: `node spike/iface-subtyping/capture.mjs spike/iface-subtyping/corpus/*.eyg
 && node spike/iface-subtyping/measure.mjs`). Methodology and the harness

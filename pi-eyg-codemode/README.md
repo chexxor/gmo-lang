@@ -11,7 +11,7 @@ See `guides/use/pi_codemode_agent.md` in this repository for how to run such a s
 
 ```bash
 pi install ./pi-eyg-codemode -l   # this project only
-pi list                            # prints /home/chexxor/Git/eyg-lang/pi-eyg-codemode
+pi list                            # prints pi-eyg-codemode
 ```
 
 That is all. The tool resolves its own defaults from inside the installed package, so a
@@ -29,9 +29,9 @@ Find files under the session root - `libraries: ["search"]`, so `search_lib` is 
 
 ```
 eyg run: ran
-/home/chexxor/Git/eyg-lang/pi-eyg-codemode/libraries/search.eyg
-/home/chexxor/Git/eyg-lang/pi-eyg-codemode/policies/deny-all.eyg
-/home/chexxor/Git/eyg-lang/pi-eyg-codemode/policies/agent-roots.eyg
+pi-eyg-codemode/libraries/search.eyg
+pi-eyg-codemode/policies/deny-all.eyg
+pi-eyg-codemode/policies/agent-roots.eyg
 ```
 
 Read a tracked file and try to write outside the session root, one call (`mode run`,
@@ -55,12 +55,12 @@ verbatim.
 Read a file inside the session root:
 
 ```
-$ eyg run --policy /home/chexxor/Git/eyg-lang/pi-eyg-codemode/policies/agent-roots.eyg -c <program>  (EYG_ALLOWED_ROOTS=/home/chexxor/Git/eyg-lang)
+$ eyg run --policy pi-eyg-codemode/policies/agent-roots.eyg -c <program>  (EYG_ALLOWED_ROOTS=.)
 ![penelopea mascot for EYG](https://eyg.run/assets/pea.8C463[exit=0]
 ```
 
 ```eyg
-let r = perform ReadFile({path: "/home/chexxor/Git/eyg-lang/README.md", offset: 0, limit: 60})
+let r = perform ReadFile({path: "README.md", offset: 0, limit: 60})
 match r {
   Ok(bytes) -> { match !string_from_binary(bytes) { Ok(text) -> { perform StandardOut(text) } Error({}) -> { perform StandardOut("not utf8") } } }
   Error(reason) -> { perform StandardOut(reason) }
@@ -70,21 +70,21 @@ match r {
 Write inside the roots, then delete it, so the tree is unchanged after the proof:
 
 ```
-$ eyg run --policy /home/chexxor/Git/eyg-lang/pi-eyg-codemode/policies/agent-roots.eyg -c <program>  (EYG_ALLOWED_ROOTS=/home/chexxor/Git/eyg-lang)
+$ eyg run --policy pi-eyg-codemode/policies/agent-roots.eyg -c <program>  (EYG_ALLOWED_ROOTS=.)
 writtendeleted again[exit=0]
 ```
 
 ```eyg
-let w = perform WriteFile({path: "/home/chexxor/Git/eyg-lang/.eyg-codemode-probe.txt", contents: !string_to_binary("inside the roots\n")})
+let w = perform WriteFile({path: ".eyg-codemode-probe.txt", contents: !string_to_binary("inside the roots\n")})
 let _ = perform StandardOut(match w { Ok({}) -> { "written" } Error(reason) -> { reason } })
-let d = perform DeleteFile("/home/chexxor/Git/eyg-lang/.eyg-codemode-probe.txt")
+let d = perform DeleteFile(".eyg-codemode-probe.txt")
 perform StandardOut(match d { Ok({}) -> { "deleted again" } Error(reason) -> { reason } })
 ```
 
 Write outside the roots:
 
 ```
-$ eyg run --policy /home/chexxor/Git/eyg-lang/pi-eyg-codemode/policies/agent-roots.eyg -c <program>  (EYG_ALLOWED_ROOTS=/home/chexxor/Git/eyg-lang)
+$ eyg run --policy pi-eyg-codemode/policies/agent-roots.eyg -c <program>  (EYG_ALLOWED_ROOTS=.)
 write_file denied by policy: /tmp/eyg-codemode-outside-root/probe.txt[exit=0]
 ```
 
@@ -101,17 +101,17 @@ ls: cannot access '/tmp/eyg-codemode-outside-root': No such file or directory
 Find files under the roots - the package's library, not a new effect:
 
 ```
-$ eyg run --policy /home/chexxor/Git/eyg-lang/pi-eyg-codemode/policies/agent-roots.eyg -c <program>  (EYG_ALLOWED_ROOTS=/home/chexxor/Git/eyg-lang)
-/home/chexxor/Git/eyg-lang/spaces/oss/kagi.eyg
-/home/chexxor/Git/eyg-lang/spaces/oss/.overlay.eyg
-/home/chexxor/Git/eyg-lang/entry.eyg
-/home/chexxor/Git/eyg-lang/.admin.eyg
+$ eyg run --policy pi-eyg-codemode/policies/agent-roots.eyg -c <program>  (EYG_ALLOWED_ROOTS=.)
+spaces/oss/kagi.eyg
+spaces/oss/.overlay.eyg
+entry.eyg
+.admin.eyg
 [exit=0]
 ```
 
 ```eyg
-let search_lib = import "/home/chexxor/Git/eyg-lang/pi-eyg-codemode/libraries/search.eyg"
-let found = search_lib.search({root: "/home/chexxor/Git/eyg-lang", pattern: "**/*.eyg", limit: 4})
+let search_lib = import "pi-eyg-codemode/libraries/search.eyg"
+let found = search_lib.search({root: ".", pattern: "**/*.eyg", limit: 4})
 let text = !list_fold(found, "", (p, acc) -> { !string_append(acc, !string_append(p, "\n")) })
 perform StandardOut(text)
 ```
@@ -187,7 +187,7 @@ everything else:
 ```eyg
 let policy = import "../../eyg_packages/overlay/policy.eyg"
 
-policy.read_write(["/home/chexxor/Git/eyg-lang/notes"])
+policy.read_write(["notes"])
 ```
 
 ```bash
@@ -270,20 +270,20 @@ The policy decides the walk once, under the `read_file` field
 (`packages/gleam_cli/src/eyg/cli/overlay.gleam`), which is what the transcript below shows:
 
 ```
-$ eyg run --policy /home/chexxor/Git/eyg-lang/pi-eyg-codemode/policies/agent-roots.eyg /tmp/eygsearch/search-inside.eyg   (EYG_ALLOWED_ROOTS=/home/chexxor/Git/eyg-lang)
-ok: /home/chexxor/Git/eyg-lang/pi-eyg-codemode/libraries/search.eyg
-/home/chexxor/Git/eyg-lang/pi-eyg-codemode/policies/agent-roots.eyg
-/home/chexxor/Git/eyg-lang/pi-eyg-codemode/policies/deny-all.eyg
+$ eyg run --policy pi-eyg-codemode/policies/agent-roots.eyg /tmp/eygsearch/search-inside.eyg   (EYG_ALLOWED_ROOTS=.)
+ok: pi-eyg-codemode/libraries/search.eyg
+pi-eyg-codemode/policies/agent-roots.eyg
+pi-eyg-codemode/policies/deny-all.eyg
 [exit=0]
 ```
 
 ```
-$ eyg run --policy /home/chexxor/Git/eyg-lang/pi-eyg-codemode/policies/agent-roots.eyg /tmp/eygsearch/search-outside.eyg   (EYG_ALLOWED_ROOTS=/home/chexxor/Git/eyg-lang)
+$ eyg run --policy pi-eyg-codemode/policies/agent-roots.eyg /tmp/eygsearch/search-outside.eyg   (EYG_ALLOWED_ROOTS=.)
 read_file denied by policy: /tmp/eygsearch[exit=0]
 ```
 
 ```
-$ eyg run --policy /home/chexxor/Git/eyg-lang/pi-eyg-codemode/policies/deny-all.eyg /tmp/eygsearch/search-inside.eyg   (EYG_ALLOWED_ROOTS=/home/chexxor/Git/eyg-lang)
+$ eyg run --policy pi-eyg-codemode/policies/deny-all.eyg /tmp/eygsearch/search-inside.eyg   (EYG_ALLOWED_ROOTS=.)
 read_file denied by policy[exit=0]
 ```
 
@@ -301,8 +301,8 @@ search reports **names** under an allowed root, including the name of a file a r
 be refused for. Measured today under the agent preset over a directory holding only `.env.eyg`:
 
 ```
-read_file denied by policy: /home/chexxor/Git/eyg-lang/.search-proof/.env.eyg
-/home/chexxor/Git/eyg-lang/.search-proof/.env.eyg
+read_file denied by policy: .search-proof/.env.eyg
+.search-proof/.env.eyg
 ```
 
 The first line is the refused `ReadFile`, the second is `Search` naming the same path. Contents
@@ -523,24 +523,24 @@ the three scopes, resolves the clash to the workspace one, reports the shadow, a
 ```
 eyg list_functions: 2 functions in 0.23 s wall
 
-scopes read in order, first match wins: workspace /home/chexxor/Git/eyg-lang/.pi/eyg-functions, home /home/chexxor/.pi/eyg-functions, package /home/chexxor/Git/eyg-lang/pi-eyg-codemode/libraries
+scopes read in order, first match wins: workspace .pi/eyg-functions, home ~/.pi/eyg-functions, package pi-eyg-codemode/libraries
 this tool never writes a registry scope; a function-set is one .eyg module with a
 `let metadata = {name, description, signature, effects}` record, written by whoever
 needs it with ordinary effects.
 
-tidy  [workspace] /home/chexxor/Git/eyg-lang/.pi/eyg-functions/tidy.eyg
+tidy  [workspace] .pi/eyg-functions/tidy.eyg
   signature: tidy_lib.tidy(text) -> String
   description: Collapse doubled spaces and blank lines in `text`; a pure computation, so it needs no effects.
   effects: (none)
 
-search  [package] /home/chexxor/Git/eyg-lang/pi-eyg-codemode/libraries/search.eyg
+search  [package] pi-eyg-codemode/libraries/search.eyg
   signature: search_lib.search({root, pattern, limit}) -> List(String)
   description: Absolute paths of the files under `root` whose path relative to it matches `pattern` (`*.eyg`, `README*`, one `*` at most), at most `limit` of them, in the order the walk found them. Every directory it opens is checked by the policy, so it reaches no further than a hand written walk over the same roots.
   effects: ReadDirectory (available)
 
-registry error: /home/chexxor/.pi/eyg-functions/tidy.eyg: tidy is shadowed by /home/chexxor/Git/eyg-lang/.pi/eyg-functions/tidy.eyg
+registry error: ~/.pi/eyg-functions/tidy.eyg: tidy is shadowed by .pi/eyg-functions/tidy.eyg
 
-availability is advisory: it was re-probed against /home/chexxor/Git/eyg-lang/pi-eyg-codemode/policies/agent-roots.eyg for this listing,
+availability is advisory: it was re-probed against pi-eyg-codemode/policies/agent-roots.eyg for this listing,
 and running a function whose effect is refused is not blocked - the refusal is the
 ordinary Error("<field> denied by policy: ...") value inside the program.
 ```

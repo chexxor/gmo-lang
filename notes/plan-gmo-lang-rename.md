@@ -99,7 +99,7 @@ packages/website/src` shows zero hits. Website suite passes (with `npm ci`).
 - Half-renamed docs read as broken: land C2 as one commit; do not split
   README from website.
 - `docs/world` verify commands that hardcode `eyg-lang` paths (e.g. skill
-  paths `/home/chexxor/Git/eyg-lang-skill`) are local-machine facts, not repo
+  paths `../eyg-lang-skill`) are local-machine facts, not repo
   identity — leave them; they are already in the 22 pre-existing FAILs.
 - The LLM-generated framing must be accurate, not marketing: phrase as
   "substantially LLM-generated, human-directed and gate-verified" and keep

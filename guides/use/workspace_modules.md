@@ -66,5 +66,5 @@ references and pinned releases.
 Because nothing verifies content and the address only means something inside a
 matching workspace, relative references are not portable and cannot be compiled
 into standalone JavaScript artifacts. See
-[Limitations of relative references](./syntax.md#limitations-of-relative-references)
+[Limitations of relative references](../learn/syntax.md#limitations-of-relative-references)
 for the full list.

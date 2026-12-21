@@ -14,7 +14,7 @@ superseded_by: null
 # The pi agent's coding tool is EYG behind the CLI gate
 
 `pi-eyg-codemode/` is a local pi package (`pi list` resolves the declaration in
-`.pi/settings.json` to `/home/chexxor/Git/eyg-lang/pi-eyg-codemode`) whose one
+`.pi/settings.json` to `pi-eyg-codemode`) whose one
 extension registers one tool, `eyg`. With `"defaultTools": []` the built-in `read`,
 `bash`, `edit`, `write`, `grep`, `find`, `ls` are not declared and `"-builtin:codemode"`
 disables the built-in JavaScript codemode, so the model's only channel to the outside

@@ -68,7 +68,7 @@ Two things that surprise people:
   `GET /modules/<cid>` and `GET /packages/pull`.
 
 Those four gaps are written up as proposals in
-[`docs/world/proposed/`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/proposed): `ir-version-attribute`,
+[`docs/world/proposed/`](../../docs/world/proposed): `ir-version-attribute`,
 `attestation-record`, `repository-architecture`, `publish-check-gate`, `origin-resolution`.
 
 There is also no install step on the hub's own terms: `run`, `check` and `compile` write

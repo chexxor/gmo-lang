@@ -39,7 +39,7 @@ wrote. On this branch the pass is `eyg elaborate` with a class table
 class pass, so build the CLI from the branch if you need it.
 
 This is the gap recorded in
-[`docs/world/proposed/publish-dialect-parity.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/proposed/publish-dialect-parity.md).
+[`docs/world/proposed/publish-dialect-parity.md`](../../docs/world/proposed/publish-dialect-parity.md).
 
 ## What `eyg publish` actually does
 
@@ -165,9 +165,9 @@ and time in `module_uploads`; the release chain in `package_entries`.
 
 Not stored, today: the documentation, the licence, the toolchain that produced the module, the
 IR dialect version, and the type the hub inferred during the gate. Those gaps are the subject
-of [`ir-version-attribute`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/proposed/ir-version-attribute.md),
-[`attestation-record`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/proposed/attestation-record.md) and
-[`repository-architecture`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/proposed/repository-architecture.md).
+of [`ir-version-attribute`](../../docs/world/proposed/ir-version-attribute.md),
+[`attestation-record`](../../docs/world/proposed/attestation-record.md) and
+[`repository-architecture`](../../docs/world/proposed/repository-architecture.md).
 
 ## Maintaining a module
 

@@ -32,7 +32,7 @@ install artefact of this machine, not source. Pi resolves packages and settings 
 on 2026-11-16 the session that started before the install committed 3 native
 compactions and 0 by hook, and its handoff text is unrecoverable. Check the plane a
 fresh process resolves with
-`node /home/chexxor/Git/pi-durable-harness/scripts/diagnose-context-budget.mjs`
+`node ../pi-durable-harness/scripts/diagnose-context-budget.mjs`
 (1.2 s wall, offline).
 
 **Two runtimes, two resolutions of `touch_grass`, and one search effect.** The `Search`

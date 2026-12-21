@@ -10,7 +10,7 @@ that representation; everything else in the toolchain — the editor, the type c
 interpreter, the JavaScript compiler, the hub, the Lean proof — reads the representation
 directly.
 
-The declaration of this is in [`spec/README.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/README.md), and the proof that it is
+The declaration of this is in [`spec/README.md`](../../spec/README.md), and the proof that it is
 true in code is one line: `touch_grass/source.gleam`'s `parse_with/3` tries
 `json.parse(code, dag_json.decoder(...))` **before** it tries the text parser. An IR document is
 a valid EYG program in exactly the same way a text program is.
@@ -27,7 +27,7 @@ Node(m) = #(Expression(m), m)
 
 `m` is whatever the consumer needs: a `source.Location` for the CLI, a type for inference,
 nothing at all for the hub. The expression itself has **21 constructors**, defined in
-[`packages/gleam_ir/src/eyg/ir/tree.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_ir/src/eyg/ir/tree.gleam).
+[`packages/gleam_ir/src/eyg/ir/tree.gleam`](../../packages/gleam_ir/src/eyg/ir/tree.gleam).
 
 There is no statement form. A program is one root expression.
 
@@ -143,8 +143,8 @@ The two hardest things to read at first:
 
 ## Where to go next
 
-- The machine-readable node table and conformance suites: [`spec/README.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/README.md),
-  [`spec/ir_suite.json`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/ir_suite.json), [`spec/evaluation/`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/evaluation).
+- The machine-readable node table and conformance suites: [`spec/README.md`](../../spec/README.md),
+  [`spec/ir_suite.json`](../../spec/ir_suite.json), [`spec/evaluation/`](../../spec/evaluation).
 - Writing a second runtime or compiler: [`guides/build/ir_backends.md`](/guides/writing-a-backend-for-the-eyg-ir).
 - The effect surface available to a program run by the CLI:
   [`guides/use/cli_effects_reference.md`](/guides/cli-effects-reference).

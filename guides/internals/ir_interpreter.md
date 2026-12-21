@@ -167,7 +167,7 @@ error: unexpected term, expected: Integer got: "a"
 
 Integers must be exactly representable on the target. `int_add` checks `integer.is_safe` and
 breaks with `Unrepresentable` rather than silently rounding — see
-[`notes/integer-precision-on-javascript.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/integer-precision-on-javascript.md).
+[`notes/integer-precision-on-javascript.md`](../../notes/integer-precision-on-javascript.md).
 
 ---
 
@@ -390,7 +390,7 @@ See [`guides/build/ir_backends.md`](/guides/writing-a-backend-for-the-eyg-ir) fo
 3. A new builtin goes in `builtin.gleam` and must be added to `all/0`, documented in
    `guides/use/builtins_reference.md`, and covered in `spec/evaluation/builtins_suite.json`.
 4. A new *node* is a compatibility event: the IR is published as CIDs. Follow
-   [`docs/world/runbooks/adding-an-ir-node.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/runbooks/adding-an-ir-node.md).
+   [`docs/world/runbooks/adding-an-ir-node.md`](../../docs/world/runbooks/adding-an-ir-node.md).
 5. Do not add I/O here. The interpreter's interface to the world is the break; the harness in
    `packages/loam/src/loam/platform/computer.gleam` is where effects live.
 

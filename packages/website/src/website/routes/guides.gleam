@@ -1,5 +1,5 @@
 import gleam/bit_array
-import gleam/dict
+import gleam/dict.{type Dict}
 import gleam/int
 import gleam/list
 import gleam/result
@@ -27,6 +27,9 @@ pub type Guide {
     description: String,
     tier: String,
     order: Int,
+    /// Repo-relative source path, e.g. `guides/use/cli.md`. The link
+    /// rewrite resolves relative file links against this directory.
+    path: String,
     document: jot.Document,
   )
 }
@@ -63,7 +66,15 @@ fn all(root) -> List(Guide) {
       list.key_find(front, "order")
       |> result.unwrap("")
       |> to_int
-    Ok(Guide(slug:, name:, description:, tier:, order:, document:))
+    Ok(Guide(
+      slug:,
+      name:,
+      description:,
+      tier:,
+      order:,
+      path: repo_path(path),
+      document:,
+    ))
   })
   |> list.sort(fn(a, b) { int.compare(a.order, b.order) })
 }
@@ -90,6 +101,16 @@ fn tier_loop(parts: List(String)) -> Result(String, Nil) {
 
 pub fn from_repo() {
   all("../../guides")
+}
+
+/// Strip the `../../` walk-up prefix `simplifile` returns, leaving the
+/// repo-relative path the link rewrite resolves against.
+fn repo_path(path: String) -> String {
+  case string.split(path, "/") {
+    ["..", "..", ..rest] -> string.join(rest, "/")
+    ["..", ..rest] -> string.join(rest, "/")
+    _ -> path
+  }
 }
 
 /// The tiers in reading order. The index mirrors the tier directories of
@@ -133,9 +154,16 @@ fn grouped() {
 }
 
 pub fn route() {
+  let guides = from_repo()
+  let slug_by_path =
+    guides
+    |> list.fold(dict.new(), fn(acc, guide) {
+      let Guide(slug:, path:, ..) = guide
+      dict.insert(acc, path, slug)
+    })
   route_builder.Route(
     index: route_builder.Page(index_page()),
-    items: list.flat_map(from_repo(), fn(guide) {
+    items: list.flat_map(guides, fn(guide) {
       let Guide(slug:, document:, ..) = guide
       let md_content =
         djot.to_markup(document, djot.default())(bit_array.from_string)
@@ -143,7 +171,7 @@ pub fn route() {
         #(
           slug,
           route_builder.Route(
-            index: route_builder.Page(guide_page(guide)),
+            index: route_builder.Page(guide_page(guide, slug_by_path)),
             items: [],
           ),
         ),
@@ -232,10 +260,12 @@ pub fn index_page() {
   asset.done(element.to_document_string(content))
 }
 
-fn guide_body(guide) {
-  let Guide(document:, ..) = guide
+fn guide_body(guide, slug_by_path) {
+  let Guide(document:, path:, ..) = guide
   let content =
-    lustre.to_lustre(document, guide_highlight.renderer())(fn(x) { x })
+    lustre.to_lustre(document, guide_highlight.renderer(path, slug_by_path))(
+      fn(x) { x },
+    )
   [
     components.header(),
     h.main([a.class("mx-auto w-full max-w-4xl px-4 pt-20 pb-16")], [
@@ -248,13 +278,13 @@ fn guide_body(guide) {
   ]
 }
 
-pub fn guide_page(guide: Guide) {
+pub fn guide_page(guide: Guide, slug_by_path: Dict(String, String)) {
   let Guide(slug:, name:, description:, ..) = guide
   use content <- asset.do(layout(
     "/guides/" <> slug,
     name,
     description,
-    guide_body(guide),
+    guide_body(guide, slug_by_path),
   ))
   asset.done(element.to_document_string(content))
 }

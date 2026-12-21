@@ -13,7 +13,7 @@ export default defineRailway(() => {
   const blobs = bucket("cloud-blobs", { region });
 
   const cloud = service("cloud", {
-    source: github("CrowdHailer/eyg-lang", { branch: "main" }),
+    source: github("CrowdHailer/gmo-lang", { branch: "main" }),
     build: { builder: "DOCKERFILE", dockerfilePath: "packages/cloud/Dockerfile" },
     healthcheck: "/health",
     healthcheckTimeout: 120,

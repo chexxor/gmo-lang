@@ -54,7 +54,7 @@ Install it (0.30 s wall, `@measured 2026-11-15`):
 
 ```bash
 pi install ./pi-eyg-codemode -l   # this project only
-pi list                           # prints /home/chexxor/Git/eyg-lang/pi-eyg-codemode
+pi list                           # prints pi-eyg-codemode
 ```
 
 `pi list` prints the resolved absolute path; the entry reads `../pi-eyg-codemode`
@@ -64,9 +64,9 @@ because a local package is written relative to `.pi/settings.json` (see
 Then point the tool at one policy for the session:
 
 ```bash
-export EYG_CODEMODE_RUNNER=/home/chexxor/Git/eyg-lang/packages/gleam_cli/dist/eyg
-export EYG_POLICY=/home/chexxor/Git/eyg-lang/pi-eyg-codemode/policies/agent-roots.eyg
-export EYG_ALLOWED_ROOTS=/home/chexxor/Git/eyg-lang,/tmp/agent-workspace
+export EYG_CODEMODE_RUNNER=packages/gleam_cli/dist/eyg
+export EYG_POLICY=pi-eyg-codemode/policies/agent-roots.eyg
+export EYG_ALLOWED_ROOTS=.,/tmp/agent-workspace
 ```
 
 The prebuilt `eyg` on `PATH` is v0.1.0 and predates `--policy`, so set

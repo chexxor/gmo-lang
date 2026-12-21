@@ -96,7 +96,7 @@ spec.
 
 ## Verification performed
 
-Run in `/home/chexxor/Git/eyg-lang` on branch `modula`, 2026-11-25:
+Run in `.` on branch `modula`, 2026-11-25:
 
 ```
 grep -c gleam_parser formal/lean/Theorems.lean        # 0   (exit 1: no match)

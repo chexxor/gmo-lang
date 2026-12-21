@@ -73,7 +73,7 @@ enforce looks enforced when it was not. The script resolves the CLI itself and
 prints which one it used:
 
 ```sh
-scripts/check-snippet.sh '!int_add(1, 2)'   # cli=/home/chexxor/.local/bin/eyg, exit 0
+scripts/check-snippet.sh '!int_add(1, 2)'   # cli=~/.local/bin/eyg, exit 0
 ```
 
 `command -v eyg` first, else an executable `$HOME/.local/bin/eyg` (where

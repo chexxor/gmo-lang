@@ -27,7 +27,7 @@ There are two different things people mean by "FFI", and they need opposite guar
 
 Conflating them is what makes optimisers unsound: a replacement that is allowed to *add* behaviour
 is not an optimisation, it is a new capability wearing one. This split is
-[ADR-002](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/decisions/ADR-002-ffi-two-axes.md).
+[ADR-002](../../docs/world/decisions/ADR-002-ffi-two-axes.md).
 
 ## What an EYG program can touch today
 
@@ -100,7 +100,7 @@ declaration source - `--certificate`, the sibling file, the module's own `__eygF
 pass through the same decoder. Nothing in `spec/builtins.json` is affected: its entries declare 1, 2
 or 3 arguments. Removing the `Arity1..Arity4` ladder entirely is a different, unauthorised piece of
 work (milestone 14 in `notes/ffi-plan.md`); this is the fence around it. The policy behind both is
-[ADR-006](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/decisions/ADR-006-host-binding-audit.md).
+[ADR-006](../../docs/world/decisions/ADR-006-host-binding-audit.md).
 
 The declaration does not have to live in the module. For each `--ffi` the CLI looks for, in order: a
 file given with `--certificate`, a sibling `<stem>.eygffi.json`, then the module's own `__eygFfi`
@@ -236,7 +236,7 @@ milestone 6 in `notes/ffi-plan.md`, and it is what milestone 14 (arity) is waiti
 
 **The host grant is the outer bound.** A program may ask for a narrower surface, never a wider one.
 If a declaration names an effect the host does not grant, `eyg check` fails - it does not silently
-intersect the two. This is [ADR-005](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/decisions/ADR-005-grant-precedence.md).
+intersect the two. This is [ADR-005](../../docs/world/decisions/ADR-005-grant-precedence.md).
 
 Two consequences worth knowing:
 
