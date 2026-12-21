@@ -11,10 +11,12 @@ tests, audits and the world-model checks — are what keep it honest. Treat
 it as research software: expect sharp edges and breaking changes.
 
 **No promise of stability yet.** At the moment this is a language
-experiment, not a released language: syntax, IR, CLI, packages and
+experiment, not a released language: syntax, CLI, packages and
 documentation may change incompatibly at any time, and nothing is
-stable until a first release. If you need a language that will not
-change under you, use a released language.
+stable until a first release. The exception is the EYG IR: we keep
+it compatible, because that is what keeps GMO inside the EYG ecosystem.
+If you need a language that will not change under you, use a
+released language.
 
 The project is presented as **gmo-lang**; the language itself is still EYG
 and the CLI binary is still `eyg`.

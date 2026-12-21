@@ -34,7 +34,7 @@ pub fn header() {
     ],
     [
       h.header([a.class("site-header mx-auto w-full max-w-7xl py-1")], [
-        h.a([a.class("font-bold text-4xl"), a.href("/")], [element.text("EYG")]),
+        h.a([a.class("font-bold text-4xl"), a.href("/")], [element.text("GMO")]),
         h.div([a.class("site-nav")], [
           // header_link("/editor", "Editor"),
           header_link("/documentation", "Documentation"),
@@ -45,12 +45,12 @@ pub fn header() {
         h.div([a.class("site-social flex items-center gap-1")], [
           header_icon_link(
             "https://github.com/crowdhailer/gmo-lang",
-            "EYG source on GitHub",
+            "GMO source on GitHub",
             icons.github(),
           ),
           header_icon_link(
             "https://discord.gg/RMYjPRgGXE",
-            "Join the EYG Discord",
+            "Join the GMO Discord",
             icons.discord(),
           ),
         ]),

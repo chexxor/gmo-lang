@@ -55,7 +55,7 @@ fn page_area(content) {
 fn intent_cards() {
   let cards = [
     #(
-      "New to EYG",
+      "New to GMO",
       "Install it and write your first program.",
       "/guides/first-program",
     ),
@@ -66,7 +66,7 @@ fn intent_cards() {
     ),
     #(
       "Embedding",
-      "Run EYG inside your own application.",
+      "Run GMO inside your own application.",
       "/guides/embedding-eyg-in-gleam-programs",
     ),
     #(
@@ -169,29 +169,9 @@ pub fn view() {
             ]),
             h.p([a.class("max-w-lg text-lg text-gray-600")], [
               element.text(
-                "A language experiment for now: no promise of stability until a first release. Syntax, IR, CLI and packages may change incompatibly.",
+                "A language experiment for now: no promise of stability until a first release. Syntax, CLI and packages may change incompatibly — except for the EYG IR, which stays compatible.",
               ),
             ]),
-            // h.div([a.class("flex gap-2 mt-4 flex-wrap")], [
-            //   h.a(
-            //     [
-            //       a.href("/editor"),
-            //       a.class(
-            //         "inline-block py-2 px-3 rounded-xl text-white font-bold bg-gray-900 border-2 border-gray-900",
-            //       ),
-            //     ],
-            //     [element.text("Editor")],
-            //   ),
-            //   h.a(
-            //     [
-            //       a.href("/guides"),
-            //       a.class(
-            //         "border-2 border-black font-bold inline-block py-2 px-3 rounded-xl",
-            //       ),
-            //     ],
-            //     [element.text("Guides")],
-            //   ),
-            // ]),
             h.div([a.class("mt-4 max-w-lg")], [
               h.p([a.class("text-sm text-gray-600 mb-1")], [
                 element.text("Install in one line:"),
@@ -211,18 +191,10 @@ pub fn view() {
             ]),
           ]),
           h.p([a.class("")], [
-            // element.text("EYG"),
             h.img([
               a.class("w-full max-w-xl"),
               a.src(asset.src(penelopea)),
-              a.alt("Penelopea, EYG's mascot"),
-              // a.styles([
-            //   #("width", "500px"),
-            //   #("height", "500px"),
-            //   // #("vertical-align", "bottom"),
-            // // #("margin-bottom", "-10px"),
-            // // #("margin-top", "-10px"),
-            // ]),
+              a.alt("Penelopea, GMO's mascot"),
             ]),
           ]),
         ]),
@@ -321,20 +293,10 @@ pub fn view() {
           ],
         ),
       ]),
-      // feature(
-      //   "Edit with confidence",
-      //   [
-      //     "Edit your programs directly. Instead of carefully adjusting text the EYG editor allows you to confidently make structural changes to your program.",
-      //     "Never miss a bracket or semi-colon again.",
-      //   ],
-      //   action("Watch the full guide", "#", Confident),
-      //   [h.div([a.class("cover")], components.vimeo_intro())],
-      //   True,
-      // ),
       feature(
         "Run anywhere, safely.",
         [
-          "EYG programs are sandboxed by default. All possible side effects are managed.",
+          "GMO programs are sandboxed by default. All possible side effects are managed.",
           "Each runtime exposes it's own focused set of effects. The snippets on this page browser specific effects like Prompt and Download",
           "The effects of a program can be statically inferred before running it ensure your program can successfully run in the given context.",
         ],
@@ -350,9 +312,8 @@ pub fn view() {
         "Never crash",
         [
           "Guarantee that a program will never crash by checking it ahead of time.
-        EYG can check that your program is sound without the need to add any type annotations.",
-          "EYG's type system builds upon a proven mathematical foundation by using row typing.",
-          // "Row types ensure consistency in your program's use of Records, Unions and Effects.",
+        GMO can check that your program is sound without the need to add any type annotations.",
+          "GMO's type system builds upon a proven mathematical foundation by using row typing.",
         ],
         element.none(),
         [
@@ -364,7 +325,7 @@ pub fn view() {
       feature(
         "Business focused effects",
         [
-          "An EYG effect can be any external implementation. This effect is at a higher abstraction than a HTTP fetch.",
+          "A GMO effect can be any external implementation. This effect is at a higher abstraction than a HTTP fetch.",
           "The web environment can include an OAuth flow and the platform can manage tokens. This keeps your application totally unaware of security tokens",
         ],
         element.none(),
@@ -375,11 +336,6 @@ pub fn view() {
         False,
       ),
       feature(
-        // "Immutable references",
-        // [
-        //   "Every program, script or function has a unique reference.",
-        //   "In EYG all packages and dependencies are fetched by reference, ensuring the same code is fetched everytime.",
-        // ],
         "Robust ecosystem",
         [
           "Use an ecosystem of helpful packages to work faster. Share code with anyone using your unique handle.",
@@ -410,39 +366,12 @@ pub fn view() {
         ],
         False,
       ),
-      // feature(
-      //   "Cross boundaries",
-      //   [
-      //     "Closure serialisation allows functions to be efficiently transformed back into source code and sent to other machines.",
-      //     "Build client and server as a single strongly typed program. Even extend type guarantees over your build scripts.",
-      //     "Other languages have the possiblity of closure serialisation, but EYG's runtime is designed to make them efficient.",
-      //   ],
-      //   action("Read the documentation.", "/documentation", Useful),
-      //   [example(s, examples.closure_serialization_key)],
-      //   False,
-      // ),
-      // feature(
-      //   "Hot code reloading",
-      //   [
-      //     "Use EYG's structural type system to validate that updates will work ahead of time",
-      //     "In this example you can increment the counter by clicking the rendered app.
-      //   If you change the code the behaviour will update immediatly if safe.
-      //   If the code changes modify the type then you will be asked for a migrate function.",
-      //   ],
-      //   action(
-      //     "Stay up to date join the mailing list.",
-      //     "#" <> components.signup,
-      //     Confident,
-      //   ),
-      //   [hot_example(s, examples.hot_reload_key)],
-      //   True,
-      // ),
       feature(
         "An ecosystem of runtimes",
         [
-          "EYG is built to support multiple runtimes. You have already seen this with closure serialisation",
-          "In the future EYG will be available in many more places, e.g. arduino, CLI's and IPaaS.",
-          "EYG makes this easy by having a carefully designed minimal AST.",
+          "GMO is built to support multiple runtimes. You have already seen this with closure serialisation",
+          "In the future GMO will be available in many more places, e.g. arduino, CLI's and IPaaS.",
+          "GMO makes this easy by having a carefully designed minimal AST.",
         ],
         action(
           "Stay up to date join the mailing list.",
