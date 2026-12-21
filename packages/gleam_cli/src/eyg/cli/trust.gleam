@@ -622,9 +622,24 @@ pub fn resolve(
                 <> "', which is not an origin; re-pin with --from <origin>",
               ))
             Ok(site) -> {
+              // The pin's recorded kind picks the track the ladder
+              // climbs: a dns-txt pin asks DoH for the pointer and takes
+              // the configured origins as byte mirrors only (the DNS
+              // track never serves record bytes); a well-known pin asks
+              // `/.well-known/eyg/`; a git pin or a v1 pin without a
+              // kind asks the HTTPS anchor as before.
+              let anchors = case pin.anchor_kind {
+                Some(DnsTxt) -> [
+                  resolver.DohAnchor(site),
+                  resolver.HttpsAnchor(config.client.origin),
+                  ..list.map(config.client.mirrors, resolver.HttpsAnchor)
+                ]
+                Some(WellKnown) -> [resolver.WellKnownAnchor(site)]
+                _ -> [resolver.HttpsAnchor(site)]
+              }
               use outcome <- system.then(
                 resolver.lookup(
-                  [resolver.HttpsAnchor(site)],
+                  anchors,
                   name,
                   record_store.open(dirs),
                   ns_cache.open(dirs),

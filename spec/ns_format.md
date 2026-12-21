@@ -2,18 +2,20 @@
 
 This file freezes the format decisions for the EYG namespace record: the shape
 of the signed evidence that a name resolves to a module, the rules a resolver
-enforces before believing it, and the pointer an anchor publishes. It is spec
-first, implementation half-there: `loam/ns` carries the schema and the pure
+enforces before believing it, and the pointer an anchor publishes. The implementation is landed: `loam/ns` carries the schema and the pure
 rules (14 tests), `loam/ns_errors` the resolver taxonomy mapping (12 tests),
 `loam/ns_cache` the cache witness (12 tests), `loam/ns_record` the canonical
 bytes, record CID and ed25519 envelope (chunk a2, 13 tests), `loam/anchor`
 the git anchor version A (chunk c, 13 tests), `loam/record_store` and
 `loam/resolver` the record block store and the lookup ladder (chunk b, 5 +
 13 tests), `loam/iface` the interface block (chunk d, version B, 13 tests),
-`loam/dns_anchor` the DNS anchor version A (chunk e1, DoH, 11 tests; the
-resolver-ladder wiring for both tracks is pending). The attestation
-container awaits the keying answer. Freezing the schema now means the transports
-implement against a contract, not a draft.
+`loam/dns_anchor` the DNS anchor version A (chunk e1, DoH, 11 tests), and
+`loam/well_known` the well-known track (T15). `loam/resolver` wires all
+three tracks into one ladder - HTTPS, DNS (pointer over DoH, record bytes
+over the ladder's HTTPS mirrors) and well-known - and `eyg trust` re-resolves
+through the track the pin recorded (`dns-txt`, `well-known` or `git`);
+`resolver_test` proves each track and the fall-through rules. The attestation
+container awaits the keying answer.
 
 A namespace record is the resolution unit of a name. The anchor publishes the
 record's CID, not a name-to-CID mapping, so the anchor stays tiny and stable
