@@ -200,6 +200,21 @@ pub fn view() {
         ]),
       ]),
       intent_cards(),
+      h.div([a.class("mx-auto w-full max-w-6xl px-4 pb-12")], [
+        h.h2([a.class("text-3xl font-bold mb-4")], [
+          element.text("GMO and EYG"),
+        ]),
+        h.p([a.class("max-w-3xl text-lg")], [
+          element.text(
+            "GMO is an experimental sibling of EYG, built on the same EYG IR. That is how it interoperates: GMO syntax compiles to EYG IR, so any EYG runtime or compiler can run a GMO program, and GMO tools can read EYG IR documents — no translation layer, and no fork of the IR spec. The IR is the one thing we keep stable; everything else may change until a first release.",
+          ),
+        ]),
+        h.p([a.class("max-w-3xl mt-4")], [
+          h.a([a.href("/guides/gmo-and-eyg")], [
+            element.text("How GMO relates to EYG →"),
+          ]),
+        ]),
+      ]),
       feature(
         "A powerful shell",
         [
