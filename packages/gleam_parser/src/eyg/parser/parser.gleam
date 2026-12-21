@@ -110,11 +110,21 @@ pub type Pattern {
   Destructure(List(Match))
 }
 
+/// Whether an `extern` declaration is answered inside the language or
+/// across the inter-language boundary: a plain `extern` takes an EYG-source
+/// answer (`--answer`), an `extern ffi` takes a foreign answer (`--extern`,
+/// a JavaScript export). The kind is part of the declaration, so the loader
+/// refuses a mismatched answer form instead of guessing.
+pub type ExternKind {
+  Plain
+  Ffi
+}
+
 /// One `extern` declaration of a block: the name it declares, the ascription
 /// text (whitespace-normalised, so two spellings of one ascription share it),
-/// and the span of the `extern` keyword.
+/// the span of the `extern` keyword, and its kind.
 pub type Declaration {
-  Declaration(name: String, type_: String, span: Span)
+  Declaration(name: String, type_: String, span: Span, kind: ExternKind)
 }
 
 fn do_destructure(tokens, acc) {
@@ -243,14 +253,16 @@ fn do_block(tokens, ops: List(Infix), declarations: List(Declaration)) {
         Error(other) -> Error(other)
       }
     }
-    // `extern <name> : <type>` declares a named dependency without saying
-    // where its implementation comes from. It desugars to a Vacant binding:
-    // the name is in scope for the whole block, and evaluating it unfilled is
-    // the undefined-symbol condition (PROPOSAL.md §2). The ascription is
-    // recorded in the declaration table, not in the binding's value.
+    // `extern <name> : <type>` (or `extern ffi <name> : <type>`) declares
+    // a named dependency without saying where its implementation comes from.
+    // It desugars to a Vacant binding: the name is in scope for the whole
+    // block, and evaluating it unfilled is the undefined-symbol condition
+    // (PROPOSAL.md §2). The ascription and kind are recorded in the
+    // declaration table, not in the binding's value.
     t.Extern -> {
-      use #(#(name, at, type_), rest) <- try(extern_head(rest, span))
-      let declaration = Declaration(name: name, type_: type_, span: span)
+      use #(#(kind, name, at, type_), rest) <- try(extern_head(rest, span))
+      let declaration =
+        Declaration(name: name, type_: type_, span: span, kind: kind)
       case do_block(rest, ops, [declaration, ..declarations]) {
         Ok(#(then, rest, declarations)) -> {
           let #(_, #(_start, end)) = then
@@ -274,22 +286,38 @@ fn do_block(tokens, ops: List(Infix), declarations: List(Declaration)) {
   }
 }
 
-/// The name, its span, and the ascription of an `extern` declaration, after
-/// the keyword: `extern <name> : <type>`.
+/// The kind, name, span, and ascription of an `extern` declaration, after
+/// the keyword: `extern <name> : <type>` or `extern ffi <name> : <type>`.
+/// The optional `ffi` marker makes the declaration foreign: only a foreign
+/// answer may fill it, never an EYG-source answer.
 fn extern_head(tokens, extern_span) {
   case pop(tokens) {
     Error(_) -> Error(InvalidExternDeclaration(extern_span))
+    Ok(#(#(t.Name("ffi"), _), rest)) -> extern_name(rest, Ffi, extern_span)
     Ok(#(#(t.Name(name), at), rest)) ->
-      case rest {
-        [#(t.Colon, _), ..rest] -> {
-          use #(type_, rest) <- try(ascription(rest, extern_span))
-          Ok(#(#(name, at, type_), rest))
-        }
-        [#(other, at), ..] ->
-          Error(Expected("a `:` after the extern name", other, at))
-        [] -> Error(InvalidExternDeclaration(extern_span))
-      }
+      extern_name_rest(name, at, Plain, rest, extern_span)
     Ok(#(#(_, at), _)) -> Error(InvalidExternDeclaration(at))
+  }
+}
+
+fn extern_name(tokens, kind, extern_span) {
+  case pop(tokens) {
+    Error(_) -> Error(InvalidExternDeclaration(extern_span))
+    Ok(#(#(t.Name(name), at), rest)) ->
+      extern_name_rest(name, at, kind, rest, extern_span)
+    Ok(#(#(_, at), _)) -> Error(InvalidExternDeclaration(at))
+  }
+}
+
+fn extern_name_rest(name, at, kind, rest, extern_span) {
+  case rest {
+    [#(t.Colon, _), ..rest] -> {
+      use #(type_, rest) <- try(ascription(rest, extern_span))
+      Ok(#(#(kind, name, at, type_), rest))
+    }
+    [#(other, at), ..] ->
+      Error(Expected("a `:` after the extern name", other, at))
+    [] -> Error(InvalidExternDeclaration(extern_span))
   }
 }
 
@@ -363,7 +391,7 @@ pub fn expression(tokens, ops: List(Infix), min_prec: Int) {
     // block rule does (PROPOSAL.md §2); the ascription is carried by the
     // block's declaration table, not by this binding.
     t.Extern -> {
-      use #(#(name, at, _type), rest) <- try(extern_head(rest, span))
+      use #(#(_kind, name, at, _type), rest) <- try(extern_head(rest, span))
       use #(then, rest) <- try(expression(rest, ops, min_prec))
       let #(_, #(_start, end)) = then
       let span = #(span.0, end)

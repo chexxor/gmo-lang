@@ -38,7 +38,9 @@ import eyg/compiler/capability
 import eyg/compiler/js
 import eyg/compiler/version
 import eyg/ir/cid
+import eyg/ir/link as link_failure
 import eyg/ir/tree as ir
+import eyg/parser
 import filepath
 import gleam/crypto
 import gleam/dict
@@ -48,6 +50,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import loam/compile_cache
+import loam/link
 import loam/records
 import loam/source as source_io
 import loam/store
@@ -70,6 +73,8 @@ pub fn execute(
     refs,
     offline,
     js.Options(module: False, uncurried: False),
+    [],
+    [],
   )
 }
 
@@ -80,6 +85,8 @@ pub fn execute_with_options(
   refs: Option(String),
   offline: Bool,
   options: js.Options,
+  answers: List(#(String, String)),
+  externs: List(#(String, String, String, Int)),
 ) -> system.Effect(Result(Int, String)) {
   use cwd <- system.then(system.cwd())
   use cwd <- system.try(cwd)
@@ -92,6 +99,82 @@ pub fn execute_with_options(
     source.parse_diagnostic_with(code, input, cwd, opt_in.blocks(config.opt_in)),
     format,
   )
+  // Link externs before inlining: the declaration table is a property of
+  // the source the author wrote, not of the resolved tree. A refusal
+  // travels as words on the one channel, exit 1, stdout empty - the same
+  // shape `eyg run` gives its link failures. With no answers at all,
+  // behaviour is unchanged except that a module declaring externs now
+  // refuses here instead of rendering a NotImplemented break.
+  case declares_externs(code) {
+    False ->
+      compile_linked(
+        cwd,
+        input,
+        config,
+        format,
+        refs,
+        offline,
+        options,
+        node,
+        externs,
+      )
+    True ->
+      case
+        link.plan_compile(code, source.input_origin(input), answers, externs)
+      {
+        Ok(filled) ->
+          compile_linked(
+            cwd,
+            input,
+            config,
+            format,
+            refs,
+            offline,
+            options,
+            filled,
+            externs,
+          )
+        Error(link.Unreadable(message)) -> {
+          use Nil <- report.write(report.words(message), format)
+          system.Done(Ok(1))
+        }
+        Error(link.Refused(failure)) -> {
+          use Nil <- report.write(
+            report.words(link_failure.report(failure)),
+            format,
+          )
+          system.Done(Ok(1))
+        }
+        Error(link.EvaluationFailed(_)) ->
+          panic as "link.plan_compile does not evaluate; no evaluation failure can reach the CLI"
+      }
+  }
+}
+
+/// Whether the source declares any `extern`. A grammar failure here is
+/// not a link question (the diagnostic parse above already reported
+/// it), so it falls through to the ordinary compile path.
+fn declares_externs(code: String) -> Bool {
+  case parser.block_with_declarations_from_string(code) {
+    Ok(#(_, declarations, _)) -> declarations != []
+    Error(_) -> False
+  }
+}
+
+/// The compile tail after linking: inline, capability-check the filled
+/// IR, and emit. `externs` are the foreign answers whose bindings join
+/// the contract's foreign set in the emitted JavaScript.
+fn compile_linked(
+  cwd: String,
+  input: source.Input,
+  config: config.Config,
+  format: report.Format,
+  refs: Option(String),
+  offline: Bool,
+  options: js.Options,
+  node: ir.Node(source.Location),
+  externs: List(#(String, String, String, Int)),
+) -> system.Effect(Result(Int, String)) {
   use refs_map <- system.then(load_refs(refs))
   use refs_map <- system.try(refs_map)
   // A relative import resolves against the importing module's directory; a
@@ -139,6 +222,28 @@ pub fn execute_with_options(
       contract.Resolution(_, cid) -> Some(cid)
       contract.Default -> None
     }
+    // The contract's foreign set plus the extern foreign answers, as the
+    // one list codegen sees. The cache digest covers both, so a compile
+    // with a different extern set never serves another's bytes.
+    let emitted_foreign =
+      list.append(
+        list.map(foreign, fn(function) {
+          js.Foreign(
+            name: function.name,
+            export: function.export,
+            module: function.module,
+            arity: function.arity,
+          )
+        }),
+        list.map(externs, fn(entry) {
+          js.Foreign(
+            name: entry.0,
+            export: entry.2,
+            module: entry.1,
+            arity: entry.3,
+          )
+        }),
+      )
     let cache = compile_cache.open(config.dirs)
     let key =
       compile_cache.Key(
@@ -146,7 +251,7 @@ pub fn execute_with_options(
         compiler: version.version,
         target: version.target,
         contract: contract_cid,
-        foreign: foreign_digest(foreign),
+        foreign: foreign_digest(emitted_foreign),
         backend: version.backend_version,
       )
     use hit <- system.then(fetch_cached(cache, key, options))
@@ -156,21 +261,12 @@ pub fn execute_with_options(
         system.Done(Ok(0))
       }
       Error(Nil) -> {
-        let emitted =
-          list.map(foreign, fn(function) {
-            js.Foreign(
-              name: function.name,
-              export: function.export,
-              module: function.module,
-              arity: function.arity,
-            )
-          })
         let js_text =
           compiler.to_js_with_options(
             program,
             dict.new(),
             js.basic(),
-            emitted,
+            emitted_foreign,
             options,
           )
         // Best effort: a cache that cannot be written does not fail the
@@ -212,20 +308,8 @@ fn program_cid(program) -> v1.Cid {
 
 /// The canonical digest of the foreign set: sorted by name, one entry per
 /// line. The binding table stays out of the hash (research response 9): the
-/// entries carry name, export, module, arity and kind, never binding
-/// contents.
-///
-/// `kind` is in the digest even though today's emitter ignores it
-/// (`render_foreign` emits `eygForeign(module, export, arity)` and no
-/// codegen branch reads the kind), so a key collision today would be
-/// byte-identical and harmless. The digest covers everything the contract
-/// declares about the foreign set because the emitter's surface grows:
-/// `callbacks` joins this line when narrowing ships, and a kind-aware
-/// emission (pure call vs effect wrapper) is the obvious next step. A
-/// digest that grew a component later would silently split every entry;
-/// carrying it from the start costs nothing but a miss when the kind
-/// differs.
-fn foreign_digest(foreign: List(contract.Foreign)) -> String {
+/// entries carry name, export, module and arity, never binding contents.
+fn foreign_digest(foreign: List(js.Foreign)) -> String {
   foreign
   |> list.sort(fn(a, b) { string.compare(a.name, b.name) })
   |> list.map(fn(function) {
@@ -236,8 +320,6 @@ fn foreign_digest(foreign: List(contract.Foreign)) -> String {
     <> function.module
     <> "/"
     <> int.to_string(function.arity)
-    <> "/"
-    <> function.kind
   })
   |> string.join("\n")
 }

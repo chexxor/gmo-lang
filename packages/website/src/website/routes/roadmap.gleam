@@ -589,6 +589,29 @@ fn content() {
       "the listed navigation properties are tested.",
       Pending,
     ),
+    Feature(
+      "rename-to-gmo-lang",
+      "Rename the project to gmo-lang",
+      [
+        [
+          t.text(
+            "The development pace and volume of code in this repository are now driven substantially by LLMs working under human direction, far beyond the pace of the upstream project. The name should say so: rename the project to gmo-lang, keeping the code and guarantees the same, changing only the identity and its presentation.",
+          ),
+        ],
+        [
+          t.text(
+            "The rename covers the repository, package and binary names, the website and documentation branding, and the install scripts. It is explicitly experimental: the new name signals that most code is LLM-generated and should be reviewed at the level of intent, not trusted by authorship.",
+          ),
+        ],
+        [
+          t.text(
+            "The name gmo-lang is unclaimed as checked on 2026-12-21: no GitHub organisation or crowdhailer/gmo-lang repository, no npm package, and no hex package of that name.",
+          ),
+        ],
+      ],
+      "the project is presented as gmo-lang everywhere a user meets it, with the experimental, LLM-generated-code framing in the README and on the website.",
+      Pending,
+    ),
   ]
 }
 

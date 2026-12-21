@@ -45,12 +45,16 @@ page: compile once, call forever, and prove it without a browser.
 
 `examples/todomvc/todos.eyg` ends with the record a host imports
 to get at the rules. The transitions are plain functions over
-records and lists, built on `!fix` recursion and `!list_fold`:
+records and lists, using only named functions imported from the
+`pantry` package — no `!builtin` appears in the file:
 
 ```eyg
+let pantry = import "../../eyg_packages/pantry/index.eyg"
+let {integer, list, boolean, equality} = pantry
+
 let add = (state, title) -> {
   {todos: [{id: state.next_id, title, completed: False({})}, ..state.todos],
-   next_id: !int_add(state.next_id, 1), ..state}
+   next_id: integer.add(state.next_id, 1), ..state}
 }
 ```
 
@@ -64,9 +68,17 @@ the smoke test asserts that too.
 ## Compile it to JavaScript
 
 ```sh
-eyg compile --module --uncurried examples/todomvc/todos.eyg > examples/todomvc/rules.js
+cd examples/todomvc
+eyg compile --extern json_encode=./js/json_host.mjs:jsonEncode:1 \
+  --extern json_decode=./js/json_host.mjs:jsonDecode:1 \
+  --module --uncurried ./todos.eyg > rules.js
 ```
 
+The JSON persistence functions are `extern ffi` in `todos.eyg`; the
+`--extern` answers link them at compile time to the host module
+`js/json_host.mjs`, which owns JSON syntax and shape validation.
+Which filters exist is a business rule, so `decode_state` checks it
+in the EYG core rather than trusting the host.
 The compiled file is a self-contained ES module whose default
 export is the rules record, so getting the API is an import:
 

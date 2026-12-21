@@ -30,7 +30,7 @@ pub const version = "2"
 
 /// The backend handler version. Bump when the handler a compile renders with
 /// changes its output - `js.basic()` today.
-pub const backend_version = "basic-1"
+pub const backend_version = "basic-2"
 
 /// The codegen target. v1 emits JavaScript and nothing else; a second backend
 /// makes this vary per run instead of being a constant.

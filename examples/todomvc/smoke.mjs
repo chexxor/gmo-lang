@@ -7,7 +7,11 @@
 // EYG lists are cons-pairs, not JS arrays: [1, 2] is [1, [2, []]],
 // and booleans are {$T: "True"}.
 import { strict as assert } from "node:assert"
-import todos from "./rules.js"
+import * as jsonHost from "./js/json_host.mjs"
+// rules.js calls eygForeign at load, so the host must be registered
+// under the exact --extern module string before the module is imported.
+globalThis.__eygFfiHosts = { "./js/json_host.mjs": jsonHost }
+const { default: todos } = await import("./rules.js")
 // Adapt once at the edge, as the page does.
 const fromEygs = (xs) => {
   const out = []
@@ -97,6 +101,9 @@ assert.equal(trickyBack.$T, "Ok")
 assert.equal(fromEygs(trickyBack.$V.todos)[0].title, 'He said "hi" \\ back\nline')
 assert.equal(todos.decode_state("{nope}").$T, "Error")
 assert.equal(todos.decode_state('{"todos":[],"next_id":1}').$T, "Error")
+assert.equal(todos.decode_state('{"todos":[],"next_id":1,"filter":"bogus"}').$T, "Error")
+assert.equal(todos.decode_state('{"todos":[{"id":1.5,"title":"x","completed":false}],"next_id":2,"filter":"all"}').$T, "Error")
+assert.equal(todos.decode_state('{"todos":[{"id":1,"title":"x","completed":"yes"}],"next_id":2,"filter":"all"}').$T, "Error")
 
 // Purity: the same inputs give the same answer, and inputs are not
 // mutated by a transition.

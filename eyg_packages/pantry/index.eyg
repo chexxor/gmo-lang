@@ -1,0 +1,80 @@
+// pantry: named, explicitly imported functions over the builtins.
+//
+// The builtins (`!int_add`, `!list_pop`, ...) are the language's
+// primitives, but they are ambient: any file can use them with no
+// import and no signpost. Pantry re-exports them - and the small
+// helpers built on them - as ordinary named functions in sub-records:
+// `integer`, `list`, `boolean`, `equality`. Application code imports
+// what it uses and names it:
+//
+//     let pantry = import "../eyg_packages/pantry/index.eyg"
+//     let {integer, list} = pantry
+//     integer.add(1, 2)
+//     list.map((x) -> { integer.add(x, 1) })([1, 2, 3])
+//
+// Only pantry's own source mentions `!builtins`; consumers never do.
+// This replaces the role of `standard` (a prebuilt IR blob whose source
+// is not in this repo) with source that is readable and testable here.
+//
+// The whole module is one record literal: the JS backend inlines an
+// imported module by splicing its body, and intermediate top-level
+// `let`s in an inlined body render as nested `let`s the backend cannot
+// emit. Keep it a single expression.
+
+{
+  integer: {
+    add: (a, b) -> { !int_add(a, b) },
+    subtract: (a, b) -> { !int_subtract(a, b) },
+  },
+
+  list: {
+    // `pop` returns Ok({head, tail}) or Error({}) for the empty list.
+    pop: (xs) -> { !list_pop(xs) },
+
+    map: !fix((self, f, xs) -> {
+      match !list_pop(xs) {
+        Ok({head, tail}) -> { [f(head), ..self(f, tail)] }
+        Error(_) -> { [] }
+      }
+    }),
+
+    filter: !fix((self, pred, xs) -> {
+      match !list_pop(xs) {
+        Ok({head, tail}) -> {
+          match !equal(pred(head), True({})) {
+            True(_) -> { [head, ..self(pred, tail)] }
+            False(_) -> { self(pred, tail) }
+          }
+        }
+        Error(_) -> { [] }
+      }
+    }),
+
+    fold: (xs, acc, f) -> { !list_fold(xs, acc, f) },
+  },
+
+  boolean: {
+    is_true: (value) -> {
+      match value {
+        True(_) -> { True({}) }
+        False(_) -> { False({}) }
+      }
+    },
+    is_false: (value) -> {
+      match value {
+        True(_) -> { False({}) }
+        False(_) -> { True({}) }
+      }
+    },
+    negate: (value) -> {
+      match value {
+        True(_) -> { False({}) }
+        False(_) -> { True({}) }
+      }
+    },
+  },
+
+  equality: {
+    equal: (a, b) -> { !equal(a, b) },
+  },
+}

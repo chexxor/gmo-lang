@@ -36,6 +36,8 @@ pub type Args {
     offline: Bool,
     module: Bool,
     uncurried: Bool,
+    answers: List(#(String, String)),
+    externs: List(#(String, String, String, Int)),
   )
   Parse(input: source.Input, classes: Option(source.Input))
   Elaborate(input: source.Input, table: source.Input)
@@ -334,6 +336,8 @@ pub fn classes(parsed: Args) -> Option(source.Input) {
       offline: _,
       module: _,
       uncurried: _,
+      answers: _,
+      externs: _,
     ) -> classes
     Parse(input: _, classes: classes) -> classes
     Pack(entry: _, out: _, classes: classes) -> classes
@@ -892,20 +896,29 @@ fn check_source(words: List(String)) -> Result(source.Input, String) {
 // words; the source itself is exactly one of the usual forms, and anything left
 // over is a usage error rather than a guess.
 const compile_usage =
-  "usage: eyg compile <file> | -c <code> | - [--refs <file>] [--offline] [--module] [--uncurried]"
+  "usage: eyg compile <file> | -c <code> | - [--refs <file>] [--offline] [--module] [--uncurried] [--answer <name>=<source>] [--extern <name>=<module>:<export>:<arity>]"
 
 fn compile_args(rest: List(String), classes: Option(source.Input)) -> Args {
   let module = list.contains(rest, "--module")
   let uncurried = list.contains(rest, "--uncurried")
   let words =
     list.filter(rest, fn(word) { word != "--module" && word != "--uncurried" })
-  case take_compile_flags(words, None, False, []) {
+  case take_compile_flags(words, None, False, [], [], []) {
     Error(message) -> InvalidArguments(message)
-    Ok(#(refs, offline, remaining)) ->
+    Ok(#(refs, offline, remaining, answers, externs)) ->
       case compile_source(remaining) {
         Error(message) -> InvalidArguments(message)
         Ok(input) ->
-          Compile(input:, classes:, refs:, offline:, module:, uncurried:)
+          Compile(
+            input:,
+            classes:,
+            refs:,
+            offline:,
+            module:,
+            uncurried:,
+            answers:,
+            externs:,
+          )
       }
   }
 }
@@ -915,19 +928,119 @@ fn take_compile_flags(
   refs: Option(String),
   offline: Bool,
   keep: List(String),
-) -> Result(#(Option(String), Bool, List(String)), String) {
+  answers: List(#(String, String)),
+  externs: List(#(String, String, String, Int)),
+) -> Result(
+  #(
+    Option(String),
+    Bool,
+    List(String),
+    List(#(String, String)),
+    List(#(String, String, String, Int)),
+  ),
+  String,
+) {
   case words {
-    [] -> Ok(#(refs, offline, list.reverse(keep)))
+    [] ->
+      Ok(#(
+        refs,
+        offline,
+        list.reverse(keep),
+        list.reverse(answers),
+        list.reverse(externs),
+      ))
     ["--refs"] -> Error(compile_usage <> "; --refs needs a file")
     ["--refs", file, ..rest] ->
       case refs {
         Some(_) -> Error(compile_usage <> "; one --refs file per compile")
-        None -> take_compile_flags(rest, Some(file), offline, keep)
+        None ->
+          take_compile_flags(rest, Some(file), offline, keep, answers, externs)
       }
-    ["--offline", ..rest] -> take_compile_flags(rest, refs, True, keep)
+    ["--offline", ..rest] ->
+      take_compile_flags(rest, refs, True, keep, answers, externs)
+    ["--answer"] -> Error(compile_usage <> "; --answer needs <name>=<source>")
+    ["--answer", pair, ..rest] ->
+      case string.split_once(pair, "=") {
+        Error(Nil) ->
+          Error("an answer is `name=source`; `" <> pair <> "` has no `=`")
+        Ok(#(name, code)) ->
+          case name, code {
+            "", _ -> Error("an answer needs a name before its `=`")
+            _, "" -> Error("the answer for `" <> name <> "` is empty")
+            _, _ ->
+              take_compile_flags(
+                rest,
+                refs,
+                offline,
+                keep,
+                [#(name, code), ..answers],
+                externs,
+              )
+          }
+      }
+    ["--extern"] ->
+      Error(
+        compile_usage <> "; --extern needs <name>=<module>:<export>:<arity>",
+      )
+    ["--extern", pair, ..rest] ->
+      case parse_extern_answer(pair) {
+        Error(message) -> Error(message)
+        Ok(entry) ->
+          take_compile_flags(rest, refs, offline, keep, answers, [
+            #(entry.0, entry.1, entry.2, entry.3),
+            ..externs
+          ])
+      }
     // A word that is neither a known flag nor a source form stays for the
     // source-form match, which refuses it with the usage line.
-    [word, ..rest] -> take_compile_flags(rest, refs, offline, [word, ..keep])
+    [word, ..rest] ->
+      take_compile_flags(rest, refs, offline, [word, ..keep], answers, externs)
+  }
+}
+
+/// A `--extern` answer: `<name>=<module>:<export>:<arity>`. The arity is
+/// bounded to 1..4, the `max_host_arity` ceiling the interpreter's
+/// marshalling ladder enforces (`contract.max_host_arity`); a declaration
+/// above it is accepted by the checker and truncated by the machine.
+fn parse_extern_answer(
+  pair: String,
+) -> Result(#(String, String, String, Int), String) {
+  case string.split_once(pair, "=") {
+    Error(Nil) ->
+      Error(
+        "an extern answer is `name=module:export:arity`; `"
+        <> pair
+        <> "` has no `=`",
+      )
+    Ok(#(name, rest)) ->
+      case name, string.split(rest, ":") {
+        "", _ -> Error("an extern answer needs a name before its `=`")
+        _, [module, export, arity_text] ->
+          case module, export, int.parse(arity_text) {
+            "", _, _ ->
+              Error("an extern answer needs a module: `" <> pair <> "`")
+            _, "", _ ->
+              Error("an extern answer needs an export: `" <> pair <> "`")
+            _, _, Error(_) ->
+              Error("an extern answer needs an integer arity: `" <> pair <> "`")
+            _, _, Ok(arity) ->
+              case arity < 1 || arity > 4 {
+                True ->
+                  Error(
+                    "!"
+                    <> name
+                    <> " declares arity "
+                    <> int.to_string(arity)
+                    <> "; a host function declares between 1 and 4 arguments",
+                  )
+                False -> Ok(#(name, module, export, arity))
+              }
+          }
+        _, _ ->
+          Error(
+            "an extern answer is `name=module:export:arity`; `" <> pair <> "`",
+          )
+      }
   }
 }
 

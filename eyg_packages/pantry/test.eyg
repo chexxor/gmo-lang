@@ -1,0 +1,62 @@
+let {assert} = @aok
+let pantry = import "./index.eyg"
+
+let {integer, list, boolean, equality} = pantry
+
+[
+  {name: "integer.add adds",
+   test: (_) -> { assert.equal(integer.add(2, 3), 5) }},
+  {name: "integer.subtract subtracts",
+   test: (_) -> { assert.equal(integer.subtract(5, 2), 3) }},
+  {name: "list.map maps every element",
+   test: (_) -> {
+     assert.equal(list.map((x) -> { integer.add(x, 1) })([1, 2, 3]), [2, 3, 4])
+   }},
+  {name: "list.map of the empty list is empty",
+   test: (_) -> { assert.equal(list.map((x) -> { x })([]), []) }},
+  {name: "list.filter keeps matches",
+   test: (_) -> {
+     assert.equal(
+       list.filter((x) -> { equality.equal(x, 2) })([1, 2, 3, 2]),
+       [2, 2])
+   }},
+  {name: "list.fold accumulates",
+   test: (_) -> {
+     assert.equal(list.fold([1, 2, 3], 0, (x, acc) -> { integer.add(acc, x) }), 6)
+   }},
+  {name: "list.pop returns head and tail",
+   test: (_) -> {
+     match list.pop([1, 2]) {
+       Ok(parts) -> {
+         let _ = assert.equal(parts.head, 1)
+         assert.equal(parts.tail, [2])
+       }
+       Error(_) -> { assert.true(False({})) }
+     }
+   }},
+  {name: "list.pop of the empty list is Error",
+   test: (_) -> {
+     match list.pop([]) {
+       Error(_) -> { assert.true(True({})) }
+       Ok(_) -> { assert.true(False({})) }
+     }
+   }},
+  {name: "boolean.is_true / is_false",
+   test: (_) -> {
+     let _ = assert.true(boolean.is_true(True({})))
+     let _ = assert.true(boolean.is_false(False({})))
+     {}
+   }},
+  {name: "boolean.negate flips",
+   test: (_) -> {
+     let _ = assert.equal(boolean.negate(True({})), False({}))
+     let _ = assert.equal(boolean.negate(False({})), True({}))
+     {}
+   }},
+  {name: "equality.equal compares values",
+   test: (_) -> {
+     let _ = assert.true(equality.equal("all", "all"))
+     let _ = assert.false(equality.equal("all", "active"))
+     {}
+   }},
+]

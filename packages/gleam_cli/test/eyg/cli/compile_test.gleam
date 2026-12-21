@@ -66,6 +66,8 @@ pub fn compile_module_test() {
       None,
       False,
       js.Options(module: True, uncurried: False),
+      [],
+      [],
     )
     |> sandbox.run(sandbox.sandbox())
   assert Ok(0) == output
@@ -424,4 +426,113 @@ pub fn compile_cache_hit_and_corruption_test() {
   let assert Ok(#(checksum, js)) = string.split_once(frame, "\n")
   assert first == js
   assert v1.to_string(cached_cid(js)) == checksum
+}
+
+// --- compile-time linking of externs ---
+
+fn compile_linked(
+  input: source.Input,
+  answers: List(#(String, String)),
+  externs: List(#(String, String, String, Int)),
+) {
+  compile.execute_with_options(
+    input,
+    helpers.config,
+    report.Text,
+    None,
+    False,
+    js.Options(module: False, uncurried: False),
+    answers,
+    externs,
+  )
+}
+
+pub fn compile_unfilled_extern_refused_test() {
+  let input = source.Code("extern greet : (String) -> String\ngreet(\"hi\")")
+  let assert #(sandbox.Returned(output), sandbox) =
+    compile.execute(input, helpers.config, report.Text, None, False)
+    |> sandbox.run(sandbox.sandbox())
+  assert Ok(1) == output
+  assert [] == sandbox.stdout
+  assert string.contains(
+    sandbox.stderr |> list.reverse |> string.join(""),
+    "undefined symbol: greet",
+  )
+}
+
+pub fn compile_extern_eyg_answer_fills_test() {
+  let input = source.Code("extern greet : (String) -> String\ngreet(\"hi\")")
+  let assert #(sandbox.Returned(output), sandbox) =
+    compile_linked(input, [#("greet", "(text) -> { text }")], [])
+    |> sandbox.run(sandbox.sandbox())
+  assert Ok(0) == output
+  assert !string.contains(joined_stdout(sandbox), "NotImplemented")
+}
+
+pub fn compile_extern_foreign_answer_emits_eyg_foreign_test() {
+  let input =
+    source.Code("extern ffi greet : (String) -> String\ngreet(\"hi\")")
+  let assert #(sandbox.Returned(output), sandbox) =
+    compile_linked(input, [], [#("greet", "./host.mjs", "greet", 1)])
+    |> sandbox.run(sandbox.sandbox())
+  assert Ok(0) == output
+  assert string.contains(
+    joined_stdout(sandbox),
+    "let greet = eygForeign(\"./host.mjs\", \"greet\", 1)",
+  )
+}
+
+pub fn compile_extern_foreign_arity_mismatch_refused_test() {
+  let input =
+    source.Code("extern ffi greet : (String) -> String\ngreet(\"hi\")")
+  let assert #(sandbox.Returned(output), sandbox) =
+    compile_linked(input, [], [#("greet", "./host.mjs", "greet", 2)])
+    |> sandbox.run(sandbox.sandbox())
+  assert Ok(1) == output
+  assert [] == sandbox.stdout
+  assert string.contains(
+    sandbox.stderr |> list.reverse |> string.join(""),
+    "foreign function of arity 2",
+  )
+}
+
+pub fn compile_extern_unknown_result_type_passes_category_test() {
+  // `Json` is not a type the checker knows: the link keeps the
+  // category verdict (callable ascription, foreign binding) and lets
+  // use sites constrain the result.
+  let input = source.Code("extern ffi decode : (String) -> Json\ndecode(\"x\")")
+  let assert #(sandbox.Returned(output), _) =
+    compile_linked(input, [], [#("decode", "./host.mjs", "decode", 1)])
+    |> sandbox.run(sandbox.sandbox())
+  assert Ok(0) == output
+}
+
+pub fn compile_extern_ffi_refuses_eyg_answer_test() {
+  // `extern ffi` declares a foreign loader: an EYG-source --answer is
+  // refused as a kind mismatch, not silently filled.
+  let input =
+    source.Code("extern ffi greet : (String) -> String\ngreet(\"hi\")")
+  let assert #(sandbox.Returned(output), sandbox) =
+    compile_linked(input, [#("greet", "(text) -> { text }")], [])
+    |> sandbox.run(sandbox.sandbox())
+  assert Ok(1) == output
+  assert [] == sandbox.stdout
+  assert string.contains(
+    sandbox.stderr |> list.reverse |> string.join(""),
+    "declared `extern ffi` but was answered with EYG source",
+  )
+}
+
+pub fn compile_plain_extern_refuses_foreign_answer_test() {
+  // The mirror image: a plain `extern` takes EYG source only.
+  let input = source.Code("extern greet : (String) -> String\ngreet(\"hi\")")
+  let assert #(sandbox.Returned(output), sandbox) =
+    compile_linked(input, [], [#("greet", "./host.mjs", "greet", 1)])
+    |> sandbox.run(sandbox.sandbox())
+  assert Ok(1) == output
+  assert [] == sandbox.stdout
+  assert string.contains(
+    sandbox.stderr |> list.reverse |> string.join(""),
+    "declared `extern` but was answered with a foreign export",
+  )
 }

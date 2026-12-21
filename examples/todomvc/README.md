@@ -17,7 +17,8 @@ python3 -m http.server 8000
 No build step beyond compiling the core once:
 
 ```sh
-eyg compile examples/todomvc/todos.eyg > examples/todomvc/rules.js
+cd examples/todomvc
+eyg compile --extern json_encode=./js/json_host.mjs:jsonEncode:1 --extern json_decode=./js/json_host.mjs:jsonDecode:1 --module --uncurried ./todos.eyg > rules.js
 ```
 
 ## Test without a browser

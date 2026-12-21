@@ -120,6 +120,8 @@ pub fn compile_code_test() {
       offline: False,
       module: False,
       uncurried: False,
+      answers: [],
+      externs: [],
     )
     == command(["compile", "-c", code])
 }
@@ -132,6 +134,8 @@ pub fn compile_stdin_test() {
       offline: False,
       module: False,
       uncurried: False,
+      answers: [],
+      externs: [],
     )
     == command(["compile", "-"])
 }
@@ -144,6 +148,8 @@ pub fn compile_stdin_long_flag_test() {
       offline: False,
       module: False,
       uncurried: False,
+      answers: [],
+      externs: [],
     )
     == command(["compile", "--stdin"])
 }
@@ -156,6 +162,8 @@ pub fn compile_refs_test() {
       offline: False,
       module: False,
       uncurried: False,
+      answers: [],
+      externs: [],
     )
     == command(["compile", "--refs", "refs.json", "main.eyg"])
 }
@@ -168,6 +176,8 @@ pub fn compile_offline_test() {
       offline: True,
       module: False,
       uncurried: False,
+      answers: [],
+      externs: [],
     )
     == command(["compile", "--offline", "main.eyg"])
 }
@@ -180,6 +190,8 @@ pub fn compile_refs_and_offline_test() {
       offline: True,
       module: False,
       uncurried: False,
+      answers: [],
+      externs: [],
     )
     == command(["compile", "main.eyg", "--refs", "refs.json", "--offline"])
 }
@@ -200,6 +212,8 @@ pub fn compile_module_code_test() {
       offline: False,
       module: True,
       uncurried: False,
+      answers: [],
+      externs: [],
     )
     == command(["compile", "--module", "-c", code])
 }
@@ -213,6 +227,8 @@ pub fn compile_module_after_code_test() {
       offline: False,
       module: True,
       uncurried: False,
+      answers: [],
+      externs: [],
     )
     == command(["compile", "-c", code, "--module"])
 }
@@ -225,6 +241,8 @@ pub fn compile_module_file_test() {
       offline: False,
       module: True,
       uncurried: False,
+      answers: [],
+      externs: [],
     )
     == command(["compile", "--module", "main.eyg"])
 }
@@ -237,6 +255,8 @@ pub fn compile_module_uncurried_test() {
       offline: False,
       module: True,
       uncurried: True,
+      answers: [],
+      externs: [],
     )
     == command(["compile", "main.eyg", "--uncurried", "--module"])
 }
