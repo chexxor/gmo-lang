@@ -3,7 +3,7 @@ id: cli.prebuilt-binary
 type: entity
 owner: delegate
 status: suspect
-verified_at: 2026-12-21
+verified_at: 2026-12-22
 verify: "grep -q 'bun-linux-x64' .github/workflows/release.yml && grep -q 'HOME/.local/bin' install.sh && test -f guides/learn/install_prebuilt.md && grep -q 'npm package' packages/website/src/website/routes/roadmap.gleam"
 confidence: high
 sources: [.github/workflows/release.yml, install.sh, guides/learn/install_prebuilt.md, .github/workflows/test.yml, packages/website/src/website/routes/roadmap.gleam]
@@ -42,6 +42,6 @@ predates the release workflow, see trap-04.
 
 ## Not this
 
-Not building the CLI from source (`guides/install_from_source.md`, which needs gleam
+Not building the CLI from source (`guides/learn/install_from_source.md`, which needs gleam
 plus bun), not the browser interpreter (`packages/gleam_interpreter`, also a
 JavaScript target), and not the hub API in `packages/gleam_hub`.

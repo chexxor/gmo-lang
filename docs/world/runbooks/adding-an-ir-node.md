@@ -3,7 +3,7 @@ id: adding-an-ir-node
 type: runbook
 owner: human
 status: current
-verified_at: 2026-12-21
+verified_at: 2026-12-22
 verify: "for c in Variable Lambda Apply Let Binary Integer String Tail Cons Vacant Empty Extend Select Overwrite Tag Case NoCases Perform Handle Builtin Reference; do grep -q \"ir\.$c\" packages/gleam_ir/src/eyg/ir/dag_json.gleam || exit 1; done && grep -q 'ir_suite.json' packages/gleam_ir/test/eyg/ir/dag_json_test.gleam && grep -q 'effects_suite.json' packages/gleam_interpreter/test/eyg/interpreter_test.gleam"
 confidence: high
 sources: [packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, spec/README.md, spec/ir_suite.json, guides/build/ir_backends.md]
@@ -88,4 +88,4 @@ or the container invocation given there.
 - Do not add a constructor without a `spec/ir_suite.json` entry and an evaluation case. Without
   them, a second implementation has nothing to conform to.
 - Do not put the new node's *lowering* in the IR. Lowering belongs in a backend
-  (see [`guides/ir_backends.md`](../../../guides/ir_backends.md)).
+  (see [`guides/ir_backends.md`](../../../guides/build/ir_backends.md)).

@@ -3,7 +3,7 @@ id: publish-local-gate
 type: adr
 owner: delegate
 status: current
-verified_at: 2026-12-21
+verified_at: 2026-12-22
 verify: "grep -q 'share.upload(source.File(file), config)' packages/gleam_cli/src/eyg/cli/publish.gleam && grep -q '\"publish\", package, file' packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'api_reason(422, \"unsound\")' packages/hub/src/hub/modules/controller.gleam && ! eyg check -c 'todo' >/dev/null 2>&1 && grep -q 'pub fn render' packages/gleam_parser/src/eyg/parser/diagnostic.gleam && grep -q 'check_all(modules, cache: Cache, db)' packages/hub/src/hub/modules/controller.gleam"
 confidence: high
 sources: [packages/gleam_cli/src/eyg/cli/publish.gleam, packages/gleam_cli/src/eyg/cli/share.gleam, packages/gleam_cli/src/eyg/cli/check.gleam, packages/gleam_cli/src/eyg/cli/args.gleam, packages/gleam_hub/src/eyg/hub/client.gleam, packages/hub/src/hub/modules/controller.gleam, packages/hub/test/hub/modules/controller_test.gleam, docs/world/proposed/publish-check-gate.md, docs/world/proposed/publish-dialect-parity.md]

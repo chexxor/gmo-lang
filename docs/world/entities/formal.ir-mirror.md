@@ -3,7 +3,7 @@ id: formal.ir-mirror
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-21
+verified_at: 2026-12-22
 verify: 'B=$(git hash-object packages/gleam_ir/src/eyg/ir/tree.gleam); grep -q "blob $B)" formal/lean/Theorems.lean && grep -q "inductive Expr : Type" formal/lean/Theorems.lean && grep -q "inductive Ref : Type" formal/lean/Theorems.lean && [ "$(grep -cE "^theorem (nodes_eq_children|replaceNode_written|rewrite_shape|rewrite_nodes_length|rewrite_pos) " formal/lean/Theorems.lean)" = 5 ] && grep -q "pub type Expression" packages/gleam_ir/src/eyg/ir/tree.gleam && test -f spec/ir_suite.json'
 confidence: high
 sources: [packages/gleam_ir/src/eyg/ir/tree.gleam, formal/lean/Theorems.lean, spec/ir_suite.json, guides/internals/understanding_the_formal_proof.md, notes/formal-proof-plan.md]
@@ -62,5 +62,5 @@ theorems above to be stated, and requires the Gleam type and the IR suite to exi
 - Not a proof about evaluation. The theorems above are about the tree the pass rewrites; no
   reduction relation is stated anywhere in `formal/`.
 - Not a claim that the pass is idempotent or complete. Both stay open
-  ([`guides/understanding_the_formal_proof.md`](../../../guides/understanding_the_formal_proof.md),
+  ([`guides/understanding_the_formal_proof.md`](../../../guides/internals/understanding_the_formal_proof.md),
   "The open list, in one place").
