@@ -129,7 +129,7 @@ cited at its use site. -/
 def cmpS (a b : String) : Ordering := compare a b
 
 -- Mirrors `name == name` on `String` in `class_/elaborate.gleam#candidates` and `#hole`
--- (blob a33ffc62fd6e04d0492053e934cc389136e38d1e).  Gleam's structural `==` on `String`
+-- (blob 5a31cd99ce7677c17b6be97d24deb515374c406d).  Gleam's structural `==` on `String`
 -- is Lean's `String.beq`; `nameEq_iff` below is the equality reflection the theses use.
 -- `cmpS` stays for the row-label ordering, which is `string.compare` in Gleam.
 def nameEq (a b : String) : Bool := a == b
@@ -160,7 +160,7 @@ def strictZip {α β : Type} : List α -> List β -> Option (List (α × β))
     | none => none
   | _, _ => none
 
--- Mirrors `class_/elaborate.gleam#join` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e).
+-- Mirrors `class_/elaborate.gleam#join` (blob 5a31cd99ce7677c17b6be97d24deb515374c406d).
 def join (parts : List String) (sep : String) : String :=
   match parts with
   | [] => ""
@@ -177,7 +177,7 @@ def sortLabels : List String -> List String
   | [] => []
   | x :: xs => insertLabel x (sortLabels xs)
 
--- Mirrors `class_/elaborate.gleam#unique` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e):
+-- Mirrors `class_/elaborate.gleam#unique` (blob 5a31cd99ce7677c17b6be97d24deb515374c406d):
 -- a left fold that appends an entry only when it is not already seen.
 def unique {α : Type} [BEq α] (l : List α) : List α :=
   l.foldl (fun seen c => if elemB seen c then seen else seen ++ [c]) []
@@ -208,7 +208,7 @@ deriving Repr, DecidableEq
 abbrev Mono := Ty
 abbrev Poly := Ty
 
--- Mirrors `canonical.gleam#to_poly` (blob 1b9545d1cd4a42711c610c3006972cb277646635):
+-- Mirrors `canonical.gleam#to_poly` (blob 64684cdde713f38b7a572dac4d87c8d7e7885b36):
 -- a monotype seen as a scheme with nothing generalised. Because `Ty` is one
 -- inductive here (obligation 5) this is the identity on the shape; the flag it would
 -- set to `false` is already `false` on a monotype.
@@ -237,7 +237,7 @@ def dictInsert (s : Store) (i : Nat) (b : Binding) : Store :=
 -- Mirrors `gleam/dict#size`.
 def dictSize (s : Store) : Nat := s.length
 
-/-! ### `binding.gleam` (blob 98d9737600511314a069eda363a46943b431ea95) -/
+/-! ### `packages/gleam_analysis/src/eyg/analysis/type_/binding.gleam` (blob 98d9737600511314a069eda363a46943b431ea95) -/
 
 -- Mirrors `binding.gleam#new` and `binding.gleam#mono`: the fresh index is
 -- `dict.size(bindings)`, and the fresh binding is `Unbound(level)`.
@@ -340,7 +340,7 @@ def doInst : Poly -> Nat -> Store -> Subs -> Mono × Store × Subs
 def bindingInstantiate (p : Poly) (lvl : Nat) (s : Store) : Mono × Store :=
   ((doInst p lvl s []).1, (doInst p lvl s []).2.1)
 
-/-! ### `canonical.gleam` (blob 1b9545d1cd4a42711c610c3006972cb277646635) -/
+/-! ### `canonical.gleam` (blob 64684cdde713f38b7a572dac4d87c8d7e7885b36) -/
 
 -- Mirrors `canonical.gleam#Head`.
 inductive Head : Type
@@ -396,7 +396,7 @@ inductive Expr : Type
   | other : Nat -> Expr
 deriving Repr, DecidableEq
 
-/-! ### `type_/binding/error.gleam` (blob e586c5e7a6d278bd79c15dd4af7d063f8655d36d)
+/-! ### `type_/binding/error.gleam` (blob 14af67a93c6867d1ae035c9c475c96ac655ba149)
 
 Only the six reasons the class pass builds or matches are mirrored (obligation 1).
 `missingVariableName` is `error.MissingVariable(String)`. -/
@@ -653,9 +653,9 @@ def unifyWithBindingsF : Nat -> Ty -> Ty -> Nat -> Store -> URes
     | r => r
 
 
-/-! ### `class_/elaborate.gleam` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e) -/
+/-! ### `class_/elaborate.gleam` (blob 5a31cd99ce7677c17b6be97d24deb515374c406d) -/
 
--- Mirrors `class_/canonical.gleam#Class` (blob 1b9545d1cd4a42711c610c3006972cb277646635).
+-- Mirrors `class_/canonical.gleam#Class` (blob 64684cdde713f38b7a572dac4d87c8d7e7885b36).
 structure Class : Type where
   label : String
   parameter : Nat
@@ -878,7 +878,7 @@ def fitsF (fuel : Nat) (candidate : Candidate) (row : Mono) (lvl : Nat)
   | .inl scheme =>
     let dictionary := (bindingInstantiate scheme lvl s).1
     let s' := (bindingInstantiate scheme lvl s).2
-    match unifyWithBindingsF fuel row dictionary lvl s' with
+    match unifyWithBindingsF fuel dictionary row lvl s' with
     | .ok _ => .ok
     | .error reason _ => .no reason
     | .outOfFuel => .stuck
@@ -906,7 +906,7 @@ def candidates (cls head : String) (scope : List (String × Poly)) (exts : List 
   else all
 
 -- The four `let` lines of `class_/elaborate.gleam#choose` (blob
--- a33ffc62fd6e04d0492053e934cc389136e38d1e, lines 275-293) pulled out into named
+-- 5a31cd99ce7677c17b6be97d24deb515374c406d, lines 275-293) pulled out into named
 -- Lean-only definitions: `let #(parameter, bindings) = binding.mono` at line 275,
 -- `let #(row, bindings) = instantiate` at 276-283, the rebound
 -- `let parameter = binding.resolve` at 288 and the twice-rebound
@@ -937,7 +937,7 @@ def isVarTy : Ty -> Bool
   | Ty.var _ _ => true
   | _ => false
 
--- Mirrors `class_/elaborate.gleam#choose` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e),
+-- Mirrors `class_/elaborate.gleam#choose` (blob 5a31cd99ce7677c17b6be97d24deb515374c406d),
 -- bounded by fuel (obligation 3).  The store is threaded only on success; every failure
 -- branch discards the metas the attempt created, which is why the failure branches return
 -- the `Failure` alone rather than a store.
@@ -947,7 +947,7 @@ def chooseF : Nat -> Class -> Mono -> List (String × Poly) -> Nat -> Store -> R
     match wellFormed cls with
     | .inr problem => .inr (Failure.classIllFormed cls.label problem)
     | .inl _ =>
-      match unifyWithBindingsF fuel (chooseRow cls lvl s) type_ lvl (chooseStore1 cls lvl s) with
+      match unifyWithBindingsF fuel type_ (chooseRow cls lvl s) lvl (chooseStore1 cls lvl s) with
       | .error reason _ => .inr (Failure.classMismatch cls.label reason)
       | .outOfFuel => .inr (Failure.stuck cls.label)
       | .ok s2 =>
@@ -1135,7 +1135,7 @@ def solveF (fuel : Nat) (holes : List Hole) (lvl : Nat) (s : Store) (refs : Refs
     (exts : List External) (unifyFuel : Nat) : Sum (List (Nat × Selection)) (List Failure) :=
   finish (solveWalkF fuel holes lvl s refs exts unifyFuel)
 
--- Mirrors `class_/elaborate.gleam#elaborate` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e):
+-- Mirrors `class_/elaborate.gleam#elaborate` (blob 5a31cd99ce7677c17b6be97d24deb515374c406d):
 -- infer as written, find the holes, solve them, rewrite, infer again and require the
 -- rewritten program to be clean.
 def elaborate (src : Expr) (classes : List Class) (fp : FirstPass) (chk : Check)
@@ -1191,7 +1191,7 @@ theorem filterSome_eq_filterMap {α β : Type} (f : α -> Option β) (l : List �
 
 -- Mirrors the `list.filter_map` idiom of `class_/elaborate.gleam#candidates`, the only
 -- two `list.filter_map` calls in the module (blob
--- a33ffc62fd6e04d0492053e934cc389136e38d1e, lines 558 and 572).
+-- 5a31cd99ce7677c17b6be97d24deb515374c406d, lines 558 and 572).
 theorem mem_filterSome {α β : Type} (l : List α) (f : α -> Option β) (b : β) :
     b ∈ filterSome l f ↔ ∃ x ∈ l, f x = some b := by
   rw [filterSome_eq_filterMap, List.mem_filterMap]
@@ -1220,7 +1220,7 @@ theorem nodup_append_single {α : Type} {a : α} {l : List α} (h : List.Nodup l
   subst hy
   exact fun m => h' (m ▸ hx)
 
--- Mirrors `class_/elaborate.gleam#unique` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e):
+-- Mirrors `class_/elaborate.gleam#unique` (blob 5a31cd99ce7677c17b6be97d24deb515374c406d):
 -- the accumulator fold never repeats an entry.
 theorem nodup_uniqueFrom {α : Type} [BEq α] [LawfulBEq α] :
     ∀ (l : List α) (acc : List α), List.Nodup acc -> List.Nodup (uniqueFrom acc l) := by
@@ -1294,7 +1294,7 @@ theorem unique_idem {α : Type} [BEq α] [LawfulBEq α] (l : List α) : unique (
 
 /-! ### Group A - the candidate list: names, origins, specificity, coherence
 
-`class_/elaborate.gleam#candidates` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e) binds
+`class_/elaborate.gleam#candidates` (blob 5a31cd99ce7677c17b6be97d24deb515374c406d) binds
 its intermediates with `let`.  These Lean-only names expose the same subterms so the theses
 can talk about them; `candidates_eq` is `rfl`, so nothing here changes what `candidates`
 computes. -/
@@ -1526,7 +1526,7 @@ inductive Pin : Nat -> Nat -> List (String × Poly) -> Store -> Class -> Ty -> S
   | rule {fuel : Nat} {lvl : Nat} {Γ : List (String × Poly)} {θ : Store} {c : Class}
       {α : Ty} {θ' : Store} {τ : Ty}
       (hWell : WellFormed c)
-      (hUnify : unifyWithBindingsF fuel (chooseRow c lvl θ) α lvl (chooseStore1 c lvl θ) = URes.ok θ')
+      (hUnify : unifyWithBindingsF fuel α (chooseRow c lvl θ) lvl (chooseStore1 c lvl θ) = URes.ok θ')
       (hNotVar : isVarTy τ = false)
       (hResolved : τ = chooseResolved fuel lvl θ θ')
       : Pin fuel lvl Γ θ c α θ' τ
@@ -1559,7 +1559,7 @@ inductive Fits : Nat -> Nat -> Candidate -> Ty -> List (String × Poly) -> Refs 
       {refs : Refs} {θ : Store} {scheme : Poly} {dictionary : Ty} {s1 : Store} {s2 : Store}
       (hScheme : schemeOf cand Γ refs = Sum.inl scheme)
       (hInstantiate : bindingInstantiate scheme lvl θ = (dictionary, s1))
-      (hUnify : unifyWithBindingsF fuel row dictionary lvl s1 = URes.ok s2)
+      (hUnify : unifyWithBindingsF fuel dictionary row lvl s1 = URes.ok s2)
       : Fits fuel lvl cand row Γ refs θ
 
 -- Rules notes/metatheory-class-dictionaries.md:129 (Select). The candidate list is a
@@ -1632,7 +1632,7 @@ theorem pin_iff {fuel : Nat} {lvl : Nat} {Γ : List (String × Poly)} {θ θ' : 
     {c : Class} {α τ : Ty} :
     Pin fuel lvl Γ θ c α θ' τ ↔
       (WellFormed c ∧
-        unifyWithBindingsF fuel (chooseRow c lvl θ) α lvl (chooseStore1 c lvl θ) = URes.ok θ' ∧
+        unifyWithBindingsF fuel α (chooseRow c lvl θ) lvl (chooseStore1 c lvl θ) = URes.ok θ' ∧
         isVarTy τ = false ∧ τ = chooseResolved fuel lvl θ θ') := by
   constructor
   · intro h
@@ -1654,7 +1654,7 @@ theorem fits_iff {cand : Candidate} {row : Ty} {Γ : List (String × Poly)} {ref
     | inl scheme =>
       cases hi : bindingInstantiate scheme lvl θ with
       | mk dictionary s1 =>
-        cases hu : unifyWithBindingsF fuel row dictionary lvl s1 with
+        cases hu : unifyWithBindingsF fuel dictionary row lvl s1 with
         | ok s2 => exact Fits.rule hs hi hu
         | error reason s2 => exact absurd h (by simp [fitsF, hs, hi, hu])
         | outOfFuel => exact absurd h (by simp [fitsF, hs, hi, hu])
@@ -1712,7 +1712,7 @@ theorem choose_iff_select {fuel : Nat} {c : Class} {α : Ty} {Γ : List (String 
     cases hw : wellFormed c with
     | inr problem => simp [chooseF, hw] at h
     | inl _ =>
-      cases hu : unifyWithBindingsF fuel (chooseRow c lvl θ) α lvl (chooseStore1 c lvl θ) with
+      cases hu : unifyWithBindingsF fuel α (chooseRow c lvl θ) lvl (chooseStore1 c lvl θ) with
       | error reason s2 => simp [chooseF, hw, hu] at h
       | outOfFuel => simp [chooseF, hw, hu] at h
       | ok θ'' =>
@@ -2043,7 +2043,7 @@ theorem guide_program2_is_an_elab_derivation :
 
 /-! ### Group B - what `choose` can return
 
-`class_/elaborate.gleam#choose` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e) is four
+`class_/elaborate.gleam#choose` (blob 5a31cd99ce7677c17b6be97d24deb515374c406d) is four
 `case`s with `let`s between them; the `let`s are the `choose*` definitions above and the
 `t.Var(_)` arm is `isVarTy`.  `rw [chooseF]` exposes each `case` as a scrutinee and
 `simp only [h] at hh` walks the chain, so a reported shape forces the intermediate to have
@@ -2060,7 +2060,7 @@ theorem t2_ambiguous_shape {fuel : Nat} {c : Class} {t : Mono} {scope : List (St
     {ids : List String}
     (hh : chooseF fuel c t scope lvl s refs exts = .inr (Failure.ambiguous c.label h ids)) :
     ∃ s2 : Store, ∃ many : List Candidate,
-      unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) = .ok s2 ∧
+      unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) = .ok s2 ∧
         candidates c.label h scope exts = many ∧ many.length ≥ 2 ∧
         ids = many.map candidateId := by
   rw [chooseF] at hh
@@ -2070,7 +2070,7 @@ theorem t2_ambiguous_shape {fuel : Nat} {c : Class} {t : Mono} {scope : List (St
     exact absurd (Sum.inr.inj hh) (by simp)
   | inl val =>
     simp only [hw] at hh
-    cases hu : unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) with
+    cases hu : unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) with
     | error reason a =>
       simp only [hu] at hh
       exact absurd (Sum.inr.inj hh) (by simp)
@@ -2113,7 +2113,7 @@ theorem t2_missing_shape {fuel : Nat} {c : Class} {t : Mono} {scope : List (Stri
     {lvl : Nat} {s : Store} {refs : Refs} {exts : List External} {h : String}
     (hh : chooseF fuel c t scope lvl s refs exts = .inr (Failure.missing c.label h)) :
     ∃ s2 : Store,
-      unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) = .ok s2 ∧
+      unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) = .ok s2 ∧
         candidates c.label h scope exts = [] := by
   rw [chooseF] at hh
   cases hw : wellFormed c with
@@ -2122,7 +2122,7 @@ theorem t2_missing_shape {fuel : Nat} {c : Class} {t : Mono} {scope : List (Stri
     exact absurd (Sum.inr.inj hh) (by simp)
   | inl val =>
     simp only [hw] at hh
-    cases hu : unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) with
+    cases hu : unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) with
     | error reason a =>
       simp only [hu] at hh
       exact absurd (Sum.inr.inj hh) (by simp)
@@ -2167,7 +2167,7 @@ theorem t0_notAMember_shape {fuel : Nat} {c : Class} {t : Mono} {scope : List (S
     {reason : Reason}
     (hh : chooseF fuel c t scope lvl s refs exts = .inr (Failure.notAMember c.label name reason)) :
     ∃ s2 : Store, ∃ h : String, ∃ only : Candidate,
-      unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) = .ok s2 ∧
+      unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) = .ok s2 ∧
         candidates c.label h scope exts = [only] ∧ only.name = name ∧
           fitsF fuel only (chooseRow c lvl s) lvl scope s2 refs = .no reason := by
   rw [chooseF] at hh
@@ -2177,7 +2177,7 @@ theorem t0_notAMember_shape {fuel : Nat} {c : Class} {t : Mono} {scope : List (S
     exact absurd (Sum.inr.inj hh) (by simp)
   | inl val =>
     simp only [hw] at hh
-    cases hu : unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) with
+    cases hu : unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) with
     | error reason' a =>
       simp only [hu] at hh
       exact absurd (Sum.inr.inj hh) (by simp)
@@ -2230,7 +2230,7 @@ theorem t2_choose_success_singleton {fuel : Nat} {c : Class} {t : Mono}
     exact absurd hh (by simp)
   | inl val =>
     simp only [hw] at hh
-    cases hu : unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) with
+    cases hu : unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) with
     | error reason a =>
       simp only [hu] at hh
       exact absurd hh (by simp)
@@ -2327,7 +2327,7 @@ inductive Shape : Type
   | let_ : Shape -> Shape -> Shape
 deriving Repr, DecidableEq
 
--- Measures `class_/elaborate.gleam#rewrite` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e):
+-- Measures `class_/elaborate.gleam#rewrite` (blob 5a31cd99ce7677c17b6be97d24deb515374c406d):
 -- the shape the walk is supposed to leave alone.
 def shapeOf : Expr -> Shape
   | Expr.lambda _ body => Shape.lambda (shapeOf body)
@@ -2377,7 +2377,7 @@ def visitedCount : Nat -> Expr -> Nat
 -- ----------------------------------------------------------------------------
 
 -- Mirrors `gleam/list#find` as `class_/elaborate.gleam#rewrite` uses it (blob
--- a33ffc62fd6e04d0492053e934cc389136e38d1e, `list.find` at line 743): whatever
+-- 5a31cd99ce7677c17b6be97d24deb515374c406d, `list.find` at line 743): whatever
 -- it returns came from the list.
 theorem findFirst_some_mem {α : Type} (l : List α) (p : α -> Bool) (x : α)
     (h : findFirst l p = some x) : x ∈ l := by
@@ -2956,7 +2956,7 @@ theorem solve_needs_no_fuel (holes : List Hole) (lvl : Nat) (s : Store) (refs : 
 -- The witness the plan names: two different row shapes render to one instance name,
 -- so a name can never be what selects a dictionary.  Mirrors
 -- `class_/elaborate.gleam#instance_name` and `#row_suffix` (blob
--- a33ffc62fd6e04d0492053e934cc389136e38d1e).
+-- 5a31cd99ce7677c17b6be97d24deb515374c406d).
 theorem instance_name_not_injective :
     instanceName "showable" (Head.recordHead ["x", "y"]) =
       instanceName "showable" (Head.recordHead ["x_y"]) := by
@@ -2964,20 +2964,20 @@ theorem instance_name_not_injective :
 
 -- Thesis 7, second half: a successful selection carries a successful `fits` replay -
 -- the class row instantiated against the type in use unified - and never a name test.
--- Mirrors `class_/elaborate.gleam#choose` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e).
+-- Mirrors `class_/elaborate.gleam#choose` (blob 5a31cd99ce7677c17b6be97d24deb515374c406d).
 theorem t7_selection_uses_fits_not_names {fuel : Nat} {c : Class} {t : Mono}
     {scope : List (String × Poly)} {lvl : Nat} {s : Store} {refs : Refs}
     {exts : List External} {st : Store} {sel : Selection}
     (h : chooseF fuel c t scope lvl s refs exts = .inl (st, sel)) :
     ∃ s2 : Store,
-      unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) = .ok s2 := by
+      unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) = .ok s2 := by
   rw [chooseF] at h
   cases hw : wellFormed c with
   | inr problem =>
     simp only [hw] at h
     exact absurd h (by simp)
   | inl ok =>
-    cases hu : unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) with
+    cases hu : unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) with
     | error reason s' =>
       simp only [hw, hu] at h
       exact absurd h (by simp)
@@ -3045,7 +3045,7 @@ theorem rewrite_double (e : Expr) (picks : List (Nat × Selection)) :
 
 
 
-/-! ### `inference/levels_j/contextual.gleam` (blob f7e02780c8e0873686af20acfce0a7fcdab5fb70) - the report side of inference
+/-! ### `inference/levels_j/contextual.gleam` (blob 4965dbfe344d3f86ef819d15b8d7bb40730c938e) - the report side of inference
 
 `class_/elaborate.gleam#elaborate` never looks inside inference. It calls
 `j.check_with_references` twice and reads what each run reports: the flattened
@@ -3114,7 +3114,7 @@ deriving Repr, DecidableEq
 def reportPairs (a : Analysis) : Option (List (Expr × ANode)) :=
   strictZip a.original a.tree
 
--- Mirrors `type_/binding/error.gleam#resolve` (blob e586c5e7a6d278bd79c15dd4af7d063f8655d36d)
+-- Mirrors `type_/binding/error.gleam#resolve` (blob 14af67a93c6867d1ae035c9c475c96ac655ba149)
 -- on the mirrored reasons: only `TypeMismatch` and `SameTail` carry a type, so only
 -- those two are rewritten. The two nested dictionary reasons the source also resolves
 -- are outside the mirrored reason set (obligation 1). The chase through `Bound`

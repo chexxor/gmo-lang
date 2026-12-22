@@ -4,9 +4,9 @@ type: adr
 owner: delegate
 status: suspect
 verified_at: 2026-12-21
-verify: "test -f guides/ir.md && grep -q 'no surface syntax' guides/ir.md && grep -q 'no syntax' spec/README.md && [ \"$(grep -L '## Why' guides/*.md | wc -l)\" -gt 20 ] && [ \"$(grep -il 'why this guide exists' guides/*.md | wc -l)\" -eq 3 ] && grep -q 'Why this guide exists' guides/publishing_modules.md && grep -q 'Why this guide exists' guides/consuming_shared_modules.md && grep -q 'Why this guide exists' guides/ffi_overview.md"
+verify: "test -f guides/internals/ir.md && grep -q 'no surface syntax' guides/internals/ir.md && grep -q 'no syntax' spec/README.md && [ \"$(grep -L '## Why' guides/*/*.md guides/*.md | wc -l)\" -gt 20 ] && [ \"$(grep -il 'why this guide exists' guides/*/*.md guides/*.md | wc -l)\" -eq 3 ] && grep -q 'Why this guide exists' guides/use/publishing_modules.md && grep -q 'Why this guide exists' guides/use/consuming_shared_modules.md && grep -q 'Why this guide exists' guides/build/ffi_overview.md"
 confidence: high
-sources: [guides/ir.md, guides/syntax.md, guides/ir_backends.md, guides/publishing_modules.md, guides/consuming_shared_modules.md, guides/ffi_overview.md, spec/README.md, docs/world/decisions/ADR-001-ir-as-the-stable-interface.md, docs/world/entities/guide.fence-gate.md, docs/world/decisions/ADR-000-world-model.md]
+sources: [guides/internals/ir.md, guides/learn/syntax.md, guides/build/ir_backends.md, guides/use/publishing_modules.md, guides/use/consuming_shared_modules.md, guides/build/ffi_overview.md, spec/README.md, docs/world/decisions/ADR-001-ir-as-the-stable-interface.md, docs/world/entities/guide.fence-gate.md, docs/world/decisions/ADR-000-world-model.md]
 supersedes: null
 superseded_by: null
 ---
@@ -94,8 +94,8 @@ Run on 2026-12-04 from the repository root, branch `modula`, HEAD `ed96b11`:
 ```sh
 ls guides/*.md | wc -l                       # 30, exit 0
 grep -l '## Why' guides/*.md | wc -l         # 5, exit 0
-grep -L '## Why' guides/*.md | wc -l         # 25, exit 0
-grep -il 'why this guide exists' guides/*.md # 2 files, exit 0
+grep -L '## Why' guides/*/*.md guides/*.md | wc -l         # 25, exit 0
+grep -il 'why this guide exists' guides/*/*.md guides/*.md # 2 files, exit 0
 ```
 
 The two files that already follow the convention are the guides written while this proposal

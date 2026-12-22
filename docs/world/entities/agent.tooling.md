@@ -4,7 +4,7 @@ type: entity
 owner: delegate
 status: suspect
 verified_at: 2026-12-21
-verify: "test -x bin/agent/gate.sh && test -x bin/agent/gate-all.sh && test -x bin/agent/audit.sh && test -x bin/agent/new-skill.sh && bash bin/agent/audit.sh >/dev/null && grep -q '^name: eyg-expressions' ../eyg-lang-skill/skills/eyg-expressions/SKILL.md"
+verify: "test -x bin/agent/gate.sh && test -x bin/agent/gate-all.sh && test -x bin/agent/audit.sh && test -x bin/agent/new-skill.sh && bash bin/agent/audit.sh >/dev/null && grep -q '^name: eyg-expressions' ../eyg-lang-skill/skills/eyg-expressions/SKILL.md ~/Git/eyg-lang-skill/skills/eyg-expressions/SKILL.md 2>/dev/null"
 confidence: high
 sources: [bin/agent/gate.sh, bin/agent/audit.sh, AGENTS.md, eyg_packages/overlay/skills.eyg, CONTRIBUTING.md, ../eyg-lang-skill/skills/eyg-expressions/SKILL.md]
 supersedes: null

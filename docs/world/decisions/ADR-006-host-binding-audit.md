@@ -6,7 +6,7 @@ status: accepted
 verified_at: 2026-12-21
 verify: "grep -q 'pub const max_host_arity = 4' packages/gleam_cli/src/eyg/cli/internal/contract.gleam && grep -q 'entry.arity < 1 || entry.arity > max_host_arity' packages/gleam_cli/src/eyg/cli/internal/contract.gleam && grep -q 'an export the module does not export' packages/gleam_cli/src/eyg/cli/internal/contract.gleam && grep -q 'a_declaration_above_the_arity_limit_is_refused_before_the_run_test' packages/gleam_cli/test/eyg/cli/ffi_test.gleam && grep -q 'the_grant_audit_lists_every_missing_export_test' packages/gleam_cli/test/eyg/cli/ffi_test.gleam && grep -q 'This decision does not decide item 6' docs/world/decisions/ADR-006-host-binding-audit.md"
 confidence: high
-sources: [packages/gleam_cli/src/eyg/cli/internal/contract.gleam, packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam, packages/gleam_cli/test/eyg/cli/ffi_test.gleam, packages/gleam_cli/test/fixtures/ffi/ladder.eygffi.json, notes/ffi-research-host-bindings.md, notes/ffi-presentation-host-ffi-dependency.md, notes/ffi-backlog.md, notes/ffi-plan.md, docs/world/entities/cli.ffi-declaration.md, docs/world/decisions/ADR-005-grant-precedence.md, guides/ffi_overview.md]
+sources: [packages/gleam_cli/src/eyg/cli/internal/contract.gleam, packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam, packages/gleam_cli/test/eyg/cli/ffi_test.gleam, packages/gleam_cli/test/fixtures/ffi/ladder.eygffi.json, notes/ffi-research-host-bindings.md, notes/ffi-presentation-host-ffi-dependency.md, notes/ffi-backlog.md, notes/ffi-plan.md, docs/world/entities/cli.ffi-declaration.md, docs/world/decisions/ADR-005-grant-precedence.md, guides/build/ffi_overview.md]
 supersedes: null
 superseded_by: null
 ---

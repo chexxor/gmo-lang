@@ -1,5 +1,3 @@
-![penelopea mascot for EYG](https://eyg.run/assets/pea.8C463682609CAA4A5A638D66BAA7C5F8115EB83B6ED1D7FA3DE7ABC8F2CAB5AA.webp)
-
 # gmo-lang
 
 Source code for the EYG language and Overlay harness.

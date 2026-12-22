@@ -4,9 +4,9 @@ type: entity
 owner: delegate
 status: suspect
 verified_at: 2026-12-21
-verify: "grep -q 'bun-linux-x64' .github/workflows/release.yml && grep -q 'HOME/.local/bin' install.sh && test -f guides/install_prebuilt.md && grep -q 'npm package' packages/website/src/website/routes/roadmap.gleam"
+verify: "grep -q 'bun-linux-x64' .github/workflows/release.yml && grep -q 'HOME/.local/bin' install.sh && test -f guides/learn/install_prebuilt.md && grep -q 'npm package' packages/website/src/website/routes/roadmap.gleam"
 confidence: high
-sources: [.github/workflows/release.yml, install.sh, guides/install_prebuilt.md, .github/workflows/test.yml, packages/website/src/website/routes/roadmap.gleam]
+sources: [.github/workflows/release.yml, install.sh, guides/learn/install_prebuilt.md, .github/workflows/test.yml, packages/website/src/website/routes/roadmap.gleam]
 supersedes: null
 superseded_by: null
 ---

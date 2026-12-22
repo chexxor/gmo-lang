@@ -295,12 +295,26 @@ wc -l < Theorems.lean                      3711
 grep -c 'Mirrors ' Theorems.lean           89
 audit block aligned with theorem order (misaligned lines) 0
   blob sha current: packages/gleam_analysis/src/eyg/analysis/type_/binding.gleam 98d9737600511314a069eda363a46943b431ea95
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam 1b9545d1cd4a42711c610c3006972cb277646635
+  blob sha current: packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam 64684cdde713f38b7a572dac4d87c8d7e7885b36
   blob sha current: packages/gleam_ir/src/eyg/ir/tree.gleam 1fb9a7ad351101cd613d82cf5b2af9ebdf5b3dc5
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam e586c5e7a6d278bd79c15dd4af7d063f8655d36d
+  blob sha current: packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam 14af67a93c6867d1ae035c9c475c96ac655ba149
   blob sha current: packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam 3c7ad97b8a98471e4c0af23e80fb9b15f34dc813
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam a33ffc62fd6e04d0492053e934cc389136e38d1e
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam f7e02780c8e0873686af20acfce0a7fcdab5fb70
+  blob sha current: packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam 5a31cd99ce7677c17b6be97d24deb515374c406d
+  blob sha current: packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam 4965dbfe344d3f86ef819d15b8d7bb40730c938e
+mirrored Gleam files, each blob sha equal to git hash-object 7
+distinct blob shas cited in the file       7
+ir/tree.gleam#Expression constructors, live 21
+  Lean Expr constructors standing for them 6 (one is the other catch-all: obligation 8)
+ir/tree.gleam#Reference constructors, live vs Lean Ref 5 vs 5 (Cid stands as Nat: obligation 2)
+type_/binding/error.gleam#Reason constructors, live vs Lean Reason 17 vs 6 (obligation 1)
+class_/elaborate.gleam#Failure constructors, live vs Lean Failure 8 vs 9 (stuck is mirror-only: obligation 3)
+packages/gleam_ir (files, lines)           8 1782
+  of those, mirrored by this file          1
+packages/gleam_parser (files, lines)       9 2826
+  of those, mirrored by this file          0 (no surface-syntax theorem: the gap claim docs/world/proposed/surface-ir-bridge.md)
+packages/gleam_analysis (files, lines)     11 4149
+  of those, mirrored by this file          6
+inference/levels_j/contextual.gleam, report side mirrored, do_infer not (obligation 9) 14 of 78 definitions cited here, 1338 lines
 mirrored Gleam files, each blob sha equal to git hash-object 7
 distinct blob shas cited in the file       7
 ir/tree.gleam#Expression constructors, live 21
@@ -409,7 +423,7 @@ Rocq, Agda and Isabelle, is in
   where that name is declared (a citation that points at a section header naming the name is
   allowed, because the reading order cites headers). It folds a citation wrapped across two lines
   first, since a line-based grep would otherwise never see it. At this revision it prints
-  `OK citations: 149 name citations checked, 0 stale, 3711 lines / 126 theorems quoted by the notes and confirmed, 58 gate-script pointers landing on their @gate line, 4 guide line citations anchored to a named section header, 21 coverage-boundary lines quoted verbatim by both reader documents, 6 corpus output lines quoted verbatim by both reader documents, 1 audit-trail line quoted verbatim by formal/README.md, 1 quoted Gleam source lines re-read from the file, 30 Gleam path citations resolved in range, 6 commands that reach the class pass named in the guide`, and the `formal.proof-guide` claim runs it. It also re-reads the Lean counts the two notes quote in prose and frontmatter, because those went stale once and nothing else read them, re-reads every count of the mirror stated in the reader documents ("the whole development: 3711 lines, 126 theorems", the block table's per-block counts, the `OK formal/lean:` line it reproduces), re-checks the block table's boundaries against the file's `/-!` section headers, and compares the coverage-boundary block quoted in item 9 and in the guide against what `formal/lean/census.sh` prints right now, in both directions.
+  `OK citations: 149 name citations checked, 0 stale, 3711 lines / 126 theorems quoted by the notes and confirmed, 58 gate-script pointers landing on their @gate line, 4 guide line citations anchored to a named section header, 21 coverage-boundary lines quoted verbatim by both reader documents, 6 corpus output lines quoted verbatim by both reader documents, 1 audit-trail line quoted verbatim by formal/README.md, 1 quoted Gleam source lines re-read from the file, 30 Gleam path citations resolved in range, 8 commands that reach the class pass named in the guide`, and the `formal.proof-guide` claim runs it. It also re-reads the Lean counts the two notes quote in prose and frontmatter, because those went stale once and nothing else read them, re-reads every count of the mirror stated in the reader documents ("the whole development: 3711 lines, 126 theorems", the block table's per-block counts, the `OK formal/lean:` line it reproduces), re-checks the block table's boundaries against the file's `/-!` section headers, and compares the coverage-boundary block quoted in item 9 and in the guide against what `formal/lean/census.sh` prints right now, in both directions.
 - When a reader document points at a line **of a gate script** — the guide cites `check.sh:86` for the
   citation count and `check.sh:153` for the forbidden-pattern grep — the cited line must carry a
   trailing `# @gate <name>` mark, and every mark in `check.sh` and `census.sh` must be cited by some

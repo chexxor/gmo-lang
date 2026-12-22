@@ -6,7 +6,7 @@ status: proposed
 verified_at: 2026-12-21
 verify: "eyg check -c 'perform StandardOut(\"x\")' | grep -qx '{}' && ! eyg check -c 'perform Log(\"x\")' >/dev/null 2>&1 && grep -q 'with_effects(interface.types(computer.effects()))' packages/gleam_cli/src/eyg/cli/check.gleam"
 confidence: high
-sources: [packages/gleam_cli/src/eyg/cli/check.gleam, packages/touch_grass/src/touch_grass/interface.gleam, packages/touch_grass/src/touch_grass/harness/computer.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/touch_grass/src/touch_grass/policy.gleam, guides/syntax.md, guides/advanced_effects.md, notes/classes-as-records.md, docs/world/proposed/record-merge.md, docs/world/decisions/ADR-003-capability-ffi.md]
+sources: [packages/gleam_cli/src/eyg/cli/check.gleam, packages/touch_grass/src/touch_grass/interface.gleam, packages/touch_grass/src/touch_grass/harness/computer.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/touch_grass/src/touch_grass/policy.gleam, guides/learn/syntax.md, guides/advanced_effects.md, notes/classes-as-records.md, docs/world/proposed/record-merge.md, docs/world/decisions/ADR-003-capability-ffi.md]
 supersedes: null
 superseded_by: null
 ---

@@ -4,9 +4,9 @@ type: entity
 owner: delegate
 status: suspect
 verified_at: 2026-12-21
-verify: "grep -q '^name: EYG syntax guide' guides/syntax.md && grep -q '^name: Builtins reference' guides/builtins_reference.md"
+verify: "grep -q '^name: EYG syntax guide' guides/learn/syntax.md && grep -q '^name: Builtins reference' guides/use/builtins_reference.md"
 confidence: high
-sources: [guides/syntax.md, guides/builtins_reference.md, guides/cli_effects_reference.md]
+sources: [guides/learn/syntax.md, guides/use/builtins_reference.md, guides/use/cli_effects_reference.md]
 supersedes: null
 superseded_by: null
 ---
