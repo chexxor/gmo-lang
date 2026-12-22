@@ -313,6 +313,24 @@ pub fn lookup_reference(
   #(result, state)
 }
 
+/// The module CID the hub resolves a package name to - the value `eyg lock`
+/// pins with provenance "hub".
+pub fn resolve_package_cid(
+  package: String,
+  state: State,
+) -> system.Effect(#(Result(v1.Cid, Reason), State)) {
+  let cache = cache.pull(state.cache)
+  use state <- system.then(update(State(..state, cache:)))
+  case cache.package(state.cache, package) {
+    Ok(cache.Entry(module:, ..)) -> system.Done(#(Ok(module), state))
+    Error(Nil) ->
+      system.Done(#(
+        Error(break.UndefinedReference(ir.Package(package))),
+        state,
+      ))
+  }
+}
+
 pub fn lookup_package(
   package: String,
   state: State,

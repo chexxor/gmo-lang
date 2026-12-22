@@ -11,7 +11,6 @@
 import eyg/cli/internal/bundle
 import eyg/cli/internal/config
 import eyg/cli/internal/opt_in
-import eyg/cli/internal/project_lock
 import eyg/cli/share
 import eyg/hub/cache
 import eyg/ir/dag_json
@@ -102,32 +101,22 @@ fn elaborate_entry(
       case decoded {
         Error(message) -> system.Done(Error(message))
         Ok(#(classes, instances)) -> {
-          // The pass resolves the entry's imports through the ladder (H10),
-          // and the lockfile beside the source is its first tier.
-          use locked <- system.then(project_lock.load(tree, cwd))
-          case locked {
-            Error(message) -> system.Done(Error(message))
-            Ok(locked) -> {
-              use pass <- system.then(opt_in.elaborate_tree(
-                classes,
-                instances,
-                config,
-                tree,
-                cwd,
-                locked,
-              ))
-              case pass {
-                Ok(#(rewritten, _)) -> system.Done(Ok(rewritten))
-                Error(failures) -> {
-                  use Nil <- system.then(
-                    list.map(failures, opt_in.failure_lines)
-                    |> list.flatten
-                    |> list.map(system.stdout)
-                    |> system.each(),
-                  )
-                  system.Done(Error("the entry module could not be elaborated"))
-                }
-              }
+          use pass <- system.then(opt_in.elaborate_tree(
+            classes,
+            instances,
+            config,
+            tree,
+          ))
+          case pass {
+            Ok(#(rewritten, _)) -> system.Done(Ok(rewritten))
+            Error(failures) -> {
+              use Nil <- system.then(
+                list.map(failures, opt_in.failure_lines)
+                |> list.flatten
+                |> list.map(system.stdout)
+                |> system.each(),
+              )
+              system.Done(Error("the entry module could not be elaborated"))
             }
           }
         }

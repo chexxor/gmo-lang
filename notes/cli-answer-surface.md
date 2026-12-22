@@ -35,8 +35,8 @@ Decisions the code does not show:
   filled IR goes through `block_tracked`: a linked module that performs no
   observable effect still exits 1 with the info report.
 - **Where the surface is pinned:** the refusal wording is a pinned example in
-  `guides/reading_error_messages.md` (run by `reading_guide_test.gleam`, whose
+  `guides/use/reading_error_messages.md` (run by `reading_guide_test.gleam`, whose
   parser learned `--answer` pairs in the same commit); the flag semantics live
-  in `guides/extern.md` "From the command line". The success path is not
+  in `guides/build/extern.md` "From the command line". The success path is not
   pinned there - that suite only documents failures - it is pinned by
   `extern_test.gleam`'s `run_with_an_answer_links_and_runs_test`.

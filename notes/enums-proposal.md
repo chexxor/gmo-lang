@@ -7,7 +7,7 @@ date: 2026-12-03
 # Why this is a note and not a feature
 
 EYG has tags and `match`, but no enum. A tag is just a constructor applied to a value
-(`guides/syntax.md`, "Tags (Variants)": `Ok`, `Error("something went wrong")`), and `match` only
+(`guides/learn/syntax.md`, "Tags (Variants)": `Ok`, `Error("something went wrong")`), and `match` only
 deconstructs tagged values. Nothing names a *closed* set of variants, so nothing can say "these are
 the only ones" or reject an unhandled case at compile time. A bare `Ok` is a tagged value, not a
 member of a type.

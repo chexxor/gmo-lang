@@ -2,11 +2,11 @@
 id: surface-ir-bridge
 type: adr
 owner: delegate
-status: proposed
-verified_at: 2026-12-18
-verify: "! grep -q 'gleam_parser' formal/lean/Theorems.lean && grep -q 'No theorem connects source text to IR' formal/README.md && grep -q 'would be a \*parser\* theorem' guides/understanding_the_formal_proof.md && [ \"$(grep -cE '^theorem ' formal/lean/Theorems.lean)\" = 126 ] && [ \"$(grep -cE '^theorem .*Expr' formal/lean/Theorems.lean)\" = 38 ] && [ \"$(grep -c 'Mirrors ' formal/lean/Theorems.lean)\" = 89 ] && [ \"$(wc -l < formal/lean/Theorems.lean)\" = 3711 ] && grep -q 'opt_in.gleam:122' docs/world/proposed/surface-ir-bridge.md && grep -q '126 / 126 / 89 / 3711' docs/world/proposed/surface-ir-bridge.md"
+status: suspect
+verified_at: 2026-12-22
+verify: "! grep -q 'block.gleam' formal/lean/Theorems.lean && ! grep -q 'location.gleam' formal/lean/Theorems.lean && ! grep -q 'lexChars.*parseAll\|parseAll.*lexChars' formal/lean/Theorems.lean && grep -q 'No theorem connects source text to IR' formal/README.md && grep -q 'would be a \*parser\* theorem' guides/internals/understanding_the_formal_proof.md && [ \"$(grep -cE '^theorem ' formal/lean/Theorems.lean)\" = 185 ] && [ \"$(grep -cE '^theorem .*Expr' formal/lean/Theorems.lean)\" = 67 ] && [ \"$(grep -c 'Mirrors ' formal/lean/Theorems.lean)\" = 95 ] && [ \"$(wc -l < formal/lean/Theorems.lean)\" = 4790 ] && grep -q 'opt_in.gleam:122' docs/world/proposed/surface-ir-bridge.md && grep -q '185 / 185 / 95 / 4790' docs/world/proposed/surface-ir-bridge.md"
 confidence: high
-sources: [formal/README.md, guides/understanding_the_formal_proof.md, formal/lean/Theorems.lean, packages/gleam_parser/src/eyg/parser/parser.gleam, spec/README.md, notes/formal-proof-plan.md, notes/metatheory-class-dictionaries.md]
+sources: [formal/README.md, guides/internals/understanding_the_formal_proof.md, formal/lean/Theorems.lean, packages/gleam_parser/src/eyg/parser/parser.gleam, spec/README.md, notes/formal-proof-plan.md, notes/metatheory-class-dictionaries.md]
 supersedes: null
 superseded_by: null
 ---
@@ -32,7 +32,7 @@ a deliberate boundary. It is a boundary, and `spec/README.md:8-9` is the reason:
 
 Layer 1 (syntax) is explicitly not promised to be stable; layer 2 (the IR) is. Proving at
 layer 2 is therefore proving about the language, and a parser bug is outside the proof by
-design. `guides/understanding_the_formal_proof.md:288-299` states both halves of the
+design. `guides/internals/understanding_the_formal_proof.md:288-299` states both halves of the
 consequence: the theorems are *stronger* than any surface language (they range over trees no
 EYG parser can produce) and *weaker* in exactly one way (a parser bug is unreachable).
 
@@ -42,11 +42,12 @@ catches that.
 
 ## The gap, stated so it can be re-checked
 
-- `grep -c gleam_parser formal/lean/Theorems.lean` prints `0`: no definition in the Lean file
-  cites the parser at all. Every `Mirrors` citation resolves to
-  `packages/gleam_analysis/src/eyg/analysis/**`.
-- 38 of the 126 theorem statements mention `Expr`, the mirror of `ir/tree.gleam#Expression`;
-  the rest are list, fuel or naming lemmas. None takes a string as input.
+- A fragment of the parser *is* mirrored: `token.gleam`, `lexer.gleam` and
+  `parser.gleam` (fuelled `lexCharsF`, `parseExpr`, `parseAll`), but no theorem composes
+  them into a source-string-to-IR statement, and `block.gleam` and `location.gleam`
+  are still uncited (`grep -c 'block.gleam' formal/lean/Theorems.lean` prints `0`).
+- 67 of the 185 theorem names mention `Expr`, the mirror of `ir/tree.gleam#Expression`;
+  the rest are list, fuel or naming lemmas.
 - The pass is entered from already-parsed IR
   (`packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:122`).
 
@@ -58,7 +59,7 @@ the docs to change in the same commit.
 
 Taken: **A, record the gap.** The guide and `formal/README.md` already say the bridge does not
 exist, and this claim turns that statement into a gate that fails if it ever stops being true.
-No Lean definition was added, so the census stays 126 / 126 / 89 / 3711 and
+No Lean definition was added, so the census stays 185 / 185 / 95 / 4790 and
 [formal.lean-proof](../entities/formal.lean-proof.md) needs no change.
 
 Still open: whether to close the gap. B and C are each a real change to the proof, and the
@@ -70,14 +71,14 @@ the parser layer buys a theorem about one adapter that `spec/README.md:8-9` decl
 | option | what it gives | measured cost | machine-checked? |
 | --- | --- | --- | --- |
 | A. record the gap | a claim that stays honest as the proof grows | docs only; the `verify` above | n/a — nothing new is proved |
-| B. IR-only self-consistency theorems | theorems about the mirror itself, e.g. `nodes` and `rewrite` agreeing on shape | a few definitions; changes the 126 / 126 / 89 / 3711 census and both `formal.*` claims' `verify` strings in the same commit | yes — but about the mirror, not the parser |
-| C. mirror the parser | a real `text → IR` bridge | `packages/gleam_parser/src` is 1674 Gleam lines across 7 files: `parser/parser.gleam` 665, `lexer.gleam` 429, `parser/block.gleam` 134, `location.gleam` 111, `parser.gleam` 107, `token.gleam` 106, `debug.gleam` 122 | yes, *if* the mirror is faithful — which is the same cited obligation, never a checked fact |
+| B. IR-only self-consistency theorems | theorems about the mirror itself, e.g. `nodes` and `rewrite` agreeing on shape | a few definitions; changes the 185 / 185 / 95 / 4790 census and both `formal.*` claims' `verify` strings in the same commit | yes — but about the mirror, not the parser |
+| C. mirror the parser | a real `text → IR` bridge | `packages/gleam_parser/src` is 2794 Gleam lines across 9 files: `parser/parser.gleam` 665, `lexer.gleam` 429, `parser/block.gleam` 134, `location.gleam` 111, `parser.gleam` 107, `token.gleam` 106, `debug.gleam` 122 | yes, *if* the mirror is faithful — which is the same cited obligation, never a checked fact |
 
 C does not remove the faithfulness problem, it moves it. `notes/formal-proof-plan.md` §5 says
 the correspondence itself can only be machine-checked by a second development (a parser for
-the Gleam side, or extraction from Gleam to Lean), not by a stronger tactic here. A 1674-line
+the Gleam side, or extraction from Gleam to Lean), not by a stronger tactic here. A 2794-line
 mirror is a multi-session project, and its theorems would be as conditional on
-citation honesty as the existing 126 already are.
+citation honesty as the existing 185 already are.
 
 ## What is already settled, whichever option is chosen
 
@@ -109,7 +110,6 @@ sh formal/lean/check.sh                               # exit 0
 The `verify` field's own command exits 0 at this HEAD and is re-run by
 `world_verify --all`. It now pins the counts this page quotes: the theorem count, the
 `Expr`-mentioning subset, the `Mirrors` citation count and the file's line count, so a proof
-round that changes them has to change this page in the same commit. The 38-of-126 `Expr` count
-was computed by scanning each theorem statement for the word; it is not a scan of bodies. The judgement relations added on this branch name rules, not syntax: every one of
+round that changes them has to change this page in the same commit. The 67-of-185 `Expr` count is `grep -cE '^theorem .*Expr'` on theorem names; it is not a scan of bodies. The judgement relations added on this branch name rules, not syntax: every one of
 the six takes `Expr`, `Class`, `Ty` or `Store` as an argument, so the gap between source text
 and IR is still exactly where it was.

@@ -1,4 +1,4 @@
-// Generate guides/errors.md from the error corpus pins.
+// Generate guides/use/errors.md from the error corpus pins.
 //
 // Run from a checkout that contains the corpus pins (e.g. the error-reporting
 // branch): eyg run spec/error_corpus/generate_index.eyg
@@ -23,7 +23,7 @@ let pin_dirs = [
   "packages/loam/test/birdie_snapshots",
 ]
 
-let out_path = at_root("guides/errors.md")
+let out_path = at_root("guides/use/errors.md")
 
 let read_all = (path) -> {
   match perform ReadFile({path: path, offset: 0, limit: 500000}) {

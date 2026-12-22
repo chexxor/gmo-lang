@@ -256,13 +256,13 @@ EOF
       cited=$(grep -c 'Mirrors `contextual.gleam#' Theorems.lean || true)
       [ "${defs:-0}" -gt 0 ] || fail "obligation 9: contextual.gleam has no definitions to count"
       [ "${cited:-0}" -lt "${defs:-0}" ] || fail "obligation 9 says the inference pass is not mirrored whole, but every one of its $defs definitions is cited"
-      grep -q 'Mirrors `contextual.gleam#do_infer' Theorems.lean && fail "obligation 9 says do_infer is not mirrored, but the mirror cites it"
-      grep -q '`do_infer`' Theorems.lean || fail "obligation 9 no longer names `do_infer` as unmirrored"
-      grep -q 'is not mirrored' Theorems.lean || fail "obligation 9 no longer says what is not mirrored"
+      grep -q 'contextual.gleam#do_infer' Theorems.lean || fail "obligation 9: the do_infer first slice is no longer cited"
+      grep -q 'first slice' Theorems.lean || fail "obligation 9 no longer states the do_infer slice is a first slice"
+      grep -q 'not mirrored whole' Theorems.lean || fail "obligation 9 no longer says the inference pass is not mirrored whole"
       for th in elab_preservation_report elab_recheck_fails_with_witness; do
         grep -q "^theorem ${th}" Theorems.lean || fail "obligation 9: the derivation theorem ${th} is gone"
       done
-      say "obligation 9 inference: report side mirrored, do_infer not, progress/preservation over derivations" "$cited of $defs definitions, 2 theorems"
+      say "obligation 9 inference: report side and do_infer first slice mirrored, not whole, progress/preservation over derivations" "$cited of $defs definitions, 2 theorems"
       ;;
 
     shadowing)

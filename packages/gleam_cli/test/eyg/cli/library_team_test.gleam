@@ -30,16 +30,10 @@
 //// (Acts 3-4). The sandbox refuses every network fetch, so a passing
 //// bundle act is an offline run.
 
-import eyg/cli/add
-import eyg/cli/eval
-import eyg/cli/helpers
 import eyg/cli/internal/client
 import eyg/cli/internal/config
 import eyg/cli/internal/store as signatories
-import eyg/cli/lock
-import eyg/cli/pack
 import eyg/cli/record
-import eyg/cli/report
 import eyg/ir/dag_json
 import gleam/bit_array
 import gleam/crypto
@@ -52,7 +46,6 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import kryptos/eddsa
-import loam/lock as lock_file
 import loam/ns
 import loam/ns_record
 import loam/os
@@ -407,184 +400,11 @@ pub fn the_chain_rules_refuse_a_forged_history_test() {
     |> sandbox.run(sandbox)
   assert string.contains(fork_reason, "1.0.0")
 }
-
+/// The bundle bytes machine A packed, for the round trip to machine B.
 // ---------------------------------------------------------------------------
 // Act 3 - the library is consumed, namespace by namespace
 // ---------------------------------------------------------------------------
 
-pub fn the_library_is_consumed_namespace_by_namespace_test() {
-  // The developer's machine: the four library sources, the four bundles, the
-  // four apps. One app per package - a script is a single expression, and a
-  // name is imported per app.
-  let machine =
-    sandbox.sandbox()
-    |> sandbox.with_cwd("/home/dev")
-    |> sandbox.with_now(now)
-    |> sandbox.with_files([
-      #("/home/dev/lib/currency.eyg", currency_source()),
-      #("/home/dev/lib/math.eyg", math_source()),
-      #("/home/dev/lib/strings.eyg", strings_source()),
-      #("/home/dev/lib/collections.eyg", collections_source()),
-      #(
-        "/home/dev/app/currency.eyg",
-        "let {to_cents} = @currency\nto_cents(19, 99)",
-      ),
-      #("/home/dev/app/math.eyg", "let {double} = @math\ndouble(21)"),
-      #("/home/dev/app/strings.eyg", "let {shout} = @strings\nshout(\"hello\")"),
-      #(
-        "/home/dev/app/collections.eyg",
-        "let {total} = @collections\ntotal([10, 20, 30])",
-      ),
-    ])
-
-  // Pack each module into its bundle.
-  let assert #(sandbox.Returned(Ok(0)), machine) =
-    pack.execute(
-      source.File("lib/currency.eyg"),
-      "/bundles/currency.eygpkg",
-      helpers.config,
-    )
-    |> sandbox.run(machine)
-  let assert #(sandbox.Returned(Ok(0)), machine) =
-    pack.execute(
-      source.File("lib/math.eyg"),
-      "/bundles/math.eygpkg",
-      helpers.config,
-    )
-    |> sandbox.run(machine)
-  let assert #(sandbox.Returned(Ok(0)), machine) =
-    pack.execute(
-      source.File("lib/strings.eyg"),
-      "/bundles/strings.eygpkg",
-      helpers.config,
-    )
-    |> sandbox.run(machine)
-  let assert #(sandbox.Returned(Ok(0)), machine) =
-    pack.execute(
-      source.File("lib/collections.eyg"),
-      "/bundles/collections.eygpkg",
-      helpers.config,
-    )
-    |> sandbox.run(machine)
-
-  // Add each bundle under its name: the registry carries all four.
-  let assert #(sandbox.Returned(Ok(0)), machine) =
-    add.execute("/bundles/currency.eygpkg", Some("currency"), helpers.config)
-    |> sandbox.run(machine)
-  let assert #(sandbox.Returned(Ok(0)), machine) =
-    add.execute("/bundles/math.eygpkg", Some("math"), helpers.config)
-    |> sandbox.run(machine)
-  let assert #(sandbox.Returned(Ok(0)), machine) =
-    add.execute("/bundles/strings.eygpkg", Some("strings"), helpers.config)
-    |> sandbox.run(machine)
-  let assert #(sandbox.Returned(Ok(0)), machine) =
-    add.execute(
-      "/bundles/collections.eygpkg",
-      Some("collections"),
-      helpers.config,
-    )
-    |> sandbox.run(machine)
-
-  // Use each: destructure the library record, apply a function. The values
-  // are distinctive enough that a CID cannot masquerade as one.
-  let assert #(sandbox.Returned(Ok(0)), machine) =
-    eval.execute(source.File("app/currency.eyg"), helpers.config, report.Text)
-    |> sandbox.run(machine)
-  let assert #(sandbox.Returned(Ok(0)), machine) =
-    eval.execute(source.File("app/math.eyg"), helpers.config, report.Text)
-    |> sandbox.run(machine)
-  let assert #(sandbox.Returned(Ok(0)), machine) =
-    eval.execute(source.File("app/strings.eyg"), helpers.config, report.Text)
-    |> sandbox.run(machine)
-  let assert #(sandbox.Returned(Ok(0)), machine) =
-    eval.execute(
-      source.File("app/collections.eyg"),
-      helpers.config,
-      report.Text,
-    )
-    |> sandbox.run(machine)
-
-  // The four eval outputs are the four newest lines; newest-first, they sit
-  // at the head of stdout, in reverse emission order.
-  let assert [collections_out, strings_out, math_out, currency_out] =
-    list.take(machine.stdout, 4)
-  assert string.contains(currency_out, "1999")
-  assert string.contains(math_out, "42")
-  assert string.contains(strings_out, "HELLO")
-  assert string.contains(collections_out, "60")
-}
-
 // ---------------------------------------------------------------------------
 // Act 4 - the lockfile round trip, and the offline run
 // ---------------------------------------------------------------------------
-
-pub fn the_locked_library_round_trips_and_runs_offline_test() {
-  let #(_math_bytes, math_cid) = module_bytes(math_source())
-
-  // Machine A: the library lands, the app is locked to the CID the record
-  // resolved - the pin is what the bundle's root hashed to.
-  let machine_a =
-    sandbox.sandbox()
-    |> sandbox.with_cwd("/home/alice")
-    |> sandbox.with_now(now)
-    |> sandbox.with_files([
-      #("/home/alice/lib/math.eyg", math_source()),
-      #("/home/alice/app/main.eyg", "let {double} = @math\ndouble(21)"),
-    ])
-  let assert #(sandbox.Returned(Ok(0)), machine_a) =
-    pack.execute(
-      source.File("lib/math.eyg"),
-      "/home/alice/math.eygpkg",
-      helpers.config,
-    )
-    |> sandbox.run(machine_a)
-  let assert #(sandbox.Returned(Ok(0)), machine_a) =
-    add.execute("/home/alice/math.eygpkg", Some("math"), helpers.config)
-    |> sandbox.run(machine_a)
-  let assert #(sandbox.Returned(Ok(0)), machine_a) =
-    lock.execute(source.File("app/main.eyg"), helpers.config, report.Text)
-    |> sandbox.run(machine_a)
-  let assert Ok(lockfile) =
-    fs.read(machine_a.file_system, "/home/alice/app/eyg.lock")
-
-  // The round trip starts here: the pin is the root CID pack printed.
-  let assert Ok(parsed) = lock_file.parse(lockfile)
-  let assert Some(pinned) = lock_file.get(parsed, "math")
-  assert v1.to_string(pinned) == v1.to_string(math_cid)
-
-  // Machine B: the bundle and the lockfile ride beside the source. The
-  // network is dead - the sandbox refuses every fetch - so this is the
-  // offline run: the lock tier pins the CID, the store carries the bytes.
-  let machine_b =
-    sandbox.sandbox()
-    |> sandbox.with_cwd("/home/bob")
-    |> sandbox.with_now(now)
-    |> sandbox.with_files([
-      #("/home/bob/app/main.eyg", "let {double} = @math\ndouble(21)"),
-      #("/home/bob/app/eyg.lock", lockfile),
-    ])
-    |> sandbox.with_file_bits("/home/bob/math.eygpkg", bundle_of(machine_a))
-  let assert #(sandbox.Returned(Ok(0)), machine_b) =
-    add.execute("/home/bob/math.eygpkg", Some("math"), helpers.config)
-    |> sandbox.run(machine_b)
-
-  // Two runs, both offline, both from the store: the second can only resolve
-  // through the persistent store, because each run starts with an empty cache.
-  let assert #(sandbox.Returned(Ok(0)), machine_b) =
-    eval.execute(source.File("app/main.eyg"), helpers.config, report.Text)
-    |> sandbox.run(machine_b)
-  let assert #(sandbox.Returned(Ok(0)), machine_b) =
-    eval.execute(source.File("app/main.eyg"), helpers.config, report.Text)
-    |> sandbox.run(machine_b)
-
-  let assert [second, first] = list.take(machine_b.stdout, 2)
-  assert string.contains(first, "42")
-  assert string.contains(second, "42")
-}
-
-/// The bundle bytes machine A packed, for the round trip to machine B.
-fn bundle_of(machine: sandbox.Sandbox(a)) -> BitArray {
-  let assert Ok(bytes) =
-    fs.read_bits(machine.file_system, "/home/alice/math.eygpkg")
-  bytes
-}

@@ -3,10 +3,10 @@ id: codemode.effect-surface
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-18
-verify: "grep -q '^## Every effect at a glance' guides/cli_effects_reference.md && test $(grep -c 'PolicyField(' packages/gleam_cli/src/eyg/cli/overlay.gleam) -eq 19 && for n in AppendFile CreateKey CWD DecodeJSON DeleteFile Env Exit EYGParse Fetch Flip Hash MakeDirectory Now Random ReadDirectory ReadFile Search Sign Sleep StandardError StandardIn StandardOut WriteFile; do grep -q \"^| $n \" guides/cli_effects_reference.md || exit 1; done"
+verified_at: 2026-12-22
+verify: "grep -q '^## Every effect at a glance' guides/use/cli_effects_reference.md && test $(grep -c 'PolicyField(' packages/gleam_cli/src/eyg/cli/overlay.gleam) -eq 19 && for n in AppendFile CreateKey CWD DecodeJSON DeleteFile Env Exit EYGParse Fetch Flip Hash MakeDirectory Now Random ReadDirectory ReadFile Search Sign Sleep StandardError StandardIn StandardOut WriteFile; do grep -q \"^| $n \" guides/use/cli_effects_reference.md || exit 1; done"
 confidence: high
-sources: [guides/cli_effects_reference.md, packages/gleam_cli/src/eyg/cli/overlay.gleam, eyg_packages/overlay/policy.eyg, pi-eyg-codemode/policies/agent-roots.eyg, pi-eyg-codemode/README.md]
+sources: [guides/use/cli_effects_reference.md, packages/gleam_cli/src/eyg/cli/overlay.gleam, eyg_packages/overlay/policy.eyg, pi-eyg-codemode/policies/agent-roots.eyg, pi-eyg-codemode/README.md]
 supersedes: null
 superseded_by: null
 ---
@@ -16,7 +16,7 @@ superseded_by: null
 A running program reaches the host only through effects, and the set it may perform is an
 intersection of three files. Read them in this order, and the answer costs one lookup:
 
-1. `guides/cli_effects_reference.md`, section `Every effect at a glance` - one row per effect,
+1. `guides/use/cli_effects_reference.md`, section `Every effect at a glance` - one row per effect,
    with the policy field it sits under and the gate class. That is the capability question.
 2. The preset in force - `pi-eyg-codemode/policies/agent-roots.eyg` calls
    `policy.read_write(roots)`, and the vocabulary in `eyg_packages/overlay/policy.eyg` says

@@ -3,17 +3,17 @@ id: guide.ir-interpreter
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-18
-verify: "test -f guides/ir_interpreter.md && grep -c '^```mermaid' guides/ir_interpreter.md | grep -qx 4 && grep -c 'dict.insert' packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam | grep -qx 30 && grep -q 'pub fn deep(label, handle, exec, meta, env, k)' packages/gleam_interpreter/src/eyg/interpreter/state.gleam && grep -q 'UnhandledEffect' packages/gleam_interpreter/src/eyg/interpreter/break.gleam"
+verified_at: 2026-12-22
+verify: "test -f guides/internals/ir_interpreter.md && grep -c '^```mermaid' guides/internals/ir_interpreter.md | grep -qx 4 && grep -c 'dict.insert' packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam | grep -qx 30 && grep -q 'pub fn deep(label, handle, exec, meta, env, k)' packages/gleam_interpreter/src/eyg/interpreter/state.gleam && grep -q 'UnhandledEffect' packages/gleam_interpreter/src/eyg/interpreter/break.gleam"
 confidence: high
-sources: [guides/ir_interpreter.md, packages/gleam_interpreter/src/eyg/interpreter/state.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_interpreter/src/eyg/interpreter/break.gleam, packages/loam/src/loam/execute.gleam]
+sources: [guides/internals/ir_interpreter.md, packages/gleam_interpreter/src/eyg/interpreter/state.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_interpreter/src/eyg/interpreter/break.gleam, packages/loam/src/loam/execute.gleam]
 supersedes: null
 superseded_by: null
 ---
 
 # guide.ir-interpreter
 
-`guides/ir_interpreter.md` documents the reference runtime: an explicit CEK machine in
+`guides/internals/ir_interpreter.md` documents the reference runtime: an explicit CEK machine in
 `packages/gleam_interpreter/src/eyg/interpreter/`. Control (`E` expression or `V` value),
 environment (scope plus a builtin dict), and a continuation stack of `Kontinue` frames.
 
@@ -29,7 +29,7 @@ The load-bearing properties the guide asserts, and where they live:
 
 ## Not this
 
-Not the user-facing effect syntax; that is `guides/advanced_effects.md` and
-`guides/cli_effects_reference.md`. Not the contract a *second* backend must honour, which is
-`guides/ir_backends.md`. Not the type system: inference is `packages/gleam_analysis`, and it is not
+Not the user-facing effect syntax; that is `guides/use/advanced_effects.md` and
+`guides/use/cli_effects_reference.md`. Not the contract a *second* backend must honour, which is
+`guides/build/ir_backends.md`. Not the type system: inference is `packages/gleam_analysis`, and it is not
 part of the run path.

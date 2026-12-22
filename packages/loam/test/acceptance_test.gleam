@@ -32,7 +32,9 @@
 //// because bare @name resolution requires a locator that bare names don't
 //// have (roadmap M1.5: "nothing maps @name to a repo").
 
+import eyg/analysis/type_/isomorphic as t
 import eyg/hub/cache
+import eyg/interpreter/value as v
 import eyg/ir/cid
 import eyg/ir/dag_json
 import eyg/ir/tree as ir
@@ -114,14 +116,17 @@ pub fn the_two_machine_acceptance_scenario_test() {
   ]
 
   // -- Machine B, first run: anchor -> signed record -> CID -------------
+  // The module is already in the cache (landed by fetch_verified below),
+  // so lookup_reference answers from it without asking the origin.
   let offline_state =
     execute.State(
       origin: origin.https(origin_host),
-      cache: cache.empty(),
-      store: Some(module_store()),
-      records: None,
-      offline: True,
-      lock: None,
+      cache: cache.Cache(
+        ..cache.empty(),
+        modules: dict.from_list([
+          #(module_cid, cache.Module(v.String("hello from alice"), t.String)),
+        ]),
+      ),
     )
   let first_run = {
     use outcome <- system.then(

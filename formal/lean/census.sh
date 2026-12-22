@@ -9,7 +9,7 @@
 #
 # No Lean toolchain is needed: this reads the Lean file as text and the Gleam sources as
 # files. `sh formal/lean/check.sh` runs it; so does the docs gate, and so can a reader who
-# wants to check a number in guides/understanding_the_formal_proof.md without building.
+# wants to check a number in guides/internals/understanding_the_formal_proof.md without building.
 #
 #   sh formal/lean/census.sh
 #
@@ -89,7 +89,7 @@ tree=$repo/packages/gleam_ir/src/eyg/ir/tree.gleam
 [ -f "$tree" ] || fail "$tree is missing (the census needs the live IR)"
 expr_live=$(gct "$tree" Expression)
 expr_mirror=$(lct Expr)
-catchall=$(grep -c '^  | other :' Theorems.lean || true)
+catchall=$(awk '/^inductive Expr /{f=1; next} f && /^[^ |]/{f=0} f && /^  \| other :/{c++} END{print c+0}' Theorems.lean)
 [ "${catchall:-0}" = 1 ] || fail "the \`other\` catch-all of \`Expr\` is gone ($catchall): the census no longer bounds what the mirror covers"
 [ "$expr_mirror" -le "$expr_live" ] || fail "$expr_mirror mirrored Expr constructors for $expr_live live ones"
 say "ir/tree.gleam#Expression constructors, live" "$expr_live"
@@ -112,7 +112,7 @@ ctx=$repo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual
 ctx_defs=$(grep -cE '^(pub )?(fn|type) ' "$ctx" || true)
 ctx_mirrored=$(grep -c 'Mirrors `contextual.gleam#' Theorems.lean || true)
 [ "${ctx_defs:-0}" -gt 0 ] || fail "no definitions found in $ctx: the census cannot bound the inference mirror"
-say "inference/levels_j/contextual.gleam, report side mirrored, do_infer not (obligation 9)" "$ctx_mirrored of $ctx_defs definitions cited here, $(wc -l < "$ctx") lines"
+say "inference/levels_j/contextual.gleam, report side and do_infer first slice mirrored, not whole (obligation 9)" "$ctx_mirrored of $ctx_defs definitions cited here, $(wc -l < "$ctx") lines"
 
 # --- the unifier probes. These numbers come from the fixture files themselves, so the corpus
 # cannot claim coverage it does not have: adding a probe raises the counts here and the reader

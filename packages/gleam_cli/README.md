@@ -44,7 +44,7 @@ eyg check --format json prog.eyg 2>&1 1>/dev/null
 # [{"stage":"check","message":"type mismatch given: Integer expected: String", ... }]
 ```
 
-[`guides/cli.md`](../../guides/cli.md) documents the array field by field, the geometry behind its
+[`guides/use/cli.md`](../../guides/use/cli.md) documents the array field by field, the geometry behind its
 spans and columns, and an example of each stage.
 
 ### Run a script
@@ -194,7 +194,7 @@ the same metadata followed by the principal's complete hub event history.
 Neither inspection command prints private keys or modifies local files.
 
 See the
-[Managing signatories](../../guides/managing_signatories.md) guide for storage,
+[Managing signatories](../../guides/use/managing_signatories.md) guide for storage,
 security, backup, publishing, and planned management commands.
 
 ### Share

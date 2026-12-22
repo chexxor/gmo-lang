@@ -1,0 +1,1 @@
+OBL #94 covered | source comment | first-slice scope: `Val` keeps only integer/string/closure/partial, the continuation stack `k` is accumulated as a trace list, and the fuel bound returns `none` on exhaustion (obligation 3 style)

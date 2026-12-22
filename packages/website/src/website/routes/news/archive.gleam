@@ -201,9 +201,9 @@ To end, a few extra improvements that don't fit above include:
     "2026-05-11",
     "An unreasonably practical update for EYG.",
     "
-The text syntax for EYG is now [properly documented](https://github.com/CrowdHailer/eyg-lang/blob/main/guides/syntax.md).
+The text syntax for EYG is now [properly documented](https://github.com/CrowdHailer/eyg-lang/blob/main/guides/learn/syntax.md).
 New filesystem effects in the CLI make useful shell scripts possible.
-Installing the CLI from source has its [own guide](https://github.com/CrowdHailer/eyg-lang/blob/main/guides/install_from_source.md)
+Installing the CLI from source has its [own guide](https://github.com/CrowdHailer/eyg-lang/blob/main/guides/learn/install_from_source.md)
 
 All this makes using EYG much easier and brings the goal of a \"a better bash\" much closer.
 
@@ -215,7 +215,7 @@ That said, there are good reasons to have a text syntax.
 A text parser to EYG has been part of the project, just undocumented, for a good while.
 
 Having the text syntax but not documenting it is simply a wasted opportunity.
-So the [simple syntax guide](https://github.com/CrowdHailer/eyg-lang/blob/main/guides/syntax.md) is now complete,
+So the [simple syntax guide](https://github.com/CrowdHailer/eyg-lang/blob/main/guides/learn/syntax.md) is now complete,
 covering every feature supported by the parser.
 
 I will emphasise that both approaches are supported from now on.
@@ -242,9 +242,9 @@ hint: import paths must be string literals, e.g. `import \"./module.eyg.json\"`
 The CLI now implements `ReadFile`, `WriteFile`, `AppendFile` and `ReadDirectory`.
 Together with the existing `Print` and `Fetch` effects, this is enough to write small scripts that do real work on your computer.
 
-The full list of effects implemented by the CLI is documented in the [effects reference](https://github.com/CrowdHailer/eyg-lang/blob/main/guides/cli_effects_reference.md).
+The full list of effects implemented by the CLI is documented in the [effects reference](https://github.com/CrowdHailer/eyg-lang/blob/main/guides/use/cli_effects_reference.md).
 
-The [modifying text guide](https://github.com/CrowdHailer/eyg-lang/blob/main/guides/modifying_text_files.md) shows how you can use scripts to replace use of shell tools like `ls`, `find` and `grep`.
+The [modifying text guide](https://github.com/CrowdHailer/eyg-lang/blob/main/guides/use/modifying_text_files.md) shows how you can use scripts to replace use of shell tools like `ls`, `find` and `grep`.
 Full parity with these tools will likely take a few more guides but the foundation is there.
 Of course EYG is a nice language to work with so creating your own utility modules is a good way forward.
 
@@ -258,7 +258,7 @@ The builtin functions `binary_size` and `binary_concat` have been added.
 The CLI has had a round of polish.
 The commands `eyg help` and `eyg --version` now do what you would expect.
 
-Installing the CLI is explained in the [install from source](https://github.com/CrowdHailer/eyg-lang/blob/main/guides/install_from_source.md) guide.
+Installing the CLI is explained in the [install from source](https://github.com/CrowdHailer/eyg-lang/blob/main/guides/learn/install_from_source.md) guide.
 
 ## Under the hood
 
@@ -279,7 +279,7 @@ Development priority is now to build functionality around sharing and publishing
 Run EYG in your shell. Technically you always could via node and npx but it's a lot easier now.
 This edition introduces the new CLI where you can interpret or compile EYG code, or start a REPL.
 
-EYG semantics make it easy to run in lots of environments and there is also a [guide](https://github.com/CrowdHailer/eyg-lang/blob/main/guides/embedding_in_gleam.md) to build a runner for your own environment.
+EYG semantics make it easy to run in lots of environments and there is also a [guide](https://github.com/CrowdHailer/eyg-lang/blob/main/guides/build/embedding_in_gleam.md) to build a runner for your own environment.
 
 ## Building a CLI
 
@@ -303,7 +303,7 @@ The [CLI](https://github.com/CrowdHailer/eyg-lang/tree/main/packages/gleam_cli) 
 
 ## Embedding EYG in a Gleam program
 
-Want your own runtime and tight control over side effects? This [guide](https://github.com/CrowdHailer/eyg-lang/blob/main/guides/embedding_in_gleam.md) explains how to build your own EYG runner within a Gleam program.
+Want your own runtime and tight control over side effects? This [guide](https://github.com/CrowdHailer/eyg-lang/blob/main/guides/build/embedding_in_gleam.md) explains how to build your own EYG runner within a Gleam program.
 Implementing your own effects is a great reason to look at building your own EYG runner.
 Don't forget because Gleam targets JavaScript and BEAM, your effects could describe a program:
 

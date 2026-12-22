@@ -3,10 +3,10 @@ id: multiline-strings
 type: adr
 owner: delegate
 status: current
-verified_at: 2026-12-18
-verify: "grep -q 'StringBlock(raw: String, size: Int)' packages/gleam_parser/src/eyg/parser/token.gleam && grep -q 'fn string_block' packages/gleam_parser/src/eyg/parser/lexer.gleam && grep -q 't.StringBlock(raw, _)' packages/gleam_parser/src/eyg/parser/parser.gleam && grep -q 'UnderIndented' packages/gleam_parser/src/eyg/parser/block.gleam && grep -q 'string with line breaks' spec/ir_suite.json && ! grep -q 'MultiLineString' packages/gleam_parser/src/eyg/parser/token.gleam && grep -q 'pub fn blocks' packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'opt_in: OptIn' packages/gleam_cli/src/eyg/cli/internal/config.gleam && grep -q 'classes needs a class table' packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'parse_input_with' packages/touch_grass/src/touch_grass/source.gleam && grep -q 'string.quoted.triple.eyg' packages/vscode-eyg/syntaxes/eyg.tmLanguage.json && grep -q 'Multi-line strings' guides/syntax.md && grep -q 'multi_line_string_round_trip_test' packages/morph/test/morph/transform_test.gleam"
+verified_at: 2026-12-22
+verify: "grep -q 'StringBlock(raw: String, size: Int)' packages/gleam_parser/src/eyg/parser/token.gleam && grep -q 'fn string_block' packages/gleam_parser/src/eyg/parser/lexer.gleam && grep -q 't.StringBlock(raw, _)' packages/gleam_parser/src/eyg/parser/parser.gleam && grep -q 'UnderIndented' packages/gleam_parser/src/eyg/parser/block.gleam && grep -q 'string with line breaks' spec/ir_suite.json && ! grep -q 'MultiLineString' packages/gleam_parser/src/eyg/parser/token.gleam && grep -q 'pub fn blocks' packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'opt_in: OptIn' packages/gleam_cli/src/eyg/cli/internal/config.gleam && grep -q 'classes needs a class table' packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'parse_input_with' packages/touch_grass/src/touch_grass/source.gleam && grep -q 'string.quoted.triple.eyg' packages/vscode-eyg/syntaxes/eyg.tmLanguage.json && grep -q 'Multi-line strings' guides/learn/syntax.md && grep -q 'multi_line_string_round_trip_test' packages/morph/test/morph/transform_test.gleam"
 confidence: high
-sources: [notes/multiline-string-designs.md, packages/gleam_parser/src/eyg/parser/lexer.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_parser/src/eyg/parser/block.gleam, packages/gleam_parser/src/eyg/parser/token.gleam, packages/gleam_parser/test/eyg/parser/block_test.gleam, packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, packages/gleam_cli/src/eyg/cli/args.gleam, packages/morph/src/morph/buffer.gleam, packages/vscode-eyg/syntaxes/eyg.tmLanguage.json, guides/syntax.md, guides/class_dictionaries.md, spec/README.md, spec/ir_suite.json]
+sources: [notes/multiline-string-designs.md, packages/gleam_parser/src/eyg/parser/lexer.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_parser/src/eyg/parser/block.gleam, packages/gleam_parser/src/eyg/parser/token.gleam, packages/gleam_parser/test/eyg/parser/block_test.gleam, packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, packages/gleam_cli/src/eyg/cli/args.gleam, packages/morph/src/morph/buffer.gleam, packages/vscode-eyg/syntaxes/eyg.tmLanguage.json, guides/learn/syntax.md, guides/internals/class_dictionaries.md, spec/README.md, spec/ir_suite.json]
 supersedes: null
 superseded_by: null
 ---
@@ -155,7 +155,7 @@ they are today, including the accidental raw-newline literal. `elaborate` keeps 
   `vscode-textmate` 9.4.0 and `vscode-oniguruma`: every content line of the block carries
   the scope `string.quoted.triple.eyg`, and an ordinary literal still tokenises as
   `string.quoted.double.eyg`. The escape sub-rules are the same in both.
-- `guides/syntax.md` has a "Multi-line strings" section with two fences: one run with the
+- `guides/learn/syntax.md` has a "Multi-line strings" section with two fences: one run with the
   flag off, recording the error it produces, and one run with `// run --classes []`,
   recording the two lines the block printed. The fence gate
   (`packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam`) executes fences that carry a

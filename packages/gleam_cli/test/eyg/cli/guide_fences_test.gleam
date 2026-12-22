@@ -1,4 +1,4 @@
-//// Every ```eyg fence in guides/class_dictionaries.md is a program, and this test runs
+//// Every ```eyg fence in guides/internals/class_dictionaries.md is a program, and this test runs
 //// it.
 ////
 //// The guide teaches the class-dictionary pass with examples. An example whose result is
@@ -45,15 +45,15 @@ import loam/sandbox
 import simplifile
 import touch_grass/source
 
-const class_guide: String = "../../guides/class_dictionaries.md"
+const class_guide: String = "../../guides/internals/class_dictionaries.md"
 
-const syntax_guide: String = "../../guides/syntax.md"
+const syntax_guide: String = "../../guides/learn/syntax.md"
 
 /// Two guides, two policies.
 ///
-/// `guides/class_dictionaries.md` is written entirely in runnable examples, so every
+/// `guides/internals/class_dictionaries.md` is written entirely in runnable examples, so every
 /// `eyg` fence in it must carry a mode line; a fence without one is a mistake and this
-/// test says so. `guides/syntax.md` is a tour of the surface, most of it fragments -
+/// test says so. `guides/learn/syntax.md` is a tour of the surface, most of it fragments -
 /// `let x = 42` is not a program - so there a fence is executed only when it declares a
 /// mode line. Either way, a fence that declares a mode must record what really happened.
 type Fence {

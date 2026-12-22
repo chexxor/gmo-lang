@@ -3,10 +3,10 @@ id: ir-source-bridge
 type: adr
 owner: delegate
 status: current
-verified_at: 2026-12-18
-verify: "grep -q 'Node(m) = #(Expression(m), m)' guides/ir.md && grep -q 'pub fn to_block' packages/gleam_ir/src/eyg/ir/dag_json.gleam && grep -q 'Location(origin: Origin, source: Source)' packages/touch_grass/src/touch_grass/source.gleam && grep -q 'let bytes = djson.to_block(source)' packages/gleam_ir/src/eyg/ir/cid.gleam && ! grep -q 'span' spec/ir_suite.json && grep -qi 'milestone 13' notes/ffi-plan.md && grep -qi 'milestone 13' notes/ffi-backlog.md && grep -qi 'ir-source-bridge' notes/ffi-plan.md"
+verified_at: 2026-12-22
+verify: "grep -q 'Node(m) = #(Expression(m), m)' guides/internals/ir.md && grep -q 'pub fn to_block' packages/gleam_ir/src/eyg/ir/dag_json.gleam && grep -q 'Location(origin: Origin, source: Source)' packages/touch_grass/src/touch_grass/source.gleam && grep -q 'let bytes = djson.to_block(source)' packages/gleam_ir/src/eyg/ir/cid.gleam && ! grep -q 'span' spec/ir_suite.json && grep -qi 'milestone 13' notes/ffi-plan.md && grep -qi 'milestone 13' notes/ffi-backlog.md && grep -qi 'ir-source-bridge' notes/ffi-plan.md"
 confidence: medium
-sources: [guides/ir.md, packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, packages/gleam_ir/src/eyg/ir/cid.gleam, packages/touch_grass/src/touch_grass/source.gleam, packages/gleam_interpreter/src/eyg/interpreter/state.gleam, docs/world/invariants.md, docs/world/proposed/origin-resolution.md, notes/judging-a-language-change.md, notes/ffi-plan.md]
+sources: [guides/internals/ir.md, packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, packages/gleam_ir/src/eyg/ir/cid.gleam, packages/touch_grass/src/touch_grass/source.gleam, packages/gleam_interpreter/src/eyg/interpreter/state.gleam, docs/world/invariants.md, docs/world/proposed/origin-resolution.md, notes/judging-a-language-change.md, notes/ffi-plan.md]
 supersedes: null
 superseded_by: null
 ---
@@ -29,7 +29,7 @@ exist at parse time and are discarded before the document is written.
 
 ### What already exists
 
-Positions are known - briefly. `guides/ir.md` states the node shape `Node(m) = #(Expression(m), m)`;
+Positions are known - briefly. `guides/internals/ir.md` states the node shape `Node(m) = #(Expression(m), m)`;
 the parser stamps every node with `Location(origin: Origin, source: Source)`
 (`packages/touch_grass/src/touch_grass/source.gleam:38-40`, the stamping at `:130`), and the reference machine
 carries that meta through the whole CEK stack (`packages/gleam_interpreter/src/eyg/interpreter/state.gleam:78-129`).
@@ -130,7 +130,7 @@ Run 2026-12-07 from the repository root, branch `modula`, HEAD `864e68d`. No cod
 module was published, no CID was computed or compared against a live one.
 
 ```sh
-grep -c 'Node(m) = #(Expression(m), m)' guides/ir.md                  # 1, exit 0
+grep -c 'Node(m) = #(Expression(m), m)' guides/internals/ir.md                  # 1, exit 0
 grep -n 'pub fn to_block' packages/gleam_ir/src/eyg/ir/dag_json.gleam # line 222, exit 0
 grep -c span spec/ir_suite.json                                        # 0, exit 1
 bun packages/gleam_cli/bin/eyg-dev.mjs check -c 'todo'                # prints `1 | todo` with carets; exit 1

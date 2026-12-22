@@ -3,10 +3,10 @@ id: record-merge
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-18
+verified_at: 2026-12-22
 verify: "eyg eval -c 'let p = {name: \"a\", age: 1} {age: 2, ..p}' | grep -q 'age: 2' && ! eyg eval -c 'let p = {name: \"a\"} {age: 2, ..p}' >/dev/null 2>&1 && ! grep -rq 'record_merge' packages/gleam_analysis/src spec/evaluation/builtins_suite.json"
 confidence: high
-sources: [guides/syntax.md, guides/builtins_reference.md, guides/class_dictionaries.md, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_compiler/src/eyg/compiler/js.gleam, spec/evaluation/builtins_suite.json, notes/classes-as-records.md]
+sources: [guides/learn/syntax.md, guides/use/builtins_reference.md, guides/internals/class_dictionaries.md, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_compiler/src/eyg/compiler/js.gleam, spec/evaluation/builtins_suite.json, notes/classes-as-records.md]
 supersedes: null
 superseded_by: null
 ---
@@ -18,11 +18,11 @@ decided. This page records the gap, what exists today, and what the change would
 
 ## Why
 
-A record of functions is how EYG spells a dictionary - `guides/class_dictionaries.md` and
+A record of functions is how EYG spells a dictionary - `guides/internals/class_dictionaries.md` and
 `notes/classes-as-records.md` both pass one by hand. The recurring edit is "take the
 default dictionary, change two fields": a handler set, a test double, a config with
 defaults. Today that edit repeats every field of the base record, because `..` overwrites
-and cannot add a field (`guides/syntax.md:242-253`), and no builtin or effect enumerates a
+and cannot add a field (`guides/learn/syntax.md:242-253`), and no builtin or effect enumerates a
 record's fields, so a merge cannot be written as library EYG either.
 
 `notes/classes-as-records.md:201-215` already settles on the explicit-field pattern for
@@ -49,7 +49,7 @@ also make `{..base}` legal as the identity.
 - The typing rule for update is fixed-shape, one label at a time: `overwrite(l)` at
   `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:541-547`
   is `(a, Record{l: b, ..r}) -> Record{l: a, ..r}`.
-- There is no record builtin at all (`guides/builtins_reference.md`) and no reflection
+- There is no record builtin at all (`guides/use/builtins_reference.md`) and no reflection
   effect, so field enumeration does not exist at the value level.
 
 ## Cost

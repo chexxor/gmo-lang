@@ -15,7 +15,7 @@ Neither belongs in the public website roadmap; they are internal efforts.
 `guides/coverage.eyg` (preserved as `notes/reading-error-guide-coverage.md` on
 branch `notes/coverage-guide`, off `origin/main`) checks that every constructor
 of the four stages' `pub type Reason` blocks is named somewhere in
-`guides/reading_error_messages.md`. It was pulled out of the public guides
+`guides/use/reading_error_messages.md`. It was pulled out of the public guides
 because it is a maintainer tool, but the promise it enforces - every reason the
 tools produce is explained - is currently only half-gated: the drift test
 (`packages/gleam_cli/test/eyg/cli/reading_guide_test.gleam`) pins each example's

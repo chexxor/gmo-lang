@@ -4,7 +4,7 @@ A pi package: the agent's coding tool is EYG, and an EYG program reaches the out
 world only through effects, each decided by a host-side policy module before the host
 performs it. One tool, `eyg`, replaces `read`, `edit`, `write`, `bash`, `grep`, `ls`.
 
-See `guides/pi_codemode_agent.md` in this repository for how to run such a session, and
+See `guides/use/pi_codemode_agent.md` in this repository for how to run such a session, and
 `docs/world/entities/pi.codemode-gate.md` for the claim behind it.
 
 ## First session, nothing to configure
@@ -147,7 +147,7 @@ The runner matters because the gate is in the runner: a runner without `--policy
 performs every effect, so a tool that used one would be a tool with no gate. The CLI at
 `~/.local/bin/eyg` on this host is the prebuilt release, whose help text has no
 `--policy` flag; probing rather than assuming is what keeps that from being used
-silently. Build the current one (`guides/install_from_source.md`) or point
+silently. Build the current one (`guides/learn/install_from_source.md`) or point
 `EYG_CODEMODE_RUNNER` at it.
 
 ## Why permissioning at the effect level is the point
@@ -195,7 +195,7 @@ export EYG_POLICY=/abs/path/to/your/preset.eyg   # absolute; a relative path is 
 ```
 
 The full list of effects, the field each one has and how the agent preset decides it, is the
-table at the top of `guides/cli_effects_reference.md`; this section is only about authoring
+table at the top of `guides/use/cli_effects_reference.md`; this section is only about authoring
 a preset. Each effect has one field in the record the preset builds, so a policy that names an
 effect either passes it, mocks it, or gates it by path. The fields, as mapped in
 `packages/gleam_cli/src/eyg/cli/overlay.gleam` (`rule_mapping`):
@@ -213,7 +213,7 @@ package is one of them, built with `policy.read_write(roots)`; `policies/deny-al
 the narrowest. Secret files (`.env.eyg` by convention) are never readable even inside a
 root, and network access is refused by this preset - `policy.fetch_hosts(hosts)` and
 `policy.with_header(host, key, value, otherwise)` are the ways to open those, per
-`guides/pi_codemode_agent.md`.
+`guides/use/pi_codemode_agent.md`.
 
 ## What the session can perform, answered once
 
@@ -238,7 +238,7 @@ and 1.62 s wall on 2026-11-17 (16 sequential `run --policy` spawns of the runner
 `packages/gleam_cli/dist/eyg`, the slowest part being the runner's own start-up).
 
 The gate classes the rows belong to - path-gated, constant, unchecked - are documented once
-in the repository at the top table of `guides/cli_effects_reference.md`; the claim
+in the repository at the top table of `guides/use/cli_effects_reference.md`; the claim
 `docs/world/entities/codemode.effect-surface.md` pins that table to `rule_mapping`, and
 `test/render-helpers.test.mjs` pins `POLICY_FIELDS` to the same source, so an effect added
 to the runtime fails a test rather than going unnoticed.
@@ -355,7 +355,7 @@ The program `escript` was not found. Is it installed?
    PASS
 == pi-eyg-codemode  SKIP (no such package directory)
 note  gleam is installed but escript is not, so a beam FAIL above is a missing Erlang/OTP
-      runtime on this host - guides/install_from_source.md, not a code fault
+      runtime on this host - guides/learn/install_from_source.md, not a code fault
 gate summary: pass=3 fail=0 unverified=0 uncovered=1 in 11s
 ```
 

@@ -29,26 +29,26 @@ Usage: `lake env lean Driver.lean <corpus-dir> <case-id> ...`
 
 -- ------------------------------------------------------------------ the grammar
 
-inductive Tok : Type
+inductive CorpusTok : Type
   | lp
   | rp
-  | atom : String -> Tok
+  | atom : String -> CorpusTok
 deriving Repr, DecidableEq
 
-def showTok : Tok -> String
-  | Tok.lp => "("
-  | Tok.rp => ")"
-  | Tok.atom a => a
+def showCorpusTok : CorpusTok -> String
+  | CorpusTok.lp => "("
+  | CorpusTok.rp => ")"
+  | CorpusTok.atom a => a
 
 -- Parens are their own tokens; everything else is one atom, quoted strings included.
-def tokenize (s : String) : List Tok :=
+def tokenize (s : String) : List CorpusTok :=
   let spaced := ((s.replace "(" " ( ").replace ")" " ) ")
   spaced.splitOn " " |>.filter (fun t => !t.isEmpty)
-    |>.map (fun t => if t == "(" then Tok.lp else if t == ")" then Tok.rp else Tok.atom t)
+    |>.map (fun t => if t == "(" then CorpusTok.lp else if t == ")" then CorpusTok.rp else CorpusTok.atom t)
 
 -- A parser consumes tokens and returns a value plus what is left. `fuel` bounds the
 -- recursion; every call passes a smaller number.
-abbrev P (alpha : Type) := Nat -> List Tok -> Except String (alpha × List Tok)
+abbrev P (alpha : Type) := Nat -> List CorpusTok -> Except String (alpha × List CorpusTok)
 
 def joinWith (sep : String) (xs : List String) : String :=
   match xs with
@@ -56,19 +56,19 @@ def joinWith (sep : String) (xs : List String) : String :=
   | [x] => x
   | x :: rest => x ++ sep ++ joinWith sep rest
 
-def err {alpha : Type} (what : String) (rest : List Tok) : Except String alpha :=
-  Except.error ("near " ++ what ++ ", left: " ++ joinWith ", " (rest.map showTok))
+def err {alpha : Type} (what : String) (rest : List CorpusTok) : Except String alpha :=
+  Except.error ("near " ++ what ++ ", left: " ++ joinWith ", " (rest.map showCorpusTok))
 
 def takeAtom : P String
-  | _, Tok.atom a :: rest => Except.ok (a, rest)
+  | _, CorpusTok.atom a :: rest => Except.ok (a, rest)
   | _, rest => err "an atom" rest
 
 def takeLp : P Unit
-  | _, Tok.lp :: rest => Except.ok ((), rest)
+  | _, CorpusTok.lp :: rest => Except.ok ((), rest)
   | _, rest => err "(" rest
 
 def takeRp : P Unit
-  | _, Tok.rp :: rest => Except.ok ((), rest)
+  | _, CorpusTok.rp :: rest => Except.ok ((), rest)
   | _, rest => err ")" rest
 
 def takeWord (w : String) : P Unit := fun fuel ts =>
@@ -107,11 +107,11 @@ def parseType : P Ty
   | 0, ts => err "fuel" ts
   | fuel + 1, ts =>
       match ts with
-      | Tok.atom w :: rest =>
+      | CorpusTok.atom w :: rest =>
           match parseLeafTy w with
           | some t => Except.ok (t, rest)
           | none => err "a type constructor" ts
-      | Tok.lp :: Tok.atom w :: rest =>
+      | CorpusTok.lp :: CorpusTok.atom w :: rest =>
           match w with
           | "v" => takeNat fuel rest >>= fun (n, r) =>
               takeRp fuel r >>= fun (_, r) => pure (Ty.var false n, r)
@@ -149,11 +149,11 @@ def parseRef : P Ref
       takeLp fuel ts >>= fun (_, ts) =>
       takeWord "ref" fuel ts >>= fun (_, ts) =>
       match ts with
-      | Tok.atom "content" :: rest => takeNat fuel rest >>= fun (k, r) =>
+      | CorpusTok.atom "content" :: rest => takeNat fuel rest >>= fun (k, r) =>
           takeRp fuel r >>= fun (_, r) => pure (Ref.content k, r)
-      | Tok.atom "pinned" :: rest => takeNat fuel rest >>= fun (k, r) =>
+      | CorpusTok.atom "pinned" :: rest => takeNat fuel rest >>= fun (k, r) =>
           takeRp fuel r >>= fun (_, r) => pure (Ref.pinned k, r)
-      | Tok.atom w :: _ => Except.error ("reference outside the mirror: " ++ w)
+      | CorpusTok.atom w :: _ => Except.error ("reference outside the mirror: " ++ w)
       | rest => err "content or pinned" rest
 
 -- ---------------------------------------------------------------------- the IR
@@ -176,26 +176,26 @@ def otherKindName (n : Nat) : String :=
   | w :: _ => w
   | [] => "?" ++ toString n
 
-def parseExpr : P Expr
+def parseCorpusExpr : P Expr
   | 0, ts => err "fuel" ts
   | fuel + 1, ts =>
       takeLp fuel ts >>= fun (_, ts) =>
       match ts with
-      | Tok.atom w :: rest =>
+      | CorpusTok.atom w :: rest =>
           match w with
           | "var" => takeAtom fuel rest >>= fun (l, r) =>
               takeRp fuel r >>= fun (_, r) => pure (Expr.var l, r)
           | "lambda" => takeAtom fuel rest >>= fun (l, r) =>
-              parseExpr fuel r >>= fun (b, r) =>
+              parseCorpusExpr fuel r >>= fun (b, r) =>
               takeRp fuel r >>= fun (_, r) => pure (Expr.lambda l b, r)
-          | "apply" => parseExpr fuel rest >>= fun (f, r) =>
-              parseExpr fuel r >>= fun (a, r) =>
+          | "apply" => parseCorpusExpr fuel rest >>= fun (f, r) =>
+              parseCorpusExpr fuel r >>= fun (a, r) =>
               takeRp fuel r >>= fun (_, r) => pure (Expr.apply f a, r)
           | "let" => takeAtom fuel rest >>= fun (l, r) =>
-              parseExpr fuel r >>= fun (v, r) =>
-              parseExpr fuel r >>= fun (b, r) =>
+              parseCorpusExpr fuel r >>= fun (v, r) =>
+              parseCorpusExpr fuel r >>= fun (b, r) =>
               takeRp fuel r >>= fun (_, r) => pure (Expr.let_ l v b, r)
-          | "ref" => parseRef fuel (Tok.lp :: Tok.atom "ref" :: rest) >>= fun (k, r) => pure (Expr.reference k, r)
+          | "ref" => parseRef fuel (CorpusTok.lp :: CorpusTok.atom "ref" :: rest) >>= fun (k, r) => pure (Expr.reference k, r)
           | "other" => takeAtom fuel rest >>= fun (w, r) =>
               match otherKindNumber w with
               | none => Except.error ("node kind outside the mirror table: " ++ w)
@@ -210,10 +210,10 @@ def parseReason : P Reason
   | 0, ts => err "fuel" ts
   | fuel + 1, ts =>
       match ts with
-      | Tok.atom "recursive" :: rest => Except.ok (Reason.recursive, rest)
-      | Tok.lp :: Tok.atom "ref" :: _ => parseRef fuel ts >>= fun (k, r) =>
+      | CorpusTok.atom "recursive" :: rest => Except.ok (Reason.recursive, rest)
+      | CorpusTok.lp :: CorpusTok.atom "ref" :: _ => parseRef fuel ts >>= fun (k, r) =>
           pure (Reason.missingReference k, r)
-      | Tok.lp :: Tok.atom w :: rest =>
+      | CorpusTok.lp :: CorpusTok.atom w :: rest =>
           match w with
           | "missing_var" => takeAtom fuel rest >>= fun (a, r) =>
               takeRp fuel r >>= fun (_, r) => pure (Reason.missingVariableName (unquote a), r)
@@ -235,9 +235,9 @@ def parseBinding : P Binding
   | fuel + 1, ts =>
       takeLp fuel ts >>= fun (_, ts) =>
       match ts with
-      | Tok.atom "bound" :: rest => parseType fuel rest >>= fun (t, r) =>
+      | CorpusTok.atom "bound" :: rest => parseType fuel rest >>= fun (t, r) =>
           takeRp fuel r >>= fun (_, r) => pure (Binding.bound t, r)
-      | Tok.atom "unbound" :: rest => takeNat fuel rest >>= fun (n, r) =>
+      | CorpusTok.atom "unbound" :: rest => takeNat fuel rest >>= fun (n, r) =>
           takeRp fuel r >>= fun (_, r) => pure (Binding.unbound n, r)
       | rest => err "bound or unbound" rest
 
@@ -245,8 +245,8 @@ def parseScopeEntries : P (List (String × Poly))
   | 0, ts => err "fuel" ts
   | fuel + 1, ts =>
       match ts with
-      | Tok.rp :: rest => Except.ok ([], rest)
-      | Tok.atom a :: rest =>
+      | CorpusTok.rp :: rest => Except.ok ([], rest)
+      | CorpusTok.atom a :: rest =>
           parseType fuel rest >>= fun (t, r) =>
           parseScopeEntries fuel r >>= fun (more, r) =>
           pure ((unquote (dropColon a), t) :: more, r)
@@ -262,8 +262,8 @@ def parseOutcome : P (Option Reason)
   | 0, ts => err "fuel" ts
   | fuel + 1, ts =>
       match ts with
-      | Tok.atom "ok" :: rest => Except.ok (none, rest)
-      | Tok.lp :: Tok.atom "err" :: rest =>
+      | CorpusTok.atom "ok" :: rest => Except.ok (none, rest)
+      | CorpusTok.lp :: CorpusTok.atom "err" :: rest =>
           parseReason fuel rest >>= fun (why, r) =>
           takeRp fuel r >>= fun (_, r) => pure (some why, r)
       | rest => err "ok or (err ..)" rest
@@ -271,7 +271,7 @@ def parseOutcome : P (Option Reason)
 def parseNode : P ANode
   | 0, ts => err "fuel" ts
   | fuel + 1, ts =>
-      parseExpr fuel ts >>= fun (e, ts) =>
+      parseCorpusExpr fuel ts >>= fun (e, ts) =>
       parseOutcome fuel ts >>= fun (outcome, ts) =>
       parseType fuel ts >>= fun (ty, ts) =>
       parseType fuel ts >>= fun (eff, ts) =>
@@ -306,9 +306,9 @@ structure Case where
   bindings2 : Store
   nodes2 : List ANode
 
-def parseLine (line : String) : Except String (String × List Tok) :=
+def parseLine (line : String) : Except String (String × List CorpusTok) :=
   match tokenize line with
-  | Tok.atom key :: rest => Except.ok (key, rest)
+  | CorpusTok.atom key :: rest => Except.ok (key, rest)
   | _ => Except.error ("a line must start with a field name: " ++ line)
 
 def collectErrors : P (List (Expr × Reason))
@@ -349,7 +349,7 @@ def fieldOf (fuel : Nat) (acc : Case) (line : String) : Except String Case := do
       let (reference, _) ← parseRef fuel ts
       pure { acc with exts := acc.exts ++ [{ name, reference }] }
   | "src" => do
-      let (value, _) ← parseExpr fuel ts
+      let (value, _) ← parseCorpusExpr fuel ts
       pure { acc with src := value }
   | "level" => do
       let (value, _) ← takeNat fuel ts
@@ -362,7 +362,7 @@ def fieldOf (fuel : Nat) (acc : Case) (line : String) : Except String Case := do
       let (value, _) ← parseNode fuel ts
       pure { acc with nodes := acc.nodes ++ [value] }
   | "original" => do
-      let (value, _) ← parseExpr fuel ts
+      let (value, _) ← parseCorpusExpr fuel ts
       pure { acc with originals := acc.originals ++ [value] }
   | "level2" => do
       let (value, _) ← takeNat fuel ts
@@ -376,8 +376,8 @@ def fieldOf (fuel : Nat) (acc : Case) (line : String) : Except String Case := do
       pure { acc with nodes2 := acc.nodes2 ++ [value] }
   | "chk" =>
       match ts with
-      | Tok.atom "clean" :: _ => pure { acc with chkErrors := [] }
-      | Tok.atom "unresolved" :: rest => do
+      | CorpusTok.atom "clean" :: _ => pure { acc with chkErrors := [] }
+      | CorpusTok.atom "unresolved" :: rest => do
           let (errs, _) ← collectErrors fuel rest
           pure { acc with chkErrors := errs }
       | _ => Except.error ("bad chk line: " ++ line)

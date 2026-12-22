@@ -3,7 +3,7 @@
 //// `--classes <table>` is one switch for two experiments: the class-dictionary pass
 //// and the `"""` string blocks. These tests pin the argument parsing, and then run the
 //// same program twice - once with the flag, once without - to show the flag is what
-//// changes the meaning. `guides/class_dictionaries.md` claims exactly this, and
+//// changes the meaning. `guides/internals/class_dictionaries.md` claims exactly this, and
 //// `class_holes_test.gleam` pins the behaviour of a program that does not name the
 //// flag.
 

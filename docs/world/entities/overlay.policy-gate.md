@@ -3,7 +3,7 @@ id: overlay.policy-gate
 type: entity
 owner: delegate
 status: suspect
-verified_at: 2026-12-18
+verified_at: 2026-12-22
 verify: "grep -q 'pub const rule_mapping' packages/gleam_cli/src/eyg/cli/overlay.gleam && grep -q 'pub fn decide' packages/touch_grass/src/touch_grass/policy.gleam && grep -q 'pub fn decision_from_value' packages/touch_grass/src/touch_grass/policy.gleam"
 confidence: high
 sources: [packages/touch_grass/src/touch_grass/policy.gleam, packages/gleam_cli/src/eyg/cli/overlay.gleam, packages/gleam_cli/src/eyg/cli/policy_runner.gleam, eyg_packages/overlay/policy.eyg, eyg_packages/overlay/README.md]
@@ -46,7 +46,7 @@ The gate is host-side, so a program cannot opt out of it by writing different co
 ## Not this
 
 Not the effect definitions - those are in the `touch_grass` harness and in
-`guides/cli_effects_reference.md`. Not `loam/sandbox.gleam`, which is an in-memory
+`guides/use/cli_effects_reference.md`. Not `loam/sandbox.gleam`, which is an in-memory
 system for tests and does not restrict the real host. Not the CLI's `run`, `eval` or
 `script` commands: without `--policy` they reach the host ungated - see
 `cli.run-effect-path`; with `--policy <module.eyg>` they reach this gate, which is what

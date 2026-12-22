@@ -3,10 +3,10 @@ id: packages.loam-effects
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-18
+verified_at: 2026-12-22
 verify: "test -f packages/loam/src/loam/platform/computer.gleam && grep -q 'computer.Search(input)' packages/loam/src/loam/platform/computer.gleam && grep -q 'Search(search.Input)' packages/touch_grass/src/touch_grass/harness/computer.gleam && grep -q 'Search.*policy.PolicyField(' packages/gleam_cli/src/eyg/cli/overlay.gleam"
 confidence: high
-sources: [packages/loam/src/loam/platform/computer.gleam, guides/cli_effects_reference.md]
+sources: [packages/loam/src/loam/platform/computer.gleam, guides/use/cli_effects_reference.md]
 supersedes: null
 superseded_by: null
 ---
@@ -35,4 +35,4 @@ and no new policy field exists. Its tests are in `packages/loam/test/computer_te
 ## Not this
 
 Not the effect *types* - those are declared in `touch_grass` and documented in
-`guides/cli_effects_reference.md`. `unixfs` is a different, smaller runtime.
+`guides/use/cli_effects_reference.md`. `unixfs` is a different, smaller runtime.

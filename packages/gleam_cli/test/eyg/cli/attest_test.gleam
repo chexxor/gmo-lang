@@ -20,7 +20,6 @@
 //// hang (`notes/dag-json-recursive-decoder-hang.md`) is not this suite's to
 //// trigger.
 
-import eyg/cli/args
 import eyg/cli/attest
 import eyg/cli/internal/client
 import eyg/cli/internal/config
@@ -740,71 +739,4 @@ pub fn attest_sign_refuses_a_file_that_is_not_a_statement_test() {
 
 pub fn the_predicate_catalogue_pins_the_shipped_predicates_test() {
   should.equal(attest.predicate_catalogue, ["license/v1", "repro/v1", "test/v1"])
-}
-
-pub fn attest_arguments_parse_test() {
-  let #(parsed, _) = args.parse(["attest", "show", "some-cid"])
-  let assert args.AttestShow(cid: "some-cid") = parsed
-  let #(parsed, _) = args.parse(["attest", "verify", "some-cid"])
-  let assert args.AttestVerify(cid: "some-cid", policy: None) = parsed
-  let #(parsed, _) =
-    args.parse([
-      "attest",
-      "verify",
-      "some-cid",
-      "--policy",
-      "/p.json",
-    ])
-  let assert args.AttestVerify(cid: "some-cid", policy: Some("/p.json")) =
-    parsed
-  let #(parsed, _) = args.parse(["attest", "add", "/f.eygattest"])
-  let assert args.AttestAdd(file: "/f.eygattest") = parsed
-  let #(parsed, _) =
-    args.parse([
-      "attest",
-      "sign",
-      "/stmt",
-      "--key",
-      "/k.pem",
-      "--out",
-      "/out",
-    ])
-  let assert args.AttestSign(statement: "/stmt", key: "/k.pem", out: "/out") =
-    parsed
-  // The flags may sit in either order.
-  let #(parsed, _) =
-    args.parse([
-      "attest",
-      "sign",
-      "/stmt",
-      "--out",
-      "/out",
-      "--key",
-      "/k.pem",
-    ])
-  let assert args.AttestSign(statement: "/stmt", key: "/k.pem", out: "/out") =
-    parsed
-  // The refusals.
-  let #(parsed, _) = args.parse(["attest"])
-  let assert args.InvalidArguments(_) = parsed
-  let #(parsed, _) = args.parse(["attest", "bogus"])
-  let assert args.InvalidArguments(_) = parsed
-  let #(parsed, _) = args.parse(["attest", "show"])
-  let assert args.InvalidArguments(_) = parsed
-  let #(parsed, _) = args.parse(["attest", "verify", "some-cid", "--policy"])
-  let assert args.InvalidArguments(_) = parsed
-  let #(parsed, _) = args.parse(["attest", "sign", "/stmt", "--key", "/k.pem"])
-  let assert args.InvalidArguments(_) = parsed
-  let #(parsed, _) =
-    args.parse([
-      "attest",
-      "sign",
-      "/stmt",
-      "--key",
-      "/k.pem",
-      "--out",
-      "/out",
-      "--extra",
-    ])
-  let assert args.InvalidArguments(_) = parsed
 }

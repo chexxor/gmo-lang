@@ -1,0 +1,2 @@
+OBL #90 covered | source comment | the fuel bound and the `none -> Var false` default for a missing binding are stated in the citation comment (fuelled like `resolveF`; totality obligation)
+OBL #91 covered | source comment | labelled kinds lose their label behind `other n`, so no scheme is stated for them; the citation admits that scope

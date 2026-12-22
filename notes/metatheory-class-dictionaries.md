@@ -19,7 +19,7 @@ argument and which half is pinned by a named test.
 
 For a reader coming to this from the proof side: the machine-checked mirror of these rules is
 `formal/lean/Theorems.lean`, its entry point is [`formal/README.md`](../formal/README.md), and
-[`guides/understanding_the_formal_proof.md`](../guides/understanding_the_formal_proof.md)
+[`guides/internals/understanding_the_formal_proof.md`](../guides/internals/understanding_the_formal_proof.md)
 explains what is proved at which layer, and what is not.
 
 # Judgements
@@ -427,7 +427,7 @@ the implementation round must not do (no `sorry`, no `axiom`, no `native_decide`
 
 The implementation round ran on 2026-11-23 and 2026-11-24 with the installed Lean 4.36.0, and
 the file has grown since; the current counts are those the plan note quotes and
-`sh formal/lean/check.sh` prints, 3711 lines and 126 theorems at this revision. The file is
+`sh formal/lean/check.sh` prints, 4790 lines and 185 theorems at this revision. The file is
 built and checked the same way: one `#print axioms` per
 theorem, none naming the unproved-goal marker, and every definition citing the Gleam
 function it mirrors. Which of the seven theorems above that covers, and which it does not,

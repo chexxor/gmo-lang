@@ -3,10 +3,10 @@ id: formal.mirror-coverage
 type: entity
 owner: delegate
 status: suspect
-verified_at: 2026-12-18
-verify: 'C=$(sh formal/lean/census.sh) && [ "$(printf "%s\n" "$C" | grep -c "blob sha current:")" = 7 ] && [ "$(printf "%s\n" "$C" | grep -c "mirrored Gleam files, each blob sha equal to git hash-object 7")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "ir/tree.gleam#Expression constructors, live 21")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "packages/gleam_parser \(files, lines\) +7 1674")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "of those, mirrored by this file +0 \(no surface-syntax theorem")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "contextual.gleam, report side mirrored, do_infer not \(obligation 9\) 14 of 56 definitions cited here, 889 lines")" = 1 ] && [ "$(printf "%s\n" "$C" | sed -n "/^  blob sha current:/,/^inference\/levels_j/p" | grep -c .)" = 21 ]'
+verified_at: 2026-12-22
+verify: 'C=$(sh formal/lean/census.sh) && [ "$(printf "%s\n" "$C" | grep -c "blob sha current:")" = 14 ] && [ "$(printf "%s\n" "$C" | grep -c "mirrored Gleam files, each blob sha equal to git hash-object 14")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "ir/tree.gleam#Expression constructors, live 21")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "packages/gleam_parser \(files, lines\) +9 2794")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "of those, mirrored by this file +3 \(no surface-syntax theorem")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "contextual.gleam, report side and do_infer first slice mirrored, not whole \(obligation 9\) 14 of 78 definitions cited here, 1338 lines")" = 1 ] && [ "$(printf "%s\n" "$C" | sed -n "/^  blob sha current:/,/^inference\/levels_j/p" | grep -c .)" = 28 ]'
 confidence: high
-sources: [formal/lean/census.sh, formal/lean/check.sh, formal/lean/check_citations.sh, formal/lean/Theorems.lean, packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam, guides/understanding_the_formal_proof.md, formal/README.md]
+sources: [formal/lean/census.sh, formal/lean/check.sh, formal/lean/check_citations.sh, formal/lean/Theorems.lean, packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam, guides/internals/understanding_the_formal_proof.md, formal/README.md]
 supersedes: null
 superseded_by: null
 ---
@@ -54,9 +54,9 @@ cited faithfulness obligation, see [formal.lean-proof](formal.lean-proof.md).
 | `type_/binding/error.gleam#Reason` constructors | 16 | `Reason` has 6 | obligation 1 |
 | `class_/elaborate.gleam#Failure` constructors | 8 | `Failure` has 9 — `stuck` is mirror-only | obligation 3 |
 | `packages/gleam_ir` src files / lines | 6 / 1126 | 1 (`tree.gleam`) | obligations 2 and 8 |
-| `packages/gleam_parser` src files / lines | 7 / 1674 | 0 | [surface-ir-bridge](../proposed/surface-ir-bridge.md) |
+| `packages/gleam_parser` src files / lines | 9 / 2794 | 3 | [surface-ir-bridge](../proposed/surface-ir-bridge.md) |
 | `packages/gleam_analysis` src files / lines | 8 / 2824 | 6 | — |
-| `inference/levels_j/contextual.gleam` | 889 lines, 56 definitions | 14 definitions cited as mirrored | obligation 9 |
+| `inference/levels_j/contextual.gleam` | 1338 lines, 78 definitions | 14 definitions cited as mirrored | obligation 9 |
 
 So: "the IR is mirrored" means `tree.gleam` and nothing else in `packages/gleam_ir` — the JSON
 encoding (`dag_json.gleam`, 228 lines), the content-addressed container (`car.gleam`, 162), the
@@ -65,8 +65,8 @@ The published form of the IR — what `spec/ir_suite.json` pins with its 21 case
 identifiers — is therefore outside the proved layer, and obligation 2 is the price: nothing here can
 say anything about how a content identifier is computed or printed.
 
-"The pass is mirrored" says nothing about syntax: 1674 lines of parser, 0 mirrored. The base inference
-pass is split, not absent: `census.sh` counts 14 of its 56 definitions as cited by the mirror — the
+"The pass is mirrored" says nothing about syntax beyond a fragment: 2794 lines of parser, 3 files mirrored (token/lexer/parser, fragment forms only). The base inference
+pass is split, not absent: `census.sh` counts 14 of its 78 definitions as cited by the mirror — the
 context record, the analysis record, reason resolution, the report builder, the expected-type check
 and the reference loop — and the remaining 42, headed by `do_infer`, are the code that writes the node
 annotations. The grant field of the context record (`builtins`) is one of the un-cited half: it is
@@ -77,7 +77,7 @@ preservation statement in the Lean file is conditional on them.
 
 `sh formal/lean/census.sh` (no Lean toolchain needed) prints the block; `check.sh` runs it and stops
 on a non-zero exit; `sh formal/lean/check_citations.sh` compares the block quoted in
-`guides/understanding_the_formal_proof.md` and `formal/README.md` against the live output in both
+`guides/internals/understanding_the_formal_proof.md` and `formal/README.md` against the live output in both
 directions, so a number that changes in the code and not in the docs fails the
 [formal.proof-guide](formal.proof-guide.md) claim. The 21 lines it compares (7 sha lines, 14 census
 lines) matched verbatim at this revision, re-run 2026-12-02.

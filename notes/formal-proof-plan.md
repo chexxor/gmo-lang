@@ -1,6 +1,6 @@
 ---
 name: formal-proof-plan
-description: The Lean 4 plan for machine-checking the metatheory of notes/metatheory-class-dictionaries.md, now paired with what was actually installed and proved — the candidate provers measured on this host, the chosen tool and why, the toolchain install under ~/.local and the measured glibc verdict, formal/lean/Theorems.lean (3711 lines, 126 theorems, one #print axioms each, 0 sorry/axiom/variable/native_decide/trust, 0 printed axiom set naming the unproved-goal marker), what that file does NOT check, and the gate that re-measures all of it (sh formal/lean/check.sh).
+description: The Lean 4 plan for machine-checking the metatheory of notes/metatheory-class-dictionaries.md, now paired with what was actually installed and proved — the candidate provers measured on this host, the chosen tool and why, the toolchain install under ~/.local and the measured glibc verdict, formal/lean/Theorems.lean (4790 lines, 185 theorems, one #print axioms each, 0 sorry/axiom/variable/native_decide/trust, 0 printed axiom set naming the unproved-goal marker), what that file does NOT check, and the gate that re-measures all of it (sh formal/lean/check.sh).
 date: 2026-11-24
 ---
 
@@ -10,7 +10,7 @@ It is still the **plan**: committed on `modula` at HEAD `6e6baed` on 2026-11-22,
 names the prover to use, records what was knowable about getting that prover onto
 this machine, and writes the encoding and the theorem statements down precisely
 enough that a later round could type them. The implementation rounds ran on
-2026-11-23, 2026-11-24 and 2026-11-25. **A prover is installed and 126 theorems are
+2026-11-23, 2026-11-24 and 2026-11-25. **A prover is installed and the theorems proved in that round are
 checked**; the
 plan sections below are kept as the decision record, each marked with what became
 of it.
@@ -56,7 +56,7 @@ This note is the second half of the pair: the *rules* are in
 `packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`.
 The three must not drift; see "Faithfulness discipline".
 
-New to the proof? Read [`guides/understanding_the_formal_proof.md`](../guides/understanding_the_formal_proof.md)
+New to the proof? Read [`guides/internals/understanding_the_formal_proof.md`](../guides/internals/understanding_the_formal_proof.md)
 first - it is the plain-language front door (layer map, what is proved at which layer, how the
 Lean file is organised for a reader who does not write tactics) - and
 [`formal/README.md`](../formal/README.md) for the reading order inside `Theorems.lean` and the
@@ -548,8 +548,8 @@ named in the section above. The blocks now count 16 + 13 + 0 + 11 + 4 + 8 + 4 + 
 can be theorems about a function that is not the sequent system).
 
 *Proved:* **now proved.** The inductive relations below exist and the three bridges are
-in the file: `candidates_already_unique`:1691, `choose_iff_select`:1703,
-`elab_iff`:1794. The observable half that was proved first is still there and still
+in the file: `candidates_already_unique`:1694, `choose_iff_select`:1706,
+`elab_iff`:1797. The observable half that was proved first is still there and still
 load-bearing:
 of the same claim, by `t0_allCandidates_names` / `t0_candidate_names` (every
 candidate carries one of the two names the rules name), `t0_allCandidates_origin` /
@@ -827,17 +827,17 @@ for n in choose_iff_select elab_iff candidates_already_unique unify_needs_no_fue
    `notes/metatheory-class-dictionaries.md`, each cited with a
    `Rules notes/metatheory-class-dictionaries.md:NNN (RuleName)` line that the gate
    re-derives. The three bridges that make theorem 0 non-vacuous are proved:
-   `candidates_already_unique`:1691, `choose_iff_select`:1703, `elab_iff`:1794,
-   with `wellFormed_iff `:1604`, `pin_iff`:1631, `fits_iff`:1644 and
-   `index_iff_candidates`:1671 as the supporting equivalences — six `↔`, one per relation. What is still open is the *reach* of the relations:
+   `candidates_already_unique`:1694, `choose_iff_select`:1706, `elab_iff`:1797,
+   with `wellFormed_iff `:1604`, `pin_iff`:1634, `fits_iff`:1647 and
+   `index_iff_candidates`:1674 as the supporting equivalences — six `↔`, one per relation. What is still open is the *reach* of the relations:
    that every well-typed hole has a derivation needs the base inference pass (obligation
    9), and `unify_needs_no_fuel` is still unproved. `fuel` and `level` are explicit
    arguments of `Pin`, `Fits` and `Select` precisely so a derivation can be indexed by the
    run that produced it.
-2. **The guide's two programs are Lean literals.** `guide_program1_selects_monoid_int`:1990 and
-   `guide_program2_selects_published_monoid_int`:2016 are `rfl` on closed
-   `Expr` values, and `guide_program1_is_an_elab_derivation`:2023 /
-   `guide_program2_is_an_elab_derivation`:2033 turn each run into an `Elab` derivation
+2. **The guide's two programs are Lean literals.** `guide_program1_selects_monoid_int`:1993 and
+   `guide_program2_selects_published_monoid_int`:2019 are `rfl` on closed
+   `Expr` values, and `guide_program1_is_an_elab_derivation`:2026 /
+   `guide_program2_is_an_elab_derivation`:2036 turn each run into an `Elab` derivation
    through `elab_iff`. `Guide.lean` as a separate file was never created; the literals live
    in `Theorems.lean` so the audit block stays one file.
 3. **`unify_needs_no_fuel` was not proved**, and no fuel bound sufficient for every
@@ -864,7 +864,7 @@ for n in choose_iff_select elab_iff candidates_already_unique unify_needs_no_fue
 
 ## Guide programs, as checked literals — not built
 
-The plan asked for `Guide.lean`: the two programs from `guides/class_dictionaries.md` as
+The plan asked for `Guide.lean`: the two programs from `guides/internals/class_dictionaries.md` as
 IR literals plus the class table as data, with their selection proved by `rfl`. They are
 cheap, and they are the one place the development touches a *literal* rather than a
 quantified variable, so a mismatch between the guide's prose and the encoding shows up as
@@ -1050,12 +1050,12 @@ TODO comment lines                         0
 lake build exit                            0
 lean Theorems.lean exit                    0
 lean stderr bytes                          0
-#print axioms lines printed                126
-  printing no axioms at all                4
-  listing Lean's built-in axioms only      122
+#print axioms lines printed                185
+  printing no axioms at all                8
+  listing Lean's built-in axioms only      177
   naming the unproved-goal marker sorryAx  0
   naming any other axiom                   0
-OK formal/lean: 126 theorems, 126 #print axioms lines, 89 citation lines, 0 sorry/axiom/variable/native_decide/trust, 0 sorryAx
+OK formal/lean: 185 theorems, 185 #print axioms lines, 95 citation lines, 0 sorry/axiom/variable/native_decide/trust, 0 sorryAx
 ```
 
 Exit 0. Two details of the plan's gate turned out to need fixing, and the script is what

@@ -551,15 +551,7 @@ fn resolve_loop(
             failures,
           )
         None -> {
-          let state =
-            execute.State(
-              config.client.origin,
-              cache.empty(),
-              store: Some(store.open(config.dirs)),
-              records: Some(registry),
-              offline: False,
-              lock: None,
-            )
+          let state = execute.State(config.client.origin, cache.empty())
           // Each name resolves against a fresh state: the lock records what
           // the name resolves to, and one name's cache is another's business.
           use #(result, _) <- system.then(execute.resolve_package_cid(

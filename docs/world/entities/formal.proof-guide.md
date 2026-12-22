@@ -3,17 +3,17 @@ id: formal.proof-guide
 type: entity
 owner: delegate
 status: suspect
-verified_at: 2026-12-18
-verify: 'T=$(grep -c "^theorem " formal/lean/Theorems.lean); L=$(wc -l < formal/lean/Theorems.lean); C=$(grep -c "Mirrors " formal/lean/Theorems.lean); R=$(grep -c "Rules notes/metatheory-class-dictionaries.md:" formal/lean/Theorems.lean); J=$(grep -cE "^inductive (WellFormed|Pin|Index|Select|Fits|Elab) :" formal/lean/Theorems.lean); A=$(grep -oE "^#print axioms [A-Za-z0-9_]+" formal/lean/Theorems.lean | sed "s/^#print axioms //" | sort); [ "$(printf "%s\n" "$A" | wc -l)" = "$T" ] && [ -z "$(printf "%s\n" "$A" | while read -r n; do grep -qE "^theorem $n " formal/lean/Theorems.lean || echo no theorem named $n; done)" ] && [ "$J" = 6 ] && [ "$R" = 6 ] && grep -q "OK formal/lean: $T theorems, $T #print axioms lines, $C citation lines" guides/understanding_the_formal_proof.md && grep -q "OK formal/lean: $T theorems, $T #print axioms lines, $C citation lines" formal/README.md && grep -q "the $T theorems" guides/understanding_the_formal_proof.md && grep -q "$T theorems" formal/README.md && grep -q "$L" guides/understanding_the_formal_proof.md && grep -q "$L lines" formal/README.md && grep -q understanding_the_formal_proof README.md && for f in guides/class_dictionaries.md notes/formal-proof-plan.md notes/metatheory-class-dictionaries.md; do grep -q understanding_the_formal_proof "$f" || exit 1; done && N=$(grep -oE "metatheory-class-dictionaries\.md:[0-9]+" guides/understanding_the_formal_proof.md | cut -d: -f2 | sort -u | tr "\n" " ") && M=$( ( grep -n "^## [1-7]\. " notes/metatheory-class-dictionaries.md | cut -d: -f1; grep -n "The base system.s own progress and preservation" notes/metatheory-class-dictionaries.md | cut -d: -f1; grep -n "the row constrains the shape" notes/metatheory-class-dictionaries.md | cut -d: -f1; grep -nE " {2,}\((WellFormed|Pin|Index|Specificity|Select|Fits|Elab)\b" notes/metatheory-class-dictionaries.md | cut -d: -f1; grep -n "NotARecordRow, UnusedParameter" notes/metatheory-class-dictionaries.md | cut -d: -f1; grep -n "is the rule .candidates. adopted" notes/metatheory-class-dictionaries.md | cut -d: -f1 ) | sort -u | tr "\n" " " ) && [ "$N" = "$M" ] && sh formal/lean/check_citations.sh'
+verified_at: 2026-12-22
+verify: 'T=$(grep -c "^theorem " formal/lean/Theorems.lean); L=$(wc -l < formal/lean/Theorems.lean); C=$(grep -c "Mirrors " formal/lean/Theorems.lean); R=$(grep -c "Rules notes/metatheory-class-dictionaries.md:" formal/lean/Theorems.lean); J=$(grep -cE "^inductive (WellFormed|Pin|Index|Select|Fits|Elab) :" formal/lean/Theorems.lean); A=$(grep -oE "^#print axioms [A-Za-z0-9_]+" formal/lean/Theorems.lean | sed "s/^#print axioms //" | sort); [ "$(printf "%s\n" "$A" | wc -l)" = "$T" ] && [ -z "$(printf "%s\n" "$A" | while read -r n; do grep -qE "^theorem $n " formal/lean/Theorems.lean || echo no theorem named $n; done)" ] && [ "$J" = 6 ] && [ "$R" = 6 ] && grep -q "OK formal/lean: $T theorems, $T #print axioms lines, $C citation lines" guides/internals/understanding_the_formal_proof.md && grep -q "OK formal/lean: $T theorems, $T #print axioms lines, $C citation lines" formal/README.md && grep -q "the $T theorems" guides/internals/understanding_the_formal_proof.md && grep -q "$T theorems" formal/README.md && grep -q "$L" guides/internals/understanding_the_formal_proof.md && grep -q "$L lines" formal/README.md && grep -q understanding_the_formal_proof README.md && for f in guides/internals/class_dictionaries.md notes/formal-proof-plan.md notes/metatheory-class-dictionaries.md; do grep -q understanding_the_formal_proof "$f" || exit 1; done && N=$(grep -oE "metatheory-class-dictionaries\.md:[0-9]+" guides/internals/understanding_the_formal_proof.md | cut -d: -f2 | sort -u | tr "\n" " ") && M=$( ( grep -n "^## [1-7]\. " notes/metatheory-class-dictionaries.md | cut -d: -f1; grep -n "The base system.s own progress and preservation" notes/metatheory-class-dictionaries.md | cut -d: -f1; grep -n "the row constrains the shape" notes/metatheory-class-dictionaries.md | cut -d: -f1; grep -nE " {2,}\((WellFormed|Pin|Index|Specificity|Select|Fits|Elab)\b" notes/metatheory-class-dictionaries.md | cut -d: -f1; grep -n "NotARecordRow, UnusedParameter" notes/metatheory-class-dictionaries.md | cut -d: -f1; grep -n "is the rule .candidates. adopted" notes/metatheory-class-dictionaries.md | cut -d: -f1 ) | sort -u | tr "\n" " " ) && [ "$N" = "$M" ] && sh formal/lean/check_citations.sh'
 confidence: high
-sources: [guides/understanding_the_formal_proof.md, formal/README.md, formal/lean/Theorems.lean, formal/lean/check_citations.sh, README.md, guides/class_dictionaries.md, notes/formal-proof-plan.md, notes/metatheory-class-dictionaries.md]
+sources: [guides/internals/understanding_the_formal_proof.md, formal/README.md, formal/lean/Theorems.lean, formal/lean/check_citations.sh, README.md, guides/internals/class_dictionaries.md, notes/formal-proof-plan.md, notes/metatheory-class-dictionaries.md]
 supersedes: null
 superseded_by: null
 ---
 
 # formal.proof-guide
 
-`guides/understanding_the_formal_proof.md` and `formal/README.md` are the reader's route into
+`guides/internals/understanding_the_formal_proof.md` and `formal/README.md` are the reader's route into
 `formal/lean/Theorems.lean`, and they quote the gate's numbers rather than restate them from
 memory. This claim is the freshness gate on that route: the counts printed in the two docs are
 the counts `formal/lean/Theorems.lean` currently holds, and the guide is reachable from the
@@ -28,7 +28,7 @@ that action's record.
 
 Promoted from `suspect` to `current` by the page owner (the delegate) on 2026-11-30 at HEAD
 `051c446`: the status was set `suspect` while the guide's line citations into
-`guides/class_dictionaries.md` and `formal/README.md`'s gate-pointer count were stale; those were
+`guides/internals/class_dictionaries.md` and `formal/README.md`'s gate-pointer count were stale; those were
 fixed, this claim's `verify` was re-run and reported `1 claim(s) checked, 0 failed`, and the map
 now prints `suspect right now: none`. `world_verify.mjs` only writes `verified_at`; promotion is
 the owner's action, and this sentence is that action's record.
@@ -36,7 +36,7 @@ the owner's action, and this sentence is that action's record.
 Measured 2026-11-25 on `modula`: `formal/README.md` quotes `check.sh`'s output verbatim, the
 guide's five name families partition the theorem set exactly, the six judgement relations and
 their six `Rules …:NNN (RuleName)` citations are present, and `README.md`,
-`guides/class_dictionaries.md`, `notes/formal-proof-plan.md` and
+`guides/internals/class_dictionaries.md`, `notes/formal-proof-plan.md` and
 `notes/metatheory-class-dictionaries.md` each link the guide.
 
 ## What the check pins
@@ -56,7 +56,7 @@ of `Rules notes/metatheory-class-dictionaries.md:` citation lines, and the count
 1. the gate summary line, built from those live numbers, to appear verbatim in both the guide
    (inside the output block it quotes) and `formal/README.md`;
 2. the same theorem and line counts to appear in the guide's prose and in `formal/README.md`;
-3. `README.md` to link `guides/understanding_the_formal_proof.md`, and the guide to link
+3. `README.md` to link `guides/internals/understanding_the_formal_proof.md`, and the guide to link
    `formal/README.md`;
 4. the guide's name-family table to be true: the five `grep -cE` families (thesis-prefixed,
    list lemmas, rewrite/hygiene/fuel facts, anchor-named, judgement floor) cover every theorem

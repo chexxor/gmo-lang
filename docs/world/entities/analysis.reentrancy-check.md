@@ -3,10 +3,10 @@ id: analysis.reentrancy-check
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-18
-verify: "grep -q 'Why partial application is the mechanism' guides/ffi_overview.md && grep -q 'callback_is_within_declaration' guides/ffi_overview.md && [ \"$(grep -c '\\\"kind\\\": \\\"reentrant\\\"' spec/builtins.json)\" = 4 ] && [ \"$(grep -c '\\\"callbacks\\\": \\\"all\\\"' spec/builtins.json)\" = 4 ] && grep -q 'callback_is_within_declaration' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && grep -q 'UnallowedCallback' packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam && grep -q 'Partial(v.Builtin(\"list_fold\")' packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam && test -f notes/reentrancy-rule.md && grep -qi 'milestone 14' notes/ffi-plan.md && bun packages/gleam_cli/bin/eyg-dev.mjs check -c '!list_fold([1, 2], 0, (x, acc) -> { !int_add(acc, x) })' >/dev/null"
+verified_at: 2026-12-22
+verify: "grep -q 'Why partial application is the mechanism' guides/build/ffi_overview.md && grep -q 'callback_is_within_declaration' guides/build/ffi_overview.md && [ \"$(grep -c '\\\"kind\\\": \\\"reentrant\\\"' spec/builtins.json)\" = 4 ] && [ \"$(grep -c '\\\"callbacks\\\": \\\"all\\\"' spec/builtins.json)\" = 4 ] && grep -q 'callback_is_within_declaration' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && grep -q 'UnallowedCallback' packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam && grep -q 'Partial(v.Builtin(\"list_fold\")' packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam && test -f notes/reentrancy-rule.md && grep -qi 'milestone 14' notes/ffi-plan.md && bun packages/gleam_cli/bin/eyg-dev.mjs check -c '!list_fold([1, 2], 0, (x, acc) -> { !int_add(acc, x) })' >/dev/null"
 confidence: high
-sources: [guides/ffi_overview.md, spec/builtins.json, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_cli/src/eyg/cli/internal/contract.gleam, packages/touch_grass/src/touch_grass/harness/computer.gleam, notes/reentrancy-rule.md, notes/ffi-plan.md]
+sources: [guides/build/ffi_overview.md, spec/builtins.json, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_cli/src/eyg/cli/internal/contract.gleam, packages/touch_grass/src/touch_grass/harness/computer.gleam, notes/reentrancy-rule.md, notes/ffi-plan.md]
 supersedes: null
 superseded_by: null
 ---
@@ -14,7 +14,7 @@ superseded_by: null
 # analysis.reentrancy-check
 
 Four builtins re-enter the machine, the contract declares how far a callback may go, and the
-checker has a rule that today cannot be used. `guides/ffi_overview.md` tells that story; this page
+checker has a rule that today cannot be used. `guides/build/ffi_overview.md` tells that story; this page
 is the gate that stops the story from drifting from HEAD.
 
 ## The four, and why they are the four
@@ -27,7 +27,7 @@ pushing `Apply(Partial(Builtin("list_fold"), [rest]), env)` onto the continuatio
 `do_fix` (`:27-28`) applies the builder to `Partial(Builtin("fixed"), [builder])`. Everything else
 in the contract is a leaf.
 
-`guides/ffi_overview.md:118-` states this and the consequence: the callback resumes with the row in
+`guides/build/ffi_overview.md:118-` states this and the consequence: the callback resumes with the row in
 scope at the call site, so the bound has to be declared rather than inferred. Three tests pin the set:
 `packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam:181`, `:208`, and
 `packages/gleam_compiler/test/eyg/compile/builtin_contract_test.gleam:359`.

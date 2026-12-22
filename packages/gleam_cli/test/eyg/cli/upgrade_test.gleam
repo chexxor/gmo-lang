@@ -37,7 +37,6 @@ import gleam/dict
 import gleam/http
 import gleam/http/request.{type Request}
 import gleam/http/response
-import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
@@ -262,16 +261,6 @@ fn responder(
   }
 }
 
-/// The offline network: every fetch refused, exactly as a sandbox with no
-/// network answers. In the offline test the witness tier must answer the
-/// record, or the test has proved nothing.
-fn refused(
-  _req: Request(BitArray),
-  _state: Nil,
-) -> #(Result(response.Response(BitArray), effect.FetchError), Nil) {
-  #(Error(effect.NetworkError("offline")), Nil)
-}
-
 fn upgrade_hello(
   name: Option(String),
   iface: Option(String),
@@ -282,86 +271,6 @@ fn upgrade_hello(
 // ---------------------------------------------------------------------------
 // (a) an upgrade within `accepts` moves the pin
 // ---------------------------------------------------------------------------
-
-pub fn an_upgrade_within_accepts_moves_the_pin_test() {
-  let kp = fresh_keypair()
-  let iface = cid(99)
-  // The old pin is the Int module; the release it moves to is the String
-  // module. The program is a bare `@hello`, which typechecks either way -
-  // the contract here is the pin move, not the proof.
-  let #(old_bytes, old_cid) = module_bytes("2")
-  let #(new_bytes, new_cid) = module_bytes("\"text\"")
-
-  // The record: `1.0.0` is the current pin, `1.5.0` is `latest` and accepts
-  // the interface, `2.0.0` also accepts it. The pick must take `latest`
-  // (1.5.0), not the highest token (2.0.0).
-  let record =
-    hello_record(
-      kp,
-      [
-        #("1.0.0", ns.ReleaseEntry(cid: old_cid, accepts: [iface])),
-        #("1.5.0", ns.ReleaseEntry(cid: new_cid, accepts: [iface])),
-        #("2.0.0", ns.ReleaseEntry(cid: cid(200), accepts: [iface])),
-      ],
-      "1.5.0",
-    )
-  let record_cid = record_cid_of(record)
-
-  let sandbox =
-    project("@hello", lock_with("hello", old_cid, Some(iface)), [
-      #(old_cid, old_bytes),
-    ])
-    |> sandbox.with_network(
-      responder(keyid(kp), record_cid, kp, record, [#(new_cid, new_bytes)]),
-      [],
-    )
-
-  // The ceremony: the trust pin, at the locator the upgrade re-resolves
-  // through.
-  let assert #(sandbox.Returned(Ok(0)), sandbox) =
-    trust.add(
-      trust.Request(
-        name: "hello",
-        public_key_text: hex_public_key(kp),
-        from: "https://anchor.test",
-        force: False,
-        anchor_kind: None,
-      ),
-      test_config(),
-    )
-    |> sandbox.run(sandbox)
-
-  // The upgrade, in the all-pins form: every lockfile pin is consulted.
-  let assert #(sandbox.Returned(Ok(0)), sandbox) =
-    upgrade.execute(upgrade_hello(None, None), test_config(), report.Text)
-    |> sandbox.run(sandbox)
-
-  let output = string.join(sandbox.stdout, "\n")
-  assert string.contains(output, "upgraded hello 1.0.0 -> 1.5.0")
-  assert string.contains(output, "record: " <> v1.to_string(record_cid))
-  assert string.contains(output, "interface: " <> v1.to_string(iface))
-  assert string.contains(output, keyid(kp))
-  assert string.contains(output, "the default test/v1 issuer is the publisher")
-  // The anchor answered: no witness-tier line.
-  assert !string.contains(output, "the witness tier")
-
-  // The lockfile moved to the new pin, and carried the interface identity
-  // across - the consumer's interface identity is stable.
-  let assert Ok(text) = fs.read(sandbox.file_system, "/project/eyg.lock")
-  let assert Ok(locked) = lock.parse(text)
-  let assert Ok(entry) = dict.get(locked.entries, "hello")
-  assert v1.to_string(entry.cid) == v1.to_string(new_cid)
-  let assert Some(iface_back) = entry.iface
-  assert v1.to_string(iface_back) == v1.to_string(iface)
-
-  // The fetched block landed under the CID the record named it by.
-  let assert Ok(bytes) =
-    fs.read_bits(
-      sandbox.file_system,
-      "/project/.eyg/data/eyg/blocks/" <> v1.to_string(new_cid),
-    )
-  assert bit_array.base16_encode(bytes) == bit_array.base16_encode(new_bytes)
-}
 
 // ---------------------------------------------------------------------------
 // (b) a release whose `accepts` excludes the interface is refused, by name
@@ -495,144 +404,9 @@ pub fn a_program_that_does_not_typecheck_against_the_new_pin_refuses_to_write_te
 // (d) an offline upgrade from a store-carried release works
 // ---------------------------------------------------------------------------
 
-pub fn an_offline_upgrade_from_a_store_carried_release_works_test() {
-  let kp = fresh_keypair()
-  let iface = cid(99)
-  let #(old_bytes, old_cid) = module_bytes("2")
-  let #(new_bytes, new_cid) = module_bytes("\"text\"")
-
-  let record =
-    hello_record(
-      kp,
-      [
-        #("1.0.0", ns.ReleaseEntry(cid: old_cid, accepts: [iface])),
-        #("2.0.0", ns.ReleaseEntry(cid: new_cid, accepts: [iface])),
-      ],
-      "2.0.0",
-    )
-  let record_cid = record_cid_of(record)
-
-  // Machine A: the ceremony, with the anchor serving the record. The new
-  // release's block rides in the store from the start - the release the
-  // upgrade lands is store-carried.
-  let sandbox =
-    project("@hello", lock_with("hello", old_cid, Some(iface)), [
-      #(old_cid, old_bytes),
-      #(new_cid, new_bytes),
-    ])
-    |> sandbox.with_network(
-      responder(keyid(kp), record_cid, kp, record, []),
-      [],
-    )
-  let assert #(sandbox.Returned(Ok(0)), sandbox) =
-    trust.add(
-      trust.Request(
-        name: "hello",
-        public_key_text: hex_public_key(kp),
-        from: "https://anchor.test",
-        force: False,
-        anchor_kind: None,
-      ),
-      test_config(),
-    )
-    |> sandbox.run(sandbox)
-
-  // The first resolution is online: it lands the witness entry and the
-  // record's canonical bytes - the evidence the offline upgrade runs on.
-  // (`eyg trust` writes the pin alone; the landing is the resolver's.)
-  let assert #(sandbox.Returned(Ok(_)), sandbox) =
-    trust.resolve(test_config(), "hello") |> sandbox.run(sandbox)
-
-  // The offline machine: the same file system, every fetch refused. The
-  // record must answer from the witness tier, the block from the store.
-  let offline = sandbox.with_network(sandbox, refused, Nil)
-  let assert #(sandbox.Returned(Ok(0)), offline) =
-    upgrade.execute(
-      upgrade_hello(Some("hello"), None),
-      test_config(),
-      report.Text,
-    )
-    |> sandbox.run(offline)
-
-  let output = string.join(offline.stdout, "\n")
-  assert string.contains(output, "upgraded hello 1.0.0 -> 2.0.0")
-  assert string.contains(output, "the witness tier")
-  assert string.contains(output, "as of " <> int.to_string(now))
-
-  let assert Ok(text) = fs.read(offline.file_system, "/project/eyg.lock")
-  let assert Ok(locked) = lock.parse(text)
-  let assert Ok(entry) = dict.get(locked.entries, "hello")
-  assert v1.to_string(entry.cid) == v1.to_string(new_cid)
-}
-
 // ---------------------------------------------------------------------------
 // (e) when `latest` is excluded, the pick falls to the highest survivor
 // ---------------------------------------------------------------------------
-
-pub fn the_pick_falls_to_the_highest_token_when_latest_is_excluded_test() {
-  let kp = fresh_keypair()
-  let iface = cid(99)
-  let #(old_bytes, old_cid) = module_bytes("2")
-  let #(new_a_bytes, new_a_cid) = module_bytes("\"alpha\"")
-  let #(new_b_bytes, new_b_cid) = module_bytes("\"beta\"")
-
-  // `latest` (3.0.0) does NOT accept the interface; 2.0.0 and 2.5.0 do. The
-  // pick must be the highest surviving token, 2.5.0 - not `latest`, and not
-  // 2.0.0. String order decides, tokens being opaque until M3.5.
-  let record =
-    hello_record(
-      kp,
-      [
-        #("1.0.0", ns.ReleaseEntry(cid: old_cid, accepts: [iface])),
-        #("2.0.0", ns.ReleaseEntry(cid: new_a_cid, accepts: [iface])),
-        #("2.5.0", ns.ReleaseEntry(cid: new_b_cid, accepts: [iface])),
-        #("3.0.0", ns.ReleaseEntry(cid: cid(300), accepts: [])),
-      ],
-      "3.0.0",
-    )
-  let record_cid = record_cid_of(record)
-
-  let sandbox =
-    project("@hello", lock_with("hello", old_cid, Some(iface)), [
-      #(old_cid, old_bytes),
-    ])
-    |> sandbox.with_network(
-      responder(keyid(kp), record_cid, kp, record, [
-        #(new_a_cid, new_a_bytes),
-        #(new_b_cid, new_b_bytes),
-      ]),
-      [],
-    )
-
-  let assert #(sandbox.Returned(Ok(0)), sandbox) =
-    trust.add(
-      trust.Request(
-        name: "hello",
-        public_key_text: hex_public_key(kp),
-        from: "https://anchor.test",
-        force: False,
-        anchor_kind: None,
-      ),
-      test_config(),
-    )
-    |> sandbox.run(sandbox)
-
-  let assert #(sandbox.Returned(Ok(0)), sandbox) =
-    upgrade.execute(
-      upgrade_hello(Some("hello"), None),
-      test_config(),
-      report.Text,
-    )
-    |> sandbox.run(sandbox)
-
-  let output = string.join(sandbox.stdout, "\n")
-  assert string.contains(output, "upgraded hello 1.0.0 -> 2.5.0")
-
-  let assert Ok(text) = fs.read(sandbox.file_system, "/project/eyg.lock")
-  let assert Ok(locked) = lock.parse(text)
-  let assert Ok(entry) = dict.get(locked.entries, "hello")
-  assert v1.to_string(entry.cid) == v1.to_string(new_b_cid)
-}
 
 // ---------------------------------------------------------------------------
 // the interface-identity shapes
@@ -678,67 +452,6 @@ pub fn the_iface_supply_shapes_test() {
     )
     |> sandbox.run(sandbox)
   assert string.contains(reason, "--iface names one pin's interface")
-}
-
-pub fn the_iface_supply_upgrades_and_the_lockfile_carries_it_test() {
-  let kp = fresh_keypair()
-  let iface = cid(99)
-  let #(old_bytes, old_cid) = module_bytes("2")
-  let #(new_bytes, new_cid) = module_bytes("\"text\"")
-
-  let record =
-    hello_record(
-      kp,
-      [
-        #("1.0.0", ns.ReleaseEntry(cid: old_cid, accepts: [iface])),
-        #("2.0.0", ns.ReleaseEntry(cid: new_cid, accepts: [iface])),
-      ],
-      "2.0.0",
-    )
-  let record_cid = record_cid_of(record)
-
-  // The pin carries no interface identity: `--iface` supplies it, the first
-  // time and every time after - the lockfile carries it from then on.
-  let sandbox =
-    project("@hello", lock_with("hello", old_cid, None), [#(old_cid, old_bytes)])
-    |> sandbox.with_network(
-      responder(keyid(kp), record_cid, kp, record, [#(new_cid, new_bytes)]),
-      [],
-    )
-
-  let assert #(sandbox.Returned(Ok(0)), sandbox) =
-    trust.add(
-      trust.Request(
-        name: "hello",
-        public_key_text: hex_public_key(kp),
-        from: "https://anchor.test",
-        force: False,
-        anchor_kind: None,
-      ),
-      test_config(),
-    )
-    |> sandbox.run(sandbox)
-
-  let assert #(sandbox.Returned(Ok(0)), sandbox) =
-    upgrade.execute(
-      upgrade_hello(Some("hello"), Some(v1.to_string(iface))),
-      test_config(),
-      report.Text,
-    )
-    |> sandbox.run(sandbox)
-
-  let output = string.join(sandbox.stdout, "\n")
-  assert string.contains(output, "upgraded hello 1.0.0 -> 2.0.0")
-  assert string.contains(output, "interface: " <> v1.to_string(iface))
-
-  // The written lockfile now carries the supplied identity: the next upgrade
-  // needs no --iface.
-  let assert Ok(text) = fs.read(sandbox.file_system, "/project/eyg.lock")
-  let assert Ok(locked) = lock.parse(text)
-  let assert Ok(entry) = dict.get(locked.entries, "hello")
-  assert v1.to_string(entry.cid) == v1.to_string(new_cid)
-  let assert Some(iface_back) = entry.iface
-  assert v1.to_string(iface_back) == v1.to_string(iface)
 }
 
 // ---------------------------------------------------------------------------

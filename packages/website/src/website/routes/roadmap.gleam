@@ -589,6 +589,56 @@ fn content() {
       "the listed navigation properties are tested.",
       Pending,
     ),
+    Feature(
+      "type-directed-function-search",
+      "Type-directed function search",
+      [
+        [
+          t.text(
+            "Given a type, find the functions available in each package that can produce or consume it. "
+            <> "Searching by name alone misses functions whose names do not say what they do; searching by type lets a programmer ask what the language already knows how to do, and lets an editor offer only candidates whose types fit the hole.",
+          ),
+        ],
+        [
+          t.text(
+            "This needs an architecture before it needs a UI: a function index over the standard library and published packages that records each exported function's signature (arguments, effect row, and result), and a unification pass that matches a query type against those signatures. "
+            <> "The index must be derived from the same elaboration the checker runs, so search results and type errors can never disagree about a function's type, and it must be published with the package it describes so search works without fetching sources.",
+          ),
+        ],
+        [
+          t.text(
+            "The first surface is a CLI query over installed and published packages; editor completion and hover are follow-ups on the same index.",
+          ),
+        ],
+      ],
+      "a query by type returns the functions in installed and published packages whose signatures unify with it, including their effect rows.",
+      Pending,
+    ),
+    Feature(
+      "oci-registry-hosting",
+      "OCI registries as a package host",
+      [
+        [
+          t.text(
+            "Explore using OCI registries (the container-image distribution protocol) as a host for EYG packages, alongside the hub. "
+            <> "Registries already solve authenticated push and pull, content addressing, mirrors, and garbage collection for immutable blobs, so a package might be publishable and fetchable with the tooling and infrastructure that already exists for container images.",
+          ),
+        ],
+        [
+          t.text(
+            "This needs an architecture decision before any code: how an EYG package maps onto OCI artifacts (manifest and layers for source, index, and signatures), how content identifiers and signatory attestations carry over, and whether the hub becomes a thin index over registries or stays the primary host with registries as mirrors. "
+            <> "The mapping must preserve the existing trust model, so signatory verification and lockfile pinning have to work identically whether a package comes from the hub or a registry.",
+          ),
+        ],
+        [
+          t.text(
+            "First step is a spike against a real registry (push and pull a small package, verify a signature) before committing to the mapping; the CLI fetch and publish paths are the follow-ups on the same design.",
+          ),
+        ],
+      ],
+      "a package can be pushed to and pulled from an OCI registry, with content addressing and signatory verification behaving the same as from the hub.",
+      Pending,
+    ),
   ]
 }
 

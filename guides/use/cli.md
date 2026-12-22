@@ -168,31 +168,6 @@ has no shape for, blamed at the whole `match`, and nothing written to standard o
   "sites":[{"role":"primary","label":"e1.eyg","span":[0,10],"mapping":"text","detail":null,"line":1,"column":1}]}]
 ```
 
-## `eyg compile` flags
-
-`eyg compile` writes JavaScript to standard output and never runs the
-program. Its flags may sit anywhere among the source words — before or
-after the file, `-c` code, `-` stdin, `#<cid>` or `@<pkg>` form:
-
-| flag | effect |
-| --- | --- |
-| `--refs <file>` | Resolve content references from `<file>`, a JSON map of CID to module block. One `--refs` file per compile; without it, references resolve from the block store, records, and the file system (and the hub, unless `--offline`). |
-| `--offline` | Refuse every network fetch. References resolve from the refs file, the block store, records, and the file system only. |
-| `--module` | Emit an ES module: the final expression becomes `export default <result>`. Effect programs are wrapped first, so the export is the `run()` result. Without this flag the output is plain JavaScript with no export. |
-| `--uncurried` | Rewrite multi-argument fields of a final record (and of record-valued top-level `let` bindings) into `(...args) => f(args[0])(args[1])…` wrappers, so a host calls `rules.add(state, title)` instead of `rules.add(state)(title)`. Single-argument fields and non-record programs are emitted as written. |
-
-The two output flags combine freely:
-
-```sh
-eyg compile --module --uncurried examples/todomvc/todos.eyg > examples/todomvc/rules.js
-eyg compile --uncurried -c 'let add = (x, y) -> !int_add(x, y) { add: add }'
-eyg compile --module --offline --refs refs.json main.eyg
-```
-
-With neither flag the emitted bytes are exactly as before. The flags are
-not part of the compile cache key, so a compile with `--module` or
-`--uncurried` always runs codegen fresh and never reads or writes the cache.
-
 ## What pins this
 
 `packages/gleam_parser/test/eyg/parser/diagnostic_test.gleam` pins the encoding field by field,

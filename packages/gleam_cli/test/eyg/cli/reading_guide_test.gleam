@@ -1,6 +1,6 @@
 // The guide's examples, run.
 //
-// Every `eyg` command documented in guides/reading_error_messages.md is executed
+// Every `eyg` command documented in guides/use/reading_error_messages.md is executed
 // here through the real command module, in the loam sandbox, and the recorded
 // message line and exit code are asserted. The guide cannot drift from what the
 // CLI prints without this suite going red: an example that no longer produces its
@@ -24,7 +24,7 @@ import loam/system
 import simplifile
 import touch_grass/source
 
-const guide_path = "../../guides/reading_error_messages.md"
+const guide_path = "../../guides/use/reading_error_messages.md"
 
 /// One documented example: the command line as the guide writes it, the inline
 /// code it carries (`-c`), the file path it names, the `--answer` pairs it

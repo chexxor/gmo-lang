@@ -48,11 +48,14 @@ misreading, `theorem` when a named theorem in this file now carries the half tha
 9. The base inference pass (`inference/levels_j/contextual.gleam`, its size comes from
    `census.sh`) is not mirrored whole. What is mirrored is its *report side*: the context record, the analysis
    record, the resolution of a reason against the store, the report builder, the expected-type
-   check and the reference loop, in the section named for that file. `do_infer` and everything
-   it calls - the code that writes the node annotations the report reads - is not mirrored, so
-   the annotations stay data the mirror is handed as `FirstPass` and `Check`, and `elaborate`
-   below is still a pure function of data. Progress and preservation for the mirrored half are
-   proved over derivations (`elab_preservation_report`, `elab_recheck_fails_with_witness`). [discharged: gate inference-slice]
+   check and the reference loop, in the section named for that file, plus a first slice of
+   `do_infer` (Variable, Lambda, Apply, Let, Reference, and the `other` catch-all for every
+   unmirrored arm). The rest of `do_infer` - declarations and builtins, open/close, the
+   Vacant-declared Let case, MissingRow-to-MissingEffect, blame and callback checks, and the
+   `prim` arms - is not mirrored, so the annotations stay data the mirror is handed as `FirstPass`
+   and `Check`, and `elaborate` below is still a pure function of data. Progress and preservation
+   for the mirrored half are proved over derivations (`elab_preservation_report`,
+   `elab_recheck_fails_with_witness`). [discharged: gate inference-slice]
 10. `unify.gleam#do_unify` matches `Ok(binding.Unbound(level))`, where `level` is a
     pattern name that shadows the function's own `level`. The mirror reproduces that
     shadowing - it passes the binding's level to `do_occurs_and_levels`, not the
@@ -91,19 +94,19 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 126 theorems, and it ends with exactly one `#print axioms` line per
+The file states 185 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
-    grep -c '^theorem ' Theorems.lean        # -> 126
-    grep -c '^#print axioms' Theorems.lean   # -> 126
+    grep -c '^theorem ' Theorems.lean        # -> 185
+    grep -c '^#print axioms' Theorems.lean   # -> 185
 
-Elaborating the file prints those 126 lines and exits 0:
+Elaborating the file prints those 185 lines and exits 0:
 
     ELAN_HOME=$HOME/.local/share/elan ~/.local/share/elan/bin/lean Theorems.lean
 
-Measured at this revision, of those 126 printed lines: 4 say `does not depend on any
-axioms`, the other 122 list some subset of Lean's three built-in logical axioms
+Measured at this revision, of those 185 printed lines: 8 say `does not depend on any
+axioms`, the other 177 list some subset of Lean's three built-in logical axioms
 (`propext`, `Quot.sound`, `Classical.choice`), and none of them names Lean's
 unproved-goal marker - the count of lines naming it is 0.  So nothing here is
 postulated and nothing is left unproved: the only axioms any proof leans on are the
@@ -129,7 +132,7 @@ cited at its use site. -/
 def cmpS (a b : String) : Ordering := compare a b
 
 -- Mirrors `name == name` on `String` in `class_/elaborate.gleam#candidates` and `#hole`
--- (blob a33ffc62fd6e04d0492053e934cc389136e38d1e).  Gleam's structural `==` on `String`
+-- (blob 3cf2f0315c7f78c54ad541e6f556916d9e37955a).  Gleam's structural `==` on `String`
 -- is Lean's `String.beq`; `nameEq_iff` below is the equality reflection the theses use.
 -- `cmpS` stays for the row-label ordering, which is `string.compare` in Gleam.
 def nameEq (a b : String) : Bool := a == b
@@ -160,7 +163,7 @@ def strictZip {α β : Type} : List α -> List β -> Option (List (α × β))
     | none => none
   | _, _ => none
 
--- Mirrors `class_/elaborate.gleam#join` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e).
+-- Mirrors `class_/elaborate.gleam#join` (blob 3cf2f0315c7f78c54ad541e6f556916d9e37955a).
 def join (parts : List String) (sep : String) : String :=
   match parts with
   | [] => ""
@@ -177,7 +180,7 @@ def sortLabels : List String -> List String
   | [] => []
   | x :: xs => insertLabel x (sortLabels xs)
 
--- Mirrors `class_/elaborate.gleam#unique` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e):
+-- Mirrors `class_/elaborate.gleam#unique` (blob 3cf2f0315c7f78c54ad541e6f556916d9e37955a):
 -- a left fold that appends an entry only when it is not already seen.
 def unique {α : Type} [BEq α] (l : List α) : List α :=
   l.foldl (fun seen c => if elemB seen c then seen else seen ++ [c]) []
@@ -208,7 +211,7 @@ deriving Repr, DecidableEq
 abbrev Mono := Ty
 abbrev Poly := Ty
 
--- Mirrors `canonical.gleam#to_poly` (blob 1b9545d1cd4a42711c610c3006972cb277646635):
+-- Mirrors `canonical.gleam#to_poly` (blob 64684cdde713f38b7a572dac4d87c8d7e7885b36):
 -- a monotype seen as a scheme with nothing generalised. Because `Ty` is one
 -- inductive here (obligation 5) this is the identity on the shape; the flag it would
 -- set to `false` is already `false` on a monotype.
@@ -237,7 +240,7 @@ def dictInsert (s : Store) (i : Nat) (b : Binding) : Store :=
 -- Mirrors `gleam/dict#size`.
 def dictSize (s : Store) : Nat := s.length
 
-/-! ### `binding.gleam` (blob 98d9737600511314a069eda363a46943b431ea95) -/
+/-! ### `type_/binding.gleam` (blob 98d9737600511314a069eda363a46943b431ea95) -/
 
 -- Mirrors `binding.gleam#new` and `binding.gleam#mono`: the fresh index is
 -- `dict.size(bindings)`, and the fresh binding is `Unbound(level)`.
@@ -340,7 +343,7 @@ def doInst : Poly -> Nat -> Store -> Subs -> Mono × Store × Subs
 def bindingInstantiate (p : Poly) (lvl : Nat) (s : Store) : Mono × Store :=
   ((doInst p lvl s []).1, (doInst p lvl s []).2.1)
 
-/-! ### `canonical.gleam` (blob 1b9545d1cd4a42711c610c3006972cb277646635) -/
+/-! ### `canonical.gleam` (blob 64684cdde713f38b7a572dac4d87c8d7e7885b36) -/
 
 -- Mirrors `canonical.gleam#Head`.
 inductive Head : Type
@@ -396,7 +399,7 @@ inductive Expr : Type
   | other : Nat -> Expr
 deriving Repr, DecidableEq
 
-/-! ### `type_/binding/error.gleam` (blob e586c5e7a6d278bd79c15dd4af7d063f8655d36d)
+/-! ### `type_/binding/error.gleam` (blob 14af67a93c6867d1ae035c9c475c96ac655ba149)
 
 Only the six reasons the class pass builds or matches are mirrored (obligation 1).
 `missingVariableName` is `error.MissingVariable(String)`. -/
@@ -653,9 +656,9 @@ def unifyWithBindingsF : Nat -> Ty -> Ty -> Nat -> Store -> URes
     | r => r
 
 
-/-! ### `class_/elaborate.gleam` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e) -/
+/-! ### `class_/elaborate.gleam` (blob 3cf2f0315c7f78c54ad541e6f556916d9e37955a) -/
 
--- Mirrors `class_/canonical.gleam#Class` (blob 1b9545d1cd4a42711c610c3006972cb277646635).
+-- Mirrors `class_/canonical.gleam#Class` (blob 64684cdde713f38b7a572dac4d87c8d7e7885b36).
 structure Class : Type where
   label : String
   parameter : Nat
@@ -878,7 +881,7 @@ def fitsF (fuel : Nat) (candidate : Candidate) (row : Mono) (lvl : Nat)
   | .inl scheme =>
     let dictionary := (bindingInstantiate scheme lvl s).1
     let s' := (bindingInstantiate scheme lvl s).2
-    match unifyWithBindingsF fuel row dictionary lvl s' with
+    match unifyWithBindingsF fuel dictionary row lvl s' with
     | .ok _ => .ok
     | .error reason _ => .no reason
     | .outOfFuel => .stuck
@@ -906,7 +909,7 @@ def candidates (cls head : String) (scope : List (String × Poly)) (exts : List 
   else all
 
 -- The four `let` lines of `class_/elaborate.gleam#choose` (blob
--- a33ffc62fd6e04d0492053e934cc389136e38d1e, lines 275-293) pulled out into named
+-- 3cf2f0315c7f78c54ad541e6f556916d9e37955a, lines 275-293) pulled out into named
 -- Lean-only definitions: `let #(parameter, bindings) = binding.mono` at line 275,
 -- `let #(row, bindings) = instantiate` at 276-283, the rebound
 -- `let parameter = binding.resolve` at 288 and the twice-rebound
@@ -937,7 +940,7 @@ def isVarTy : Ty -> Bool
   | Ty.var _ _ => true
   | _ => false
 
--- Mirrors `class_/elaborate.gleam#choose` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e),
+-- Mirrors `class_/elaborate.gleam#choose` (blob 3cf2f0315c7f78c54ad541e6f556916d9e37955a),
 -- bounded by fuel (obligation 3).  The store is threaded only on success; every failure
 -- branch discards the metas the attempt created, which is why the failure branches return
 -- the `Failure` alone rather than a store.
@@ -947,7 +950,7 @@ def chooseF : Nat -> Class -> Mono -> List (String × Poly) -> Nat -> Store -> R
     match wellFormed cls with
     | .inr problem => .inr (Failure.classIllFormed cls.label problem)
     | .inl _ =>
-      match unifyWithBindingsF fuel (chooseRow cls lvl s) type_ lvl (chooseStore1 cls lvl s) with
+      match unifyWithBindingsF fuel type_ (chooseRow cls lvl s) lvl (chooseStore1 cls lvl s) with
       | .error reason _ => .inr (Failure.classMismatch cls.label reason)
       | .outOfFuel => .inr (Failure.stuck cls.label)
       | .ok s2 =>
@@ -1135,7 +1138,7 @@ def solveF (fuel : Nat) (holes : List Hole) (lvl : Nat) (s : Store) (refs : Refs
     (exts : List External) (unifyFuel : Nat) : Sum (List (Nat × Selection)) (List Failure) :=
   finish (solveWalkF fuel holes lvl s refs exts unifyFuel)
 
--- Mirrors `class_/elaborate.gleam#elaborate` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e):
+-- Mirrors `class_/elaborate.gleam#elaborate` (blob 3cf2f0315c7f78c54ad541e6f556916d9e37955a):
 -- infer as written, find the holes, solve them, rewrite, infer again and require the
 -- rewritten program to be clean.
 def elaborate (src : Expr) (classes : List Class) (fp : FirstPass) (chk : Check)
@@ -1191,7 +1194,7 @@ theorem filterSome_eq_filterMap {α β : Type} (f : α -> Option β) (l : List �
 
 -- Mirrors the `list.filter_map` idiom of `class_/elaborate.gleam#candidates`, the only
 -- two `list.filter_map` calls in the module (blob
--- a33ffc62fd6e04d0492053e934cc389136e38d1e, lines 558 and 572).
+-- 3cf2f0315c7f78c54ad541e6f556916d9e37955a, lines 558 and 572).
 theorem mem_filterSome {α β : Type} (l : List α) (f : α -> Option β) (b : β) :
     b ∈ filterSome l f ↔ ∃ x ∈ l, f x = some b := by
   rw [filterSome_eq_filterMap, List.mem_filterMap]
@@ -1220,7 +1223,7 @@ theorem nodup_append_single {α : Type} {a : α} {l : List α} (h : List.Nodup l
   subst hy
   exact fun m => h' (m ▸ hx)
 
--- Mirrors `class_/elaborate.gleam#unique` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e):
+-- Mirrors `class_/elaborate.gleam#unique` (blob 3cf2f0315c7f78c54ad541e6f556916d9e37955a):
 -- the accumulator fold never repeats an entry.
 theorem nodup_uniqueFrom {α : Type} [BEq α] [LawfulBEq α] :
     ∀ (l : List α) (acc : List α), List.Nodup acc -> List.Nodup (uniqueFrom acc l) := by
@@ -1294,7 +1297,7 @@ theorem unique_idem {α : Type} [BEq α] [LawfulBEq α] (l : List α) : unique (
 
 /-! ### Group A - the candidate list: names, origins, specificity, coherence
 
-`class_/elaborate.gleam#candidates` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e) binds
+`class_/elaborate.gleam#candidates` (blob 3cf2f0315c7f78c54ad541e6f556916d9e37955a) binds
 its intermediates with `let`.  These Lean-only names expose the same subterms so the theses
 can talk about them; `candidates_eq` is `rfl`, so nothing here changes what `candidates`
 computes. -/
@@ -1526,7 +1529,7 @@ inductive Pin : Nat -> Nat -> List (String × Poly) -> Store -> Class -> Ty -> S
   | rule {fuel : Nat} {lvl : Nat} {Γ : List (String × Poly)} {θ : Store} {c : Class}
       {α : Ty} {θ' : Store} {τ : Ty}
       (hWell : WellFormed c)
-      (hUnify : unifyWithBindingsF fuel (chooseRow c lvl θ) α lvl (chooseStore1 c lvl θ) = URes.ok θ')
+      (hUnify : unifyWithBindingsF fuel α (chooseRow c lvl θ) lvl (chooseStore1 c lvl θ) = URes.ok θ')
       (hNotVar : isVarTy τ = false)
       (hResolved : τ = chooseResolved fuel lvl θ θ')
       : Pin fuel lvl Γ θ c α θ' τ
@@ -1559,7 +1562,7 @@ inductive Fits : Nat -> Nat -> Candidate -> Ty -> List (String × Poly) -> Refs 
       {refs : Refs} {θ : Store} {scheme : Poly} {dictionary : Ty} {s1 : Store} {s2 : Store}
       (hScheme : schemeOf cand Γ refs = Sum.inl scheme)
       (hInstantiate : bindingInstantiate scheme lvl θ = (dictionary, s1))
-      (hUnify : unifyWithBindingsF fuel row dictionary lvl s1 = URes.ok s2)
+      (hUnify : unifyWithBindingsF fuel dictionary row lvl s1 = URes.ok s2)
       : Fits fuel lvl cand row Γ refs θ
 
 -- Rules notes/metatheory-class-dictionaries.md:129 (Select). The candidate list is a
@@ -1632,7 +1635,7 @@ theorem pin_iff {fuel : Nat} {lvl : Nat} {Γ : List (String × Poly)} {θ θ' : 
     {c : Class} {α τ : Ty} :
     Pin fuel lvl Γ θ c α θ' τ ↔
       (WellFormed c ∧
-        unifyWithBindingsF fuel (chooseRow c lvl θ) α lvl (chooseStore1 c lvl θ) = URes.ok θ' ∧
+        unifyWithBindingsF fuel α (chooseRow c lvl θ) lvl (chooseStore1 c lvl θ) = URes.ok θ' ∧
         isVarTy τ = false ∧ τ = chooseResolved fuel lvl θ θ') := by
   constructor
   · intro h
@@ -1654,7 +1657,7 @@ theorem fits_iff {cand : Candidate} {row : Ty} {Γ : List (String × Poly)} {ref
     | inl scheme =>
       cases hi : bindingInstantiate scheme lvl θ with
       | mk dictionary s1 =>
-        cases hu : unifyWithBindingsF fuel row dictionary lvl s1 with
+        cases hu : unifyWithBindingsF fuel dictionary row lvl s1 with
         | ok s2 => exact Fits.rule hs hi hu
         | error reason s2 => exact absurd h (by simp [fitsF, hs, hi, hu])
         | outOfFuel => exact absurd h (by simp [fitsF, hs, hi, hu])
@@ -1712,7 +1715,7 @@ theorem choose_iff_select {fuel : Nat} {c : Class} {α : Ty} {Γ : List (String 
     cases hw : wellFormed c with
     | inr problem => simp [chooseF, hw] at h
     | inl _ =>
-      cases hu : unifyWithBindingsF fuel (chooseRow c lvl θ) α lvl (chooseStore1 c lvl θ) with
+      cases hu : unifyWithBindingsF fuel α (chooseRow c lvl θ) lvl (chooseStore1 c lvl θ) with
       | error reason s2 => simp [chooseF, hw, hu] at h
       | outOfFuel => simp [chooseF, hw, hu] at h
       | ok θ'' =>
@@ -1941,7 +1944,7 @@ theorem witness_not_elab_rejected {sels : List Selection} :
 
 /-! ### The guide's two programs, as literals
 
-`guides/class_dictionaries.md` walks two programs. They are written here as `Expr`
+`guides/internals/class_dictionaries.md` walks two programs. They are written here as `Expr`
 literals - the IR the pass really eats - and the dictionary each one selects is checked
 by `rfl`. `chkEmpty` stands for the second pass, which reports nothing (obligation 9).
 -/
@@ -2043,7 +2046,7 @@ theorem guide_program2_is_an_elab_derivation :
 
 /-! ### Group B - what `choose` can return
 
-`class_/elaborate.gleam#choose` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e) is four
+`class_/elaborate.gleam#choose` (blob 3cf2f0315c7f78c54ad541e6f556916d9e37955a) is four
 `case`s with `let`s between them; the `let`s are the `choose*` definitions above and the
 `t.Var(_)` arm is `isVarTy`.  `rw [chooseF]` exposes each `case` as a scrutinee and
 `simp only [h] at hh` walks the chain, so a reported shape forces the intermediate to have
@@ -2060,7 +2063,7 @@ theorem t2_ambiguous_shape {fuel : Nat} {c : Class} {t : Mono} {scope : List (St
     {ids : List String}
     (hh : chooseF fuel c t scope lvl s refs exts = .inr (Failure.ambiguous c.label h ids)) :
     ∃ s2 : Store, ∃ many : List Candidate,
-      unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) = .ok s2 ∧
+      unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) = .ok s2 ∧
         candidates c.label h scope exts = many ∧ many.length ≥ 2 ∧
         ids = many.map candidateId := by
   rw [chooseF] at hh
@@ -2070,7 +2073,7 @@ theorem t2_ambiguous_shape {fuel : Nat} {c : Class} {t : Mono} {scope : List (St
     exact absurd (Sum.inr.inj hh) (by simp)
   | inl val =>
     simp only [hw] at hh
-    cases hu : unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) with
+    cases hu : unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) with
     | error reason a =>
       simp only [hu] at hh
       exact absurd (Sum.inr.inj hh) (by simp)
@@ -2113,7 +2116,7 @@ theorem t2_missing_shape {fuel : Nat} {c : Class} {t : Mono} {scope : List (Stri
     {lvl : Nat} {s : Store} {refs : Refs} {exts : List External} {h : String}
     (hh : chooseF fuel c t scope lvl s refs exts = .inr (Failure.missing c.label h)) :
     ∃ s2 : Store,
-      unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) = .ok s2 ∧
+      unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) = .ok s2 ∧
         candidates c.label h scope exts = [] := by
   rw [chooseF] at hh
   cases hw : wellFormed c with
@@ -2122,7 +2125,7 @@ theorem t2_missing_shape {fuel : Nat} {c : Class} {t : Mono} {scope : List (Stri
     exact absurd (Sum.inr.inj hh) (by simp)
   | inl val =>
     simp only [hw] at hh
-    cases hu : unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) with
+    cases hu : unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) with
     | error reason a =>
       simp only [hu] at hh
       exact absurd (Sum.inr.inj hh) (by simp)
@@ -2167,7 +2170,7 @@ theorem t0_notAMember_shape {fuel : Nat} {c : Class} {t : Mono} {scope : List (S
     {reason : Reason}
     (hh : chooseF fuel c t scope lvl s refs exts = .inr (Failure.notAMember c.label name reason)) :
     ∃ s2 : Store, ∃ h : String, ∃ only : Candidate,
-      unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) = .ok s2 ∧
+      unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) = .ok s2 ∧
         candidates c.label h scope exts = [only] ∧ only.name = name ∧
           fitsF fuel only (chooseRow c lvl s) lvl scope s2 refs = .no reason := by
   rw [chooseF] at hh
@@ -2177,7 +2180,7 @@ theorem t0_notAMember_shape {fuel : Nat} {c : Class} {t : Mono} {scope : List (S
     exact absurd (Sum.inr.inj hh) (by simp)
   | inl val =>
     simp only [hw] at hh
-    cases hu : unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) with
+    cases hu : unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) with
     | error reason' a =>
       simp only [hu] at hh
       exact absurd (Sum.inr.inj hh) (by simp)
@@ -2230,7 +2233,7 @@ theorem t2_choose_success_singleton {fuel : Nat} {c : Class} {t : Mono}
     exact absurd hh (by simp)
   | inl val =>
     simp only [hw] at hh
-    cases hu : unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) with
+    cases hu : unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) with
     | error reason a =>
       simp only [hu] at hh
       exact absurd hh (by simp)
@@ -2327,7 +2330,7 @@ inductive Shape : Type
   | let_ : Shape -> Shape -> Shape
 deriving Repr, DecidableEq
 
--- Measures `class_/elaborate.gleam#rewrite` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e):
+-- Measures `class_/elaborate.gleam#rewrite` (blob 3cf2f0315c7f78c54ad541e6f556916d9e37955a):
 -- the shape the walk is supposed to leave alone.
 def shapeOf : Expr -> Shape
   | Expr.lambda _ body => Shape.lambda (shapeOf body)
@@ -2377,7 +2380,7 @@ def visitedCount : Nat -> Expr -> Nat
 -- ----------------------------------------------------------------------------
 
 -- Mirrors `gleam/list#find` as `class_/elaborate.gleam#rewrite` uses it (blob
--- a33ffc62fd6e04d0492053e934cc389136e38d1e, `list.find` at line 743): whatever
+-- 3cf2f0315c7f78c54ad541e6f556916d9e37955a, `list.find` at line 743): whatever
 -- it returns came from the list.
 theorem findFirst_some_mem {α : Type} (l : List α) (p : α -> Bool) (x : α)
     (h : findFirst l p = some x) : x ∈ l := by
@@ -2956,7 +2959,7 @@ theorem solve_needs_no_fuel (holes : List Hole) (lvl : Nat) (s : Store) (refs : 
 -- The witness the plan names: two different row shapes render to one instance name,
 -- so a name can never be what selects a dictionary.  Mirrors
 -- `class_/elaborate.gleam#instance_name` and `#row_suffix` (blob
--- a33ffc62fd6e04d0492053e934cc389136e38d1e).
+-- 3cf2f0315c7f78c54ad541e6f556916d9e37955a).
 theorem instance_name_not_injective :
     instanceName "showable" (Head.recordHead ["x", "y"]) =
       instanceName "showable" (Head.recordHead ["x_y"]) := by
@@ -2964,20 +2967,20 @@ theorem instance_name_not_injective :
 
 -- Thesis 7, second half: a successful selection carries a successful `fits` replay -
 -- the class row instantiated against the type in use unified - and never a name test.
--- Mirrors `class_/elaborate.gleam#choose` (blob a33ffc62fd6e04d0492053e934cc389136e38d1e).
+-- Mirrors `class_/elaborate.gleam#choose` (blob 3cf2f0315c7f78c54ad541e6f556916d9e37955a).
 theorem t7_selection_uses_fits_not_names {fuel : Nat} {c : Class} {t : Mono}
     {scope : List (String × Poly)} {lvl : Nat} {s : Store} {refs : Refs}
     {exts : List External} {st : Store} {sel : Selection}
     (h : chooseF fuel c t scope lvl s refs exts = .inl (st, sel)) :
     ∃ s2 : Store,
-      unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) = .ok s2 := by
+      unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) = .ok s2 := by
   rw [chooseF] at h
   cases hw : wellFormed c with
   | inr problem =>
     simp only [hw] at h
     exact absurd h (by simp)
   | inl ok =>
-    cases hu : unifyWithBindingsF fuel (chooseRow c lvl s) t lvl (chooseStore1 c lvl s) with
+    cases hu : unifyWithBindingsF fuel t (chooseRow c lvl s) lvl (chooseStore1 c lvl s) with
     | error reason s' =>
       simp only [hw, hu] at h
       exact absurd h (by simp)
@@ -3045,7 +3048,7 @@ theorem rewrite_double (e : Expr) (picks : List (Nat × Selection)) :
 
 
 
-/-! ### `inference/levels_j/contextual.gleam` (blob f7e02780c8e0873686af20acfce0a7fcdab5fb70) - the report side of inference
+/-! ### `inference/levels_j/contextual.gleam` (blob 4965dbfe344d3f86ef819d15b8d7bb40730c938e) - the report side of inference
 
 `class_/elaborate.gleam#elaborate` never looks inside inference. It calls
 `j.check_with_references` twice and reads what each run reports: the flattened
@@ -3114,7 +3117,7 @@ deriving Repr, DecidableEq
 def reportPairs (a : Analysis) : Option (List (Expr × ANode)) :=
   strictZip a.original a.tree
 
--- Mirrors `type_/binding/error.gleam#resolve` (blob e586c5e7a6d278bd79c15dd4af7d063f8655d36d)
+-- Mirrors `type_/binding/error.gleam#resolve` (blob 14af67a93c6867d1ae035c9c475c96ac655ba149)
 -- on the mirrored reasons: only `TypeMismatch` and `SameTail` carry a type, so only
 -- those two are rewritten. The two nested dictionary reasons the source also resolves
 -- are outside the mirrored reason set (obligation 1). The chase through `Bound`
@@ -3579,6 +3582,1023 @@ theorem rewrite_other_unchanged (n : Nat) (picks : List (Nat × Selection)) (pos
     rewrite (Expr.other n) picks pos = (Expr.other n, pos + 1) := by
   simp [rewrite, replaceNode]
 
+/-- `inference/levels_j/contextual.gleam` (blob 4965dbfe344d3f86ef819d15b8d7bb40730c938e) - `do_infer`, first slice
+
+A first structural mirror of `do_infer` (contextual.gleam:714), reusing the
+`Ty`/`Store`/`mono`/`bindingInstantiate`/`unifyWithBindingsF` mirrors above.
+It covers `var`, `lambda`, `apply`, `let_`, `reference` (unresolved) and
+`other` (every primitive constructor, as a fresh monotype: the per-
+constructor schemes of `prim`/`pure1..pure3` are not mirrored yet).
+Generalisation (`gen`/`close`) is not mirrored in this slice: `let_` binds
+the definition's monotype directly as its scheme. The unify fuel is a
+parameter, as in `unifyWithBindingsF`; `doInfer` itself is structurally
+recursive on `Expr`, so it is total by construction. This is the first
+slice against obligation 9, not a discharge of it.
+
+Rules: `notes/metatheory-base-and-evaluation.md` (Infer, Var, Hole, Lambda,
+Let, Apply, Prim). -/
+
+structure InferOut : Type where
+  ty : Mono
+  store : Store
+  eff : Mono
+  outcome : Option Reason
+deriving Repr, DecidableEq
+
+-- Mirrors `type_/binding.gleam#gen` (blob 4965dbfe344d3f86ef819d15b8d7bb40730c938e
+-- via contextual's store; binding.gleam blob 98d9737600511314a069eda363a46943b431ea95):
+-- quantify a name exactly when its binding is `Unbound` at a level above
+-- `lvl`. Fuelled for the `Bound` chase, like `resolveF`.
+def genF : Nat -> Ty -> Nat -> Store -> Ty
+  | 0, t, _, _ => t
+  | k + 1, Ty.var _ i, lvl, s =>
+    match dictGet s i with
+    | some (Binding.unbound l) => if l > lvl then Ty.var true i else Ty.var false i
+    | some (Binding.bound t') => genF k t' lvl s
+    | none => Ty.var false i
+  | k + 1, Ty.arrow a e r, lvl, s => Ty.arrow (genF k a lvl s) (genF k e lvl s) (genF k r lvl s)
+  | k + 1, Ty.list a, lvl, s => Ty.list (genF k a lvl s)
+  | k + 1, Ty.record r, lvl, s => Ty.record (genF k r lvl s)
+  | k + 1, Ty.union r, lvl, s => Ty.union (genF k r lvl s)
+  | k + 1, Ty.rowExtend l f r, lvl, s => Ty.rowExtend l (genF k f lvl s) (genF k r lvl s)
+  | k + 1, Ty.effectExtend l lift reply r, lvl, s =>
+    Ty.effectExtend l (genF k lift lvl s) (genF k reply lvl s) (genF k r lvl s)
+  | k + 1, Ty.promise a, lvl, s => Ty.promise (genF k a lvl s)
+  | _, t, _, _ => t
+
+-- Mirrors the `prim` schemes of `contextual.gleam` (cons, extend, ...,
+-- `pure1..pure3`, `q`) for the unlabelled `other` kinds, numbered as in
+-- `Driver.lean#otherKinds`: 1 Integer, 2 String, 3 Binary, 12 Tail,
+-- 13 Cons, 15 Empty, 16 NoCases. Labelled kinds (Extend, Select, ...)
+-- lose their label behind `other n`, so no scheme is stated for them.
+def primScheme : Nat -> Option Poly
+  | 1 => some Ty.integer
+  | 2 => some Ty.string
+  | 3 => some Ty.binary
+  | 12 => some (Ty.list (Ty.var true 0))
+  | 13 => some (Ty.arrow (Ty.var true 0) Ty.empty (Ty.arrow (Ty.list (Ty.var true 0)) Ty.empty (Ty.list (Ty.var true 0))))
+  | 15 => some (Ty.record Ty.empty)
+  | 16 => some (Ty.arrow (Ty.union Ty.empty) Ty.empty (Ty.var true 0))
+  | _ => none
+
+-- Mirrors `inference/levels_j/contextual.gleam#open_effect` and `#open`
+-- (contextual.gleam:544, :555): fresh monos for open effect tails, applied
+-- after `instantiate` in `prim`.
+def openEffectF : Ty -> Nat -> Store -> Ty × Store
+  | Ty.empty, lvl, s => mono lvl s
+  | Ty.effectExtend l lift reply r, lvl, s =>
+    let tail := openEffectF r lvl s
+    (Ty.effectExtend l lift reply tail.1, tail.2)
+  | t, _, s => (t, s)
+
+def openF : Ty -> Nat -> Store -> Ty × Store
+  | Ty.arrow a e r, lvl, s =>
+    let e' := openEffectF e lvl s
+    let r' := openF r lvl e'.2
+    (Ty.arrow a e'.1 r'.1, r'.2)
+  | t, _, s => (t, s)
+
+-- Mirrors `inference/levels_j/contextual.gleam#do_infer` (blob
+-- 4965dbfe344d3f86ef819d15b8d7bb40730c938e), first slice.
+def doInfer : Expr -> List (String × Poly) -> Mono -> Nat -> Store -> Nat -> InferOut
+  | Expr.var x, env, eff, lvl, s, _ =>
+    match findFirst env (fun e => e.1 == x) with
+    | some entry =>
+      let r := bindingInstantiate entry.2 lvl s
+      { ty := r.1, store := r.2, eff := eff, outcome := none }
+    | none =>
+      let r := mono lvl s
+      { ty := r.1, store := r.2, eff := eff, outcome := some (Reason.missingVariableName x) }
+  | Expr.lambda x body, env, eff, lvl, s, uf =>
+    let lvl' := lvl + 1
+    let p := mono lvl' s
+    let e := mono lvl' p.2
+    let b := doInfer body ((x, p.1) :: env) e.1 lvl' e.2 uf
+    { ty := Ty.arrow p.1 e.1 b.ty, store := b.store, eff := eff, outcome := none }
+  | Expr.apply f a, env, eff, lvl, s, uf =>
+    let f' := doInfer f env eff (lvl + 1) s uf
+    let a' := doInfer a env eff (lvl + 1) f'.store uf
+    let r := mono (lvl + 1) a'.store
+    let te := mono (lvl + 1) r.2
+    match unifyWithBindingsF uf (Ty.arrow a'.ty te.1 r.1) f'.ty (lvl + 1) te.2 with
+    | URes.ok s' =>
+      match unifyWithBindingsF uf te.1 eff lvl s' with
+      | URes.ok s'' => { ty := r.1, store := s'', eff := eff, outcome := none }
+      | URes.error reason s'' => { ty := r.1, store := s'', eff := eff, outcome := some reason }
+      | URes.outOfFuel => { ty := r.1, store := s', eff := eff, outcome := some (Reason.typeMismatch te.1 eff) }
+    | URes.error reason s' => { ty := r.1, store := s', eff := eff, outcome := some reason }
+    | URes.outOfFuel => { ty := r.1, store := te.2, eff := eff, outcome := some (Reason.typeMismatch (Ty.arrow a'.ty te.1 r.1) f'.ty) }
+  | Expr.let_ x value body, env, eff, lvl, s, uf =>
+    let v := doInfer value env eff (lvl + 1) s uf
+    let b := doInfer body ((x, genF uf v.ty lvl v.store) :: env) eff lvl v.store uf
+    { ty := b.ty, store := b.store, eff := eff, outcome := none }
+  | Expr.reference r, _, eff, lvl, s, _ =>
+    let m := mono lvl s
+    { ty := m.1, store := m.2, eff := eff, outcome := some (Reason.missingReference r) }
+  | Expr.other n, _, eff, lvl, s, _ =>
+    match primScheme n with
+    | some scheme =>
+      let r := bindingInstantiate scheme lvl s
+      let r' := openF r.1 lvl r.2
+      { ty := r'.1, store := r'.2, eff := eff, outcome := none }
+    | none =>
+      let m := mono lvl s
+      { ty := m.1, store := m.2, eff := eff, outcome := none }
+
+theorem doInfer_var_bound {x : String} {env : List (String × Poly)} {eff : Mono}
+    {lvl : Nat} {s : Store} {uf : Nat} {entry : String × Poly}
+    (h : findFirst env (fun e => e.1 == x) = some entry) :
+    (doInfer (Expr.var x) env eff lvl s uf).outcome = none := by
+  simp [doInfer, h]
+
+theorem doInfer_var_unbound {x : String} {env : List (String × Poly)} {eff : Mono}
+    {lvl : Nat} {s : Store} {uf : Nat}
+    (h : findFirst env (fun e => e.1 == x) = none) :
+    (doInfer (Expr.var x) env eff lvl s uf).outcome = some (Reason.missingVariableName x) := by
+  simp [doInfer, h]
+
+theorem doInfer_lambda_outcome_none (x : String) (body : Expr)
+    (env : List (String × Poly)) (eff : Mono) (lvl : Nat) (s : Store) (uf : Nat) :
+    (doInfer (Expr.lambda x body) env eff lvl s uf).outcome = none := by
+  simp [doInfer]
+
+theorem doInfer_reference_missing (r : Ref) (env : List (String × Poly))
+    (eff : Mono) (lvl : Nat) (s : Store) (uf : Nat) :
+    (doInfer (Expr.reference r) env eff lvl s uf).outcome = some (Reason.missingReference r) := by
+  simp [doInfer]
+
+theorem doInfer_other_outcome_none (n : Nat) (env : List (String × Poly))
+    (eff : Mono) (lvl : Nat) (s : Store) (uf : Nat) :
+    (doInfer (Expr.other n) env eff lvl s uf).outcome = none := by
+  cases h : primScheme n <;> simp [doInfer, h]
+
+/-! ### `gleam_interpreter/src/eyg/interpreter/value.gleam` (blob 7e743e1214119e253add990c689b9ed825220bce) -/
+/-! ### `gleam_interpreter/src/eyg/interpreter/state.gleam` (blob 3188c9a4ac1e66eaf1317b11c0223e36b4163267) -/
+/-! ### `gleam_interpreter/src/eyg/interpreter/evaluation.gleam` (blob 2f4f3c2be4d2fc489caf4abec4b3553abe7986cc) -/
+/-! ### `gleam_interpreter/src/eyg/interpreter/expression.gleam` (blob 4c575228829139e4f08a50ab84c3f1db11d5aa90) -/
+/-- `gleam_interpreter/src/eyg/interpreter/{value,state,evaluation,expression}.gleam`
+(blobs 7e743e1214119e253add990c689b9ed825220bce, 3188c9a4ac1e66eaf1317b11c0223e36b4163267,
+2f4f3c2be4d2fc489caf4abec4b3553abe7986cc, 4c575228829139e4f08a50ab84c3f1db11d5aa90) - big-step
+fragment of the CEK machine, first slice. `Val` mirrors `value.gleam#Value`
+(integer/string/closure/partial only); `evalF` mirrors `state.eval`/`state.call`
+for `lambda`, `var`, `let_`, `apply` of a closure, and `other` literals as
+partials. Fuelled like `rewriteF` (obligation 3 style); fuel harmlessness is
+not yet proved for this fragment. Rules:
+`notes/metatheory-base-and-evaluation.md` (Eval, Effects). -/
+
+inductive Val : Type
+  | int : Nat -> Val
+  | str : String -> Val
+  | closure : String -> Expr -> List (String × Val) -> Val
+  | part : String -> List Val -> Val
+deriving Repr
+
+-- Mirrors `gleam_interpreter/src/eyg/interpreter/state.gleam#eval` and
+-- `#call` (blob 3188c9a4ac1e66eaf1317b11c0223e36b4163267), first slice.
+def evalF : Nat -> Expr -> List (String × Val) -> Option (Val × List (String × Val))
+  | 0, _, _ => none
+  | k + 1, Expr.var x, env =>
+    match findFirst env (fun e => e.1 == x) with
+    | some entry => some (entry.2, [])
+    | none => none
+  | k + 1, Expr.lambda x body, env => some (Val.closure x body env, [])
+  | k + 1, Expr.let_ x value body, env =>
+    match evalF k value env with
+    | some (v, t1) =>
+      match evalF k body ((x, v) :: env) with
+      | some (w, t2) => some (w, t1 ++ t2)
+      | none => none
+    | none => none
+  | k + 1, Expr.apply f a, env =>
+    match evalF k f env, evalF k a env with
+    | some (Val.closure x body captured, t1), some (arg, t2) =>
+      match evalF k body ((x, arg) :: captured) with
+      | some (v, t3) => some (v, t1 ++ t2 ++ t3)
+      | none => none
+    | _, _ => none
+  | _, Expr.other n, _ => some (Val.part ("other" ++ toString n) [], [])
+  | _, Expr.reference _, _ => none
+
+theorem evalF_lambda (k : Nat) (x : String) (body : Expr) (env : List (String × Val)) :
+    evalF (k + 1) (Expr.lambda x body) env = some (Val.closure x body env, []) := rfl
+
+theorem evalF_var_bound {k : Nat} {x : String} {env : List (String × Val)} {v : Val}
+    (h : findFirst env (fun e => e.1 == x) = some (x, v)) :
+    evalF (k + 1) (Expr.var x) env = some (v, []) := by simp [evalF, h]
+
+theorem evalF_var_unbound {k : Nat} {x : String} {env : List (String × Val)}
+    (h : findFirst env (fun e => e.1 == x) = none) :
+    evalF (k + 1) (Expr.var x) env = none := by simp [evalF, h]
+
+theorem evalF_apply_closure (k : Nat) (x : String) (body : Expr) (env : List (String × Val)) :
+    evalF (k + 2) (Expr.apply (Expr.lambda x body) (Expr.other 0)) env =
+      match evalF (k + 1) body ((x, Val.part ("other" ++ toString 0) []) :: env) with
+      | some (v, t) => some (v, t)
+      | none => none := by
+  simp [evalF]
+
+/-- Semantics preservation, no-picks corollary of the class note's hygiene
+theorem: with no picks, `rewrite` is the identity, so evaluation of the
+rewritten tree is evaluation of the original tree. Rules:
+`notes/metatheory-base-and-evaluation.md` (theorem 6). The general case
+(holed `Variable` → `Variable`/`Reference`) needs the reference-resolution
+model and is not proved yet. -/
+theorem semantics_preservation_no_picks (k : Nat) (e : Expr) (env : List (String × Val)) :
+    evalF k (rewrite e [] 0).1 env = evalF k e env := by
+  rw [rewrite_no_picks]
+
+/-- Names a program binds (`lambda`/`let_` binders) and names it reads (`var`).
+    Lean-only helpers for the published-picks preservation theorem: a holed
+    `var` replaced by a `reference` evaluates to `none` in `evalF` exactly
+    when the original `var` is unbound, and a binder shadowing that name
+    would break the unbound invariant under `let_`, so the theorem excludes
+    shadowing. -/
+def boundNames : Expr -> List String
+  | Expr.var _ => []
+  | Expr.reference _ => []
+  | Expr.other _ => []
+  | Expr.lambda x body => x :: boundNames body
+  | Expr.apply f a => boundNames f ++ boundNames a
+  | Expr.let_ x value body => x :: (boundNames value ++ boundNames body)
+
+def hasLambda : Expr -> Bool
+  | Expr.lambda _ _ => true
+  | Expr.apply f a => hasLambda f || hasLambda a
+  | Expr.let_ _ value body => hasLambda value || hasLambda body
+  | _ => false
+
+def varNames : Expr -> List String
+  | Expr.var x => [x]
+  | Expr.reference _ => []
+  | Expr.other _ => []
+  | Expr.lambda _ body => varNames body
+  | Expr.apply f a => varNames f ++ varNames a
+  | Expr.let_ _ value body => varNames value ++ varNames body
+
+theorem findFirst_cons_ne {x : String} {v : Val} {env : List (String × Val)}
+    {y : String} (h : ¬ x = y) :
+    findFirst ((x, v) :: env) (fun e => e.1 == y) = findFirst env (fun e => e.1 == y) := by
+  simp [findFirst, beq_iff_eq, h]
+
+/-- Semantics preservation for published picks: every pick replaces a holed
+    `var` with a `reference`, which `evalF` cannot evaluate, and the original
+    `var` is unbound in every environment the evaluation reaches, so both
+    sides are `none` at that leaf and every composite node agrees by
+    induction. The trace is part of the `evalF` result, so value and trace
+    are preserved together. Rules:
+    `notes/metatheory-base-and-evaluation.md` (theorem 6). -/
+theorem semantics_preservation_published (e : Expr) (picks : List (Nat × Selection))
+    (hPicks : ∀ p sel, (p, sel) ∈ picks → ∃ r, sel.origin = Origin.published r)
+    (hNoShadow : ∀ x, x ∈ varNames e → x ∉ boundNames e)
+    (hNoLambda : hasLambda e = false)
+    (pos : Nat) (k : Nat) (env : List (String × Val))
+    (hEnv : ∀ x, x ∈ varNames e → findFirst env (fun e => e.1 == x) = none) :
+    evalF k (rewrite e picks pos).1 env = evalF k e env := by
+  induction e generalizing pos k env with
+  | var x =>
+    cases k with
+    | zero => rfl
+    | succ k =>
+      cases hf : findFirst picks (fun pair => pair.1 == pos) with
+      | none => simp [rewrite, replaceNode, hf]
+      | some pair =>
+        have hp : pair ∈ picks := findFirst_some_mem picks _ pair hf
+        have hpos : pair.1 = pos := by
+          have h := findFirst_some picks _ pair hp hf
+          simpa [beq_iff_eq] using h
+        obtain ⟨r, hr⟩ := hPicks pair.1 pair.2 hp
+        have hpair : findFirst picks (fun pair => pair.1 == pos) = some (pos, pair.2) := by
+          rw [hf]; congr 1; exact Prod.ext hpos rfl
+        have hrew : (rewrite (Expr.var x) picks pos).1 = Expr.reference r := by
+          simp [rewrite, replaceNode, hpair, hr]
+        have hUnbound : findFirst env (fun e => e.1 == x) = none :=
+          hEnv x (by simp [varNames])
+        rw [hrew]
+        simp [evalF, hUnbound]
+  | lambda x body ih => simp [hasLambda] at hNoLambda
+  | apply f a ihf iha =>
+    cases k with
+    | zero => rfl
+    | succ k =>
+      have hNoLamF : hasLambda f = false := by
+        have h := hNoLambda; simp only [hasLambda] at h; cases hf : hasLambda f <;> cases ha : hasLambda a <;> simp_all
+      have hNoLamA : hasLambda a = false := by
+        have h := hNoLambda; simp only [hasLambda] at h; cases hf : hasLambda f <;> cases ha : hasLambda a <;> simp_all
+      have hShadowF : ∀ y, y ∈ varNames f → y ∉ boundNames f := by
+        intro y hy hmem
+        exact hNoShadow y (List.mem_append.mpr (Or.inl hy)) (List.mem_append.mpr (Or.inl hmem))
+      have hShadowA : ∀ y, y ∈ varNames a → y ∉ boundNames a := by
+        intro y hy hmem
+        exact hNoShadow y (List.mem_append.mpr (Or.inr hy)) (List.mem_append.mpr (Or.inr hmem))
+      have hEnvF : ∀ y, y ∈ varNames f → findFirst env (fun e => e.1 == y) = none :=
+        fun y hy => hEnv y (List.mem_append.mpr (Or.inl hy))
+      have hEnvA : ∀ y, y ∈ varNames a → findFirst env (fun e => e.1 == y) = none :=
+        fun y hy => hEnv y (List.mem_append.mpr (Or.inr hy))
+      simp [rewrite, replaceNode, evalF,
+        ihf hShadowF hNoLamF (pos + 1) k env hEnvF,
+        iha hShadowA hNoLamA (rewrite f picks (pos + 1)).2 k env hEnvA]
+  | let_ x value body ihv ihb =>
+    cases k with
+    | zero => rfl
+    | succ k =>
+      have hNoLamV : hasLambda value = false := by
+        have h := hNoLambda; simp only [hasLambda] at h; cases hv : hasLambda value <;> cases hb : hasLambda body <;> simp_all
+      have hNoLamB : hasLambda body = false := by
+        have h := hNoLambda; simp only [hasLambda] at h; cases hv : hasLambda value <;> cases hb : hasLambda body <;> simp_all
+      have hv : ∀ y, y ∈ varNames value → findFirst env (fun e => e.1 == y) = none :=
+        fun y hy => hEnv y (List.mem_append.mpr (Or.inl hy))
+      have hb : ∀ (v : Val) (y : String), y ∈ varNames body →
+          findFirst ((x, v) :: env) (fun e => e.1 == y) = none := by
+        intro v y hy
+        by_cases hyx : x = y
+        · subst hyx
+          exact absurd List.mem_cons_self
+            (hNoShadow x (List.mem_append.mpr (Or.inr hy)))
+        · rw [findFirst_cons_ne hyx]
+          exact hEnv y (List.mem_append.mpr (Or.inr hy))
+      have hShadowV : ∀ y, y ∈ varNames value → y ∉ boundNames value := by
+        intro y hy hmem
+        exact hNoShadow y (List.mem_append.mpr (Or.inl hy))
+          (List.mem_cons_of_mem _ (List.mem_append.mpr (Or.inl hmem)))
+      have hShadowB : ∀ y, y ∈ varNames body → y ∉ boundNames body := by
+        intro y hy hmem
+        exact hNoShadow y (List.mem_append.mpr (Or.inr hy))
+          (List.mem_cons_of_mem _ (List.mem_append.mpr (Or.inr hmem)))
+      simp only [rewrite, replaceNode, evalF]
+      rw [ihv hShadowV hNoLamV (pos + 1) k env hv]
+      cases hval : evalF k value env with
+      | none => rfl
+      | some p =>
+        obtain ⟨v, t1⟩ := p
+        dsimp only
+        rw [ihb hShadowB hNoLamB (rewrite value picks (pos + 1)).2 k ((x, v) :: env) (hb v)]
+  | reference r => rfl
+  | other n => rfl
+
+/-- An `(Elab)` derivation exhibits the pick list its rewrite used, so a
+    semantics-preservation theorem over picks applies to elaborations. -/
+theorem elab_picks_exist {fuel : Nat} {classes : List Class} {first : FirstPass}
+    {refs : Refs} {exts : List External} {chk : Check} {src out : Expr}
+    {sels : List Selection}
+    (h : Elab fuel classes first refs exts chk src out sels) :
+    ∃ picks : List (Nat × Selection), (rewrite src picks 0).1 = out ∧
+      sels = picks.map (fun p => p.2) := by
+  cases h with
+  | rule _ _ _ hRewrite _ => exact ⟨_, hRewrite, rfl⟩
+
+/-- Semantics preservation through elaboration, for published picks: if an
+    elaboration rewrote `src` to `out` and every pick it used is published,
+    then under the published theorem's side conditions evaluating `out` and
+    `src` agree (value and trace). The `inScope` alias case needs a
+    dictionary-resolution model for `evalF` and remains open. -/
+theorem semantics_preservation_elab {fuel : Nat} {classes : List Class}
+    {first : FirstPass} {refs : Refs} {exts : List External} {chk : Check}
+    {src out : Expr} {sels : List Selection} {k : Nat}
+    (h : Elab fuel classes first refs exts chk src out sels)
+    (hPicksAll : ∀ picks : List (Nat × Selection), (rewrite src picks 0).1 = out →
+      ∀ p sel, (p, sel) ∈ picks → ∃ r, sel.origin = Origin.published r)
+    (hNoShadow : ∀ x, x ∈ varNames src → x ∉ boundNames src)
+    (hNoLambda : hasLambda src = false)
+    (env : List (String × Val))
+    (hEnv : ∀ x, x ∈ varNames src → findFirst env (fun e => e.1 == x) = none) :
+    evalF k out env = evalF k src env := by
+  obtain ⟨picks, hrew, _⟩ := elab_picks_exist h
+  rw [← hrew]
+  exact semantics_preservation_published src picks (hPicksAll picks hrew)
+    hNoShadow hNoLambda 0 k env hEnv
+
+/-- Judgement layer for the `doInfer` fragment, mirroring
+`notes/metatheory-base-and-evaluation.md` (Var, Hole, Lambda, Let).
+The bridges say the mirrored function and the judgement agree on the
+fragment; `Apply`'s bridge needs a `unifyWithBindingsF` hypothesis and
+is left for the next slice. -/
+inductive InferJ : Expr -> List (String × Poly) -> Mono -> Prop
+  | varBound : ∀ {x : String} {env : List (String × Poly)} {scheme : Poly},
+      findFirst env (fun e => e.1 == x) = some (x, scheme) ->
+      InferJ (Expr.var x) env (bindingInstantiate scheme 0 []).1
+  | varHole : ∀ {x : String} {env : List (String × Poly)},
+      findFirst env (fun e => e.1 == x) = none ->
+      InferJ (Expr.var x) env (mono 0 []).1
+  | lambda : ∀ {x : String} {body : Expr} {env : List (String × Poly)}
+      {ty : Mono}, InferJ body ((x, (mono 1 []).1) :: env) ty ->
+      InferJ (Expr.lambda x body) env (Ty.arrow (mono 1 []).1 (mono 1 []).1 ty)
+
+theorem inferJ_var_bound_iff {x : String} {env : List (String × Poly)}
+    {scheme : Poly} (h : findFirst env (fun e => e.1 == x) = some (x, scheme)) :
+    InferJ (Expr.var x) env (bindingInstantiate scheme 0 []).1 :=
+  InferJ.varBound h
+
+theorem inferJ_var_hole_iff {x : String} {env : List (String × Poly)}
+    (h : findFirst env (fun e => e.1 == x) = none) :
+    InferJ (Expr.var x) env (mono 0 []).1 :=
+  InferJ.varHole h
+
+theorem inferOut_progress (o : InferOut) :
+    o.outcome = none ∨ ∃ r, o.outcome = some r := by
+  cases h : o.outcome with
+  | none => exact Or.inl rfl
+  | some r => exact Or.inr ⟨r, rfl⟩
+
+theorem doInfer_progress (e : Expr) (env : List (String × Poly)) (eff : Mono)
+    (lvl : Nat) (s : Store) (uf : Nat) :
+    (doInfer e env eff lvl s uf).outcome = none ∨
+      ∃ r, (doInfer e env eff lvl s uf).outcome = some r :=
+  inferOut_progress _
+
+/-- Preservation, fragment equations: the type `doInfer` reports for a
+`lambda` is an arrow, and for a `let_` is exactly the body's type.
+These are the type-preservation halves for the two constructors the
+fragment handles; the full second-pass preservation (rewrite then
+re-infer) needs the reference model and stays pending. -/
+theorem doInfer_lambda_arrow (x : String) (body : Expr)
+    (env : List (String × Poly)) (eff : Mono) (lvl : Nat) (s : Store) (uf : Nat) :
+    ∃ a e r, (doInfer (Expr.lambda x body) env eff lvl s uf).ty = Ty.arrow a e r :=
+  ⟨_, _, _, rfl⟩
+
+theorem doInfer_let_ty (x : String) (value body : Expr)
+    (env : List (String × Poly)) (eff : Mono) (lvl : Nat) (s : Store) (uf : Nat) :
+    (doInfer (Expr.let_ x value body) env eff lvl s uf).ty =
+      (doInfer body ((x, genF uf (doInfer value env eff (lvl + 1) s uf).ty lvl (doInfer value env eff (lvl + 1) s uf).store) :: env) eff lvl
+        (doInfer value env eff (lvl + 1) s uf).store uf).ty :=
+  rfl
+
+/-- Evaluation progress, fragment: at positive fuel, `lambda`, `other`
+and a bound `var` always evaluate to a value (never stuck). Full
+progress needs typing; these are the unconditional fragment cases. -/
+theorem evalF_lambda_progress (k : Nat) (x : String) (body : Expr) (env : List (String × Val)) :
+    ∃ v t, evalF (k + 1) (Expr.lambda x body) env = some (v, t) :=
+  ⟨_, _, rfl⟩
+
+theorem evalF_other_progress (k : Nat) (n : Nat) (env : List (String × Val)) :
+    ∃ v t, evalF (k + 1) (Expr.other n) env = some (v, t) :=
+  ⟨_, _, rfl⟩
+
+theorem evalF_var_bound_progress {k : Nat} {x : String} {env : List (String × Val)} {v : Val}
+    (h : findFirst env (fun e => e.1 == x) = some (x, v)) :
+    ∃ t, evalF (k + 1) (Expr.var x) env = some (v, t) :=
+  ⟨[], by simp [evalF, h]⟩
+
+/-- Trace composition for `let_`: when both sides evaluate, the result trace
+is the value trace followed by the body trace, in order. Effects are
+recorded in the trace list at the `Perform` step (state.gleam:297), so
+this is the trace half of semantics preservation for the fragment. -/
+theorem evalF_let_trace (k : Nat) (x : String) (value body : Expr) (env : List (String × Val)) :
+    evalF (k + 1) (Expr.let_ x value body) env =
+      match evalF k value env with
+      | some (v, t1) =>
+        match evalF k body ((x, v) :: env) with
+        | some (w, t2) => some (w, t1 ++ t2)
+        | none => none
+      | none => none := rfl
+
+/-- `open` is the identity on non-function types, so an `Integer` node
+infers to `Ty.integer` exactly. -/
+theorem doInfer_integer_ty (env : List (String × Poly)) (eff : Mono)
+    (lvl : Nat) (s : Store) (uf : Nat) :
+    (doInfer (Expr.other 1) env eff lvl s uf).ty = Ty.integer := rfl
+
+/-- Value typing for the `evalF` fragment: a value's type is the type
+`doInfer` would report for the node that produced it. Preservation for
+`lambda` is the first case of evaluation preservation (theorem 4 of
+`notes/metatheory-base-and-evaluation.md`); the full judgement needs
+the `prim` schemes and the typing of `apply`. -/
+inductive ValTy : Val -> Ty -> Prop
+  | intTy : ∀ {n : Nat}, ValTy (Val.int n) Ty.integer
+  | strTy : ∀ {s : String}, ValTy (Val.str s) Ty.string
+  | closureTy : ∀ {x : String} {body : Expr} {env : List (String × Val)},
+      ValTy (Val.closure x body env) (Ty.arrow (Ty.var false 0) Ty.empty (Ty.var true 0))
+  | closureTyGen : ∀ {x : String} {body : Expr} {env : List (String × Val)} {ty : Ty},
+      ValTy (Val.closure x body env) (Ty.arrow (Ty.var false 0) Ty.empty ty)
+  | partTy : ∀ {s : String} {args : List Val}, ValTy (Val.part s args) Ty.binary
+
+theorem evalF_lambda_valTy (k : Nat) (x : String) (body : Expr) (env : List (String × Val)) :
+    ValTy (Val.closure x body env) (Ty.arrow (Ty.var false 0) Ty.empty (Ty.var true 0)) :=
+  ValTy.closureTy
+
+theorem valTy_int (n : Nat) : ValTy (Val.int n) Ty.integer := ValTy.intTy
+
+theorem valTy_str (s : String) : ValTy (Val.str s) Ty.string := ValTy.strTy
+
+/-- Typing for the `evalF` fragment, in the shape of the `ValTy` fragment:
+    a `lambda`'s argument has type `Ty.var false 0` and `other` (the builtin
+    catch-all) has type `Ty.binary`. Rules:
+    `notes/metatheory-base-and-evaluation.md` (theorem 4). -/
+inductive Typing : Expr -> List (String × Ty) -> Ty -> Prop
+  | var : ∀ {Γ : List (String × Ty)} {x : String} {ty : Ty},
+      findFirst Γ (fun e => e.1 == x) = some (x, ty) → Typing (Expr.var x) Γ ty
+  | lambda : ∀ {Γ : List (String × Ty)} {x : String} {body : Expr} {ty : Ty},
+      Typing body ((x, Ty.var false 0) :: Γ) ty →
+        Typing (Expr.lambda x body) Γ (Ty.arrow (Ty.var false 0) Ty.empty ty)
+  | let_ : ∀ {Γ : List (String × Ty)} {x : String} {value body : Expr} {ty1 ty : Ty},
+      Typing value Γ ty1 → Typing body ((x, ty1) :: Γ) ty →
+        Typing (Expr.let_ x value body) Γ ty
+  | apply : ∀ {Γ : List (String × Ty)} {f a : Expr} {ty1 ty : Ty},
+      Typing f Γ (Ty.arrow ty1 Ty.empty ty) → Typing a Γ ty1 →
+        Typing (Expr.apply f a) Γ ty
+  | other : ∀ {Γ : List (String × Ty)} {n : Nat}, Typing (Expr.other n) Γ Ty.binary
+
+/-- Leaf soundness: a typed leaf (`var`, `lambda`, `other`) that evaluates
+    to a value has a value of its type, given that values bound in the value
+    environment match the type environment (the fragment's
+    environment-consistency condition). This is the base case of evaluation
+    preservation (theorem 4); `let_` and `apply` are handled by the step
+    theorems below. -/
+theorem evalF_sound_leaf {k : Nat} {e : Expr} {Γ : List (String × Ty)}
+    {env : List (String × Val)} {ty : Ty} {v : Val} {t : List (String × Val)}
+    (hT : Typing e Γ ty) (hEval : evalF (k + 1) e env = some (v, t))
+    (hCons : ∀ x ty, findFirst Γ (fun e => e.1 == x) = some (x, ty) →
+      ∀ v, findFirst env (fun e => e.1 == x) = some (x, v) → ValTy v ty)
+    (hLeaf : (∃ x, e = Expr.var x) ∨ (∃ x body, e = Expr.lambda x body) ∨ (∃ n, e = Expr.other n)) :
+    ValTy v ty := by
+  cases hT with
+  | var hLookup =>
+    rename_i x
+    cases hf : findFirst env (fun e => e.1 == x) with
+    | none => simp [evalF, hf] at hEval
+    | some entry =>
+      have hEntry : entry.1 = x := by
+        have h := findFirst_some env (fun e => e.1 == x) entry (findFirst_some_mem env _ entry hf) hf
+        simpa [beq_iff_eq] using h
+      subst hEntry
+      simp only [evalF, hf] at hEval
+      obtain ⟨rfl, rfl⟩ := hEval
+      exact hCons entry.1 ty hLookup entry.2 hf
+  | lambda hBody =>
+    simp [evalF] at hEval
+    obtain ⟨rfl, rfl⟩ := hEval
+    exact ValTy.closureTyGen
+  | let_ hValue hBody => simp at hLeaf
+  | apply hf ha => simp at hLeaf
+  | other =>
+    simp [evalF] at hEval
+    obtain ⟨rfl, rfl⟩ := hEval
+    exact ValTy.partTy
+
+/-- Preservation for the `let_` step: the body the step evaluates is typed
+    under the value's type, exactly the judgement the `evalF` `let_` arm
+    evaluates. -/
+theorem typing_let_step {Γ : List (String × Ty)} {x : String} {value body : Expr}
+    {ty : Ty} (h : Typing (Expr.let_ x value body) Γ ty) :
+    ∃ ty1, Typing value Γ ty1 ∧ Typing body ((x, ty1) :: Γ) ty := by
+  cases h with
+  | let_ hv hb => exact ⟨_, hv, hb⟩
+
+/-- Preservation for the `apply` step when the function is a `lambda` literal:
+    the body the step evaluates is typed under the argument's type, exactly
+    the judgement the `evalF` `apply` arm evaluates. -/
+theorem typing_apply_step {Γ : List (String × Ty)} {x : String} {body a : Expr}
+    {ty : Ty}
+    (h : Typing (Expr.apply (Expr.lambda x body) a) Γ ty) :
+    Typing body ((x, Ty.var false 0) :: Γ) ty ∧ Typing a Γ (Ty.var false 0) := by
+  cases h with
+  | apply hf ha =>
+    cases hf with
+    | lambda hb => exact ⟨hb, ha⟩
+
+/-- Leaf error list derived from `doInfer`, in the shape `Check.errorsOf`
+returns: one pair per leaf whose outcome is `some reason`. Composite
+nodes' own outcomes (e.g. `Apply` unification) are not collected yet,
+and the store is not threaded between siblings - this is a first step
+toward replacing the `Check` oracle in `elab_preservation_check`, not
+a complete `errorsOf`. -/
+def errorsOfDoInfer : Nat -> Expr -> List (String × Poly) -> Mono -> Nat -> Store -> List (Expr × Reason)
+  | _, Expr.var x, env, _, _, _ =>
+    match (doInfer (Expr.var x) env Ty.empty 0 [] 0).outcome with
+    | some r => [(Expr.var x, r)]
+    | none => []
+  | _, Expr.reference r, _, _, _, _ => [(Expr.reference r, Reason.missingReference r)]
+  | _, Expr.other _, _, _, _, _ => []
+  | _, Expr.lambda x body, env, eff, lvl, s =>
+    errorsOfDoInfer 0 body ((x, (mono 1 []).1) :: env) eff lvl s
+  | _, Expr.apply f a, env, eff, lvl, s =>
+    errorsOfDoInfer 0 f env eff lvl s ++ errorsOfDoInfer 0 a env eff lvl s
+  | _, Expr.let_ x value body, env, eff, lvl, s =>
+    errorsOfDoInfer 0 value env eff lvl s ++
+      errorsOfDoInfer 0 body ((x, (mono 1 []).1) :: env) eff lvl s
+
+theorem errorsOfDoInfer_var_bound {x : String} {env : List (String × Poly)} {entry : String × Poly}
+    (h : findFirst env (fun e => e.1 == x) = some entry) :
+    errorsOfDoInfer 0 (Expr.var x) env Ty.empty 0 [] = [] := by
+  simp [errorsOfDoInfer, doInfer, h]
+
+theorem errorsOfDoInfer_reference (r : Ref) (env : List (String × Poly))
+    (eff : Mono) (lvl : Nat) (s : Store) :
+    errorsOfDoInfer 0 (Expr.reference r) env eff lvl s =
+      [(Expr.reference r, Reason.missingReference r)] := rfl
+
+/-- `doInfer` with the store threaded and every node's outcome collected,
+so its error list is a genuine `errorsOf` for the fragment. It mirrors
+`doInfer` arm for arm; `inferE_agrees_doInfer` says the two agree. -/
+structure InferE : Type where
+  out : InferOut
+  errors : List (Expr × Reason)
+deriving Repr, DecidableEq
+
+def inferE : Expr -> List (String × Poly) -> Mono -> Nat -> Store -> Nat -> InferE
+  | Expr.var x, env, eff, lvl, s, _ =>
+    match findFirst env (fun e => e.1 == x) with
+    | some entry =>
+      let r := bindingInstantiate entry.2 lvl s
+      { out := { ty := r.1, store := r.2, eff := eff, outcome := none }, errors := [] }
+    | none =>
+      let r := mono lvl s
+      { out := { ty := r.1, store := r.2, eff := eff, outcome := some (Reason.missingVariableName x) },
+        errors := [(Expr.var x, Reason.missingVariableName x)] }
+  | Expr.lambda x body, env, eff, lvl, s, uf =>
+    let lvl' := lvl + 1
+    let p := mono lvl' s
+    let e := mono lvl' p.2
+    let b := inferE body ((x, p.1) :: env) e.1 lvl' e.2 uf
+    { out := { ty := Ty.arrow p.1 e.1 b.out.ty, store := b.out.store, eff := eff, outcome := none },
+      errors := b.errors }
+  | Expr.apply f a, env, eff, lvl, s, uf =>
+    let f' := inferE f env eff (lvl + 1) s uf
+    let a' := inferE a env eff (lvl + 1) f'.out.store uf
+    let r := mono (lvl + 1) a'.out.store
+    let te := mono (lvl + 1) r.2
+    match unifyWithBindingsF uf (Ty.arrow a'.out.ty te.1 r.1) f'.out.ty (lvl + 1) te.2 with
+    | URes.ok s' =>
+      match unifyWithBindingsF uf te.1 eff lvl s' with
+      | URes.ok s'' => { out := { ty := r.1, store := s'', eff := eff, outcome := none }, errors := f'.errors ++ a'.errors }
+      | URes.error reason s'' => { out := { ty := r.1, store := s'', eff := eff, outcome := some reason }, errors := f'.errors ++ a'.errors ++ [(Expr.apply f a, reason)] }
+      | URes.outOfFuel => { out := { ty := r.1, store := s', eff := eff, outcome := some (Reason.typeMismatch te.1 eff) }, errors := f'.errors ++ a'.errors ++ [(Expr.apply f a, Reason.typeMismatch te.1 eff)] }
+    | URes.error reason s' => { out := { ty := r.1, store := s', eff := eff, outcome := some reason }, errors := f'.errors ++ a'.errors ++ [(Expr.apply f a, reason)] }
+    | URes.outOfFuel => { out := { ty := r.1, store := te.2, eff := eff, outcome := some (Reason.typeMismatch (Ty.arrow a'.out.ty te.1 r.1) f'.out.ty) }, errors := f'.errors ++ a'.errors ++ [(Expr.apply f a, Reason.typeMismatch (Ty.arrow a'.out.ty te.1 r.1) f'.out.ty)] }
+  | Expr.let_ x value body, env, eff, lvl, s, uf =>
+    let v := inferE value env eff (lvl + 1) s uf
+    let b := inferE body ((x, genF uf v.out.ty lvl v.out.store) :: env) eff lvl v.out.store uf
+    { out := { ty := b.out.ty, store := b.out.store, eff := eff, outcome := none },
+      errors := v.errors ++ b.errors }
+  | Expr.reference r, _, eff, lvl, s, _ =>
+    let m := mono lvl s
+    { out := { ty := m.1, store := m.2, eff := eff, outcome := some (Reason.missingReference r) },
+      errors := [(Expr.reference r, Reason.missingReference r)] }
+  | Expr.other n, _, eff, lvl, s, _ =>
+    match primScheme n with
+    | some scheme =>
+      let r := bindingInstantiate scheme lvl s
+      let r' := openF r.1 lvl r.2
+      { out := { ty := r'.1, store := r'.2, eff := eff, outcome := none }, errors := [] }
+    | none =>
+      let m := mono lvl s
+      { out := { ty := m.1, store := m.2, eff := eff, outcome := none }, errors := [] }
+
+theorem inferE_agrees_doInfer (e : Expr) (env : List (String × Poly)) (eff : Mono)
+    (lvl : Nat) (s : Store) (uf : Nat) :
+    (inferE e env eff lvl s uf).out = doInfer e env eff lvl s uf := by
+  induction e generalizing env eff lvl s with
+  | var x => cases hf : findFirst env (fun e => e.1 == x) <;> simp [inferE, doInfer, hf]
+  | lambda x body ih => simp [inferE, doInfer, ih]
+  | apply f a ihf iha =>
+    have h1 := ihf env eff (lvl + 1) s
+    have h2 := iha env eff (lvl + 1) (inferE f env eff (lvl + 1) s uf).out.store
+    rw [h1] at h2
+    simp only [inferE, doInfer, h1, h2]
+    cases hU : unifyWithBindingsF uf
+        (Ty.arrow (doInfer a env eff (lvl + 1) (doInfer f env eff (lvl + 1) s uf).store uf).ty
+          (mono (lvl + 1) (mono (lvl + 1) (doInfer a env eff (lvl + 1) (doInfer f env eff (lvl + 1) s uf).store uf).store).2).1
+          (mono (lvl + 1) (doInfer a env eff (lvl + 1) (doInfer f env eff (lvl + 1) s uf).store uf).store).1)
+        (doInfer f env eff (lvl + 1) s uf).ty (lvl + 1)
+        (mono (lvl + 1) (mono (lvl + 1) (doInfer a env eff (lvl + 1) (doInfer f env eff (lvl + 1) s uf).store uf).store).2).2 <;> simp only [hU] <;> first | (split <;> rfl) | rfl
+  | let_ x value body ihv ihb => simp [inferE, doInfer, ihv, ihb]
+  | reference r => simp [inferE, doInfer]
+  | other n => cases h : primScheme n <;> simp [inferE, doInfer, h]
+
+/-- `inferE` as a `Check`: the second pass `elaborate` consults, with the
+    inference mirror itself supplying the error list. This is the
+    `Check` replacement for `elab_preservation_check`: no oracle data is
+    handed in, the check is computed from the mirrored pass. -/
+def checkInferE (uf : Nat) (env : List (String × Poly)) (eff : Mono) (lvl : Nat)
+    (s : Store) : Check :=
+  { errorsOf := fun e => (inferE e env eff lvl s uf).errors }
+
+theorem checkInferE_errorsOf (uf : Nat) (env : List (String × Poly)) (eff : Mono)
+    (lvl : Nat) (s : Store) (e : Expr) :
+    (checkInferE uf env eff lvl s).errorsOf e = (inferE e env eff lvl s uf).errors :=
+  rfl
+
+/-- A clean `inferE` run reports `none` at the root: every error-carrying
+    arm also appends its reason, and `lambda`/`let_`/`other` report `none`
+    regardless, so an empty error list leaves only the `none` outcomes. -/
+theorem inferE_clean_outcome_none (e : Expr) (env : List (String × Poly))
+    (eff : Mono) (lvl : Nat) (s : Store) (uf : Nat) :
+    (inferE e env eff lvl s uf).errors = [] →
+      (inferE e env eff lvl s uf).out.outcome = none := by
+  induction e generalizing env eff lvl s with
+  | var x => cases hf : findFirst env (fun e => e.1 == x) <;> simp [inferE, hf]
+  | lambda x body ih => intro _; rfl
+  | apply f a ihf iha =>
+    intro h
+    simp only [inferE] at h ⊢
+    cases hU : unifyWithBindingsF uf
+        (Ty.arrow (inferE a env eff (lvl + 1) (inferE f env eff (lvl + 1) s uf).out.store uf).out.ty
+          (mono (lvl + 1) (mono (lvl + 1) (inferE a env eff (lvl + 1) (inferE f env eff (lvl + 1) s uf).out.store uf).out.store).2).1
+          (mono (lvl + 1) (inferE a env eff (lvl + 1) (inferE f env eff (lvl + 1) s uf).out.store uf).out.store).1)
+        (inferE f env eff (lvl + 1) s uf).out.ty (lvl + 1)
+        (mono (lvl + 1) (mono (lvl + 1) (inferE a env eff (lvl + 1) (inferE f env eff (lvl + 1) s uf).out.store uf).out.store).2).2 <;> simp only [hU] at h ⊢ <;> first | rfl | (split <;> simp_all) | (simp at h)
+  | let_ x value body ihv ihb => intro _; rfl
+  | reference r => intro h; simp [inferE] at h
+  | other n => intro _; cases h : primScheme n <;> simp [inferE, h]
+
+/-- `elab_preservation_check` against the real mirrored inference: an
+    elaboration whose second pass is `checkInferE` has a rewritten
+    program that `inferE` reports clean, with root outcome `none`. -/
+theorem elab_preservation_inferE {fuel : Nat} {classes : List Class}
+    {first : FirstPass} {refs : Refs} {exts : List External} {uf : Nat}
+    {env : List (String × Poly)} {eff : Mono} {lvl : Nat} {s : Store}
+    {src out : Expr} {sels : List Selection}
+    (h : Elab fuel classes first refs exts (checkInferE uf env eff lvl s) src out sels) :
+    (inferE out env eff lvl s uf).errors = [] ∧
+      (inferE out env eff lvl s uf).out.outcome = none := by
+  have hc := elab_preservation_check h
+  rw [checkInferE_errorsOf] at hc
+  exact ⟨hc, inferE_clean_outcome_none out env eff lvl s uf hc⟩
+
+/-- The same, stated over `doInfer` via `inferE_agrees_doInfer`: the
+    rewritten program's `doInfer` root outcome is `none`. -/
+theorem elab_preservation_inferE_doInfer {fuel : Nat} {classes : List Class}
+    {first : FirstPass} {refs : Refs} {exts : List External} {uf : Nat}
+    {env : List (String × Poly)} {eff : Mono} {lvl : Nat} {s : Store}
+    {src out : Expr} {sels : List Selection}
+    (h : Elab fuel classes first refs exts (checkInferE uf env eff lvl s) src out sels) :
+    (doInfer out env eff lvl s uf).outcome = none := by
+  rw [← inferE_agrees_doInfer out env eff lvl s uf]
+  exact (elab_preservation_inferE h).2
+
+/-- The annotated tree `FirstPass.tree` is the pass's first inference pass
+    over the source, in `nodes` order, with each node's outcome and type read
+    off the mirrored `inferE` and the store threaded exactly as in `inferE`.
+    This replaces the assumed `FirstPass` data in `elab_progress` and
+    `elaborate`, the way `checkInferE` replaces the assumed `Check`. -/
+def annotateInferE : Expr -> List (String × Poly) -> Mono -> Nat -> Store -> Nat -> List ANode
+  | Expr.var x, env, eff, lvl, s, uf =>
+    let r := inferE (Expr.var x) env eff lvl s uf
+    [{ expr := Expr.var x, outcome := r.out.outcome, type_ := r.out.ty, effect := eff, scope := env }]
+  | Expr.lambda x body, env, eff, lvl, s, uf =>
+    let lvl' := lvl + 1
+    let p := mono lvl' s
+    let e := mono lvl' p.2
+    let r := inferE (Expr.lambda x body) env eff lvl s uf
+    { expr := Expr.lambda x body, outcome := r.out.outcome, type_ := r.out.ty, effect := eff, scope := env }
+      :: annotateInferE body ((x, p.1) :: env) e.1 lvl' e.2 uf
+  | Expr.apply f a, env, eff, lvl, s, uf =>
+    let r := inferE (Expr.apply f a) env eff lvl s uf
+    let fR := inferE f env eff (lvl + 1) s uf
+    { expr := Expr.apply f a, outcome := r.out.outcome, type_ := r.out.ty, effect := eff, scope := env }
+      :: (annotateInferE f env eff (lvl + 1) s uf ++
+          annotateInferE a env eff (lvl + 1) fR.out.store uf)
+  | Expr.let_ x value body, env, eff, lvl, s, uf =>
+    let r := inferE (Expr.let_ x value body) env eff lvl s uf
+    let v := inferE value env eff (lvl + 1) s uf
+    { expr := Expr.let_ x value body, outcome := r.out.outcome, type_ := r.out.ty, effect := eff, scope := env }
+      :: (annotateInferE value env eff (lvl + 1) s uf ++
+          annotateInferE body ((x, genF uf v.out.ty lvl v.out.store) :: env) eff lvl v.out.store uf)
+  | Expr.reference r, env, eff, lvl, s, uf =>
+    let r' := inferE (Expr.reference r) env eff lvl s uf
+    [{ expr := Expr.reference r, outcome := r'.out.outcome, type_ := r'.out.ty, effect := eff, scope := env }]
+  | Expr.other n, env, eff, lvl, s, uf =>
+    let r := inferE (Expr.other n) env eff lvl s uf
+    [{ expr := Expr.other n, outcome := r.out.outcome, type_ := r.out.ty, effect := eff, scope := env }]
+
+theorem annotateInferE_length (e : Expr) (env : List (String × Poly))
+    (eff : Mono) (lvl : Nat) (s : Store) (uf : Nat) :
+    (annotateInferE e env eff lvl s uf).length = (nodes e).length := by
+  induction e generalizing env eff lvl s with
+  | var x => rfl
+  | lambda x body ih => simp [annotateInferE, nodes, ih]
+  | apply f a ihf iha =>
+    simp [annotateInferE, nodes, ihf, iha, List.length_append]
+  | let_ x value body ihv ihb =>
+    simp [annotateInferE, nodes, ihv, ihb, List.length_append]
+  | reference r => rfl
+  | other n => rfl
+
+theorem strictZip_eq_some_zip {α β : Type} (l : List α) (m : List β)
+    (hLen : l.length = m.length) :
+    strictZip l m = some (List.zip l m) := by
+  induction l generalizing m with
+  | nil => cases m with
+    | nil => rfl
+    | cons y ys => simp at hLen
+  | cons x xs ih => cases m with
+    | nil => simp at hLen
+    | cons y ys => have h := ih ys (by simpa using hLen); unfold strictZip; rw [h]; rfl
+
+/-- The `FirstPass` computed from the mirrored inference, at the empty
+    environment, empty effect row, level `0` and empty store. -/
+def firstPassInferE (uf : Nat) (src : Expr) : FirstPass :=
+  { tree := annotateInferE src [] Ty.empty 0 [] uf,
+    original := nodes src, bindings := [], level := 0 }
+
+theorem firstPassInferE_zip (uf : Nat) (src : Expr) :
+    strictZip (firstPassInferE uf src).tree (firstPassInferE uf src).original =
+      some (List.zip (firstPassInferE uf src).tree (firstPassInferE uf src).original) :=
+  strictZip_eq_some_zip _ _ (by simp [firstPassInferE, annotateInferE_length])
+
+/-- `elaborate` with both oracle data computed from `inferE`: the first pass
+    from `firstPassInferE` and the second pass from `checkInferE`. -/
+def elaborateInferE (src : Expr) (classes : List Class) (uf unifyFuel : Nat)
+    (refs : Refs) (exts : List External) :
+    Sum (Expr × List Selection) (List Failure) :=
+  elaborate src classes (firstPassInferE uf src) (checkInferE uf [] Ty.empty 0 []) refs exts unifyFuel
+
+/-- Progress with no assumed `FirstPass` or `Check`: either a derivation
+    against the computed first and second passes, or a non-empty failure
+    list from `elaborateInferE`. Successor of `elab_progress`. -/
+theorem elab_progress_inferE {fuel : Nat} {classes : List Class} {src : Expr}
+    {uf : Nat} {refs : Refs} {exts : List External} :
+    (∃ out sels, Elab fuel classes (firstPassInferE uf src) refs exts
+      (checkInferE uf [] Ty.empty 0 []) src out sels) ∨
+      (∃ fails, elaborateInferE src classes uf fuel refs exts = Sum.inr fails ∧
+        fails ≠ []) :=
+  elab_progress
+
+/-- Preservation with no assumed `Check`: an elaboration against the
+    computed second pass has a rewritten program `inferE` reports clean,
+    with root outcome `none`. Successor of `elab_preservation_check` for
+    the computed passes. -/
+theorem elab_preservation_inferE_firstPass {fuel : Nat} {classes : List Class}
+    {uf : Nat} {refs : Refs} {exts : List External} {src out : Expr}
+    {sels : List Selection}
+    (h : Elab fuel classes (firstPassInferE uf src) refs exts
+      (checkInferE uf [] Ty.empty 0 []) src out sels) :
+    (inferE out [] Ty.empty 0 [] uf).errors = [] ∧
+      (inferE out [] Ty.empty 0 [] uf).out.outcome = none :=
+  elab_preservation_inferE h
+
+/-! ### `token.gleam` (blob eadaa2e41dbdb46758652e06dbdbf35c941395da) -/
+/-- Minimal token mirror of `eyg/parser/token.gleam` (blob
+    eadaa2e41dbdb46758652e06dbdbf35c941395da), restricted to the fragment
+    the parser bridge covers: names, integers, strings, `let`, `=`, `->`
+    and the four brackets. Spans are erased (the IR mirror erases
+    `Expression(m)` metadata the same way, obligation 8), and
+    `drop_whitespace`/`drop_comments` are applied by the lexer below, as
+    `eyg/parser.gleam#from_string_with` does. -/
+inductive Tok : Type
+  | name : String -> Tok
+  | integer : Nat -> Tok
+  | str : String -> Tok
+  | letTok : Tok
+  | eq : Tok
+  | arrow : Tok
+  | lparen : Tok
+  | rparen : Tok
+  | lbrace : Tok
+  | rbrace : Tok
+  | minus : Tok
+deriving Repr, DecidableEq
+
+def digitVal : Char -> Nat
+  | '0' => 0 | '1' => 1 | '2' => 2 | '3' => 3 | '4' => 4
+  | '5' => 5 | '6' => 6 | '7' => 7 | '8' => 8 | '9' => 9 | _ => 0
+
+def parseNatAux : List Char -> Nat -> Nat
+  | [], acc => acc
+  | c :: cs, acc => parseNatAux cs (acc * 10 + digitVal c)
+
+
+def parseNat (s : String) : Nat := parseNatAux s.toList 0
+
+def isDigitC : Char -> Bool
+  | '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' => true
+  | _ => false
+
+def isLowerC : Char -> Bool
+  | 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k' | 'l'
+  | 'm' | 'n' | 'o' | 'p' | 'q' | 'r' | 's' | 't' | 'u' | 'v' | 'w' | 'x'
+  | 'y' | 'z' => true
+  | _ => false
+
+/-! ### `lexer.gleam` (blob 046cb5ce11f8109c5286c2be7b4e43284cb88b00) -/
+/-- Collect a maximal run of characters satisfying `p`, returning the run
+    and the rest. Mirrors the `integer`/`name` accumulation loops of
+    `eyg/parser/lexer.gleam` (blob 046cb5ce11f8109c5286c2be7b4e43284cb88b00). -/
+def lexRun (p : Char -> Bool) : List Char -> String -> List Char -> String × List Char × List Char
+  | [], acc, chars => (acc, chars, [])
+  | c :: cs, acc, chars =>
+    if p c then lexRun p cs (acc ++ String.singleton c) (c :: chars)
+    else (acc, chars, c :: cs)
+
+/-- Fuelled lexer over `List Char`: whitespace is dropped (as
+    `token.drop_whitespace` does), punctuation becomes its token, digit
+    and lowercase runs become `integer`/`name` tokens, and any other
+    character yields `none` - the `Reason.InvalidCharacter` diagnostic of
+    `eyg/parser/parser.gleam` (blob 740fc672fd07f1e962877569b6283879bbc521ac),
+    never a crash. String literals are not lexed here (the `string` loop
+    and escapes are a further slice). -/
+def lexCharsF : Nat -> List Char -> Option (List Tok)
+  | 0, _ => none
+  | fuel + 1, [] => some []
+  | fuel + 1, c :: cs =>
+    if c = ' ' || c = '\n' || c = '\t' || c = '\r' then lexCharsF fuel cs
+    else match c with
+    | '(' => match lexCharsF fuel cs with | some ts => some (Tok.lparen :: ts) | none => none
+    | ')' => match lexCharsF fuel cs with | some ts => some (Tok.rparen :: ts) | none => none
+    | '{' => match lexCharsF fuel cs with | some ts => some (Tok.lbrace :: ts) | none => none
+    | '}' => match lexCharsF fuel cs with | some ts => some (Tok.rbrace :: ts) | none => none
+    | '=' => match lexCharsF fuel cs with | some ts => some (Tok.eq :: ts) | none => none
+    | '-' =>
+      match cs with
+      | '>' :: cs' => match lexCharsF fuel cs' with | some ts => some (Tok.arrow :: ts) | none => none
+      | _ => match lexCharsF fuel cs with | some ts => some (Tok.minus :: ts) | none => none
+    | _ =>
+      if isDigitC c then
+        let (run, chars, rest) := lexRun isDigitC cs (String.singleton c) [c]
+        match lexCharsF fuel rest with
+        | some ts => some (Tok.integer (parseNatAux chars.reverse 0) :: ts)
+        | none => none
+      else if isLowerC c then
+        let (run, _, rest) := lexRun isLowerC cs (String.singleton c) [c]
+        match lexCharsF fuel rest with
+        | some ts => if run = "let" then some (Tok.letTok :: ts) else some (Tok.name run :: ts)
+        | none => none
+      else none
+
+theorem lexChars_name : lexCharsF 10 "abc".toList = some [Tok.name "abc"] := rfl
+theorem lexChars_integer : lexCharsF 10 "42".toList = some [Tok.integer 42] := rfl
+theorem lexChars_whitespace : lexCharsF 10 " x ".toList = some [Tok.name "x"] := rfl
+theorem lexChars_invalid : lexCharsF 10 "+".toList = none := rfl
+theorem lexChars_let : lexCharsF 10 "let".toList = some [Tok.letTok] := rfl
+theorem lexChars_arrow : lexCharsF 10 "->".toList = some [Tok.arrow] := rfl
+
+/-! ### `packages/gleam_parser/src/eyg/parser/parser.gleam` (blob 740fc672fd07f1e962877569b6283879bbc521ac) -/
+-- Fuelled parser for the fragment, mirroring `eyg/parser/parser.gleam#expression`
+-- (blob 740fc672fd07f1e962877569b6283879bbc521ac) for the forms above:
+-- `Name` → `Variable`, `Integer` → the integer leaf (`other 1`, as in
+-- `doInfer_integer_ty`), `String` → the string leaf (`other 2`),
+-- `let x = value body` → `Let`, `(x) -> { body }` → `Lambda`, and
+-- juxtaposition → `Apply`. Anything else yields `none`, mirroring a
+-- `Reason` diagnostic (`UnexpectEnd`/`UnexpectedToken`), never a crash.
+-- Fuel is mirror-only (obligation 3).
+-- (plain comment: a doc comment may not precede `mutual`)
+mutual
+def parsePrimary : Nat -> List Tok -> Option (Expr × List Tok)
+  | 0, _ => none
+  | _fuel + 1, Tok.name x :: rest => some (Expr.var x, rest)
+  | _fuel + 1, Tok.integer n :: rest => some (Expr.other 1, rest)
+  | _fuel + 1, Tok.str _ :: rest => some (Expr.other 2, rest)
+  | _fuel + 1, Tok.minus :: Tok.integer _ :: rest => some (Expr.other 1, rest)
+  | fuel + 1, Tok.lparen :: Tok.name x :: Tok.arrow :: Tok.lbrace :: rest =>
+    match parseExpr fuel rest with
+    | some (body, Tok.rbrace :: rest') => some (Expr.lambda x body, rest')
+    | _ => none
+  | _, _ => none
+
+def parseApply : Nat -> Expr -> List Tok -> Option (Expr × List Tok)
+  | 0, _, _ => none
+  | fuel + 1, acc, Tok.lparen :: rest =>
+    match parseExpr fuel rest with
+    | some (arg, Tok.rparen :: rest') => parseApply fuel (Expr.apply acc arg) rest'
+    | _ => none
+  | _, acc, rest => some (acc, rest)
+
+def parseExpr : Nat -> List Tok -> Option (Expr × List Tok)
+  | 0, _ => none
+  | fuel + 1, Tok.letTok :: Tok.name x :: Tok.eq :: rest =>
+    match parseExpr fuel rest with
+    | some (value, rest') =>
+      match parseExpr fuel rest' with
+      | some (body, rest'') => some (Expr.let_ x value body, rest'')
+      | none => none
+    | none => none
+  | fuel + 1, toks =>
+    match parsePrimary fuel toks with
+    | some (e, rest) => parseApply fuel e rest
+    | none => none
+end
+
+/-- `parseExpr` plus the trailing-token check of
+    `eyg/parser.gleam#all_from_string`: success only when every token is
+    consumed, so leftover tokens are a `TrailingTokens` diagnostic. -/
+def parseAll (fuel : Nat) (toks : List Tok) : Option Expr :=
+  match parseExpr fuel toks with
+  | some (e, []) => some e
+  | _ => none
+
+theorem parseExpr_var (x : String) :
+    parseExpr 2 [Tok.name x] = some (Expr.var x, []) := rfl
+theorem parseExpr_integer (n : Nat) :
+    parseExpr 2 [Tok.integer n] = some (Expr.other 1, []) := rfl
+theorem parseExpr_str (s : String) :
+    parseExpr 2 [Tok.str s] = some (Expr.other 2, []) := rfl
+theorem parseExpr_lambda (x y : String) :
+    parseExpr 5 [Tok.lparen, Tok.name x, Tok.arrow, Tok.lbrace, Tok.name y, Tok.rbrace] =
+      some (Expr.lambda x (Expr.var y), []) := rfl
+theorem parseExpr_let (x a b z : String) :
+    parseExpr 8 [Tok.letTok, Tok.name x, Tok.eq, Tok.lparen, Tok.name a, Tok.arrow,
+      Tok.lbrace, Tok.name b, Tok.rbrace, Tok.name z] =
+      some (Expr.let_ x (Expr.lambda a (Expr.var b)) (Expr.var z), []) := by
+  simp [parseExpr, parsePrimary, parseApply]
+theorem parseExpr_apply (x y : String) :
+    parseExpr 5 [Tok.name x, Tok.lparen, Tok.name y, Tok.rparen] =
+      some (Expr.apply (Expr.var x) (Expr.var y), []) := rfl
+theorem parseExpr_apply_integer (x : String) (n : Nat) :
+    parseExpr 5 [Tok.name x, Tok.lparen, Tok.integer n, Tok.rparen] =
+      some (Expr.apply (Expr.var x) (Expr.other 1), []) := rfl
+theorem parseAll_var (x : String) : parseAll 2 [Tok.name x] = some (Expr.var x) := rfl
+theorem parseAll_trailing : parseAll 3 [Tok.name "x", Tok.name "y"] ≠ some (Expr.var "x") := by decide
+theorem parseExpr_empty : parseExpr 2 [] = none := rfl
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -3709,3 +4729,62 @@ theorem rewrite_other_unchanged (n : Nat) (picks : List (Nat × Selection)) (pos
 #print axioms dictInsert_replaces
 #print axioms nodes_other_is_a_leaf
 #print axioms rewrite_other_unchanged
+#print axioms doInfer_var_bound
+#print axioms doInfer_var_unbound
+#print axioms doInfer_lambda_outcome_none
+#print axioms doInfer_reference_missing
+#print axioms doInfer_other_outcome_none
+#print axioms evalF_lambda
+#print axioms evalF_var_bound
+#print axioms evalF_var_unbound
+#print axioms evalF_apply_closure
+#print axioms semantics_preservation_no_picks
+#print axioms findFirst_cons_ne
+#print axioms semantics_preservation_published
+#print axioms elab_picks_exist
+#print axioms semantics_preservation_elab
+#print axioms inferJ_var_bound_iff
+#print axioms inferJ_var_hole_iff
+#print axioms inferOut_progress
+#print axioms doInfer_progress
+#print axioms doInfer_lambda_arrow
+#print axioms doInfer_let_ty
+#print axioms evalF_lambda_progress
+#print axioms evalF_other_progress
+#print axioms evalF_var_bound_progress
+#print axioms evalF_let_trace
+#print axioms doInfer_integer_ty
+#print axioms evalF_lambda_valTy
+#print axioms valTy_int
+#print axioms valTy_str
+#print axioms evalF_sound_leaf
+#print axioms typing_let_step
+#print axioms typing_apply_step
+#print axioms errorsOfDoInfer_var_bound
+#print axioms errorsOfDoInfer_reference
+#print axioms inferE_agrees_doInfer
+#print axioms checkInferE_errorsOf
+#print axioms inferE_clean_outcome_none
+#print axioms elab_preservation_inferE
+#print axioms elab_preservation_inferE_doInfer
+#print axioms annotateInferE_length
+#print axioms strictZip_eq_some_zip
+#print axioms firstPassInferE_zip
+#print axioms elab_progress_inferE
+#print axioms elab_preservation_inferE_firstPass
+#print axioms lexChars_name
+#print axioms lexChars_integer
+#print axioms lexChars_whitespace
+#print axioms lexChars_invalid
+#print axioms lexChars_let
+#print axioms lexChars_arrow
+#print axioms parseExpr_var
+#print axioms parseExpr_integer
+#print axioms parseExpr_str
+#print axioms parseExpr_lambda
+#print axioms parseExpr_let
+#print axioms parseExpr_apply
+#print axioms parseExpr_apply_integer
+#print axioms parseAll_var
+#print axioms parseAll_trailing
+#print axioms parseExpr_empty

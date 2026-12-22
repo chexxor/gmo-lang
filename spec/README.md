@@ -17,7 +17,7 @@ There is "no syntax" for the EYG language. This differs from most languages wher
 
 Tools that build on EYG do not have to reimplement parsing before they can work with programs as a structural level.
 
-A guided introduction to the representation itself is in [`../guides/ir.md`](../guides/ir.md); the contract a second runtime or compiler must keep is in [`../guides/ir_backends.md`](../guides/ir_backends.md).
+A guided introduction to the representation itself is in [`../guides/internals/ir.md`](../guides/internals/ir.md); the contract a second runtime or compiler must keep is in [`../guides/build/ir_backends.md`](../guides/build/ir_backends.md).
 
 - Want your own syntax? Build a parser to target the IR and use the rest of the EYG tooling to run it. 
 - Need a new runtime? Use the EYG editor and build your own interpreter or compiler.

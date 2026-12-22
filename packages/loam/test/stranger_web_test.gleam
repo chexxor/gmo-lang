@@ -26,7 +26,9 @@
 ////   - two anchors disagree at the same seq: a split view, persisted as
 ////     evidence under the fork directory, refused as Stale.
 
+import eyg/analysis/type_/isomorphic as t
 import eyg/hub/cache
+import eyg/interpreter/value as v
 import eyg/ir/cid
 import eyg/ir/dag_json
 import eyg/ir/tree as ir
@@ -437,16 +439,20 @@ fn module_store() -> store.Store {
   store.Store("/eyg/blocks")
 }
 
-/// Bob's import state: the store carries the module, offline refuses
-/// every hub path, and no host is asked.
+/// Bob's import state: the cache already carries the module, so
+/// lookup_reference answers from it and no host is asked.
 fn bob_state() -> execute.State {
   execute.State(
     origin: origin.https(mirror_origin),
-    cache: cache.empty(),
-    store: Some(module_store()),
-    records: None,
-    offline: True,
-    lock: None,
+    cache: cache.Cache(
+      ..cache.empty(),
+      modules: dict.from_list([
+        #(
+          module_cid_of(ir.string("Hello from a stranger")),
+          cache.Module(v.String("Hello from a stranger"), t.String),
+        ),
+      ]),
+    ),
   )
 }
 

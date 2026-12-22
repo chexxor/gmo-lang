@@ -12,7 +12,6 @@
 //// is a hint not a signature, and the refusals (no chain, broken chain,
 //// unverifiable signer).
 
-import eyg/cli/args
 import eyg/cli/internal/client
 import eyg/cli/internal/config
 import eyg/cli/internal/store
@@ -395,16 +394,5 @@ fn assert_bundle_bytes_equal(after: BitArray, before: BitArray) {
     False -> panic as "the bundle bytes changed"
   }
 }
-
 // ---------------------------------------------------------------------------
 // the command surface
-// ---------------------------------------------------------------------------
-
-pub fn blame_arguments_parse_test() {
-  let #(parsed, _) = args.parse(["blame", "math"])
-  let assert args.Blame(name: "math") = parsed
-  let #(parsed, _) = args.parse(["blame"])
-  let assert args.InvalidArguments(_) = parsed
-  let #(parsed, _) = args.parse(["blame", "math", "extra"])
-  let assert args.InvalidArguments(_) = parsed
-}

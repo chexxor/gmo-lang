@@ -1,0 +1,2 @@
+OBL #92 covered | source comment | no abstraction beyond the field split of `effectExtend` (lift and reply separate in the Lean type, one pair in Gleam), which the citation's own `Ty.effectExtend l lift reply r` shape states
+OBL #93 covered | source comment | first-slice scope: declarations/builtins, open/close, the Vacant-declared Let case, MissingRow-to-MissingEffect, blame and callback checks are unmirrored, and `Expr.other` stands for every unmirrored arm (obligation 8); the fuel `uf` is the mirror-only bound

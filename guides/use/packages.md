@@ -139,7 +139,7 @@ only with `eyg add`, so the CID form names a contract that arrived with a bundle
 
 After the add, an app imports the cultivar by name:
 
-```eyg
+```text
 @hello
 ```
 

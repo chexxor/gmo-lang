@@ -527,7 +527,6 @@ fn run_fence(
         source.File(guide.setup.source_path),
         helpers.config,
         report.Text,
-        False,
       )
   }
   run_entry(guide, fence, command, expect)

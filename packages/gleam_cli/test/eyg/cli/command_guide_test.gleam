@@ -372,7 +372,7 @@ fn run_example(
   }
   let effect = case case_entry.kind, case_entry.answers {
     Eval, _ -> eval.execute(input, helpers.config, case_entry.format)
-    Check, _ -> check.execute(input, helpers.config, case_entry.format, False)
+    Check, _ -> check.execute(input, helpers.config, case_entry.format)
     Run, [] -> run.execute(input, helpers.config, case_entry.format)
     RunLinked, pairs ->
       run.linked_execute(input, helpers.config, case_entry.format, pairs)

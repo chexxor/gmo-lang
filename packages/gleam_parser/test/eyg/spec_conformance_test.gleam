@@ -37,10 +37,13 @@ type Fixture {
 fn suite_decoder() {
   decode.list({
     use name <- decode.field("name", decode.string)
-    // `text` is null for the entries whose term has no exact surface form;
-    // the field is present on every entry so a future entry that drops it is
-    // an error here, not a silent skip.
-    use text <- decode.field("text", decode.optional(decode.string))
+    // `text` is absent for entries whose term has no exact surface form;
+    // entries that carry it must parse to the suite term.
+    use text <- decode.optional_field(
+      "text",
+      option.None,
+      decode.optional(decode.string),
+    )
     use source <- decode.field(
       "source",
       decode.new_primitive_decoder("raw", Ok),

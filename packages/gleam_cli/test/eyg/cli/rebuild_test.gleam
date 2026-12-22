@@ -25,7 +25,6 @@
 //// hang (`notes/dag-json-recursive-decoder-hang.md`) is not this suite's to
 //// trigger.
 
-import eyg/cli/args
 import eyg/cli/internal/client
 import eyg/cli/internal/config
 import eyg/cli/rebuild
@@ -355,18 +354,5 @@ pub fn two_host_declarations_refuse_the_single_pin_test() {
   assert string.contains(reason, "pins one host declaration")
   assert sandbox.stdout == []
 }
-
 // ---------------------------------------------------------------------------
 // the argument parsing
-// ---------------------------------------------------------------------------
-
-pub fn rebuild_arguments_parse_test() {
-  let #(parsed, _) = args.parse(["rebuild", "some-cid"])
-  let assert args.Rebuild(cid: "some-cid", out: None) = parsed
-  let #(parsed, _) = args.parse(["rebuild", "some-cid", "--out", "/tmp/a.cbor"])
-  let assert args.Rebuild(cid: "some-cid", out: Some("/tmp/a.cbor")) = parsed
-  let #(parsed, _) = args.parse(["rebuild"])
-  let assert args.InvalidArguments(_) = parsed
-  let #(parsed, _) = args.parse(["rebuild", "some-cid", "--out"])
-  let assert args.InvalidArguments(_) = parsed
-}

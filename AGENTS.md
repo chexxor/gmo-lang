@@ -45,8 +45,8 @@ is a guess with frontmatter.
 
 ## Writing EYG
 
-When writing eyg code read the [syntax guide](./guides/syntax.md).
-To start exploring the codebase read the [explore the filesystem guide](./guides/explore_the_file_system.md).
+When writing eyg code read the [syntax guide](./guides/learn/syntax.md).
+To start exploring the codebase read the [explore the filesystem guide](./guides/use/explore_the_file_system.md).
 
 EYG programs can only interact with the outside world through effects and each runtime has different effects.
 The effects available to the CLI are implemented [here](./packages/loam/src/loam/platform/computer.gleam).
@@ -65,7 +65,7 @@ However this cannot be referenced or published as it's evaluated value is not co
 
 A `@name` reference resolves to the latest published version of a package.
 For reproducible scripts use the pinned forms described in the
-[syntax guide](./guides/syntax.md#package-reference):
+[syntax guide](./guides/learn/syntax.md#package-reference):
 
 ## EYG packages
 
@@ -91,7 +91,7 @@ One note is load-bearing rather than disposable:
 normative rule source that the Lean mirror in `formal/lean/Theorems.lean` cites by line, and
 `formal/lean/check.sh` re-reads those exact lines on every gate run. A missing note fails the
 gate outright, and re-flowing a cited rule line fails it too, because the citations in the Lean
-file, [`guides/understanding_the_formal_proof.md`](./guides/understanding_the_formal_proof.md),
+file, [`guides/internals/understanding_the_formal_proof.md`](./guides/internals/understanding_the_formal_proof.md),
 `formal/README.md` and `notes/formal-proof-plan.md` are line numbers into it. Treat such notes as
 an interface: keep the "remove notes" rule for ordinary notes, and re-derive the citations in the
 same commit when a load-bearing one changes shape.
@@ -178,9 +178,9 @@ publisher, and the home of the world model tool), `~/Git/mobilizon`, `~/Git/math
    repository: layout, claim index, what is suspect, what to re-check. The installed
    package injects it once per session; a session started before the install has the
    CLIs but not the injected index, and the CLIs do not care which.
-2. Open the guide that governs the task before writing EYG: `guides/syntax.md`,
-   `guides/builtins_reference.md`, `guides/cli_effects_reference.md`,
-   `guides/writing_tests_with_aok.md`. `guides/explore_the_file_system.md` is how you
+2. Open the guide that governs the task before writing EYG: `guides/learn/syntax.md`,
+   `guides/use/builtins_reference.md`, `guides/use/cli_effects_reference.md`,
+   `guides/use/writing_tests_with_aok.md`. `guides/use/explore_the_file_system.md` is how you
    find things in the tree.
 3. Open the relevant note in `notes/` so a settled trade-off is not re-litigated.
 4. `pi --world-model-check` - must exit **0**. It runs the lint, the map freshness
@@ -322,7 +322,7 @@ drifts.
 - **License gate before any reuse.** This repository is Apache-2.0 (`LICENSE`). The rules
   that gate a dependency's code are the publisher's to state, not ours to assume.
 - **Do not push, publish, comment or release.** Publishing a package needs a signatory and
-  an administrator grant (`guides/managing_signatories.md`, `CONTRIBUTING.md`); the
+  an administrator grant (`guides/use/managing_signatories.md`, `CONTRIBUTING.md`); the
   operator holds that grant. Local commits on this repository are fine.
 - **Ground every claim** in a file read, a command run, or a fetched page, with a date and
   the command (`@measured 2026-11-14 by pi --world-model-check`).

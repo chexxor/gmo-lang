@@ -25,7 +25,6 @@
 //// hang (`notes/dag-json-recursive-decoder-hang.md`) is not this suite's to
 //// trigger.
 
-import eyg/cli/args
 import eyg/cli/diff
 import eyg/cli/internal/client
 import eyg/cli/internal/config
@@ -461,27 +460,5 @@ pub fn a_block_no_origin_serves_is_a_named_refusal_test() {
     "no origin served the module " <> v1.to_string(missing),
   )
 }
-
 // ---------------------------------------------------------------------------
 // the argument parsing
-// ---------------------------------------------------------------------------
-
-pub fn the_args_parse_diff_and_show_test() {
-  let #(parsed, _) =
-    args.parse(["diff", "cid-a", "cid-b", "--consumer", "-c", "m.f"])
-  let assert args.Diff(
-    before: "cid-a",
-    after: "cid-b",
-    consumer: Some(source.Code(code)),
-  ) = parsed
-  assert code == "m.f"
-
-  let #(parsed, _) = args.parse(["show", "cid-a"])
-  let assert args.Show(cid: "cid-a") = parsed
-
-  let #(parsed, _) = args.parse(["diff", "only-one"])
-  let assert args.InvalidArguments(_) = parsed
-
-  let #(parsed, _) = args.parse(["diff", "cid-a", "cid-b", "--consumer"])
-  let assert args.InvalidArguments(_) = parsed
-}

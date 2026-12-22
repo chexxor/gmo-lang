@@ -3,23 +3,23 @@ id: guide.fence-gate
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-18
-verify: 'G=guides/class_dictionaries.md; S=guides/syntax.md; T=packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam; test -f "$T" && [ "$(grep -cE "^.{3}eyg$" "$G")" = 21 ] && [ "$(grep -cE "^// (run|eval|check|elaborate)$" "$G")" = 21 ] && [ "$(grep -c "^// -> " "$G")" = 30 ] && [ "$(grep -c "^// error:" "$G")" = 6 ] && [ "$(grep -c "^// needs:" "$G")" = 8 ] && [ "$(grep -cE "^// (run|eval|check|elaborate)" "$S")" = 2 ] && [ "$(grep -c "^// -> " "$S")" = 2 ] && [ "$(grep -c "^// error:" "$S")" = 1 ] && grep -q every_fence_in_the_guide_runs_test "$T" && grep -q guides/syntax.md "$T" && grep -q "173 passed, no failures" "$G"'
+verified_at: 2026-12-22
+verify: 'G=guides/internals/class_dictionaries.md; S=guides/learn/syntax.md; T=packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam; test -f "$T" && [ "$(grep -cE "^.{3}eyg$" "$G")" = 21 ] && [ "$(grep -cE "^// (run|eval|check|elaborate)$" "$G")" = 21 ] && [ "$(grep -c "^// -> " "$G")" = 30 ] && [ "$(grep -c "^// error:" "$G")" = 6 ] && [ "$(grep -c "^// needs:" "$G")" = 8 ] && [ "$(grep -cE "^// (run|eval|check|elaborate)" "$S")" = 2 ] && [ "$(grep -c "^// -> " "$S")" = 2 ] && [ "$(grep -c "^// error:" "$S")" = 1 ] && grep -q every_fence_in_the_guide_runs_test "$T" && grep -q guides/learn/syntax.md "$T" && grep -q "173 passed, no failures" "$G"'
 confidence: high
-sources: [guides/class_dictionaries.md, packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam, README.md, guides/syntax.md]
+sources: [guides/internals/class_dictionaries.md, packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam, README.md, guides/learn/syntax.md]
 supersedes: null
 superseded_by: null
 ---
 
 # guide.fence-gate
 
-Every `eyg` fence in `guides/class_dictionaries.md` is a complete program, and a test runs
+Every `eyg` fence in `guides/internals/class_dictionaries.md` is a complete program, and a test runs
 it. Measured 2026-12-02 on `modula`: the guide contains 21 `eyg` fences, each beginning with
 one of the mode lines `// run`, `// eval`, `// check` or `// elaborate`, and the fence records
 what the command actually did — 30 `// -> ` lines and 6 `// error:` lines. An `elaborate`
 fence also names the command that produced it in a `// needs:` line (8 of them).
 
-The same gate also reads `guides/syntax.md`. That guide is a tour written in fragments, so
+The same gate also reads `guides/learn/syntax.md`. That guide is a tour written in fragments, so
 there a fence is executed only when it carries a mode line; measured at the same revision it
 carries 2 mode lines, 2 recorded outputs and 1 recorded error. On the class-dictionary page
 every fence still has to carry a mode line.

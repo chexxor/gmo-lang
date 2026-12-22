@@ -3,10 +3,10 @@ id: ir-version-attribute
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-18
+verified_at: 2026-12-22
 verify: "grep -q 'Header(version: Int, roots: List(v1.Cid))' packages/gleam_ir/src/eyg/ir/car.gleam && grep -q 'car.Header(version: 1, roots: \\[cid\\])' packages/gleam_hub/src/eyg/hub/client.gleam && ! grep -q '\"version\"' spec/ir_suite.json && ! grep -q 'ir_version\\|dialect' packages/hub/src/hub/modules/data.gleam && grep -q 'cid.from_tree(source) == root' packages/hub/src/hub/modules/bundle.gleam && grep -q 'There are no optional fields' spec/README.md"
 confidence: high
-sources: [packages/gleam_ir/src/eyg/ir/car.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, packages/gleam_ir/src/eyg/ir/cid.gleam, packages/gleam_hub/src/eyg/hub/client.gleam, packages/hub/src/hub/modules/bundle.gleam, packages/hub/src/hub/modules/data.gleam, packages/hub/priv/migrations/20260401191017-create_module_table.sql, spec/README.md, spec/ir_suite.json, guides/ir_backends.md, guides/ir.md]
+sources: [packages/gleam_ir/src/eyg/ir/car.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, packages/gleam_ir/src/eyg/ir/cid.gleam, packages/gleam_hub/src/eyg/hub/client.gleam, packages/hub/src/hub/modules/bundle.gleam, packages/hub/src/hub/modules/data.gleam, packages/hub/priv/migrations/20260401191017-create_module_table.sql, spec/README.md, spec/ir_suite.json, guides/build/ir_backends.md, guides/internals/ir.md]
 supersedes: null
 superseded_by: null
 ---
@@ -19,7 +19,7 @@ interprets the document, and a rule for what to do with a version it does not un
 ## Why
 
 The IR is the compatibility surface. `spec/README.md:8-9` says the representation "is the
-stable interface for the language", and `guides/ir_backends.md:186-196` lists what may not
+stable interface for the language", and `guides/build/ir_backends.md:186-196` lists what may not
 change: the node codes, the meaning of a constructor, the CID of a given IR document, the rule
 that `Vacant` is addressable. Adding a constructor is a compatibility event for every consumer
 that pattern-matches on `Expression(m)`.
@@ -93,7 +93,7 @@ accepts for the same reason.
 
 ## What counts as a version bump
 
-Only the events `guides/ir_backends.md:186-196` already treats as incompatible: a constructor
+Only the events `guides/build/ir_backends.md:186-196` already treats as incompatible: a constructor
 added, a constructor's meaning changed, a node code renumbered, the `Vacant` rule changed. A
 new backend, a new builtin set, a different error message - no bump. Major only; a minor for
 additive changes that every existing consumer can still ignore safely.

@@ -3,10 +3,10 @@ id: publish-dialect-parity
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-18
+verified_at: 2026-12-22
 verify: "grep -q 'opt_in.classes != None' packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'Publish(package: String, file: String)' packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'rewrites the IR using only nodes that already exist' packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam && grep -q 'same IR node as an ordinary string' packages/gleam_parser/src/eyg/parser/parser.gleam && grep -q 'idempotence' formal/lean/check_corpus.sh && grep -q 'string with line breaks' spec/ir_suite.json && grep -q 'source.parse_input(code, input)' packages/gleam_cli/src/eyg/cli/share.gleam"
 confidence: high
-sources: [packages/gleam_cli/src/eyg/cli/args.gleam, packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam, packages/loam/src/loam/source.gleam, packages/gleam_cli/src/eyg/cli/share.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_parser/src/eyg/parser/lexer.gleam, packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam, packages/gleam_ir/src/eyg/ir/tree.gleam, spec/ir_suite.json, guides/syntax.md, guides/class_dictionaries.md, formal/lean/check_corpus.sh, docs/world/proposed/multiline-strings.md, docs/world/decisions/ADR-001-ir-as-the-stable-interface.md]
+sources: [packages/gleam_cli/src/eyg/cli/args.gleam, packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam, packages/loam/src/loam/source.gleam, packages/gleam_cli/src/eyg/cli/share.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_parser/src/eyg/parser/lexer.gleam, packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam, packages/gleam_ir/src/eyg/ir/tree.gleam, spec/ir_suite.json, guides/learn/syntax.md, guides/internals/class_dictionaries.md, formal/lean/check_corpus.sh, docs/world/proposed/multiline-strings.md, docs/world/decisions/ADR-001-ir-as-the-stable-interface.md]
 supersedes: null
 superseded_by: null
 ---
@@ -93,7 +93,7 @@ What does have to be true, and is not yet fully true:
    differing` out of 17 corpus cases. Six is a start, not a guarantee. The gate is cheap -
    it ran in seconds here - so widen it to every case.
 2. **Determinism of the table.** Duplicate class labels are already refused
-   (`a_class_label_declared_twice_is_rejected_test`, `guides/class_dictionaries.md`). Keep
+   (`a_class_label_declared_twice_is_rejected_test`, `guides/internals/class_dictionaries.md`). Keep
    that, and state it in `spec/`.
 3. **The table is an input, not part of the identity.** Two tables can produce two
    different CIDs from one source file. That is acceptable - the IR is the artifact and the

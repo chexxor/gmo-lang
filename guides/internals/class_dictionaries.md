@@ -13,7 +13,7 @@ opt-in: no command runs the pass unless it is given a class table with
 - **`eyg elaborate` is the command whose whole job is the pass.** It takes a program and a
   class table as JSON, prints the dictionary selected for every class hole, then the
   rewritten program as IR JSON. It always runs the pass; it has no other mode.
-- **`eyg run`, `eyg eval`, `eyg check`, `eyg compile`, `eyg parse` and `eyg script` run the
+- **`eyg run`, `eyg eval`, `eyg check`, `eyg compile`, `eyg parse`, `eyg script`, `eyg pack` and `eyg upgrade` run the
   same pass when they are given a table with `--classes`, and never without it.** A program
   that writes a class name where a dictionary belongs still fails in them when the flag is
   absent, and has always failed, with an undefined-variable error - which is exactly what

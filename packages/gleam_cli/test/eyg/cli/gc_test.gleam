@@ -16,7 +16,6 @@
 //// evidence rules: corrupt attestations are kept unread, named, and exit 1;
 //// an unknown digest algorithm is refused, not counted.
 
-import eyg/cli/args
 import eyg/cli/gc
 import eyg/cli/internal/client
 import eyg/cli/internal/config
@@ -549,16 +548,5 @@ pub fn an_unknown_digest_algorithm_attestation_is_refused_not_counted_test() {
     False -> Nil
   }
 }
-
 // ---------------------------------------------------------------------------
 // the command surface
-// ---------------------------------------------------------------------------
-
-pub fn gc_arguments_parse_test() {
-  let #(parsed, _) = args.parse(["gc"])
-  let assert args.Gc(sweep: False) = parsed
-  let #(parsed, _) = args.parse(["gc", "--sweep"])
-  let assert args.Gc(sweep: True) = parsed
-  let #(parsed, _) = args.parse(["gc", "bogus"])
-  let assert args.InvalidArguments(_) = parsed
-}

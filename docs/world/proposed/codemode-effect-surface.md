@@ -3,10 +3,10 @@ id: codemode-effect-surface
 type: runbook
 owner: delegate
 status: draft
-verified_at: 2026-12-18
-verify: "grep -q 'pub const rule_mapping' packages/gleam_cli/src/eyg/cli/overlay.gleam && grep -q 'read_write = (roots)' eyg_packages/overlay/policy.eyg && test -f pi-eyg-codemode/policies/agent-roots.eyg && test -f guides/cli_effects_reference.md && test -f pi-eyg-codemode/skills/eyg-codemode/SKILL.md"
+verified_at: 2026-12-22
+verify: "grep -q 'pub const rule_mapping' packages/gleam_cli/src/eyg/cli/overlay.gleam && grep -q 'read_write = (roots)' eyg_packages/overlay/policy.eyg && test -f pi-eyg-codemode/policies/agent-roots.eyg && test -f guides/use/cli_effects_reference.md && test -f pi-eyg-codemode/skills/eyg-codemode/SKILL.md"
 confidence: high
-sources: [guides/cli_effects_reference.md, packages/gleam_cli/src/eyg/cli/overlay.gleam, eyg_packages/overlay/policy.eyg, pi-eyg-codemode/README.md, pi-eyg-codemode/policies/agent-roots.eyg, pi-eyg-codemode/skills/eyg-codemode/SKILL.md]
+sources: [guides/use/cli_effects_reference.md, packages/gleam_cli/src/eyg/cli/overlay.gleam, eyg_packages/overlay/policy.eyg, pi-eyg-codemode/README.md, pi-eyg-codemode/policies/agent-roots.eyg, pi-eyg-codemode/skills/eyg-codemode/SKILL.md]
 supersedes: null
 superseded_by: null
 ---
@@ -21,14 +21,14 @@ the gate mapping in `packages/gleam_cli/src/eyg/cli/overlay.gleam` (`rule_mappin
 4 of them `policy.Unchecked`), and the preset in force
 (`pi-eyg-codemode/policies/agent-roots.eyg`, which calls `policy.read_write(roots)`).
 That derivation cost 8 tool calls on 2026-11-16. Two further defects made it worse:
-`guides/cli_effects_reference.md` has no `Search` section while
+`guides/use/cli_effects_reference.md` has no `Search` section while
 `pi-eyg-codemode/skills/eyg-codemode/SKILL.md` says its semantics live there, and the
 complete effect list exists only under the policy-authoring heading in
 `pi-eyg-codemode/README.md`, one file the skill does not point at for a capability question.
 
 ## The change, in order
 
-1. `guides/cli_effects_reference.md`: add `## Every effect at a glance` after the intro - one
+1. `guides/use/cli_effects_reference.md`: add `## Every effect at a glance` after the intro - one
    row per effect in `rule_mapping`, columns Effect | policy field | gate class | return type.
    First column is the bare name, no backticks. Classes: `path-gated`, `constant`,
    `unchecked`, `refused by default`, `passed`. Add a `### Search` section under `## File system`

@@ -17,7 +17,7 @@
 
 set -e
 lean=formal/lean/Theorems.lean
-docs="guides/understanding_the_formal_proof.md formal/README.md notes/formal-proof-plan.md"
+docs="guides/internals/understanding_the_formal_proof.md formal/README.md notes/formal-proof-plan.md"
 
 fold() {
   awk '
@@ -123,7 +123,7 @@ rm -f "$badpoint"
 # rule: every `class_dictionaries.md:NNN` citation must point at a section header in the guide,
 # and the sentence carrying it must name that header. A citation that lands mid-paragraph is a
 # line the guide can move without anyone noticing, which is exactly what this gate refuses.
-guide=guides/class_dictionaries.md
+guide=guides/internals/class_dictionaries.md
 badguide=$(for f in $docs; do fold "$f"; done | awk -v guide="$guide" '
   BEGIN { while ((getline g < guide) > 0) { n++; head[n] = g } close(guide) }
   { buf = buf $0 " " }
@@ -148,7 +148,7 @@ badguide=$(for f in $docs; do fold "$f"; done | awk -v guide="$guide" '
   }')
 if [ -n "$badguide" ]; then
   printf '%s\n' "$badguide"
-  echo "STALE: a line citation into guides/class_dictionaries.md no longer lands on the section it names"
+  echo "STALE: a line citation into guides/internals/class_dictionaries.md no longer lands on the section it names"
   exit 1
 fi
 guide_cites=$(for f in $docs; do fold "$f"; done | grep -ohE 'class_dictionaries\.md:[0-9]+' | grep -c . || true)
@@ -161,7 +161,7 @@ corpus_out=$(sh formal/lean/check_corpus.sh) || { echo "STALE: the corpus gate d
 corpus_lines=$(printf '%s\n' "$corpus_out" | grep -E '^(report kinds covered by the corpus: |idempotence: |OK corpus: |unifier functions pinned by the probes: |unifier arms exercised by the probes: |OK unifier: )')
 badcorpus=$( {
   [ -n "$corpus_lines" ] || echo "check_corpus.sh prints no summary line"
-  for f in guides/understanding_the_formal_proof.md formal/README.md; do
+  for f in guides/internals/understanding_the_formal_proof.md formal/README.md; do
     while IFS= read -r line; do
       grep -qF "$line" "$f" || echo "$f does not quote the line the corpus gate prints: $line"
     done <<EOF
@@ -176,18 +176,18 @@ if [ -n "$badcorpus" ]; then
 fi
 
 # Which commands can reach the class pass, and whether the prose still says so. The pass is
-# reached through `opt_in.program`, so the set of commands that can run it is whatever calls
-# that function - it is not a sentence someone remembers. A page that still says "only
+# reached through `opt_in.with_classes` / `opt_in.elaborate_tree`, so the set of commands that
+# can run it is whatever calls those functions - it is not a sentence someone remembers. A page that still says "only
 # elaborate runs the pass" describes a branch that no longer exists, and that is precisely the
 # kind of sentence that invites a wrong reading of what the proof covers. Both directions are
 # checked: every command the source wires is named in the guide, and the stale claim is
 # refused wherever it appears.
-reach=$(grep -rl 'opt_in\.program' packages/gleam_cli/src/eyg/cli | sed 's#.*/##; s#\.gleam$##' | sort)
+reach=$(grep -rl 'opt_in\.with_classes\|opt_in\.elaborate_tree' packages/gleam_cli/src/eyg/cli | sed 's#.*/##; s#\.gleam$##' | sort)
 badreach=$(mktemp)
 for c in $reach; do
-  grep -q "eyg $c" guides/class_dictionaries.md || echo "guides/class_dictionaries.md never names eyg $c, which calls opt_in.program" >> "$badreach"
+  grep -q "eyg $c" guides/internals/class_dictionaries.md || echo "guides/internals/class_dictionaries.md never names eyg $c, which calls opt_in.program" >> "$badreach"
 done
-for f in README.md guides/syntax.md guides/class_dictionaries.md guides/understanding_the_formal_proof.md; do
+for f in README.md guides/learn/syntax.md guides/internals/class_dictionaries.md guides/internals/understanding_the_formal_proof.md; do
   grep -q -- '--classes' "$f" || echo "$f does not name the --classes flag that gates the pass" >> "$badreach"
   if grep -qE 'Nothing else calls the pass|Only .eyg elaborate. runs (that|the) pass|not wired to the pass|pass runs only under .eyg elaborate' "$f"; then
     echo "$f claims the pass is reachable from elaborate alone, which the source contradicts" >> "$badreach"
@@ -271,7 +271,7 @@ census_core=$census_dir/core; census_all=$census_dir/all
 guide_block=$census_dir/guide; readme_block=$census_dir/readme
 printf '%s\n' "$census" | sed -n '/^mirrored Gleam files/,/^inference\/levels_j/p' > "$census_core"
 printf '%s\n' "$census" | sed -n '/^  blob sha current:/,/^inference\/levels_j/p' > "$census_all"
-sed -n '/^mirrored Gleam files/,/^inference\/levels_j/p' guides/understanding_the_formal_proof.md > "$guide_block"
+sed -n '/^mirrored Gleam files/,/^inference\/levels_j/p' guides/internals/understanding_the_formal_proof.md > "$guide_block"
 sed -n '/^  blob sha current:/,/^inference\/levels_j/p' formal/README.md > "$readme_block"
 census_lines=$(grep -c . "$census_all")
 badcensus=$( {
@@ -348,7 +348,7 @@ docbad=$(awk -v lean="$lean" -v lines="$live_lines" -v thms="$live_theorems" -v 
       if (b != thms) print FILENAME ": quotes " b " theorems, the file has " thms
     }
   }
-' formal/README.md guides/understanding_the_formal_proof.md notes/formal-proof-plan.md notes/metatheory-class-dictionaries.md) # @gate document-counts
+' formal/README.md guides/internals/understanding_the_formal_proof.md notes/formal-proof-plan.md notes/metatheory-class-dictionaries.md) # @gate document-counts
 if [ -n "$docbad" ]; then
   printf '%s\n' "$docbad"
   echo "STALE: a reader document quotes a count of the Lean file that is not the file's count"
@@ -395,7 +395,7 @@ oblig_out=$(sh formal/lean/check_obligations.sh) || { echo "STALE: the obligatio
 oblig_ok=$(printf '%s\n' "$oblig_out" | grep -m1 '^OK obligations: ')
 badaudit2=$( {
   [ -n "$oblig_ok" ] || echo "check_obligations.sh prints no OK obligations line"
-  for f in formal/README.md guides/understanding_the_formal_proof.md; do
+  for f in formal/README.md guides/internals/understanding_the_formal_proof.md; do
     grep -qF "$oblig_ok" "$f" || echo "$f does not quote the obligation line the gate prints"
   done
 } )

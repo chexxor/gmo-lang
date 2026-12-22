@@ -3,10 +3,10 @@ id: capability-records
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-18
+verified_at: 2026-12-22
 verify: "eyg check -c 'perform StandardOut(\"x\")' | grep -qx '{}' && ! eyg check -c 'perform Log(\"x\")' >/dev/null 2>&1 && grep -q 'with_effects(interface.types(computer.effects()))' packages/gleam_cli/src/eyg/cli/check.gleam"
 confidence: high
-sources: [packages/gleam_cli/src/eyg/cli/check.gleam, packages/touch_grass/src/touch_grass/interface.gleam, packages/touch_grass/src/touch_grass/harness/computer.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/touch_grass/src/touch_grass/policy.gleam, guides/syntax.md, guides/advanced_effects.md, notes/classes-as-records.md, docs/world/proposed/record-merge.md, docs/world/decisions/ADR-003-capability-ffi.md]
+sources: [packages/gleam_cli/src/eyg/cli/check.gleam, packages/touch_grass/src/touch_grass/interface.gleam, packages/touch_grass/src/touch_grass/harness/computer.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/touch_grass/src/touch_grass/policy.gleam, guides/learn/syntax.md, guides/use/advanced_effects.md, notes/classes-as-records.md, docs/world/proposed/record-merge.md, docs/world/decisions/ADR-003-capability-ffi.md]
 supersedes: null
 superseded_by: null
 ---
@@ -22,8 +22,8 @@ exactly those labels? Nothing here is decided.
 
 That PureScript design exists because the language had no effect handlers: the record of
 handlers *was* the injection mechanism, the only way a program's requirements could meet a
-platform's capabilities. EYG has handlers (`guides/syntax.md:379-387`,
-`guides/advanced_effects.md`), so the question is not "should we copy it" but "does
+platform's capabilities. EYG has handlers (`guides/learn/syntax.md:379-387`,
+`guides/use/advanced_effects.md`), so the question is not "should we copy it" but "does
 reifying the effect set as a value buy anything the row machinery does not already give
 us". The motivating use is the same one from [record-merge](record-merge.md): a default
 record of handlers, merged with a partial custom one, then used to run a computation.
@@ -78,7 +78,7 @@ class-dictionary direction in `notes/classes-as-records.md`.
 - **A - do not reify.** Keep the row as the interface. Buy only the dictionary ergonomics
   from [record-merge](record-merge.md), and use nested `handle` for overrides.
 - **B - capability records as a library convention.** A record of plain functions passed
-  explicitly, which is what `guides/class_dictionaries.md` does now. No language change;
+  explicitly, which is what `guides/internals/class_dictionaries.md` does now. No language change;
   the effects still go through `perform`, so the record is a naming convention, not the
   dispatch path.
 - **C - reify: a bulk `handle` over a record value.** Only worth doing after the row-level

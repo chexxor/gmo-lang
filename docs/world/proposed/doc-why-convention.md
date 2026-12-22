@@ -2,11 +2,11 @@
 id: doc-why-convention
 type: adr
 owner: delegate
-status: current
-verified_at: 2026-12-18
-verify: "test -f guides/ir.md && grep -q 'no surface syntax' guides/ir.md && grep -q 'no syntax' spec/README.md && [ \"$(grep -L '## Why' guides/*.md | wc -l)\" -gt 20 ] && [ \"$(grep -il 'why this guide exists' guides/*.md | wc -l)\" -eq 3 ] && grep -q 'Why this guide exists' guides/publishing_modules.md && grep -q 'Why this guide exists' guides/consuming_shared_modules.md && grep -q 'Why this guide exists' guides/ffi_overview.md"
+status: suspect
+verified_at: 2026-12-22
+verify: "test -f guides/internals/ir.md && grep -q 'no surface syntax' guides/internals/ir.md && grep -q 'no syntax' spec/README.md && [ \"$(grep -L '## Why' guides/*/*.md | wc -l)\" -gt 20 ] && [ \"$(grep -il 'why this guide exists' guides/*/*.md | wc -l)\" -eq 3 ] && grep -q 'Why this guide exists' guides/use/publishing_modules.md && grep -q 'Why this guide exists' guides/use/consuming_shared_modules.md && grep -q 'Why this guide exists' guides/build/ffi_overview.md"
 confidence: high
-sources: [guides/ir.md, guides/syntax.md, guides/ir_backends.md, guides/publishing_modules.md, guides/consuming_shared_modules.md, guides/ffi_overview.md, spec/README.md, docs/world/decisions/ADR-001-ir-as-the-stable-interface.md, docs/world/entities/guide.fence-gate.md, docs/world/decisions/ADR-000-world-model.md]
+sources: [guides/internals/ir.md, guides/learn/syntax.md, guides/build/ir_backends.md, guides/use/publishing_modules.md, guides/use/consuming_shared_modules.md, guides/build/ffi_overview.md, spec/README.md, docs/world/decisions/ADR-001-ir-as-the-stable-interface.md, docs/world/entities/guide.fence-gate.md, docs/world/decisions/ADR-000-world-model.md]
 supersedes: null
 superseded_by: null
 ---
@@ -28,7 +28,7 @@ implementation detail."
 
 But that reason is only reachable if the reader already knows to look. Measured on `modula`
 at `ed96b11`, 28 markdown files lived in `guides/`. Three had a `## Why` section
-(`guides/ir.md`, `guides/class_dictionaries.md`, `guides/embedding_in_gleam.md`). Five
+(`guides/internals/ir.md`, `guides/internals/class_dictionaries.md`, `guides/build/embedding_in_gleam.md`). Five
 mention "why" anywhere at all. The other 25 begin with what the reader can do:
 "Reference for effects implemented by the eyg CLI", "Work with the GitHub API", "How to list
 directory contents, find files and read file contents".
@@ -48,7 +48,7 @@ prose form, and it goes stale in the same way.
 
 Every `guides/*.md` file already opens with `name:` and `description:`. The description is a
 "what". Add a third key, `why:`, one sentence naming the problem the guide solves or the
-decision it records. For `guides/json.md` that sentence is: EYG has no syntax for JSON and
+decision it records. For `guides/use/json.md` that sentence is: EYG has no syntax for JSON and
 every program that talks to a web service needs one, so this is the builtin surface we
 settled on. A guide whose reason is a design decision points at the ADR in
 `docs/world/decisions/` from that sentence.
@@ -70,9 +70,9 @@ same `entry.eyg` gate that guards the packages.
 
 **Step 3 - start from the docs that already do it right.**
 
-`guides/ir.md` is the model. Its first paragraph answers the question a newcomer actually
+`guides/internals/ir.md` is the model. Its first paragraph answers the question a newcomer actually
 has ("EYG has no syntax, so what is a program?") and points at the declaration in
-`spec/README.md` and the one line of code that proves it. `guides/ir_backends.md` and
+`spec/README.md` and the one line of code that proves it. `guides/build/ir_backends.md` and
 `docs/world/runbooks/adding-an-ir-node.md` follow the same shape.
 
 ## Cost and risk
@@ -94,11 +94,11 @@ Run on 2026-12-04 from the repository root, branch `modula`, HEAD `ed96b11`:
 ```sh
 ls guides/*.md | wc -l                       # 30, exit 0
 grep -l '## Why' guides/*.md | wc -l         # 5, exit 0
-grep -L '## Why' guides/*.md | wc -l         # 25, exit 0
-grep -il 'why this guide exists' guides/*.md # 2 files, exit 0
+grep -L '## Why' guides/*/*.md | wc -l         # 25, exit 0
+grep -il 'why this guide exists' guides/*/*.md # 2 files, exit 0
 ```
 
 The two files that already follow the convention are the guides written while this proposal
-was open: `guides/publishing_modules.md` and `guides/consuming_shared_modules.md`, each opened
+was open: `guides/use/publishing_modules.md` and `guides/use/consuming_shared_modules.md`, each opened
 by a `## Why this guide exists` section. No new tooling was written; the proposal is the
 tooling decision, not the tooling.

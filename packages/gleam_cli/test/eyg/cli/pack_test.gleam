@@ -189,7 +189,10 @@ fn load_config_and_pack(
   out: String,
 ) -> system.Effect(Result(Int, String)) {
   use loaded <- system.then(config.load())
-  use config <- system.try(loaded)
+  use config <- system.try(case loaded {
+    Ok(config) -> Ok(config)
+    Error(_) -> Error("config could not be loaded")
+  })
   pack.execute(entry, out, config)
 }
 

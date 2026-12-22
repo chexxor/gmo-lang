@@ -48,7 +48,7 @@ pub fn load() -> system.Effect(Result(Config, Nil)) {
     |> result.unwrap(origin.https("eyg.run"))
   use dirs <- system.then(os.directories())
   use dirs <- system.try(dirs)
-  let client = client.Client(origin:)
+  let client = client.Client(origin:, mirrors: [])
   // TODO move interactive check to system
   system.Done(
     Ok(Config(client:, dirs:, styled: terminal.styled(), opt_in: off)),

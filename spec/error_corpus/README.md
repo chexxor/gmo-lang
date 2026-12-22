@@ -5,7 +5,7 @@ started as a research artefact - every entry was captured verbatim, classified, 
 until the message was honest. Every entry is **clear** today; the table below records what each
 one was when it was captured. The maintainer's map of the whole effort is
 [docs/error-reporting.md](../../docs/error-reporting.md); the end-user face of the messages is
-[guides/reading_error_messages.md](../../guides/reading_error_messages.md).
+[guides/use/reading_error_messages.md](../../guides/use/reading_error_messages.md).
 
 The inputs are no longer files. Each entry's program lives **inline in the test that pins it**
 and is echoed verbatim into that test's birdie pin between `<<<` and `>>>` markers, so a pin is

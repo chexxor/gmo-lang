@@ -153,7 +153,7 @@ fn check_example(example: Example) -> Option(String) {
   }
   let sandbox = sandbox.sandbox()
   let effect =
-    check.execute(source.Code(example.code), helpers.config, report.Text, False)
+    check.execute(source.Code(example.code), helpers.config, report.Text)
   let assert #(sandbox.Returned(result), sandbox) =
     effect |> sandbox.run(sandbox)
   let #(exit, stdout, stderr) = case result {

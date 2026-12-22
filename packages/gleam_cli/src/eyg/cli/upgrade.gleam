@@ -61,12 +61,21 @@
 //// No new effects: records and blocks arrive through the fetch ladder the
 //// trust pin and the hub client already carry.
 
+import eyg/analysis/inference/levels_j/contextual as infer
+import eyg/analysis/type_/binding.{type Mono}
+import eyg/analysis/type_/extern_ascription
 import eyg/cli/check
+import eyg/cli/diagnostics
 import eyg/cli/internal/config
+import eyg/cli/internal/contract
+import eyg/cli/internal/opt_in
 import eyg/cli/internal/project_lock
 import eyg/cli/report
 import eyg/cli/trust
+import eyg/hub/cache
 import eyg/hub/client
+import eyg/ir/tree as ir
+import eyg/parser
 import filepath
 import gleam/dict
 import gleam/int
@@ -74,14 +83,17 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/order
 import gleam/string
+import loam/execute
 import loam/lock
 import loam/ns
+import loam/platform/computer
 import loam/resolver
 import loam/source as source_io
 import loam/store
 import loam/system
 import multiformats/cid/v1
 import ogre/origin
+import touch_grass/interface
 import touch_grass/source
 
 /// One `eyg upgrade` invocation: the source to prove against, the one name
@@ -116,6 +128,62 @@ pub fn execute(
         "--iface names one pin's interface; name the pin it supplies",
       ))
     _, _ -> consult_all(request, config, format)
+  }
+}
+
+/// Rebuild of the removed `check.prove`: the class pass, the declared grant,
+/// and `check_from` over the new pins. The slimmed checker no longer reads
+/// the lockfile, so `updated` is accepted for the call site's shape and
+/// ignored here; the write step below still uses it. On errors the
+/// diagnostics go on the channel and the refusal names the class.
+fn prove(
+  code: String,
+  program: ir.Node(source.Location),
+  cwd: String,
+  config: config.Config,
+  format: report.Format,
+  _updated: lock.Lockfile,
+) -> system.Effect(Result(Int, String)) {
+  opt_in.with_classes(program, cwd, config, fn(program) {
+    use grant <- system.then(contract.declare(config))
+    use #(grant, _foreign) <- system.try(grant)
+    let context =
+      infer.pure()
+      |> infer.with_effects(interface.types(computer.effects()))
+      |> infer.with_declarations(extern_declarations(code))
+      |> infer.with_builtins(grant)
+    let state = execute.State(config.client.origin, cache.empty())
+    use #(_, _, errors, _) <- system.then(check.check_from(
+      program,
+      cwd,
+      context,
+      state,
+    ))
+    case errors {
+      [] -> system.Done(Ok(0))
+      _ -> {
+        use Nil <- report.write(
+          report.diagnostics(diagnostics.from_analysis(errors, cwd)),
+          format,
+        )
+        system.Done(Error(
+          "type-error: the program does not typecheck against the new pin",
+        ))
+      }
+    }
+  })
+}
+
+fn extern_declarations(code: String) -> dict.Dict(String, Mono) {
+  case parser.block_with_declarations_from_string(code) {
+    Error(_) -> dict.new()
+    Ok(#(_, declarations, _)) ->
+      list.fold(declarations, dict.new(), fn(table, declaration) {
+        case extern_ascription.parse(declaration.type_) {
+          Ok(type_) -> dict.insert(table, declaration.name, type_)
+          Error(_) -> table
+        }
+      })
   }
 }
 
@@ -201,7 +269,7 @@ fn consult_all(
           // Step 5: prove the whole program against the new pins, on the
           // checker's own path. A type error refuses the write: the lockfile
           // is unchanged and the diagnostics are the check's own.
-          use proof <- system.then(check.prove(
+          use proof <- system.then(prove(
             code,
             program,
             cwd,
@@ -212,7 +280,7 @@ fn consult_all(
           case proof {
             Error(reason) ->
               system.Done(Error(reason <> "; the lockfile is unchanged"))
-            Ok(Nil) -> {
+            Ok(_) -> {
               // Step 6: write - the new lockfile, whole or not at all.
               let path = lock_path(input, cwd)
               use created <- system.then(
