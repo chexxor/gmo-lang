@@ -1,4 +1,5 @@
 import eyg/cli/internal/client
+import eyg/cli/internal/file_config
 import eyg/cli/internal/terminal
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -41,22 +42,34 @@ pub type Config {
   )
 }
 
-/// The tool's configuration, from the environment.
+/// The tool's configuration, from the environment above the config file
+/// above the built-in defaults. Explicit CLI flags are parsed in
+/// `args.gleam` and bypass this loader entirely, so they always win.
 ///
 /// `EYG_ORIGIN` is the hub: the origin writes go to and reads try first.
 /// `EYG_ORIGINS` is a semicolon-separated list of fallbacks, tried in order
 /// when the primary does not serve a CID. Neither ships a default list of
 /// gateways: the hub below is this project's own, and a mirror is a choice
-/// the operator makes.
+/// the operator makes. The same two settings may be saved in the config
+/// file (`eyg config set origin ...`) under the keys `origin` and
+/// `origins`; the environment wins over the file.
 ///
 /// An origin that is not an origin is a failure, not a silent fallback: a
 /// typo that quietly meant the default hub is the failure mode this rule is
-/// about.
+/// about. A malformed config file is the same kind of failure.
 pub fn load() -> system.Effect(Result(Config, String)) {
+  use file_values <- system.then(file_config.load())
+  use file_values <- system.try(file_values)
   use configured_origin <- system.then(system.env("EYG_ORIGIN"))
   use configured_mirrors <- system.then(system.env("EYG_ORIGINS"))
-  use origin <- system.try(parse_origin(configured_origin))
-  use mirrors <- system.try(parse_mirrors(configured_mirrors))
+  use origin <- system.try(parse_origin(
+    configured_origin,
+    file_config.lookup(file_values, file_config.origin_key),
+  ))
+  use mirrors <- system.try(parse_mirrors(
+    configured_mirrors,
+    file_config.lookup(file_values, file_config.origins_key),
+  ))
   use dirs <- system.then(os.directories())
   use dirs <- system.try(
     dirs
@@ -95,27 +108,39 @@ pub fn with_dialect(
   )
 }
 
-fn parse_origin(configured: Option(String)) {
+fn parse_origin(configured: Option(String), from_file: Option(String)) {
   case configured {
-    None -> Ok(origin.https("eyg.run"))
     Some(text) ->
       case origin.from_string(text) {
         Ok(parsed) -> Ok(parsed)
         Error(_) -> Error("EYG_ORIGIN '" <> text <> "' is not an origin")
       }
+    None ->
+      case from_file {
+        Some(text) ->
+          case origin.from_string(text) {
+            Ok(parsed) -> Ok(parsed)
+            Error(_) ->
+              Error("config file origin '" <> text <> "' is not an origin")
+          }
+        None -> Ok(origin.https("eyg.run"))
+      }
   }
 }
 
-fn parse_mirrors(configured: Option(String)) {
-  case configured {
+fn parse_mirrors(configured: Option(String), from_file: Option(String)) {
+  let effective = case configured {
+    Some(text) if text != "" -> Some(text)
+    _ -> from_file
+  }
+  case effective {
     None -> Ok([])
     Some("") -> Ok([])
     Some(text) ->
       list.try_map(string.split(text, ";"), fn(entry) {
         case origin.from_string(entry) {
           Ok(parsed) -> Ok(parsed)
-          Error(_) ->
-            Error("EYG_ORIGINS entry '" <> entry <> "' is not an origin")
+          Error(_) -> Error("origins entry '" <> entry <> "' is not an origin")
         }
       })
   }

@@ -5,6 +5,7 @@ import eyg/cli/attest
 import eyg/cli/check
 import eyg/cli/cid
 import eyg/cli/compile
+import eyg/cli/config_cmd
 import eyg/cli/diff
 import eyg/cli/elaborate
 import eyg/cli/eval
@@ -85,6 +86,15 @@ fn execute(
     args.Version -> version() |> system.run()
     args.InvalidArguments(message) ->
       system.Done(Error(message)) |> system.run()
+    // `eyg config` reads and writes the file itself, so it runs before
+    // `config.load`: it must work even when the file is malformed.
+    args.ConfigGet(key) ->
+      config_cmd.execute(config_cmd.Get(key:)) |> system.run()
+    args.ConfigSet(key:, value:) ->
+      config_cmd.execute(config_cmd.Set(key:, value:)) |> system.run()
+    args.ConfigUnset(key) ->
+      config_cmd.execute(config_cmd.Unset(key:)) |> system.run()
+    args.ConfigList -> config_cmd.execute(config_cmd.List) |> system.run()
 
     _ -> with_config(parsed, format, declared)
   }
@@ -122,6 +132,10 @@ fn with_config(
   case parsed {
     args.Help | args.Version | args.InvalidArguments(_) ->
       panic as "handled above"
+    args.ConfigGet(_)
+    | args.ConfigSet(..)
+    | args.ConfigUnset(_)
+    | args.ConfigList -> panic as "handled above"
     args.Shell(input) -> shell.execute(input, config) |> system.run()
     args.Tui(input) -> tui.execute(input, config)
     args.Run(input:, policy: Some(policy), answers: [], classes: _) ->

@@ -57,7 +57,10 @@ pub fn execute(
       case request.anchor {
         None ->
           system.Done(Error(
-            "resolve needs a directory: --directory <origin> is where the pointer and the record live",
+            "resolve needs a directory: --directory <origin> is where the pointer and the record live\n"
+            <> "recommended: a directory you serve the repository from, e.g. https://directory.example.org\n"
+            <> "--directory is a trust decision and is never taken from the config file; "
+            <> "save the hub origin instead with `eyg config set origin https://eyg.run`",
           ))
         Some(anchor_text) ->
           case origin.from_string(anchor_text) {
@@ -71,7 +74,9 @@ pub fn execute(
               case request.fingerprint, request.public_key_text {
                 None, None ->
                   system.Done(Error(
-                    "resolve needs the key, one way or another: --fingerprint <fp> for the out-of-band form, --key <pubkey> to supply the key directly",
+                    "resolve needs the key, one way or another: --fingerprint <fp> for the out-of-band form, --key <pubkey> to supply the key directly\n"
+                    <> "recommended: --fingerprint <sha256 of the publisher public key>, told to you out of band\n"
+                    <> "the key is a trust decision and is never taken from the config file",
                   ))
                 Some(_), Some(_) ->
                   system.Done(Error(

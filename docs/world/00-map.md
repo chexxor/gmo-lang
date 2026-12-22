@@ -90,6 +90,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 | ir-version-attribute | Proposal: give an EYG IR document a **format version** that a consumer can read before it interprets the document, and ... | delegate | 2026-12-22 |
 | multiline-strings | ## Why Three facts, each from a command run while writing this page. | delegate | 2026-12-22 |
 | origin-resolution | **Claim:** the chain a consumer needs - *this CID → which package → what the docs say → where the source is* - is half ... | delegate | 2026-12-22 |
+| package-manager-improvement | Assessment only: whether improving the package manager (cultivar resolution, anchors, and the hub) is worth the next ... | delegate | 2026-12-22 |
 | publish-check-gate | Proposal: run the analysis pass locally, before any network call, when publishing. | delegate | 2026-12-22 |
 | publish-dialect-parity | Proposal: the publish path must run the same dialect and the same elaboration pass as `run`, `check` and `compile`, and ... | delegate | 2026-12-22 |
 | publish-local-gate | The concrete version of options A and B in [publish-check-gate](publish-check-gate.md): run the hub's gate in the CLI ... | delegate | 2026-12-22 |
@@ -105,7 +106,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 
 ## Where to look for a claim
 
-- entities: 29 · invariants: 10 · decisions: 29 · runbooks: 4 · traps: 16
+- entities: 29 · invariants: 10 · decisions: 30 · runbooks: 4 · traps: 16
 - suspect right now: ADR-001-ir-as-the-stable-interface, ADR-007-one-report-two-encodings, agent.tooling, analysis.reentrancy-check, cli.effect-surface, cli.prebuilt-binary, codemode.effect-surface, formal.audit-register, formal.lean-proof, formal.mirror-coverage, formal.proof-guide, guide.compilation-pipeline, guide.fence-gate, guide.ffi-overview, guide.ir-interpreter, guides.index, overlay.policy-gate, codemode-effect-surface, doc-why-convention, ir-source-bridge, multiline-strings, surface-ir-bridge
 - re-check everything: `npm run world` · gate: `npm run world:lint` · regenerate this index: `npm run world:map`
 <!-- END GENERATED -->

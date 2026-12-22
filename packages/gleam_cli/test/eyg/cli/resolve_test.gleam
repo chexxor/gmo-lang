@@ -525,6 +525,7 @@ pub fn a_name_without_key_material_is_a_usage_refusal_test() {
     |> sandbox.run(sandbox)
   assert string.contains(reason, "--fingerprint")
   assert string.contains(reason, "--key")
+  assert string.contains(reason, "never taken from the config file")
   assert pin_after(sandbox, "hello") == None
 }
 
@@ -557,6 +558,7 @@ pub fn a_missing_directory_is_a_refusal_test() {
     )
     |> sandbox.run(sandbox)
   assert string.contains(reason, "--directory")
+  assert string.contains(reason, "eyg config set origin https://eyg.run")
   assert pin_after(sandbox, "hello") == None
 }
 

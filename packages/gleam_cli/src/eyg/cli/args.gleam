@@ -107,6 +107,10 @@ pub type Args {
     anchor_kind: Option(String),
   )
   TrustList
+  ConfigGet(key: String)
+  ConfigSet(key: String, value: String)
+  ConfigUnset(key: String)
+  ConfigList
   TrustExport(file: String)
   TrustImport(file: String, force: Bool)
   Overlay(input: source.Input)
@@ -258,7 +262,7 @@ const commands = [
   "shell", "tui", "run", "eval", "script", "check", "compile", "parse",
   "elaborate", "share", "cid", "fetch", "diff", "show", "bundle", "add", "lock",
   "upgrade", "publish", "signatory", "overlay", "help", "version", "cultivar",
-  "attest", "blame", "gc", "trust", "rebuild",
+  "attest", "blame", "gc", "trust", "rebuild", "config",
 ]
 
 const flag_usage =
@@ -439,6 +443,7 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["blame", name] -> Blame(name:)
     ["blame", ..] -> InvalidArguments("usage: eyg blame <name>")
     ["gc", ..rest] -> gc_args(rest)
+    ["config", ..rest] -> config_args(rest)
     ["trust", ..rest] -> trust_args(rest)
     ["signatory", "initial", name] -> SignatoryInitial(name:)
     ["signatory", "list"] -> SignatoryList
@@ -646,6 +651,11 @@ commands:
   trust --export <file>  write the whole pin set as one JSON document
   trust --import <file>  land a pin set; a name already pinned refuses the
                         import whole unless --force overwrites it
+  config get <key>       print a saved config value (origin, origins)
+  config set <key> <v>  save a value in ~/.config/eyg/config.toml (or
+                        $EYG_CONFIG); trust values are never persisted
+  config unset <key>     remove a saved config value
+  config list            list every saved config value
   signatory initial <n>  create a signatory principal called <n>
   signatory list         list local signatory metadata and current hub status
   signatory show <name>  show signatory metadata and complete hub event history
@@ -1382,6 +1392,31 @@ fn trust_args(rest: List(String)) -> Args {
     ["--import"] ->
       InvalidArguments("`--import` needs a file: `eyg trust --import <file>`")
     _ -> trust_add(rest)
+  }
+}
+
+pub const config_usage =
+  "usage: eyg config get <key> | eyg config set <key> <value> | eyg config unset <key> | eyg config list"
+
+fn config_args(rest: List(String)) -> Args {
+  case rest {
+    ["get", key] -> ConfigGet(key:)
+    ["get"] ->
+      InvalidArguments("`eyg config get` needs a key: " <> config_usage)
+    ["set", key, value] -> ConfigSet(key:, value:)
+    ["set", _] ->
+      InvalidArguments(
+        "`eyg config set` needs a key and a value: " <> config_usage,
+      )
+    ["set"] ->
+      InvalidArguments(
+        "`eyg config set` needs a key and a value: " <> config_usage,
+      )
+    ["unset", key] -> ConfigUnset(key:)
+    ["unset"] ->
+      InvalidArguments("`eyg config unset` needs a key: " <> config_usage)
+    ["list"] -> ConfigList
+    _ -> InvalidArguments(config_usage)
   }
 }
 
