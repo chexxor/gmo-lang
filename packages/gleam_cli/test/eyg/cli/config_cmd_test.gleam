@@ -10,17 +10,17 @@ fn home_sandbox() {
 pub fn set_then_get_round_trips_through_the_file_test() {
   let #(outcome, landed) =
     sandbox.run(
-      config_cmd.execute(config_cmd.Set(key: "origin", value: "https://hub.test")),
+      config_cmd.execute(config_cmd.Set(
+        key: "origin",
+        value: "https://hub.test",
+      )),
       home_sandbox(),
     )
   assert outcome == sandbox.Returned(Ok(0))
   let assert Ok("origin = \"https://hub.test\"\n") =
     fs.read(landed.file_system, "/home/test/.config/eyg/config.toml")
   let #(outcome, landed) =
-    sandbox.run(
-      config_cmd.execute(config_cmd.Get(key: "origin")),
-      landed,
-    )
+    sandbox.run(config_cmd.execute(config_cmd.Get(key: "origin")), landed)
   assert outcome == sandbox.Returned(Ok(0))
   assert landed.stdout == ["https://hub.test"]
 }
@@ -70,7 +70,10 @@ pub fn get_of_an_unset_key_names_the_save_command_test() {
 pub fn unset_removes_the_saved_value_test() {
   let #(_, landed) =
     sandbox.run(
-      config_cmd.execute(config_cmd.Set(key: "origins", value: "https://one.test")),
+      config_cmd.execute(config_cmd.Set(
+        key: "origins",
+        value: "https://one.test",
+      )),
       home_sandbox(),
     )
   let #(outcome, landed) =
@@ -84,12 +87,18 @@ pub fn unset_removes_the_saved_value_test() {
 pub fn list_prints_sorted_pairs_test() {
   let #(_, landed) =
     sandbox.run(
-      config_cmd.execute(config_cmd.Set(key: "origins", value: "https://one.test")),
+      config_cmd.execute(config_cmd.Set(
+        key: "origins",
+        value: "https://one.test",
+      )),
       home_sandbox(),
     )
   let #(_, landed) =
     sandbox.run(
-      config_cmd.execute(config_cmd.Set(key: "origin", value: "https://hub.test")),
+      config_cmd.execute(config_cmd.Set(
+        key: "origin",
+        value: "https://hub.test",
+      )),
       landed,
     )
   let #(outcome, landed) =
