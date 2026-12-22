@@ -81,6 +81,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 | ADR-008-bytes-in-characters-out | **Spans are byte offsets everywhere inside the tools; one walk converts them to the line and character column a reader ... | human | 2026-12-22 |
 | attestation-record | The concrete version of [release-attestation](release-attestation.md): three columns, one type split, one endpoint. | delegate | 2026-12-22 |
 | capability-records | Proposal under consideration: should an EYG program name the effects it needs as a *record value*, the way early ... | delegate | 2026-12-22 |
+| cloudflare-workers-hosting | Roadmap item: host the cultivar anchor services publicly on Cloudflare Workers on the free plan, if the free plan's ... | delegate | 2026-12-22 |
 | doc-why-convention | Proposal: every end-user document in `guides/` must state, in its first screen, **why the document exists**, not only ... | delegate | 2026-12-22 |
 | ffi-layer | **Superseded by [ADR-002-ffi-two-axes](../decisions/ADR-002-ffi-two-axes.md).** The decision below still holds - ... | delegate | 2026-12-22 |
 | hole-vs-unreadable | A milestone plan, not a change. | delegate | 2026-12-22 |
@@ -104,7 +105,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 
 ## Where to look for a claim
 
-- entities: 29 · invariants: 10 · decisions: 28 · runbooks: 4 · traps: 16
+- entities: 29 · invariants: 10 · decisions: 29 · runbooks: 4 · traps: 16
 - suspect right now: ADR-001-ir-as-the-stable-interface, ADR-007-one-report-two-encodings, agent.tooling, analysis.reentrancy-check, cli.effect-surface, cli.prebuilt-binary, codemode.effect-surface, formal.audit-register, formal.lean-proof, formal.mirror-coverage, formal.proof-guide, guide.compilation-pipeline, guide.fence-gate, guide.ffi-overview, guide.ir-interpreter, guides.index, overlay.policy-gate, codemode-effect-surface, doc-why-convention, ir-source-bridge, multiline-strings, surface-ir-bridge
 - re-check everything: `npm run world` · gate: `npm run world:lint` · regenerate this index: `npm run world:map`
 <!-- END GENERATED -->
