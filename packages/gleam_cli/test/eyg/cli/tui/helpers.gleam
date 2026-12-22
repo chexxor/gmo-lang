@@ -13,7 +13,6 @@ import eyg/parser/parser
 import eyg/parser/token
 import gleam/int
 import gleam/list
-import gleam/option.{None}
 import gleam/pair
 import gleam/result
 import gleam/string
@@ -49,14 +48,7 @@ pub fn with_run(state, active, occured) {
 }
 
 pub fn execute_state() {
-  execute.State(
-    origin.https("eyg.test"),
-    cache.empty(),
-    store: None,
-    records: None,
-    offline: False,
-    lock: None,
-  )
+  execute.State(origin.https("eyg.test"), cache.empty())
 }
 
 pub fn block_from_string(src) {

@@ -2,8 +2,8 @@
 id: ir-source-bridge
 type: adr
 owner: delegate
-status: suspect
-verified_at: 2026-12-21
+status: current
+verified_at: 2026-12-18
 verify: "grep -q 'Node(m) = #(Expression(m), m)' guides/ir.md && grep -q 'pub fn to_block' packages/gleam_ir/src/eyg/ir/dag_json.gleam && grep -q 'Location(origin: Origin, source: Source)' packages/touch_grass/src/touch_grass/source.gleam && grep -q 'let bytes = djson.to_block(source)' packages/gleam_ir/src/eyg/ir/cid.gleam && ! grep -q 'span' spec/ir_suite.json && grep -qi 'milestone 13' notes/ffi-plan.md && grep -qi 'milestone 13' notes/ffi-backlog.md && grep -qi 'ir-source-bridge' notes/ffi-plan.md"
 confidence: medium
 sources: [guides/ir.md, packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, packages/gleam_ir/src/eyg/ir/cid.gleam, packages/touch_grass/src/touch_grass/source.gleam, packages/gleam_interpreter/src/eyg/interpreter/state.gleam, docs/world/invariants.md, docs/world/proposed/origin-resolution.md, notes/judging-a-language-change.md, notes/ffi-plan.md]

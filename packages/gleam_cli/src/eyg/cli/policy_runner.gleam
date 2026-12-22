@@ -14,7 +14,6 @@
 import eyg/cli/eval as pure_eval
 import eyg/cli/internal/arguments as cli_arguments
 import eyg/cli/internal/config
-import eyg/cli/internal/project_lock
 import eyg/cli/overlay as gate
 import eyg/cli/report
 import eyg/hub/cache
@@ -29,9 +28,7 @@ import eyg/ir/tree as ir
 import gleam/option.{type Option, None, Some}
 import loam/execute
 import loam/platform/computer
-import loam/records
 import loam/source as source_io
-import loam/store
 import loam/system
 import touch_grass/harness/computer as harness_computer
 import touch_grass/interface
@@ -59,15 +56,7 @@ pub fn load(
     String,
   ),
 ) {
-  let empty =
-    execute.State(
-      config.client.origin,
-      cache.empty(),
-      store: Some(store.open(config.dirs)),
-      records: Some(records.open(config.dirs)),
-      offline: False,
-      lock: None,
-    )
+  let empty = execute.State(config.client.origin, cache.empty())
   use input <- system.try(source.normalize_input(cwd, input))
   use code <- system.then(source_io.read_input(input))
   use code <- system.try(code)
@@ -100,23 +89,7 @@ pub fn evaluate(
 ) -> system.Effect(Result(Option(state.Value(source.Location)), String)) {
   use loaded <- system.then(load(policy_input, cwd, config))
   case loaded {
-    Ok(#(policy, execution)) -> {
-      // The project lockfile beside the program (M1.75): the gated run
-      // resolves a pinned name through the pinned CID, records and the hub
-      // only after. The policy module was evaluated before the program's
-      // source was known, so its own state stays as it is.
-      use lock_result <- system.then(project_lock.load(program, cwd))
-      case lock_result {
-        Error(reason) -> system.Done(Error(reason))
-        Ok(locked) ->
-          run_gated(
-            program,
-            policy,
-            execute.State(..execution, lock: locked),
-            cwd,
-          )
-      }
-    }
+    Ok(#(policy, execution)) -> run_gated(program, policy, execution, cwd)
     Error(reason) -> system.Done(Error(reason))
   }
 }

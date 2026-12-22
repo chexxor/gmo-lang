@@ -46,7 +46,7 @@ pub fn guide_links_resolve_test() {
     guides
     |> list.map(fn(path) {
       let assert Ok(text) = simplifile.read(path)
-      check_links(path, numbered(string.split(text, "\n")), slugs, guides)
+      check_links(path, numbered(string.split(text, "\n")), slugs)
     })
     |> list.flatten
   problems |> should.equal([])
@@ -58,9 +58,8 @@ fn check_links(
   path: String,
   lines: List(#(Int, String)),
   slugs: List(String),
-  guide_paths: List(String),
 ) -> List(String) {
-  check_links_loop(lines, False, path, slugs, guide_paths, [])
+  check_links_loop(lines, False, path, slugs, [])
 }
 
 /// Recurses through the file's numbered lines, skipping fenced code
@@ -70,7 +69,6 @@ fn check_links_loop(
   in_fence: Bool,
   path: String,
   slugs: List(String),
-  guide_paths: List(String),
   problems: List(String),
 ) -> List(String) {
   case lines {
@@ -83,17 +81,10 @@ fn check_links_loop(
       let problems = case in_fence {
         True -> problems
         False ->
-          check_line_targets(
-            path,
-            n,
-            string.to_graphemes(line),
-            slugs,
-            guide_paths,
-            [],
-          )
+          check_line_targets(path, n, string.to_graphemes(line), slugs, [])
           |> list.append(problems)
       }
-      check_links_loop(rest, in_fence, path, slugs, guide_paths, problems)
+      check_links_loop(rest, in_fence, path, slugs, problems)
     }
   }
 }
@@ -104,26 +95,22 @@ fn check_line_targets(
   n: Int,
   chars: List(String),
   slugs: List(String),
-  guide_paths: List(String),
   problems: List(String),
 ) -> List(String) {
   case chars {
     [] -> problems
     ["]", "(", ..rest] -> {
       let #(target, rest) = take_until_close_paren(rest, [], "")
-      let problems = case
-        classify_link_target(target, slugs, path, guide_paths)
-      {
+      let problems = case classify_link_target(target, slugs) {
         Ok(Nil) -> problems
         Error(reason) -> [
           problem(path, n, "link '" <> target <> "': " <> reason),
           ..problems
         ]
       }
-      check_line_targets(path, n, rest, slugs, guide_paths, problems)
+      check_line_targets(path, n, rest, slugs, problems)
     }
-    [_c, ..rest] ->
-      check_line_targets(path, n, rest, slugs, guide_paths, problems)
+    [_c, ..rest] -> check_line_targets(path, n, rest, slugs, problems)
   }
 }
 
@@ -143,16 +130,11 @@ fn take_until_close_paren(
 }
 
 /// Classifies one link target: `Ok(Nil)` when it is external (`http`,
-/// `mailto:`), an anchor (`#..`), the `/guides` index, a `/guides/<slug>`
-/// path whose slug exists, or a relative file path that resolves (against
-/// the guide's directory) to an existing repo file — the website's link
-/// rewrite turns those into `/guides/<slug>` or `/<path>` URLs.
-/// `Error(reason)` otherwise.
+/// `mailto:`), an anchor (`#..`), the `/guides` index, or a `/guides/<slug>`
+/// path whose slug exists; `Error(reason)` otherwise.
 fn classify_link_target(
   target: String,
   slugs: List(String),
-  path: String,
-  guide_paths: List(String),
 ) -> Result(Nil, String) {
   case target {
     "http" <> _ -> Ok(Nil)
@@ -168,63 +150,10 @@ fn classify_link_target(
           )
       }
     _ ->
-      case resolve_file_link(path, target) {
-        Ok(resolved) ->
-          case list.contains(guide_paths, resolved) {
-            True -> Ok(Nil)
-            False ->
-              case
-                simplifile.is_file(resolved),
-                simplifile.is_directory(resolved)
-              {
-                Ok(True), _ -> Ok(Nil)
-                _, Ok(True) -> Ok(Nil)
-                _, _ ->
-                  Error(
-                    "relative link '"
-                    <> target
-                    <> "' resolves to '"
-                    <> resolved
-                    <> "', which is not an existing file",
-                  )
-              }
-          }
-        Error(_) ->
-          Error("relative link '" <> target <> "' has no file to resolve to")
-      }
-  }
-}
-
-/// Resolves a relative link target against the guide's directory, dropping
-/// any `#fragment`, and returns the repo-relative path (the `../../` walk-up
-/// prefix is kept, matching the `guide_paths` entries).
-fn resolve_file_link(path: String, target: String) -> Result(String, Nil) {
-  let file = case string.split(target, "#") {
-    [head, ..] -> head
-    [] -> ""
-  }
-  case file {
-    "" -> Error(Nil)
-    _ -> {
-      let parts = string.split(path, "/")
-      let dir = list.take(parts, list.length(parts) - 1)
-      let resolved =
-        list.fold(string.split(file, "/"), dir, fn(stack, seg) {
-          case seg {
-            "" | "." -> stack
-            ".." -> drop_last(stack)
-            _ -> list.append(stack, [seg])
-          }
-        })
-      Ok(string.join(resolved, "/"))
-    }
-  }
-}
-
-fn drop_last(stack: List(String)) -> List(String) {
-  case stack {
-    [] | [_only] -> []
-    [head, ..rest] -> [head, ..drop_last(rest)]
+      Error(
+        "relative link: must be absolute (/guides/<slug>), an anchor (#..) "
+        <> "or an external URL — relative links break under trailing-slash URLs",
+      )
   }
 }
 

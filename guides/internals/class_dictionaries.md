@@ -688,4 +688,4 @@ perform StandardOut(!int_to_string(use(sub)))
 - [`understanding_the_formal_proof.md`](/guides/understanding-the-formal-proof) - how to read
   the proof of the rules above: the layer map, which properties are proved at which layer,
   how the Lean file is built for someone who does not write tactics, and where the proof
-  stops. The proof directory itself is [`formal/README.md`](../../formal/README.md).
+  stops. The proof directory itself is [`formal/README.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/README.md).

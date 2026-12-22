@@ -26,10 +26,10 @@ seen how a type-system proof is organised inside a proof assistant. Everything y
 written out here, with the file and line each claim comes from.
 
 What this page is **not**: it is not a second proof. The theorems live in
-[`formal/lean/Theorems.lean`](../../formal/lean/Theorems.lean), the plan and the measured
+[`formal/lean/Theorems.lean`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/Theorems.lean), the plan and the measured
 facts behind them live in
-[`notes/formal-proof-plan.md`](../../notes/formal-proof-plan.md), and the rules themselves
-live in [`notes/metatheory-class-dictionaries.md`](../../notes/metatheory-class-dictionaries.md).
+[`notes/formal-proof-plan.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/formal-proof-plan.md), and the rules themselves
+live in [`notes/metatheory-class-dictionaries.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/metatheory-class-dictionaries.md).
 This page is the map and the vocabulary that make those three readable in that order.
 
 Every number and every `file:line` on this page was produced by a command run against the
@@ -60,7 +60,7 @@ steps)` is the example this page keeps returning to.
 
 And the sentence that orients everything below it, stated here so it is not buried in a
  table: **the pass is a function from IR to IR, and every theorem in
-[`formal/lean/Theorems.lean`](../../formal/lean/Theorems.lean) is a statement about that
+[`formal/lean/Theorems.lean`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/Theorems.lean) is a statement about that
 function.** It is not a statement about running a program. The pass is reached from the CLI
 only under one flag, `--classes <table>`: `eyg elaborate` always runs it, and `eyg run`,
 `eyg eval` and `eyg check` run it only when they are given a table, never without one. The
@@ -73,11 +73,11 @@ An EYG program passes through these layers. The proof covers exactly one of them
 
 | # | layer | what it is | where it lives | proved here? |
 | --- | --- | --- | --- | --- |
-| 1 | **surface text** | EYG source as characters | [`packages/gleam_parser/src/eyg/parser/parser.gleam`](../../packages/gleam_parser/src/eyg/parser/parser.gleam) (647 lines) — its own grammar, emitting `ir.` constructors directly | **no** |
-| 2 | **the IR** | the whole language: 21 expression constructors, one per node kind | [`packages/gleam_ir/src/eyg/ir/tree.gleam:16`](../../packages/gleam_ir/src/eyg/ir/tree.gleam) `pub type Expression(m)`, constructors at lines 17–43 | not as a *language*; the pass' view of it is mirrored (`Expr` in the Lean file) |
-| 3 | **the spec** | the IR in JSON, plus executable suites that pin what each built-in returns | [`spec/README.md`](../../spec/README.md), `spec/ir_suite.json`, `spec/evaluation/{core,builtins,effects}_suite.json` | **no** — the suites are run, not proved |
-| 4 | **elaboration: the class pass** | rewrite the IR's class holes to dictionary bindings, before inference | [`packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`](../../packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam) — `elaborate` at 1136, `nodes` at 974, `rewrite` at 1000 | **yes — this is the layer the proof is about** |
-| 5 | **inference** | Hindley–Milner-style inference over the IR, with effects | [`packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam`](../../packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam) | **no** — it enters the proof as *data* (see "What the base system is") |
+| 1 | **surface text** | EYG source as characters | [`packages/gleam_parser/src/eyg/parser/parser.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_parser/src/eyg/parser/parser.gleam) (647 lines) — its own grammar, emitting `ir.` constructors directly | **no** |
+| 2 | **the IR** | the whole language: 21 expression constructors, one per node kind | [`packages/gleam_ir/src/eyg/ir/tree.gleam:16`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_ir/src/eyg/ir/tree.gleam) `pub type Expression(m)`, constructors at lines 17–43 | not as a *language*; the pass' view of it is mirrored (`Expr` in the Lean file) |
+| 3 | **the spec** | the IR in JSON, plus executable suites that pin what each built-in returns | [`spec/README.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/README.md), `spec/ir_suite.json`, `spec/evaluation/{core,builtins,effects}_suite.json` | **no** — the suites are run, not proved |
+| 4 | **elaboration: the class pass** | rewrite the IR's class holes to dictionary bindings, before inference | [`packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam) — `elaborate` at 1136, `nodes` at 974, `rewrite` at 1000 | **yes — this is the layer the proof is about** |
+| 5 | **inference** | Hindley–Milner-style inference over the IR, with effects | [`packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam) | **no** — it enters the proof as *data* (see "What the base system is") |
 | 6 | **evaluation** | running the program | `packages/gleam_interpreter`, `packages/loam`, `packages/gleam_compiler` | **no** |
 
 Two things the **yes** in column 5 does not mean. It means a Lean function mirrors that Gleam
@@ -96,7 +96,7 @@ grep -rn 'elaborate\.elaborate' --include='*.gleam' packages/*/src | grep -v '/b
 
 which is `opt_in.elaborate_tree`, the one function every command that runs the pass calls.
 `eyg elaborate` is the command whose whole job is the pass
-([`packages/gleam_cli/src/eyg/cli/elaborate.gleam:2`](../../packages/gleam_cli/src/eyg/cli/elaborate.gleam)):
+([`packages/gleam_cli/src/eyg/cli/elaborate.gleam:2`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_cli/src/eyg/cli/elaborate.gleam)):
 "This is the command whose whole job is the pass. `run`, `eval`, `check`, `compile`, `parse`
 and `script` also run it, but only when the caller gives them a class table with `--classes`;
 without the flag they never touch it." So the proved layer is a pass that today sits *beside*
@@ -115,7 +115,7 @@ a theorem about a function from IR to IR, not about running a program.
 ### What the pass does, in four steps
 
 From the pass' own module header
-([`class_/elaborate.gleam:9-25`](../../packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam)),
+([`class_/elaborate.gleam:9-25`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam)),
 quoted in shortened form:
 
 1. infer the program **as written** — inference tolerates an unbound variable
@@ -142,12 +142,12 @@ grep -n 'InScope -> ir.Variable\|Published(reference) -> ir.Reference' \
 ```
 
 `Variable` and `Reference` are two of the 21 existing constructors
-([`ir/tree.gleam:17`](../../packages/gleam_ir/src/eyg/ir/tree.gleam) and `:43`). The rewrite
+([`ir/tree.gleam:17`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_ir/src/eyg/ir/tree.gleam) and `:43`). The rewrite
 walks the tree by pre-order position and replaces the holed `Variable` nodes and nothing
 else, so the output tree has *the same shape and the same annotations* as the input
 (`rewrite`'s own comment, `class_/elaborate.gleam:715-717`). That is not a style choice:
 inference zips its annotations against the original node list with `strict_zip`
-([`contextual.gleam:131`](../../packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam)
+([`contextual.gleam:131`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam)
 and `:161`), and a `let assert Ok` on that zip means a rewrite that changed the shape would
 crash every analysis consumer instead of merely annoying them.
 
@@ -182,7 +182,7 @@ error: unexpected `monoid` at position 6 — the expression is complete but ther
 ```
 
 A class is **data**, in a JSON class table handed to `eyg elaborate`
-([`packages/gleam_cli/src/eyg/cli/internal/class_table.gleam:1-4`](../../packages/gleam_cli/src/eyg/cli/internal/class_table.gleam)):
+([`packages/gleam_cli/src/eyg/cli/internal/class_table.gleam:1-4`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_cli/src/eyg/cli/internal/class_table.gleam)):
 "Class tables as data, so a caller can hand the elaboration pass the classes a program uses
 without any surface syntax for declaring a class." `decode_table` (`:74`) reads the classes,
 `decode_instances` (`:158`) reads the canonical instances that live in other modules. The
@@ -203,7 +203,7 @@ grep -o 'ir\.[A-Z][A-Za-z]*' packages/gleam_parser/src/eyg/parser/parser.gleam |
 ```
 
 Do not read that as "27 node kinds". Twenty of those names are constructors of
-`Expression(m)`, which has **21** of them ([`packages/gleam_ir/src/eyg/ir/tree.gleam:17-43`](../../packages/gleam_ir/src/eyg/ir/tree.gleam)).
+`Expression(m)`, which has **21** of them ([`packages/gleam_ir/src/eyg/ir/tree.gleam:17-43`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_ir/src/eyg/ir/tree.gleam)).
 The other seven belong to the reference machinery: `Content`, `Package`, `Version`, `Pinned`
 and `Relative` are constructors of `Reference` (`:53-58`), and `Expression` and `Release` are
 the type names the parser imports. One name is in the list twice in different senses: `Reference`
@@ -216,12 +216,12 @@ can build 20 of the 21 node kinds, while the theorems, which quantify over `Expr
 all 21.
 
 ### Which node kinds can the pass touch?
-The 21 constructors of `Expression(m)` ([`ir/tree.gleam:17-43`](../../packages/gleam_ir/src/eyg/ir/tree.gleam))
+The 21 constructors of `Expression(m)` ([`ir/tree.gleam:17-43`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_ir/src/eyg/ir/tree.gleam))
 sort into two groups, and the distinction is what the hygiene theorems are about.
 
 | group | node kinds | how the mirror represents it | can `rewrite` change it? |
 | --- | --- | --- | --- |
-| the five the walk reaches | `Variable`, `Lambda`, `Apply`, `Let`, `Reference` | `var`, `lambda`, `apply`, `let_`, `reference` ([`Theorems.lean:386-390`](../../formal/lean/Theorems.lean)) | yes — a `Variable` at a hole position is replaced, a `Reference` is built from a published dictionary |
+| the five the walk reaches | `Variable`, `Lambda`, `Apply`, `Let`, `Reference` | `var`, `lambda`, `apply`, `let_`, `reference` ([`Theorems.lean:386-390`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/Theorems.lean)) | yes — a `Variable` at a hole position is replaced, a `Reference` is built from a published dictionary |
 | the other sixteen | `Binary`, `Integer`, `String`, `Tail`, `Cons`, `Vacant`, `Empty`, `Extend`, `Select`, `Overwrite`, `Tag`, `Case`, `NoCases`, `Perform`, `Handle`, `Builtin` | `other : Nat -> Expr`, one opaque value per kind (obligation 8) | no — `nodes` and `rewrite` reach them only through their `_` branch, so they are leaves |
 
 A `Select` or `Overwrite` node, for instance, is real IR that a program can contain, but the
@@ -232,7 +232,7 @@ are stated over `Expr` rather than over a smaller type: the claim is that no nod
 five can be created, removed or renamed.
 
 One more shade, and it is a limitation rather than a wording problem: the catch-all is
-`other : Nat -> Expr` ([`Theorems.lean:390`](../../formal/lean/Theorems.lean)), and nothing in the
+`other : Nat -> Expr` ([`Theorems.lean:390`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/Theorems.lean)), and nothing in the
 file maps a `Nat` back to a node kind. So "for every `Expr`" also ranges over `other 999`, a
 tree the Gleam IR cannot build at all. The theorems stay true — they are theorems about the
 mirror's functions — but the domain of "every expression" is larger than the set of legal EYG
@@ -245,7 +245,7 @@ Three things follow, and they are the reason the sugar/core question is worth it
 pass reads a *meaning* into an existing node; it does not translate a new spelling. So no
 theorem about the pass can be dismissed as "true only because of how the surface syntax was
 desugared": there is no desugaring step to be suspicious about. This is a design decision,
-recorded in [`notes/classes-as-records.md`](../../notes/classes-as-records.md), and it is what
+recorded in [`notes/classes-as-records.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/classes-as-records.md), and it is what
 keeps the proof about the language rather than about a macro.
 
 **2. Where sugar *does* exist, it is in the data format, not in the program.** The class
@@ -261,8 +261,8 @@ item 4 of "What is not proved" in `formal/README.md`.
 a generic function whose caller picks the type is reported `Undetermined` rather than
 lifted into an implicit parameter of the enclosing function, and that this lift is the one
 place a fresh (gensym) label would be needed
-([`class_/elaborate.gleam:27-31`](../../packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam),
-with the verified EYG limits in [`notes/macros-and-limits.md`](../../notes/macros-and-limits.md)).
+([`class_/elaborate.gleam:27-31`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam),
+with the verified EYG limits in [`notes/macros-and-limits.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/macros-and-limits.md)).
 "Does sugar matter?" therefore has a live answer in this repository: **it matters exactly
 where a construct creates a name or changes a tree shape.** Both are what the hygiene
 theorems are about, and both are why the pass refuses to invent a label today.
@@ -271,7 +271,7 @@ theorems are about, and both are why the pass refuses to invent a label today.
 
 This is the question most worth being precise about, and EYG answers it unusually sharply
 because the project says out loud which layer is the language
-([`spec/README.md:15-16`](../../spec/README.md)):
+([`spec/README.md:15-16`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/README.md)):
 
 > The intermediate representaion [sic] of EYG is the stable interface for the language.
 > There is "no syntax" for the EYG language.
@@ -315,12 +315,12 @@ most confusion:
 - The two **inference passes** are *not* mirrored. The base inference pass
   (`inference/levels_j/contextual.gleam`) enters as **data**, in two shapes:
   - `FirstPass` is a structure with four fields — `tree : List ANode`, `original : List Expr`,
-    `bindings : Store`, `level : Nat` ([`Theorems.lean:1052-1056`](../../formal/lean/Theorems.lean)) —
+    `bindings : Store`, `level : Nat` ([`Theorems.lean:1052-1056`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/Theorems.lean)) —
     what the first inference run returned, already flattened into node lists (obligation 11).
     An `ANode` is a node together with the type and the reason inference found for it, and that
     is what the pass reads to recognise a hole and to read the pinned class parameter's type.
   - `Check` is a structure with one field, `errorsOf : Expr -> List (Expr × Reason)`
-    ([`Theorems.lean:1061-1062`](../../formal/lean/Theorems.lean)), standing for "run inference again
+    ([`Theorems.lean:1061-1062`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/Theorems.lean)), standing for "run inference again
     on this tree and here are the errors it reports".
   Faithfulness obligation 9 in the file's header is explicit about this, and neither of these is
   an `axiom` or a `variable`: they are arguments, which is exactly why the base system is a
@@ -331,7 +331,7 @@ at:
 
 | name in the signature | what it is in the Lean file |
 | --- | --- |
-| `Expr` | `var`, `lambda`, `apply`, `let_`, `reference`, `other : Nat -> Expr` ([`Theorems.lean:385-391`](../../formal/lean/Theorems.lean)) |
+| `Expr` | `var`, `lambda`, `apply`, `let_`, `reference`, `other : Nat -> Expr` ([`Theorems.lean:385-391`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/Theorems.lean)) |
 | `Ty`, `Mono`, `Poly` | one type `Ty` carrying a `var` flag; `Mono` and `Poly` are abbreviations for it (`:170-171`, obligation 5) |
 | `Class` | `label : String`, `parameter : Nat`, `dictionary : Poly` (`:637`) — a declared class, already expanded |
 | `Head` | nine constructors (`:308-317`) — the head of the pinned type: `intHead`, `stringHead`, `binaryHead`, `listHead`, `funHead`, `promiseHead`, `recordHead : List String -> Head`, `unionHead : List String -> Head`, `openHead` |
@@ -389,7 +389,7 @@ shape its type promises. None of that is here, and not because it was forgotten:
   `packages/gleam_compiler` — and its behaviour is pinned by *suites*, not proofs:
   `spec/evaluation/core_suite.json`, `builtins_suite.json` and `effects_suite.json` record inputs
   and expected outputs every implementation must reproduce
-  ([`spec/README.md:96`](../../spec/README.md): "Builtins must behave the same way for all
+  ([`spec/README.md:96`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/README.md): "Builtins must behave the same way for all
   implementations").
 - EYG does not promise termination in general. `spec/README.md:109` says `fix` means "no
   guarantees about memory usage of a general EYG program", and `:112` says a program without
@@ -416,13 +416,13 @@ sh formal/lean/check.sh
 
 Two warm runs of that command on this host timed 5.8 s and 6.9 s of `real` time, because the
 build directory was already warm; a cold build (after clearing `LEAN_CACHE_DIR`) measures
-150–240 s ([`notes/formal-proof-plan.md`](../../notes/formal-proof-plan.md)). Lean was chosen over
+150–240 s ([`notes/formal-proof-plan.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/formal-proof-plan.md)). Lean was chosen over
 Rocq, Agda and Isabelle for a practical reason rather than a logical one: the pass is written in
 a style that ports to plain Lean 4 with no library at all, and the comparison itself is in the
 same note. The file is 3711 lines and holds 109 `def`s, 7 `abbrev`s, 23 `inductive` declarations, 9 `structure`s and 126 `theorem`s
 (`wc -l < Theorems.lean`, `grep -c '^def '`, `grep -c '^inductive '`, `grep -c '^theorem '`).
 It depends on nothing: the header says "plain Lean 4 (no mathlib)"
-([`Theorems.lean:4`](../../formal/lean/Theorems.lean)), and `grep -c '^require' lakefile.lean`
+([`Theorems.lean:4`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/Theorems.lean)), and `grep -c '^require' lakefile.lean`
 prints `0`.
 
 ### The one design choice that explains the rest: functions first, judgements on top
@@ -435,7 +435,7 @@ inductive Select : Nat -> Nat -> List Class -> Scope -> Externs -> Refs -> Candi
   | inScope : ... -> Select fuel lvl classes scope exts refs cand ty store
 ```
 
-one constructor per rule in [`notes/metatheory-class-dictionaries.md`](../../notes/metatheory-class-dictionaries.md),
+one constructor per rule in [`notes/metatheory-class-dictionaries.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/metatheory-class-dictionaries.md),
 and then every theorem is proved *by induction on the derivation* and read by *inversion* -
 "the last rule used was this one, so its premises hold".
 
@@ -445,7 +445,7 @@ case-for-case against the Gleam functions, and every theorem is an equation abou
 those functions return. That is a proof about an *algorithm*.
 
 The judgement floor is now in the same file. Six relations, one rule each, sit under
-"the judgement layer" ([`Theorems.lean:1480`](../../formal/lean/Theorems.lean)):
+"the judgement layer" ([`Theorems.lean:1480`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/Theorems.lean)):
 
 | relation | header at | rule it copies |
 | --- | --- | --- |
@@ -490,14 +490,14 @@ What that choice buys and costs:
 | what you cannot state yet | - | anything that needs the *base* inference pass: canonicity, the second pass never failing |
 
 The open halves are listed in the Lean file's own header under "The judgement floor: what
-the relations prove, and the halves they do not", in [`formal/README.md`](../../formal/README.md)
+the relations prove, and the halves they do not", in [`formal/README.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/README.md)
 and in the guide's open list below.
 
 ### The seven rules, written out
 
 The relations above cite rules by line number. Here they are, copied verbatim from
 
-[`notes/metatheory-class-dictionaries.md`](../../notes/metatheory-class-dictionaries.md), which is
+[`notes/metatheory-class-dictionaries.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/metatheory-class-dictionaries.md), which is
 the source: the note is what the relations were written against, `check.sh` re-reads these
 exact lines on every run, and this claim's gate compares the numbers the two documents
 cite against the numbers the note currently has. Each block names the note line its label
@@ -627,7 +627,7 @@ number is only that the vocabulary is tiny.) Enough to read every proof here:
 #### A whole proof, annotated
 
 The vocabulary above is enough to read this, the hygiene theorem that says the rewrite never
-changes the tree's shape ([`Theorems.lean:2545-2546`](../../formal/lean/Theorems.lean)). Its
+changes the tree's shape ([`Theorems.lean:2545-2546`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/Theorems.lean)). Its
 statement is an equation between two computed values, not a judgement:
 
 ```lean
@@ -750,16 +750,16 @@ visibly stale. That is not a hypothetical — commit `c4afb62` refreshed the cit
 numbers when the tree moved.
 
 What a citation commits the **reader** to: the correspondence is checked by a human reading two
-sources side by side. The gate counts the citation lines ([`check.sh:86`](../../formal/lean/check.sh)),
+sources side by side. The gate counts the citation lines ([`check.sh:86`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/check.sh)),
 and since 2026-11-26 it checks the sha half of every one of them: the cited sha must equal
-`git hash-object` of the file the citation names ([`census.sh:47`](../../formal/lean/census.sh)
-recomputes the hash, [`census.sh:48`](../../formal/lean/census.sh) compares it and fails the run).
+`git hash-object` of the file the citation names ([`census.sh:47`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/census.sh)
+recomputes the hash, [`census.sh:48`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/census.sh) compares it and fails the run).
 What no tool can check is the other half — whether the Lean definition reads the Gleam function the
 way the comment says it does. The obligations that comparison has to satisfy are listed in the
 file's own header
-under the heading "Faithfulness obligations (NOT machine-checked)" ([`Theorems.lean:10`](../../formal/lean/Theorems.lean),
+under the heading "Faithfulness obligations (NOT machine-checked)" ([`Theorems.lean:10`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/Theorems.lean),
 eleven numbered items, `:10-64`), each ending with a `[discharged: kind name]` tag, and they are re-listed in
-[`notes/formal-proof-plan.md`](../../notes/formal-proof-plan.md).
+[`notes/formal-proof-plan.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/formal-proof-plan.md).
 
 ### How the 126 theorems group
 
@@ -885,7 +885,7 @@ that make a selection happen *for a whole program of arbitrary shape* — the th
 select (`guide_program1_selects_monoid_int`:1990, `guide_program2_selects_published_monoid_int`
 :2016); what it never builds is a proof that an arbitrary well-typed program yields a derivation.
 Alongside those, non-vacuity is evidenced outside the Lean file: the Gleam test suite
-([`packages/gleam_analysis/test/eyg/analysis/class_/elaborate_test.gleam`](../../packages/gleam_analysis/test/eyg/analysis/class_/elaborate_test.gleam))
+([`packages/gleam_analysis/test/eyg/analysis/class_/elaborate_test.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/test/eyg/analysis/class_/elaborate_test.gleam))
 and the worked example at the end of this guide, both of which run the real pass on programs
 where a hole is genuinely filled.
 
@@ -978,7 +978,7 @@ describes") and thesis 1 ("the two-tier specificity rule has exactly two outcome
 ### The judgement layer (0 theorems, block `:1463`)
 
 Six `inductive ... -> Prop` declarations, no proofs yet. Each constructor is one rule from
-[`notes/metatheory-class-dictionaries.md`](../../notes/metatheory-class-dictionaries.md), and the
+[`notes/metatheory-class-dictionaries.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/metatheory-class-dictionaries.md), and the
 comment above it says which line of the note it copies. A relation on its own asserts nothing;
 it only says which sequents are derivable. The next block is where they meet the code.
 
@@ -1068,7 +1068,7 @@ index), plus the bookkeeping theorems that make determinism say something.
 | `findFirst_some_mem`:2382 | if `findFirst l p = some x` then `x ∈ l` | the search cannot invent an element |
 | `findFirst_some`:2398 | and that element satisfies the predicate | what the search returns is what it was looking for |
 | `replaceNode_snd`:2419 | replacing one node leaves the position counter as it was given | position bookkeeping is independent of what was written into the node |
-| `replaceNode_written`:2436 | the node comes back untouched, or it was an `Expr.var` and what replaces it is an `Expr.var` or an `Expr.reference` | the IR claim under thesis 5: only a variable node can be rewritten, and the two node kinds written are exactly the `ir.Variable` / `ir.Reference` the Gleam pass emits ([`class_/elaborate.gleam:752-753`](../../packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam)). No other node kind is touched, and no node kind outside the mirror's `Expr` is invented |
+| `replaceNode_written`:2436 | the node comes back untouched, or it was an `Expr.var` and what replaces it is an `Expr.var` or an `Expr.reference` | the IR claim under thesis 5: only a variable node can be rewritten, and the two node kinds written are exactly the `ir.Variable` / `ir.Reference` the Gleam pass emits ([`class_/elaborate.gleam:752-753`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam)). No other node kind is touched, and no node kind outside the mirror's `Expr` is invented |
 | `rewrite_shape`:2459 | `shapeOf (rewrite e picks pos).1 = shapeOf e` — the tree's shape is unchanged | thesis 5: the rewrite replaces nodes in place; it never grows, shrinks or reorders a tree |
 | `rewrite_nodes_length`:2483 | `rewrite` preserves `(nodes e).length`, at every starting position | the count the position arithmetic runs on is unchanged by the rewrite, so a selection's index still addresses the same node afterwards |
 | `nodes_eq_children`:2528 | `nodes e = e :: (children e).map nodes | flatten` | the mirror's case-split `nodes` **is** the Gleam `[node, ..list.flat_map(children, nodes)]` of `class_/elaborate.gleam#nodes`: the pre-order index a selection carries indexes this flattening. Before this theorem that equivalence lived only in a comment |
@@ -1079,7 +1079,7 @@ index), plus the bookkeeping theorems that make determinism say something.
 | `nodes_length_let_`:2574 | a `let` counts 1 plus both halves | ditto |
 | `rewrite_unchanged`:2581 | if no selection's position lies inside the tree's range, the tree comes back unchanged | a selection only touches the node it is addressed to |
 | `rewrite_new_labels`:2656 | every label in the rewritten tree was already in the original, or is the instance name of a selection | thesis 5: the only names a rewrite can introduce are the chosen dictionary names |
-| `no_gensym`:2715 | every label the rewrite could call "fresh" is a selection's instance name | the pass never generates a symbol — the gensym case is the one the pass' own limits list refuses to do ([`class_/elaborate.gleam:27-31`](../../packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam)) |
+| `no_gensym`:2715 | every label the rewrite could call "fresh" is a selection's instance name | the pass never generates a symbol — the gensym case is the one the pass' own limits list refuses to do ([`class_/elaborate.gleam:27-31`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam)) |
 | `rewrite_no_new_reference`:2733 | every published reference in the rewritten tree was already there, or comes from a selection's origin | the rewrite cannot conjure a module reference |
 | `visitedCount_le`:2797 | the fuelled walk visits at most `(nodes e).length` nodes | thesis 6: the fuelled function cannot run away |
 | `visitedCount_eq`:2820 | with fuel ≥ the number of nodes, it visits all of them | enough fuel means "no limit at all" |
@@ -1210,19 +1210,19 @@ silent" half of progress — because the same lemma is used in two different pro
 
 | property | what it would mean in EYG | status | where it lives |
 | --- | --- | --- | --- |
-| **Progress of the pass (half: one outcome per hole)** — the elaborator never gets stuck | `elaborate` returns `Ok` or a non-empty report, never silence and never a crash | **proved here** (half: one-outcome-per-hole) | [`Theorems.lean`](../../formal/lean/Theorems.lean) `t3_solveWalk_one_outcome`, `solveStep_sizes`, `t2_missing_shape`; rules at [`notes/metatheory-class-dictionaries.md:171`](../../notes/metatheory-class-dictionaries.md) |
-| **Preservation for elaboration (only in half)** — rewriting does not break the type | the rewritten tree still type-checks | **half proved here, half checked** | the proved half is `t7_selection_uses_fits_not_names`:2968 — the name carries thesis 7's prefix, but the fact it supplies is the preservation half: a successful selection carries evidence that the class row unified with the hole's type. The other half is not a theorem. "Replay" means the implementation's last case runs inference *again* on the rewritten tree and returns `Unresolved` if it errors (`class_/elaborate.gleam:190-193`; the doc comment says "require the rewritten program to type-check", `:156-157`). That re-run is pinned by `accepted_programs_still_type_check_test` in [`packages/gleam_analysis/test/eyg/analysis/class_/elaborate_test.gleam`](../../packages/gleam_analysis/test/eyg/analysis/class_/elaborate_test.gleam); rules at `metatheory-class-dictionaries.md:187` |
+| **Progress of the pass (half: one outcome per hole)** — the elaborator never gets stuck | `elaborate` returns `Ok` or a non-empty report, never silence and never a crash | **proved here** (half: one-outcome-per-hole) | [`Theorems.lean`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/Theorems.lean) `t3_solveWalk_one_outcome`, `solveStep_sizes`, `t2_missing_shape`; rules at [`notes/metatheory-class-dictionaries.md:171`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/metatheory-class-dictionaries.md) |
+| **Preservation for elaboration (only in half)** — rewriting does not break the type | the rewritten tree still type-checks | **half proved here, half checked** | the proved half is `t7_selection_uses_fits_not_names`:2968 — the name carries thesis 7's prefix, but the fact it supplies is the preservation half: a successful selection carries evidence that the class row unified with the hole's type. The other half is not a theorem. "Replay" means the implementation's last case runs inference *again* on the rewritten tree and returns `Unresolved` if it errors (`class_/elaborate.gleam:190-193`; the doc comment says "require the rewritten program to type-check", `:156-157`). That re-run is pinned by `accepted_programs_still_type_check_test` in [`packages/gleam_analysis/test/eyg/analysis/class_/elaborate_test.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/test/eyg/analysis/class_/elaborate_test.gleam); rules at `metatheory-class-dictionaries.md:187` |
 | **Determinism** — selection is a function | the same program and table always select the same dictionaries at the same positions | **proved here** | `t3_chooseF_deterministic`, `t3_elaborate_deterministic`, `rewrite_pos`, `nodes_length_pos/lambda/apply/let_`; pinned by `elaboration_is_deterministic_for_generated_programs_test`; `metatheory-class-dictionaries.md:222` |
 | **Coherence / instance uniqueness** — one dictionary per (class, head) in a scope | a hole cannot have two candidate instances; exact entry hides the blanket one | **proved here, one scope only** | `t2_shadowed`, `t2_published_name_shadowed`, `t2_ambiguous_shape`, `t2_choose_success_singleton`; pinned by `an_exact_instance_hides_the_blanket_one_test`; `metatheory-class-dictionaries.md:240`. Cross-module ownership is **open** |
 | **Hygiene** — no capture, no invented names | the rewrite adds no binder, no gensym label, no free variable | **proved here** | `rewrite_shape`, `rewrite_unchanged`, `rewrite_new_labels`, `no_gensym`, `rewrite_no_new_reference`, `replaceNode_snd`; pinned by `nothing_is_invented_for_generated_programs_test`; `metatheory-class-dictionaries.md:297` |
 | **Termination of the pass** | every recursive mirrored function finishes on every input | **proved here for the pass' own recursion**; the base unifier's termination is **inherited from the Gleam code, not proved** — see "What the base system is" | `visitedCount_le`, `visitedCount_eq`, `rewrite_needs_no_fuel`, `solveWalkF_eq_solveWalk`, `solve_needs_no_fuel`; `metatheory-class-dictionaries.md:323`. Precision, in two sentences that do not contradict each other: **the walk functions that are mirrored** (`rewrite`, the hole solver) are proved to have a fuel that suffices for *every* input — `fuel ≥ (nodes e).length` (`rewrite_needs_no_fuel`:2890) and `fuel = holes.length` (`solve_needs_no_fuel`:2945) — and at that fuel the fuelled function is *equal* to the unfuelled one. **The unifier is mirrored too** (`unify.gleam#do_unify` :594, `#unify_with_bindings` :603), but its fuel is an argument the theorems never bound, so no sufficing bound for it is proved (obligation 3). |
 | **Non-vacuity: selection is by fit, not by name** | the candidate list really is the rule's candidate set; a name collision cannot pick a wrong dictionary | **proved**, and now stated as derivations: the six relations and six `↔` bridges | `wellFormed_iff`:1609, `fits_iff`:1644, `index_iff_candidates`:1671, `candidates_already_unique`:1691, `choose_iff_select`:1703, `elab_iff`:1794, plus `candidates_eq`, `t0_*`, `instance_name_not_injective`, `t7_selection_uses_fits_not_names`; `metatheory-class-dictionaries.md:332` |
-| **Type safety of EYG itself** (progress + preservation of the *base* language) | a well-typed EYG program runs and stays well typed | **open — not proved anywhere in this repository**, machine-checked or otherwise; every theorem above is conditional on it | stated at [`notes/metatheory-class-dictionaries.md:381-383`](../../notes/metatheory-class-dictionaries.md) ("The base system's own progress and preservation … are not proved anywhere in this repository, machine-checked or otherwise") |
-| **Determinism of evaluation** — a program has one value | the same IR yields the same value in every implementation | **checked, not proved** | `spec/evaluation/core_suite.json`, `builtins_suite.json`, `effects_suite.json`, run by the runtimes; "Builtins must behave the same way for all implementations" ([`spec/README.md:96`](../../spec/README.md)) |
-| **Termination of evaluation** | every program halts | **deliberately not promised** — a design choice, not a gap | [`spec/README.md:109`](../../spec/README.md) `fix` means "no guarantees about memory usage of a general EYG program"; `:112` claims "a program without `fix` is total an guaranteed to terminate" (the spec's own typo, quoted as written) — that conditional is itself **unproved**, and nothing in `spec/`, `formal/` or the tests tests it |
+| **Type safety of EYG itself** (progress + preservation of the *base* language) | a well-typed EYG program runs and stays well typed | **open — not proved anywhere in this repository**, machine-checked or otherwise; every theorem above is conditional on it | stated at [`notes/metatheory-class-dictionaries.md:381-383`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/metatheory-class-dictionaries.md) ("The base system's own progress and preservation … are not proved anywhere in this repository, machine-checked or otherwise") |
+| **Determinism of evaluation** — a program has one value | the same IR yields the same value in every implementation | **checked, not proved** | `spec/evaluation/core_suite.json`, `builtins_suite.json`, `effects_suite.json`, run by the runtimes; "Builtins must behave the same way for all implementations" ([`spec/README.md:96`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/README.md)) |
+| **Termination of evaluation** | every program halts | **deliberately not promised** — a design choice, not a gap | [`spec/README.md:109`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/README.md) `fix` means "no guarantees about memory usage of a general EYG program"; `:112` claims "a program without `fix` is total an guaranteed to terminate" (the spec's own typo, quoted as written) — that conditional is itself **unproved**, and nothing in `spec/`, `formal/` or the tests tests it |
 | **Canonicity** — a well-typed closed value has the shape its type promises | a value of a record row really is an `Extend` chain | **open** | nothing in `formal/`, `spec/` or the tests states it |
-| **Class laws** — an instance satisfies the class's equations | `append` is associative for every `monoid` value | **outside the system by design** | "the row constrains the shape and the types of an instance, never its equations. There is no proposition layer" ([`notes/metatheory-class-dictionaries.md:352-353`](../../notes/metatheory-class-dictionaries.md)); the two-tier plan lives in [`notes/classes-as-records.md`](../../notes/classes-as-records.md) |
-| **Completeness of the elaborator** — if a dictionary exists, the pass finds it | every solvable hole is solved | **open, and false by design** | the pass reports `Undetermined` instead of deferring, resolves one level deep, and reads a flat scope: limits listed at [`class_/elaborate.gleam:27-61`](../../packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam); pinned by `a_constraint_inside_a_generic_function_is_undetermined_test` |
+| **Class laws** — an instance satisfies the class's equations | `append` is associative for every `monoid` value | **outside the system by design** | "the row constrains the shape and the types of an instance, never its equations. There is no proposition layer" ([`notes/metatheory-class-dictionaries.md:352-353`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/metatheory-class-dictionaries.md)); the two-tier plan lives in [`notes/classes-as-records.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/classes-as-records.md) |
+| **Completeness of the elaborator** — if a dictionary exists, the pass finds it | every solvable hole is solved | **open, and false by design** | the pass reports `Undetermined` instead of deferring, resolves one level deep, and reads a flat scope: limits listed at [`class_/elaborate.gleam:27-61`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam); pinned by `a_constraint_inside_a_generic_function_is_undetermined_test` |
 | **Idempotence of the rewrite** — running the pass twice changes nothing after the first pass | `elaborate (elaborate e) = elaborate e` | **open** | no theorem in `Theorems.lean` states it; nothing in the tests asserts it |
 | **Preservation of meaning across parsing** (surface → IR) | the tree the parser returns is the tree the text means | **open** | no parser theorem exists; `spec/ir_suite.json` pins encoding/decoding/hashing of IR, and `packages/gleam_parser` tests pin output shape — both checked, not proved |
 | **Preservation of meaning across the class-table sugar** | the `fields`/`tail` JSON expands to the row the class means | **open** | `class_table.gleam:13` and `:301`; the mirror starts from an already-expanded `Class`, so this sugar sits before the proved layer |
@@ -1289,11 +1289,11 @@ above: [`guides/internals/class_dictionaries.md`](/guides/class-dictionaries) fo
 the two instance kinds (`Example 1: one call site, behaviour chosen by type` at
 `class_dictionaries.md:389`, `Instances the program does not have in scope` at
 `class_dictionaries.md:455`), and
-[`class_/elaborate.gleam`](../../packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam) (where `Failure` is defined) and [`class_/canonical.gleam`](../../packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam) (where `Reason` is defined) for the
+[`class_/elaborate.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam) (where `Failure` is defined) and [`class_/canonical.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam) (where `Reason` is defined) for the
 `Failure`/`Reason` vocabulary the reports below print.
 
 **1. The class, as data.** `class` is not syntax, so the class is a JSON table (the format is
-documented at [`class_table.gleam:9-27`](../../packages/gleam_cli/src/eyg/cli/internal/class_table.gleam),
+documented at [`class_table.gleam:9-27`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_cli/src/eyg/cli/internal/class_table.gleam),
 and the same monoid is spelled out pretty-printed at `:29-40`). These are the two files the
 example uses, written out so the commands below can be run as they are:
 
@@ -1348,7 +1348,7 @@ characters). Counting the two names in each file: `"monoid"` 1 → 0, `"monoid_i
 the whole distance between "a hole" and "a dictionary", at the IR level.
 
 **4. Run the pass.** `--table` takes the JSON above; the command is documented in
-[`cli/elaborate.gleam:1-24`](../../packages/gleam_cli/src/eyg/cli/elaborate.gleam):
+[`cli/elaborate.gleam:1-24`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_cli/src/eyg/cli/elaborate.gleam):
 
 ```
 cd packages/gleam_cli && gleam run --target javascript --module eyg_cli -- \
@@ -1374,17 +1374,17 @@ and the byte that matters is byte 158, `"l":"monoid"` in the input's parse and `
 in the output's.
 
 The report line is one per hole, spelled `<class> <head> -> <instance>`
-([`cli/elaborate.gleam:11-13`](../../packages/gleam_cli/src/eyg/cli/elaborate.gleam), built by
+([`cli/elaborate.gleam:11-13`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_cli/src/eyg/cli/elaborate.gleam), built by
 `selection_line` at `:135-145`). With nothing after `monoid_int` because the origin is `InScope`:
 a `Published` selection would print the reference too (`:141-144`). The head is `int` because the
 head is read out of the *inferred type of the class parameter* — `canonical.head_of` at
-[`class_/canonical.gleam:88`](../../packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam),
-called at [`class_/elaborate.gleam:292`](../../packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam)
+[`class_/canonical.gleam:88`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam),
+called at [`class_/elaborate.gleam:292`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam)
 — and `IntegerHead` is spelled `int` (`head_name`, `class_/elaborate.gleam:606-614`), so the name the
 rule asks for is `monoid <> "_" <> "int"` (`instance_name`, `:602-604`).
 
 **5. What happened inside the hole.** The pass' own doc comment names the steps
-([`class_/elaborate.gleam:258-261`](../../packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam)):
+([`class_/elaborate.gleam:258-261`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam)):
 "check the class entry, pin the class parameter to the type the program uses at this hole, and
 pick the in-scope binding for that head". In this run:
 
@@ -1428,9 +1428,9 @@ hint: define 'monoid_string' in scope, or 'monoid_any' for one that fits every t
 
 That wording comes from `type_/binding/debug.gleam:103` (the `error:` line) and `:166-171` (the `hint:` line, in
 `pub fn hint`, `:153`)
-([`type_/binding/debug.gleam`](../../packages/gleam_analysis/src/eyg/analysis/type_/binding/debug.gleam));
+([`type_/binding/debug.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/type_/binding/debug.gleam));
 "no rewrite on failure, exit 1" is the command's stated behaviour
-([`cli/elaborate.gleam:15-17`](../../packages/gleam_cli/src/eyg/cli/elaborate.gleam)). Two things to
+([`cli/elaborate.gleam:15-17`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_cli/src/eyg/cli/elaborate.gleam)). Two things to
 take from it: the head — hence the name asked for — is a fact about the *types* inference found,
 not about the text; and a `Missing` report names the dictionary the naming rule wanted, including
 the blanket `monoid_any` fallback, which is exactly the shape `t2_missing_shape`:2112 pins (the
@@ -1461,14 +1461,14 @@ pass changed one node, in place, and it was the node the hole was.
 
 What the example does **not** show: that the program is *correct*. `append` here ignores its
 second argument, and no theorem cares — laws are outside the system by design
-([`notes/metatheory-class-dictionaries.md:352-353`](../../notes/metatheory-class-dictionaries.md)).
+([`notes/metatheory-class-dictionaries.md:352-353`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/metatheory-class-dictionaries.md)).
 It also does not show the parser's role, or the `fields`/`tail` expansion: both sit before the
 proved layer, as the next section spells out.
 
 ## What this proof does not check
 
 The file itself says this, in a header that is deliberately impossible to miss. Quoted verbatim,
-[`formal/lean/Theorems.lean:10-64`](../../formal/lean/Theorems.lean):
+[`formal/lean/Theorems.lean:10-64`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/Theorems.lean):
 
 ```lean
 ## Faithfulness obligations (NOT machine-checked)
@@ -1614,7 +1614,7 @@ Four more things are outside the file's claim, and they are not obligations so m
    parser and the pass side by side; that is a demonstration, not a proof. See "Surface language
    versus IR".
 2. **No theorem about the class table's own sugar.** `fields`/`tail` is expanded by
-   `decode_table` ([`class_table.gleam:74`](../../packages/gleam_cli/src/eyg/cli/internal/class_table.gleam))
+   `decode_table` ([`class_table.gleam:74`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_cli/src/eyg/cli/internal/class_table.gleam))
    before the mirror's `Class` ever appears.
 3. **No laws, no propositions.** A theorem can tell you a dictionary has the right shape and
    types; nothing in EYG can tell you `append` is associative.
@@ -1633,10 +1633,10 @@ evidence that the promise is kept is a corpus: `formal/lean/corpus/` holds 17 ca
 program, a class table, a reference table, the published instances, and the first inference pass
 that `contextual` produced for it.
 
-- [`packages/gleam_analysis/test/eyg/analysis/class_/corpus_harness.gleam`](../../packages/gleam_analysis/test/eyg/analysis/class_/corpus_harness.gleam)
+- [`packages/gleam_analysis/test/eyg/analysis/class_/corpus_harness.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/test/eyg/analysis/class_/corpus_harness.gleam)
   builds those cases out of the real `ir.Node`, `canonical.Class`, `dict.Dict` and `External` types
   and calls `class_/elaborate.gleam#elaborate` — the pass as it ships.
-- [`formal/lean/Driver.lean`](../../formal/lean/Driver.lean) reads the same text into the mirror's
+- [`formal/lean/Driver.lean`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/Driver.lean) reads the same text into the mirror's
   `Expr`, `Class`, `Refs`, `FirstPass` and `Check` and calls the mirror's `elaborate`. It is a
   checker, not a proof: it declares no theorems, and `check.sh:208` counts them to make sure of it.
 
@@ -1725,7 +1725,7 @@ Read the result narrowly, because it is easy to over-read:
   `elaborate_idempotent (3021) is exactly the fact these lines show to hold for these inputs.
 
 The format, the notation, and how to regenerate the fixtures are in
-[`formal/lean/corpus/README.md`](../../formal/lean/corpus/README.md).
+[`formal/lean/corpus/README.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/corpus/README.md).
 
 ### The audit register: a finding is only finished when it is dispositioned
 
@@ -1734,7 +1734,7 @@ Running the mirror against the corpus tests behaviour on 17 inputs. It does not 
 for an `Int`. Those are checked by reading the two sources side by side, and the reading was
 done in two independent passes over all 70 `Mirrors` citations, one hunting divergences and
 one asking whether each divergence is already stated. Every finding they produced is in
-[`notes/mirror-seam-audit.md`](../../notes/mirror-seam-audit.md), one line each, and each line
+[`notes/mirror-seam-audit.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/mirror-seam-audit.md), one line each, and each line
 carries a disposition: `fixed`, `new obligation`, `covered by a corpus case` or
 `not-an-issue`. `check.sh:177` counts the finding lines and the `open` ones and fails while
 any finding has no disposition; it also re-derives the register's own summary line from the
@@ -1756,14 +1756,14 @@ disposition `open`, and the gate stops the round until someone answers it.
 ## Where to read next
 
 1. This page, for the map and the vocabulary.
-2. [`formal/README.md`](../../formal/README.md) — the entry point at the proof itself: the
+2. [`formal/README.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/README.md) — the entry point at the proof itself: the
    reading order inside the Lean file, and the one command that re-asserts every number.
-3. [`notes/metatheory-class-dictionaries.md`](../../notes/metatheory-class-dictionaries.md) —
+3. [`notes/metatheory-class-dictionaries.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/metatheory-class-dictionaries.md) —
    the rules as judgements, and the seven properties in the form a PLT reader expects.
-4. [`notes/formal-proof-plan.md`](../../notes/formal-proof-plan.md) — the measured plan: why
+4. [`notes/formal-proof-plan.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/formal-proof-plan.md) — the measured plan: why
    Lean, the encoding conventions, the exact Lean statement of each thesis, and "What the
    file does not check".
-5. [`formal/lean/Theorems.lean`](../../formal/lean/Theorems.lean) — the file itself, read against
+5. [`formal/lean/Theorems.lean`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/Theorems.lean) — the file itself, read against
    ["The theorems, in words"](#the-theorems-in-words) and the worked example.
 
 ## Re-checking every number on this page

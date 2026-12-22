@@ -3,7 +3,7 @@
 //// `--classes <table>` is one switch for two experiments: the class-dictionary pass
 //// and the `"""` string blocks. These tests pin the argument parsing, and then run the
 //// same program twice - once with the flag, once without - to show the flag is what
-//// changes the meaning. `guides/internals/class_dictionaries.md` claims exactly this, and
+//// changes the meaning. `guides/class_dictionaries.md` claims exactly this, and
 //// `class_holes_test.gleam` pins the behaviour of a program that does not name the
 //// flag.
 
@@ -68,7 +68,6 @@ pub fn the_flag_can_sit_before_the_program_test() {
   let assert args.Check(
     input: source.File("main.eyg"),
     classes: Some(source.File("classes.json")),
-    offline: False,
   ) = command(["check", "--classes", "classes.json", "main.eyg"])
   let assert args.Script(
     input: source.File("main.eyg"),
@@ -112,12 +111,7 @@ pub fn the_help_text_names_the_flag_test() {
 /// program was written in.
 pub fn without_the_flag_a_class_name_is_an_undefined_variable_test() {
   let assert #(sandbox.Returned(output), run) =
-    check.execute(
-      source.Code(call_with_hole),
-      helpers.config,
-      report.Text,
-      False,
-    )
+    check.execute(source.Code(call_with_hole), helpers.config, report.Text)
     |> sandbox.run(sandbox.sandbox())
   assert Ok(1) == output
   let assert [message] = run.stderr
@@ -132,7 +126,6 @@ pub fn with_the_flag_a_class_name_is_a_hole_the_pass_fills_test() {
       source.Code(call_with_hole),
       opted_in(monoid_table),
       report.Text,
-      False,
     )
     |> sandbox.run(sandbox.sandbox())
   assert Error("") == output
@@ -186,7 +179,6 @@ pub fn the_flag_and_the_elaborate_command_agree_on_the_table_test() {
       source.Code(call_with_hole),
       opted_in(monoid_table),
       report.Text,
-      False,
     )
     |> sandbox.run(sandbox.sandbox())
   assert Error("") == a

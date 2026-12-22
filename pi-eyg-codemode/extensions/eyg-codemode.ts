@@ -284,7 +284,7 @@ export default function (pi: ExtensionAPI) {
       "A search lists names under an allowed root, including names of files a read of would be refused for, so a listed path is not permission to read it.",
       "On a runtime without the `Search` effect, ask for the package's library instead of writing a walk: `libraries: [\"search\"]` and `search_lib.search({root, pattern, limit})`.",
       "Before writing a helper, call `action: \"list_functions\"` - the registry names re-usable EYG functions with their signature, description and required effects; a function you need may already exist.",
-      "When a capability question is in the air, call `action: \"effects\"` once instead of probing effects one program at a time: it runs one probe per effect under the policy in force and answers effect | policy field | decision. Read `guides/use/cli_effects_reference.md` in the repository for the gate classes.",
+      "When a capability question is in the air, call `action: \"effects\"` once instead of probing effects one program at a time: it runs one probe per effect under the policy in force and answers effect | policy field | decision. Read `guides/cli_effects_reference.md` in the repository for the gate classes.",
       "Pass `timeout` in seconds when a run is longer than 30 s; the result says how long it took in wall time, so a timeout is visible rather than guessed.",
       "The effects listed for a registry function are advisory: availability is re-probed at each listing and the policy can change mid-session, and a run whose effect is refused simply gets the ordinary Error value.",
     ],
@@ -397,7 +397,7 @@ export default function (pi: ExtensionAPI) {
         return refuseToRun(
           `no runner that accepts \`--policy\` was found among ${candidates.join(", ")}. ` +
             "Gating happens in the runner, so an older CLI cannot be used: build the current one " +
-            "(guides/learn/install_from_source.md) or set EYG_CODEMODE_RUNNER to its absolute path.",
+            "(guides/install_from_source.md) or set EYG_CODEMODE_RUNNER to its absolute path.",
         );
       }
 

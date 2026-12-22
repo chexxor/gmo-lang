@@ -26,16 +26,13 @@
 ////
 //// The instances a class table names are fetched from the hub, so the pass checks a
 //// published dictionary against the type inference will give it - the two read the same
-//// table. A program that `import`s a module elaborates too (H10): every reference the
-//// program writes is resolved through the lookup ladder - the project lockfile beside
-//// the source first, then the record registry, the store and the hub - the same
-//// answers `eyg check`'s loop gives, and a reference the ladder cannot answer is
-//// reported as a missing reference, which is the true statement when the import is
-//// not there.
+//// table. What is still not done here: a program that `import`s a module is inferred
+//// with only those instances in the reference table, because the pass does not run the
+//// lookup loop `eyg check` does. That is a limit of the command, not of the pass, which
+//// takes the same dictionary `check` builds.
 
 import eyg/cli/internal/config
 import eyg/cli/internal/opt_in
-import eyg/cli/internal/project_lock
 import eyg/ir/dag_json
 import gleam/json
 import gleam/list
@@ -59,42 +56,32 @@ pub fn execute(
   case table {
     Error(message) -> Error(message) |> system.Done()
     Ok(#(classes, instances)) -> {
-      // The pass resolves the program's imports through the ladder (H10), and
-      // the lockfile beside the source is its first tier.
-      use locked <- system.then(project_lock.load(tree, cwd))
-      case locked {
-        Error(message) -> Error(message) |> system.Done()
-        Ok(locked) -> {
-          use pass <- system.then(opt_in.elaborate_tree(
-            classes,
-            instances,
-            config,
-            tree,
-            cwd,
-            locked,
-          ))
-          case pass {
-            Error(failures) -> {
-              use Nil <- system.then(
-                list.map(failures, opt_in.failure_lines)
-                |> list.flatten
-                |> list.map(system.stdout)
-                |> system.each(),
-              )
-              Error("") |> system.Done()
-            }
-            Ok(#(rewritten, selections)) -> {
-              use Nil <- system.then(
-                list.map(selections, opt_in.selection_line)
-                |> list.map(system.stdout)
-                |> system.each(),
-              )
-              use Nil <- system.then(
-                system.stdout(json.to_string(dag_json.to_data_model(rewritten))),
-              )
-              Ok(0) |> system.Done()
-            }
-          }
+      use pass <- system.then(opt_in.elaborate_tree(
+        classes,
+        instances,
+        config,
+        tree,
+      ))
+      case pass {
+        Error(failures) -> {
+          use Nil <- system.then(
+            list.map(failures, opt_in.failure_lines)
+            |> list.flatten
+            |> list.map(system.stdout)
+            |> system.each(),
+          )
+          Error("") |> system.Done()
+        }
+        Ok(#(rewritten, selections)) -> {
+          use Nil <- system.then(
+            list.map(selections, opt_in.selection_line)
+            |> list.map(system.stdout)
+            |> system.each(),
+          )
+          use Nil <- system.then(
+            system.stdout(json.to_string(dag_json.to_data_model(rewritten))),
+          )
+          Ok(0) |> system.Done()
         }
       }
     }

@@ -16,9 +16,6 @@ import gleam/string
 pub type Failure {
   /// Coverage: the module declares an extern that was given no answer.
   UndefinedSymbol(name: String)
-  /// Duplication: an extern was given more than one answer (by either
-  /// form, or twice by the same form).
-  DuplicateAnswer(name: String)
   /// Shape: the answer's structure contradicts the extern's ascription.
   /// `position` is the answer's `line:column`, rendered by the loader from
   /// the answer's own source through the bytes-in-characters-out walk
@@ -26,10 +23,6 @@ pub type Failure {
   /// no position. A byte offset never reaches this field - the loader
   /// renders before it constructs the refusal.
   ShapeMismatch(name: String, ascribed: String, found: String, position: String)
-  /// Kind: the answer's form contradicts the declaration's kind - an
-  /// `extern ffi` answered with EYG source, or a plain `extern` answered
-  /// with a foreign export. `declared` and `answered` name the two forms.
-  KindMismatch(name: String, declared: String, answered: String)
 }
 
 /// The loader's error wording (§3): "link error: undefined symbol: clock",
@@ -38,14 +31,6 @@ pub type Failure {
 pub fn report(failure: Failure) -> String {
   case failure {
     UndefinedSymbol(name) -> "link error: undefined symbol: " <> name
-    DuplicateAnswer(name) -> "link error: duplicate answer for `" <> name <> "`"
-    KindMismatch(name, declared, answered) ->
-      "link error: `"
-      <> name
-      <> "` is declared `"
-      <> declared
-      <> "` but was answered with "
-      <> answered
     ShapeMismatch(name, ascribed, found, position) ->
       "link error: the answer for `"
       <> name

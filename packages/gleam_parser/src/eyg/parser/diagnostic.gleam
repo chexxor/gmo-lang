@@ -308,15 +308,11 @@ fn site_row(site: Site, label: String) -> String {
     Text -> location.line_at(site.code, site.span.0)
     _ -> 0
   }
-  // Every NoText row says what it cannot: there is no source text under the
-  // frame, and the runtime carries no node path for it either (measured
-  // 2026-12-16: `Frame` has no node-path field). The row that names a fetched
-  // module's CID is the row the reader follows into package code, so it says
-  // so there too - primary and frame alike (W4's fallback: honest rendering,
-  // the full form waits behind the B4/T12 trigger).
-  let unmapped = case site.mapping {
-    NoText -> " (no source; node paths unavailable)"
-    _ -> ""
+  // Only the primary says it has no text: it is the site that would otherwise
+  // have shown an excerpt. A frame row is a summary either way.
+  let unmapped = case site.mapping, site.role {
+    NoText, Primary -> " (no source)"
+    _, _ -> ""
   }
   let detail = case site.detail {
     Some(value) -> " (" <> value <> ")"

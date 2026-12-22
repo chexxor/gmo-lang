@@ -296,7 +296,7 @@ bundle with more than one root.
 - **Fixed 2026-12-05.** `docs/world/proposed/ffi-layer.md` listed the purity question under "Open
   questions (still open)" although ADR-002 answers it. The page now marks it answered and points at
   the successor.
-- **Fixed 2026-12-07.** `guides/use/builtins_reference.md` stated the refinement rule normatively while
+- **Fixed 2026-12-07.** `guides/builtins_reference.md` stated the refinement rule normatively while
   the discharge half of it was still a future milestone. The sentence now says what is true today -
   the emitted body carries the guard the reference runtime carries, and there is no entry saying a
   guard was discharged - and names the tests that pin it.

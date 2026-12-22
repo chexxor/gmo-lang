@@ -200,10 +200,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin"
           curl -fsSL \
             -o "$RUNNER_TEMP/bin/eyg-linux-x64" \
-            "https://github.com/chexxor/gmo-lang/releases/download/${EYG_CLI_VERSION}/eyg-linux-x64"
+            "https://github.com/CrowdHailer/eyg-lang/releases/download/${EYG_CLI_VERSION}/eyg-linux-x64"
           curl -fsSL \
             -o "$RUNNER_TEMP/SHA256SUMS" \
-            "https://github.com/chexxor/gmo-lang/releases/download/${EYG_CLI_VERSION}/SHA256SUMS"
+            "https://github.com/CrowdHailer/eyg-lang/releases/download/${EYG_CLI_VERSION}/SHA256SUMS"
           cd "$RUNNER_TEMP/bin"
           sha256sum --check --ignore-missing "$RUNNER_TEMP/SHA256SUMS"
           mv eyg-linux-x64 eyg
@@ -254,10 +254,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin"
           curl -fsSL \
             -o "$RUNNER_TEMP/bin/eyg-linux-x64" \
-            "https://github.com/chexxor/gmo-lang/releases/download/${EYG_CLI_VERSION}/eyg-linux-x64"
+            "https://github.com/CrowdHailer/eyg-lang/releases/download/${EYG_CLI_VERSION}/eyg-linux-x64"
           curl -fsSL \
             -o "$RUNNER_TEMP/SHA256SUMS" \
-            "https://github.com/chexxor/gmo-lang/releases/download/${EYG_CLI_VERSION}/SHA256SUMS"
+            "https://github.com/CrowdHailer/eyg-lang/releases/download/${EYG_CLI_VERSION}/SHA256SUMS"
           cd "$RUNNER_TEMP/bin"
           sha256sum --check --ignore-missing "$RUNNER_TEMP/SHA256SUMS"
           mv eyg-linux-x64 eyg

@@ -1,19 +1,16 @@
-// Host side of the TodoMVC externs: JSON syntax for the persistence
-// shape.
+// Host side of the TodoMVC FFI: JSON syntax for the persistence shape.
 //
-// The EYG core declares json_encode and json_decode as `extern ffi`;
-// the compile-time --extern answers link them to jsonEncode and
-// jsonDecode here, so no certificate or grant file is involved. The
-// host owns syntax and shape only - JSON.parse and the field checks
-// below (types and ranges, never which filter names exist) - the EYG
-// core owns the state machine and every business rule, including which
-// filters are valid, and never sees a JSON byte.
-// Compile with
-//   eyg compile --extern json_encode=./js/json_host.mjs:jsonEncode:1 \
-//               --extern json_decode=./js/json_host.mjs:jsonDecode:1 \
-//               --module --uncurried todos.eyg
+// The declaration lives beside this file, in json_host.eygffi.json, so
+// the grant is data the CLI reads before a program runs: !json_encode
+// and !json_decode are only callable because they are declared here
+// with their types. The host owns syntax and shape - JSON.parse and
+// the field checks below - the EYG core owns the state machine and
+// never sees a JSON byte. Compile with
+//   eyg --ffi ./js/json_host.mjs compile --module --uncurried todos.eyg
 // and register this module under globalThis.__eygFfiHosts (keyed by
-// exactly those --extern module strings) before importing rules.js.
+// exactly that --ffi argument) before importing rules.js.
+
+const FILTERS = new Set(["all", "active", "completed"])
 
 // The boundary hands the host EYG shapes: cons lists as arrays and
 // tagged unions as single-key objects, so {True: {}} is the boolean
@@ -45,7 +42,8 @@ export function jsonDecode(text) {
     if (
       !Array.isArray(parsed.todos) ||
       !Number.isSafeInteger(parsed.next_id) ||
-      typeof parsed.filter !== "string"
+      typeof parsed.filter !== "string" ||
+      !FILTERS.has(parsed.filter)
     ) {
       return { tagged: { label: "Error", value: {} } }
     }

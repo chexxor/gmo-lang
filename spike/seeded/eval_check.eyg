@@ -1,9 +1,0 @@
-// Pure check under `eyg eval`: no host call, no script record.
-// The same seed gives the same answers on every evaluation.
-let m = import "./seeded.eyg"
-
-let program = (_) -> {
-  {now: perform Now({}), six: perform Random(6), hundred: perform Random(100)}
-}
-
-m.with_seeded(42, program)

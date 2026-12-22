@@ -1,6 +1,6 @@
+import eyg/cli/check
 import eyg/cli/internal/client
 import eyg/cli/internal/config
-import eyg/cli/internal/resolve
 import eyg/hub/cache
 import eyg/ir/cid
 import eyg/ir/dag_json
@@ -111,7 +111,7 @@ fn do_load(
                     #(ir.Reference(ir.Content(cid)), meta),
                   ))
                 Error(Nil) ->
-                  case resolve.cycle_check(visited, path) {
+                  case check.cycle_check(visited, path) {
                     Ok(Nil) -> {
                       use code <- then(read_file(path))
                       case code {

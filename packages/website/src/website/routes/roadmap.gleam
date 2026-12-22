@@ -120,7 +120,7 @@ fn badge(class, message) {
 }
 
 fn project_commit_link(hash) {
-  let url = "https://github.com/chexxor/gmo-lang/commit/" <> hash
+  let url = "https://github.com/CrowdHailer/eyg-lang/commit/" <> hash
   h.a([a.href(url), a.target("_blank")], [icons.github()])
 }
 
@@ -236,7 +236,7 @@ fn content() {
           t.text("The "),
           t.link(
             "Intermediate Representation (IR)",
-            "https://github.com/chexxor/gmo-lang/tree/main/spec",
+            "https://github.com/CrowdHailer/eyg-lang/tree/main/spec",
           ),
           t.text(
             " of EYG has been effectively stable for a long time, only small changes to the set of builtin functions have happened.",
@@ -587,39 +587,6 @@ fn content() {
         ],
       ],
       "the listed navigation properties are tested.",
-      Pending,
-    ),
-    Feature(
-      "rename-to-gmo-lang",
-      "Rename the project to gmo-lang",
-      [
-        [
-          t.text(
-            "The development pace and volume of code in this repository are now driven substantially by LLMs working under human direction, far beyond the pace of the upstream project. The name should say so: rename the project to gmo-lang, keeping the code and guarantees the same, changing only the identity and its presentation.",
-          ),
-        ],
-        [
-          t.text(
-            "The rename covers the repository, package and binary names, the website and documentation branding, and the install scripts. It is explicitly experimental: the new name signals that most code is LLM-generated and should be reviewed at the level of intent, not trusted by authorship.",
-          ),
-        ],
-        [
-          t.text(
-            "The name gmo-lang is unclaimed as checked on 2026-12-21: no GitHub organisation or chexxor/gmo-lang repository, no npm package, and no hex package of that name.",
-          ),
-        ],
-        [
-          t.text(
-            "Finishing the rename also means finishing the identity work behind it: decentralized package resolution (procure/resolve over signed namespace records) becomes the default path, with the hub demoted to one optional transport — this project does not need to own a hub instance. The independent gmo binary/CLI (separate binary, install assets and versioning, targeting the upstream EYG-IR spec with a pinned IR dependency) is tracked in notes/gmo-independent-binary-plan.md.",
-          ),
-        ],
-        [
-          t.text(
-            "A frozen GMO syntax contract (grammar, error corpus, conformance suite separate from the upstream ir_suite) and a content manifest for what moves to a new repository versus what stays upstream decide when a whole-new GitHub repository becomes a good idea: only once a gmo binary can install and resolve packages with no hub reachable. Until then, a renamed fork is strictly better than a duplicate repository.",
-          ),
-        ],
-      ],
-      "the project is presented as gmo-lang everywhere a user meets it, with the experimental, LLM-generated-code framing in the README and on the website; the no-stability-until-first-release framing is stated on both; decentralized resolution is the default and the gmo binary exists.",
       Pending,
     ),
   ]

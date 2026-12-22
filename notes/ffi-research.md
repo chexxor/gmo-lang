@@ -335,7 +335,7 @@ hand-written guess.
 harness interface. This is what `spec/README.md` already says should happen, and the
 machinery exists (typed lift/lower, static row check, narrowing, policy gating). Costs:
 purity (`perform` needs a handler), the one-label-per-`handle` restriction
-(`guides/use/advanced_effects.md`), and programs that must handle more labels.
+(`guides/advanced_effects.md`), and programs that must handle more labels.
 
 **C. A `Foreign` IR node.** A node carrying name, declared type and an implementation
 reference. Maximum expressiveness, minimum stability: it is a new node in the "no optional
@@ -343,7 +343,7 @@ fields" IR, so it touches every runtime, `spec/ir_suite.json`, and the hashing r
 `docs/world/invariants.md` and `adding-an-ir-node` make that expensive.
 
 **D. Class dictionaries as the boundary.** EYG already spells "choose an implementation by
-type" as a record of functions (`guides/internals/class_dictionaries.md`, `notes/classes-as-records.md`).
+type" as a record of functions (`guides/class_dictionaries.md`, `notes/classes-as-records.md`).
 An FFI implemented as a dictionary is pluggable by construction - pass a different record -
 but the row arithmetic needed to prove the record's functions match the call site is the
 same unsolved problem as in `docs/world/proposed/record-merge.md`.

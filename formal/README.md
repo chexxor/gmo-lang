@@ -280,14 +280,14 @@ time with a populated `LEAN_CACHE_DIR`, 150–240 s after that cache is cleared;
 stderr):
 
 ```text
-toolchain path                             ~/.local/lib/lean4/lean-4.36.0-linux
+toolchain path                             /home/chexxor/.local/lib/lean4/lean-4.36.0-linux
 ~/.elan                                    absent (no elan download)
 ELAN_HOME toolchains                       leanprover--lean4---v4.36.0 v4.36.0
 lean-toolchain pin                         leanprover/lean4:v4.36.0
 lean --version                             Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
 lake --version                             Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
 glibc (ldd --version)                      ldd (GNU libc) 2.44
-ELAN_HOME (exported)                       ~/.local/share/elan
+ELAN_HOME (exported)                       /home/chexxor/.local/share/elan
 elan toolchain list                        leanprover/lean4:v4.36.0 v4.36.0
 grep -c '^theorem ' Theorems.lean          126
 grep -c '^#print axioms' Theorems.lean     126

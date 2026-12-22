@@ -133,7 +133,7 @@ not exist yet:
 
 - **[FACT] No textual `declare` / Vacant syntax.** The IR contains `Vacant`
   nodes (`packages/loam/src/loam/ir.gleam`) with **no textual syntax**
-  (`guides/learn/syntax.md` "Vacant" — produced only when a `let` is a block's
+  (`guides/syntax.md` "Vacant" — produced only when a `let` is a block's
   last line). A true version would let the module write its dependencies as
   top-level `vacant` declarations — questions the loader fills — instead of
   a data field plus a `make` function. This is the core missing feature.

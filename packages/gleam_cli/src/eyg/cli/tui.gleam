@@ -15,8 +15,6 @@ import gleam/option.{type Option, None, Some}
 import gleam/string
 import javascript/mutable_reference
 import loam/execute
-import loam/records
-import loam/store
 import loam/system
 import plinthx/node/process
 import plinthx/node/tty
@@ -34,15 +32,7 @@ pub fn execute(
   input: Option(source.Input),
   config: config.Config,
 ) -> promise.Promise(Result(Int, String)) {
-  let state =
-    execute.State(
-      config.client.origin,
-      cache.ready(),
-      store: Some(store.open(config.dirs)),
-      records: Some(records.open(config.dirs)),
-      offline: False,
-      lock: None,
-    )
+  let state = execute.State(config.client.origin, cache.ready())
   use #(scope, state) <- promise.try_await(
     system.run(shell.read_input(input, state)),
   )

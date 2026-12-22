@@ -28,33 +28,7 @@ const max_pull_retries = 3
 const pull_retry_delay = 5000
 
 pub type Client {
-  Client(
-    /// The hub this client writes to and reads first.
-    origin: origin.Origin,
-    /// User-supplied, user-ordered fallbacks, tried in order when the primary
-    /// does not serve a CID. No gateway list ships by default: a mirror is a
-    /// choice the operator makes, never a convenience the tool invents.
-    mirrors: List(origin.Origin),
-  )
-}
-
-/// A fetch to this origin failed. The refusal names the hub it tried next to
-/// the host's reason: a bare "Network Error: ..." says nothing about where
-/// the tool went, and where it went is the first question a dead-origin
-/// refusal must answer (Run-1 F40).
-fn hub_unreachable(client: Client, reason: effect.FetchError) -> String {
-  case reason {
-    effect.NetworkError(_) ->
-      "the hub at "
-      <> origin.to_string(client.origin)
-      <> " could not be reached: "
-      <> effect.describe_fetch_error(reason)
-    effect.UnableToReadBody | effect.NotImplemented ->
-      "the hub at "
-      <> origin.to_string(client.origin)
-      <> " could not serve the request: "
-      <> effect.describe_fetch_error(reason)
-  }
+  Client(origin: origin.Origin)
 }
 
 pub fn initialise_principal(keypair, client: Client) {
@@ -69,7 +43,7 @@ pub fn initialise_principal(keypair, client: Client) {
     Ok(response) ->
       client.submit_signatory_response(response)
       |> result.map_error(string.inspect)
-    Error(reason) -> Error(hub_unreachable(client, reason))
+    Error(reason) -> Error(effect.describe_fetch_error(reason))
   }
   |> system.Done
 }
@@ -82,7 +56,7 @@ pub fn pull_principal(client: Client) {
     Ok(response) ->
       client.pull_signatories_response(response)
       |> result.map_error(string.inspect)
-    Error(reason) -> Error(hub_unreachable(client, reason))
+    Error(reason) -> Error(effect.describe_fetch_error(reason))
   }
   |> system.Done
 }
@@ -115,7 +89,7 @@ fn pull_signatories_page(
     Ok(response) ->
       client.pull_signatories_response(response)
       |> result.map_error(string.inspect)
-    Error(reason) -> Error(hub_unreachable(client, reason))
+    Error(reason) -> Error(effect.describe_fetch_error(reason))
   }
   use response <- system.try(response)
   case response.entries {
@@ -162,7 +136,7 @@ pub fn share_module(
         <> ").\n"
         <> client.describe_response(response)
       })
-    Error(reason) -> Error(hub_unreachable(client, reason))
+    Error(reason) -> Error(effect.describe_fetch_error(reason))
   }
   |> system.Done
 }
@@ -180,43 +154,7 @@ pub fn get_module(
   cid: v1.Cid,
   client: Client,
 ) -> system.Effect(Result(ir.Node(Nil), String)) {
-  fetch_module_from(cid, [client.origin, ..client.mirrors], [])
-}
-
-/// A CID fetch tries each origin in order; the first that returns a
-/// CID-verified module wins. Every origin that fails contributes its reason,
-/// in the order the origins were tried, so a refusal names what each host
-/// said rather than only the last one.
-/// The verification is the hub client's: it recomputes the CID of what came
-/// back and compares, so a mirror cannot serve a wrong block by accident or
-/// design.
-fn fetch_module_from(
-  cid: v1.Cid,
-  origins: List(origin.Origin),
-  failed: List(#(origin.Origin, String)),
-) -> system.Effect(Result(ir.Node(Nil), String)) {
-  case origins {
-    [] ->
-      system.Done(Error(
-        "no origin served the module "
-        <> v1.to_string(cid)
-        <> ": "
-        <> string.join(
-          list.map(list.reverse(failed), fn(entry) {
-            origin.to_string(entry.0) <> " (" <> entry.1 <> ")"
-          }),
-          "; ",
-        ),
-      ))
-    [origin, ..rest] ->
-      client.fetch_module(cid, origin, fetch, hash)(fn(result) {
-        case result {
-          Ok(source) -> system.Done(Ok(source))
-          Error(reason) ->
-            fetch_module_from(cid, rest, [#(origin, reason), ..failed])
-        }
-      })
-  }
+  client.fetch_module(cid, client.origin, fetch, hash)(system.Done)
 }
 
 pub fn submit_release(
@@ -263,7 +201,7 @@ pub fn submit_release(
           )
       }
     }
-    Error(reason) -> Error(hub_unreachable(client, reason))
+    Error(reason) -> Error(effect.describe_fetch_error(reason))
   }
   |> system.Done
 }

@@ -1,0 +1,66 @@
+[
+  {
+    "name": "json_encode",
+    "export": "jsonEncode",
+    "arity": 1,
+    "kind": "pure",
+    "callbacks": "all",
+    "type": {
+      "t": "fun",
+      "arg": { "t": "var", "key": 0 },
+      "effect": { "t": "empty" },
+      "ret": { "t": "string" }
+    }
+  },
+  {
+    "name": "json_decode",
+    "export": "jsonDecode",
+    "arity": 1,
+    "kind": "pure",
+    "callbacks": "all",
+    "type": {
+      "t": "fun",
+      "arg": { "t": "string" },
+      "effect": { "t": "empty" },
+      "ret": {
+        "t": "union",
+        "rows": [
+          {
+            "label": "Ok",
+            "type": {
+              "t": "record",
+              "rows": [
+                {
+                  "label": "todos",
+                  "type": {
+                    "t": "list",
+                    "of": {
+                      "t": "record",
+                      "rows": [
+                        { "label": "id", "type": { "t": "integer" } },
+                        { "label": "title", "type": { "t": "string" } },
+                        {
+                          "label": "completed",
+                          "type": {
+                            "t": "union",
+                            "rows": [
+                              { "label": "True", "type": { "t": "record", "rows": [] } },
+                              { "label": "False", "type": { "t": "record", "rows": [] } }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                { "label": "next_id", "type": { "t": "integer" } },
+                { "label": "filter", "type": { "t": "string" } }
+              ]
+            }
+          },
+          { "label": "Error", "type": { "t": "record", "rows": [] } }
+        ]
+      }
+    }
+  }
+]

@@ -26,7 +26,7 @@ The type names used in the signatures below are defined in the
 [EYG type system reference](/guides/eyg-type-system-reference).
 
 Builtins have the same behaviour over all EYG implementations.
-A runtime agnostic test suite for builtins is [available](../../spec/evaluation/builtins_suite.json).
+A runtime agnostic test suite for builtins is [available](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/evaluation/builtins_suite.json).
 
 "Same behaviour" is a requirement on what a program observes, not a claim that every
 implementation runs the same code. It is checked, not asserted: `spec/evaluation/builtins_suite.json`
@@ -41,8 +41,8 @@ in both runtimes
 The rule a backend is meant to follow is that a faster body may replace a definition only where it
 *refines* it - the same results, never more results - under a precondition the checker can discharge.
 That is the design in
-[`docs/world/decisions/ADR-002-ffi-two-axes.md`](../../docs/world/decisions/ADR-002-ffi-two-axes.md) and
-[`docs/world/decisions/ADR-004-performance-ffi.md`](../../docs/world/decisions/ADR-004-performance-ffi.md),
+[`docs/world/decisions/ADR-002-ffi-two-axes.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/decisions/ADR-002-ffi-two-axes.md) and
+[`docs/world/decisions/ADR-004-performance-ffi.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/decisions/ADR-004-performance-ffi.md),
 and part of it is built. What exists today: the emitted bodies carry the same guards the
 reference runtime carries, so a fast path does not contradict the declared definition
 (`eyg compile -c '!int_multiply(4503599627370496, 2)'` emits `Number.isSafeInteger`), and the guard is

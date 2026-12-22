@@ -22,7 +22,7 @@ import ogre/origin
 
 const eyg_origin = origin.Origin(http.Https, "eyg.run", None)
 
-const eyg_client: client.Client = client.Client(origin: eyg_origin, mirrors: [])
+const eyg_client: client.Client = client.Client(origin: eyg_origin)
 
 pub const config: config.Config =
   config.Config(
@@ -33,14 +33,7 @@ pub const config: config.Config =
   )
 
 pub fn state() {
-  execute.State(
-    eyg_origin,
-    cache.empty(),
-    store: None,
-    records: None,
-    offline: False,
-    lock: None,
-  )
+  execute.State(eyg_origin, cache.empty())
 }
 
 pub fn vacant_cid_response() {

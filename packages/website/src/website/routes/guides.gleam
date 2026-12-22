@@ -1,5 +1,5 @@
 import gleam/bit_array
-import gleam/dict.{type Dict}
+import gleam/dict
 import gleam/int
 import gleam/list
 import gleam/result
@@ -25,11 +25,8 @@ pub type Guide {
     slug: String,
     name: String,
     description: String,
-    tier: String,
+    group: String,
     order: Int,
-    /// Repo-relative source path, e.g. `guides/use/cli.md`. The link
-    /// rewrite resolves relative file links against this directory.
-    path: String,
     document: jot.Document,
   )
 }
@@ -61,88 +58,42 @@ fn all(root) -> List(Guide) {
         |> string.lowercase
         |> string.trim,
       )
-    use tier <- result.try(tier_of(path))
+    let group = list.key_find(front, "group") |> result.unwrap("Guides")
     let order =
       list.key_find(front, "order")
       |> result.unwrap("")
       |> to_int
-    Ok(Guide(
-      slug:,
-      name:,
-      description:,
-      tier:,
-      order:,
-      path: repo_path(path),
-      document:,
-    ))
+    Ok(Guide(slug:, name:, description:, group:, order:, document:))
   })
   |> list.sort(fn(a, b) { int.compare(a.order, b.order) })
-}
-
-/// The tier directory a guide lives in: the path segment right after
-/// `guides/`. The tier directories are the access layer of the docs
-/// (notes/guides-tier-classification.md) and the index mirrors them.
-/// A file outside a tier directory - PURPOSE at the root, for one - is
-/// not a guide: it has no tier and drops out of the surface.
-fn tier_of(path: String) -> Result(String, Nil) {
-  tier_loop(string.split(path, "/"))
-}
-
-/// Walks the path segments to the `guides/` directory and takes the
-/// segment after it as the tier. A file directly in guides/ (no tier
-/// segment between `guides/` and the file name) is not a guide.
-fn tier_loop(parts: List(String)) -> Result(String, Nil) {
-  case parts {
-    [] -> Error(Nil)
-    ["guides", tier, _file, ..] if tier != "" -> Ok(tier)
-    [_, ..remaining] -> tier_loop(remaining)
-  }
 }
 
 pub fn from_repo() {
   all("../../guides")
 }
 
-/// Strip the `../../` walk-up prefix `simplifile` returns, leaving the
-/// repo-relative path the link rewrite resolves against.
-fn repo_path(path: String) -> String {
-  case string.split(path, "/") {
-    ["..", "..", ..rest] -> string.join(rest, "/")
-    ["..", ..rest] -> string.join(rest, "/")
-    _ -> path
-  }
-}
-
-/// The tiers in reading order. The index mirrors the tier directories of
-/// guides/ (the access layer): a first-time reader starts in Learn, a
-/// user wields Use, an extender builds with Build, and a language-changer
-/// studies Internals. Within a tier, guides follow their `order:`
-/// frontmatter.
-const tiers = [
-  #("learn", "Learn", "Start here: install EYG and write your first program."),
-  #("use", "Use", "How-tos, references and integrations for writing with EYG."),
-  #("build", "Build", "Embed EYG in your programs and extend the toolchain."),
-  #(
-    "internals",
-    "Internals",
-    "How EYG works inside: the IR, the pipeline and the type system.",
-  ),
-]
-
+/// Guides grouped for the index, in order of their `order:` frontmatter.
+/// Group headings appear in a fixed order; within a group guides are sorted.
 fn grouped() {
-  let by_tier = from_repo() |> list.group(fn(guide) { guide.tier })
-  list.flat_map(tiers, fn(entry) {
-    let #(dir, heading, blurb) = entry
-    case dict.get(by_tier, dir) {
-      // list.group reverses each tier's list, so sort again to honour
+  let groups = [
+    "Start here",
+    "Language",
+    "Effects",
+    "Tooling",
+    "Embedding",
+    "Integrations",
+  ]
+  let by_group = from_repo() |> list.group(fn(guide) { guide.group })
+  list.flat_map(groups, fn(group) {
+    case dict.get(by_group, group) {
+      // dict.group reverses each group's list, so sort again to honour
       // the `order:` frontmatter.
       Ok(guides) ->
         case guides {
           [] -> []
           _ -> [
-            tier_section(#(
-              heading,
-              blurb,
+            group_section(#(
+              group,
               list.sort(guides, fn(a, b) { int.compare(a.order, b.order) }),
             )),
           ]
@@ -154,23 +105,17 @@ fn grouped() {
 }
 
 pub fn route() {
-  let guides = from_repo()
-  let slug_by_path =
-    guides
-    |> list.fold(dict.new(), fn(acc, guide) {
-      let Guide(slug:, path:, ..) = guide
-      dict.insert(acc, path, slug)
-    })
   route_builder.Route(
     index: route_builder.Page(index_page()),
-    items: list.flat_map(guides, fn(guide) {
+    items: list.flat_map(from_repo(), fn(guide) {
       let Guide(slug:, document:, ..) = guide
-      let md_content = to_markup(document)
+      let md_content =
+        djot.to_markup(document, djot.default())(bit_array.from_string)
       [
         #(
           slug,
           route_builder.Route(
-            index: route_builder.Page(guide_page(guide, slug_by_path)),
+            index: route_builder.Page(guide_page(guide)),
             items: [],
           ),
         ),
@@ -184,32 +129,6 @@ pub fn route() {
       ]
     }),
   )
-}
-
-/// Render a document in bounded chunks. `djot.to_markup` is
-/// continuation-passing (`midas/continuation.each` over the top-level
-/// containers), so invoking it recurses once per container and a long
-/// guide overflows Node's default stack. Each chunk renders with the
-/// same separator `each` joins with, so the output is unchanged.
-fn to_markup(document: jot.Document) -> BitArray {
-  document.content
-  |> chunks_of(16)
-  |> list.map(fn(chunk) {
-    djot.to_markup(jot.Document(..document, content: chunk), djot.default())(
-      bit_array.from_string,
-    )
-    |> bit_array.to_string
-    |> result.unwrap("")
-  })
-  |> string.join("\n")
-  |> bit_array.from_string
-}
-
-fn chunks_of(list: List(a), size: Int) -> List(List(a)) {
-  case list {
-    [] -> []
-    _ -> [list.take(list, size), ..chunks_of(list.drop(list, size), size)]
-  }
 }
 
 fn layout(path, title, description, body) {
@@ -250,11 +169,10 @@ fn index_body() {
   ]
 }
 
-fn tier_section(pair) {
-  let #(heading, blurb, guides) = pair
+fn group_section(pair) {
+  let #(group, guides) = pair
   [
-    h.h2([a.class("mt-10 text-2xl font-bold")], [element.text(heading)]),
-    h.p([a.class("mt-1 leading-6 text-gray-600")], [element.text(blurb)]),
+    h.h2([a.class("mt-10 text-2xl font-bold")], [element.text(group)]),
     h.div([a.class("mt-4 grid gap-4 md:grid-cols-2")], list.map(guides, card)),
   ]
 }
@@ -285,36 +203,29 @@ pub fn index_page() {
   asset.done(element.to_document_string(content))
 }
 
-fn guide_body(guide, slug_by_path) {
-  let Guide(document:, path:, ..) = guide
+fn guide_body(guide) {
+  let Guide(document:, ..) = guide
   let content =
-    document.content
-    |> chunks_of(16)
-    |> list.map(fn(chunk) {
-      lustre.to_lustre(
-        jot.Document(..document, content: chunk),
-        guide_highlight.renderer(path, slug_by_path),
-      )(fn(x) { x })
-    })
+    lustre.to_lustre(document, guide_highlight.renderer())(fn(x) { x })
   [
     components.header(),
     h.main([a.class("mx-auto w-full max-w-4xl px-4 pt-20 pb-16")], [
       h.a([a.href("/guides"), a.class("font-bold underline")], [
         element.text("Guides"),
       ]),
-      h.article([a.class("pamphlet mt-4")], content),
+      h.article([a.class("pamphlet mt-4")], [content]),
     ]),
     components.footer(),
   ]
 }
 
-pub fn guide_page(guide: Guide, slug_by_path: Dict(String, String)) {
+pub fn guide_page(guide: Guide) {
   let Guide(slug:, name:, description:, ..) = guide
   use content <- asset.do(layout(
     "/guides/" <> slug,
     name,
     description,
-    guide_body(guide, slug_by_path),
+    guide_body(guide),
   ))
   asset.done(element.to_document_string(content))
 }

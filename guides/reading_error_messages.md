@@ -1,13 +1,15 @@
 ---
 name: reading_error_messages
 description: How to read an EYG error message, and every message family the tools produce - parser, checker, compiler, runtime, host - each with a runnable example and its recorded output.
+group: Tooling
+order: 280
 ---
 
 # Reading error messages
 
 Every failing `eyg` command says the same three things, in the same place: what is wrong (`error:`),
 what to do about it (`hint:`), and where it is (`→ in file:line` with the source and a caret). The
-stream rules and the machine-readable encoding are in [the command line guide](cli.md); this page is
+stream rules and the machine-readable encoding are in [the command line guide](/guides/cli); this page is
 the other half - every message the tools can produce, what it means, and a runnable example with its
 recorded output.
 
@@ -95,7 +97,7 @@ hint: program must end with valid expression
 
 The same list, as data, is `--format json` on standard error: one object per message with `stage`,
 `severity`, `message`, `cause`, `hint`, and `sites` - each site with `role` (`primary` or `frame`),
-`label`, byte `span`, `mapping`, `detail`, and 1-based `line`/`column`. [The command line guide](cli.md)
+`label`, byte `span`, `mapping`, `detail`, and 1-based `line`/`column`. [The command line guide](/guides/cli)
 has the field table and how to read it from a program.
 
 The `stage` says which part of the pipeline spoke, and with it the vocabulary below:
@@ -266,15 +268,16 @@ error: expected a string path after `import` at position 7
 hint: import paths must be string literals, e.g. `import "./module.eyg.json"`
 ```
 
-**`TrailingTokens`** - the expression is complete and tokens remain; EYG has no infix operators and
-no statements, so this is usually a missing function call.
+**`TrailingTokens`** - the expression is complete and tokens remain; EYG has no statements, so this
+is usually a missing function call. A bare name between operands is a leftover token unless a
+`let infix` declaration made it an operator (the syntax guide's *Infix Operators* section).
 
 ```sh
 eyg eval -c '5 6'
 ```
 ```text
 error: unexpected `6` at position 2 — the expression is complete but there are leftover tokens
-hint: EYG uses function calls for operations (e.g. !int_add(a, b)), not infix operators
+hint: write the operation as a call (e.g. !int_add(a, b)), or declare the operator with `let infix` to write it between operands
 ```
 
 **`MistypedKeyword`** - the whole input is one bare name that is one edit away from a keyword:
@@ -302,6 +305,23 @@ eyg eval -c 'import "./lib.eyg" let go = (x) -> { x }  go(1)'
 ```text
 error: the import `./lib.eyg` at position 0 completed the block - `let` cannot follow an expression
 hint: bind the import: `let lib = import "./lib.eyg"` - the lets that follow chain into one expression
+```
+
+**`InfixChain`** - a non-associative (`infix`) operator followed by another operator of the same
+precedence: `a op b op c` has no single grouping, so the parse stops and names both operators.
+Operators of different precedence nest by strength as usual, and a `name(` is a prefix application,
+not an operator, so it never chains.
+
+```sh
+eyg eval -c 'let infix 6 add = (x, y) -> { !int_add(x, y) }  let infix 6 sub = (x, y) -> { !int_subtract(x, y) }  1 add 2 sub 3'
+```
+```text
+error: `add` is non-associative, so `sub` (precedence 6) cannot follow it at position 109
+hint: declare the two operators at different precedences, or group the expression with parentheses
+
+→ in <inline>:1
+ 1 | let infix 6 add = (x, y) -> { !int_add(x, y) }  let infix 6 sub = (x, y) -> { !int_subtract(x, y) }  1 add 2 sub 3
+                                                                                                                  ^^^
 ```
 
 **`InvalidCharacter`** - a character the lexer does not know, such as a backtick.
@@ -395,7 +415,9 @@ The vocabulary is eight reasons; the first is the type mismatch this page opened
 first, then the **supplied** one - the type the position needs, then the type the value at the caret
 has - and the frame line says where the requirement came from: the callee's parameter, the body use
 that fixed a lambda's parameter, the first element of a list. When the disagreement is that the
-callee is not a function at all, the message says so instead of naming two types.
+callee is not a function at all, the message says so instead of naming two types. The type taxonomy
+and how inference names the types a mismatch can carry are the
+[EYG type system reference](/guides/eyg-type-system-reference).
 
 ```sh
 eyg check -c '!int_add(1, "2")'
@@ -857,3 +879,43 @@ An abort you write yourself is quoted as written - no `caused by:` row - *unless
 with one of the loader's prefixes (`failed to read module from location: `,
 `failed to parse source from location: `, `module not found for package: @`,
 `failed to load module #`), which is translated the same way as a genuine loader failure.
+
+## Link failures
+
+A module that declares `extern`s links against answers its host supplies, and the linker checks
+coverage and ascriptions before any module code runs. `eyg run --answer <name>=<source>` is the CLI's
+answer surface: each `--answer` supplies one host answer, and a linked module that refuses to link
+prints one of the wordings below on standard error and exits 1. The refusals still live outside the
+stage table above: their position names a spot in the answer's own source, not the module file the
+reader has open, so they travel as words rather than positioned diagnostics. A host that links EYG
+from its own program reads them from `link.report`; the full picture, with runnable examples pinned
+by a guide test, is in [Externs and link](/guides/externs-and-link). The two wordings:
+
+- `link error: undefined symbol: <name>` - a declared extern got no answer.
+- `link error: the answer for `<name>` at <line>:<column> does not fit its ascription
+  `<ascription>` (found <found>)` - an answer contradicts its extern's ascription. The position is
+  the line and character column, in the answer's own source, of the part that does not fit: the
+  linker renders byte spans through the same bytes-in-characters-out walk the CLI's carets use, so
+  no internal offset reaches the message. When the answer carries no position - an IR-JSON answer,
+  say - the `at <line>:<column>` clause is absent rather than empty.
+
+An answer that contradicts its ascription - `42` where the module ascribes a function - is refused
+at link time, before any module code runs:
+
+```eyg
+-- link/checkout.eyg
+extern charge : (Integer) -> String
+
+perform StandardOut(charge(2500))
+```
+
+```sh
+eyg run --answer charge=42 link/checkout.eyg
+```
+```text
+link error: the answer for `charge` at 1:1 does not fit its ascription `(Integer) -> String` (found an integer)
+```
+
+Without `--answer` the command does not link at all: `eyg run` on a module with externs evaluates
+it as it stands, and the Vacant binding refuses with the todo wording above. `--answer` repeats
+once per extern, and does not combine with `--policy` yet.

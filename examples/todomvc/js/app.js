@@ -8,7 +8,7 @@
 // Spec: https://github.com/tastejs/todomvc/blob/master/app-spec.md
 // Persistence key follows the spec format `todos-[framework]`.
 // rules.js calls eygForeign at load, so the JSON host must be
-// registered under the exact --extern module string before rules.js is imported.
+// registered under the exact --ffi key before rules.js is imported.
 import * as jsonHost from "./json_host.mjs"
 globalThis.__eygFfiHosts = { "./js/json_host.mjs": jsonHost }
 const { default: rules } = await import("../rules.js")

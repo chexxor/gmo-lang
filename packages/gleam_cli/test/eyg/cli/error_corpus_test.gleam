@@ -20,7 +20,6 @@ import eyg/cli/report
 import eyg/cli/run
 import gleam/int
 import gleam/list
-import gleam/option.{None}
 import gleam/string
 import loam/sandbox
 import touch_grass/source
@@ -249,12 +248,11 @@ fn snapshot_entry(id: String) -> Nil {
     Eval ->
       eval.execute(input, helpers.config, report.Text) |> sandbox.run(sandbox)
     Check ->
-      check.execute(input, helpers.config, report.Text, False)
-      |> sandbox.run(sandbox)
+      check.execute(input, helpers.config, report.Text) |> sandbox.run(sandbox)
     Run ->
       run.execute(input, helpers.config, report.Text) |> sandbox.run(sandbox)
     Compile ->
-      compile.execute(input, helpers.config, report.Text, None, False)
+      compile.execute(input, helpers.config, report.Text)
       |> sandbox.run(sandbox)
   }
   snapshot_text(value, sandbox, subject.files)

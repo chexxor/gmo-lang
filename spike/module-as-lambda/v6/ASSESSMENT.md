@@ -29,7 +29,7 @@ needs no new IR nodes. **[INFERENCE]**
 
 1. **No standalone ascription syntax.** **[FACT]** EYG surface syntax has
    no type annotations/ascriptions on bindings or lambda parameters
-   (`guides/learn/syntax.md` contains no annotation syntax). The expected type
+   (`guides/syntax.md` contains no annotation syntax). The expected type
    can only be fixed *implicitly* by a use site. Consequence: an answer can
    be checked only where it is passed to something whose type is fixed;
    the extern declaration table itself — runtime data — is invisible to

@@ -127,24 +127,14 @@ let do_handle = (label, handler, m) => {
   if (m.label == label) return handler(m.value)(k);
   return new Eff(m.label, m.value, k);
 };
-let int_add = (x) => (y) => {
-  const result = x + y;
-  if (!Number.isSafeInteger(result)) throw {eygBreak: {Unrepresentable: {builtin: "int_add", args: [x, y]}}};
-  return result;
-};
-let int_subtract = (x) => (y) => {
-  const result = x - y;
-  if (!Number.isSafeInteger(result)) throw {eygBreak: {Unrepresentable: {builtin: "int_subtract", args: [x, y]}}};
-  return result;
+let fix = (f) => {
+  const self = (x) => bind(f(self), (g) => g(x));
+  return f(self);
 };
 let list_pop = (items) =>
   items.length == 0
   ? {$T: "Error", $V: {}}
   : {$T: "Ok", $V: {head: items[0], tail: items[1]}};
-let fix = (f) => {
-  const self = (x) => bind(f(self), (g) => g(x));
-  return f(self);
-};
 let equal = (x) => (y) => {
   const same = (a, b) => {
     if (a === b) return true;
@@ -169,337 +159,263 @@ let list_fold = (items) => (acc) => (f) => {
   }
   return acc
 };
-let pantry$0 = ({integer: ({add: ((a$7) => {
-  return ((b$8) => {
-  return int_add(a$7)(b$8);
-});
-}), subtract: ((a$17) => {
-  return ((b$18) => {
-  return int_subtract(a$17)(b$18);
-});
-})}), list: ({pop: ((xs$31) => {
-  return list_pop(xs$31);
-}), map: fix(((self$40) => {
-  return ((f$41) => {
-  return ((xs$42) => {
+let int_add = (x) => (y) => {
+  const result = x + y;
+  if (!Number.isSafeInteger(result)) throw {eygBreak: {Unrepresentable: {builtin: "int_add", args: [x, y]}}};
+  return result;
+};
+let int_subtract = (x) => (y) => {
+  const result = x - y;
+  if (!Number.isSafeInteger(result)) throw {eygBreak: {Unrepresentable: {builtin: "int_subtract", args: [x, y]}}};
+  return result;
+};
+let empty_state$0 = ({todos: [], next_id: 1, filter: "all"});
+let map_list$14 = fix(((self$17) => {
+  return ((f$18) => {
+  return ((xs$19) => {
   return (function($) { switch ($.$T) {
-case 'Ok':   return (($$47) => {
-  let head$48 = $$47.head;
-  let tail$52 = $$47.tail;
-  return bind(f$41(head$48), (($k0) => {
-  return [$k0, bind(self$40(f$41), (($k1) => {
-  return bind($k1(tail$52), (($k2) => {
+case 'Ok':   return (($$24) => {
+  let head$25 = $$24.head;
+  let tail$29 = $$24.tail;
+  return bind(f$18(head$25), (($k0) => {
+  return [$k0, bind(self$17(f$18), (($k1) => {
+  return bind($k1(tail$29), (($k2) => {
   return $k2;
 }));
 }))];
 }));
 })($.$V)
-case 'Error':   return ((_$70) => {
+case 'Error':   return ((_$47) => {
   return [];
 })($.$V)
-}})(list_pop(xs$42));
+}})(list_pop(xs$19));
 });
 });
-})), filter: fix(((self$81) => {
-  return ((pred$82) => {
-  return ((xs$83) => {
+}));
+let filter_list$53 = fix(((self$56) => {
+  return ((pred$57) => {
+  return ((xs$58) => {
   return (function($) { switch ($.$T) {
-case 'Ok':   return (($$88) => {
-  let head$89 = $$88.head;
-  let tail$93 = $$88.tail;
-  return bind(pred$82(head$89), (($k6) => {
+case 'Ok':   return (($$63) => {
+  let head$64 = $$63.head;
+  let tail$68 = $$63.tail;
+  return bind(pred$57(head$64), (($k6) => {
   return (function($) { switch ($.$T) {
-case 'True':   return ((_$101) => {
-  return bind(self$81(pred$82), (($k3) => {
-  return [head$89, bind($k3(tail$93), (($k4) => {
+case 'True':   return ((_$76) => {
+  return bind(self$56(pred$57), (($k3) => {
+  return [head$64, bind($k3(tail$68), (($k4) => {
   return $k4;
 }))];
 }));
 })($.$V)
-case 'False':   return ((_$114) => {
-  return bind(self$81(pred$82), (($k5) => {
-  return $k5(tail$93);
+case 'False':   return ((_$89) => {
+  return bind(self$56(pred$57), (($k5) => {
+  return $k5(tail$68);
 }));
 })($.$V)
 }})(equal($k6)({$T: "True", $V: ({})}));
 }));
 })($.$V)
-case 'Error':   return ((_$133) => {
+case 'Error':   return ((_$108) => {
   return [];
 })($.$V)
-}})(list_pop(xs$83));
+}})(list_pop(xs$58));
 });
 });
-})), fold: ((xs$142) => {
-  return ((acc$143) => {
-  return ((f$144) => {
-  return list_fold(xs$142)(acc$143)(f$144);
-});
-});
-})}), boolean: ({is_true: ((value$159) => {
+}));
+let negate_bool$114 = ((value$115) => {
   return (function($) { switch ($.$T) {
-case 'True':   return ((_$164) => {
-  return {$T: "True", $V: ({})};
-})($.$V)
-case 'False':   return ((_$171) => {
+case 'True':   return ((_$120) => {
   return {$T: "False", $V: ({})};
 })($.$V)
-}})(value$159);
-}), is_false: ((value$180) => {
-  return (function($) { switch ($.$T) {
-case 'True':   return ((_$185) => {
-  return {$T: "False", $V: ({})};
-})($.$V)
-case 'False':   return ((_$192) => {
+case 'False':   return ((_$127) => {
   return {$T: "True", $V: ({})};
 })($.$V)
-}})(value$180);
-}), negate: ((value$201) => {
-  return (function($) { switch ($.$T) {
-case 'True':   return ((_$206) => {
-  return {$T: "False", $V: ({})};
-})($.$V)
-case 'False':   return ((_$213) => {
-  return {$T: "True", $V: ({})};
-})($.$V)
-}})(value$201);
-})}), equality: ({equal: ((a$226) => {
-  return ((b$227) => {
-  return equal(a$226)(b$227);
+}})(value$115);
 });
-})})});
-let $$235 = pantry$0;
-let integer$237 = $$235.integer;
-let list$241 = $$235.list;
-let boolean$245 = $$235.boolean;
-let equality$249 = $$235.equality;
-let empty_state$253 = ({todos: [], next_id: 1, filter: "all"});
-let count_completed$267 = ((todos$268) => {
-  return list$241.fold(todos$268)(0)(((entry$277) => {
-  return ((count$278) => {
+let count_completed$133 = ((todos$134) => {
+  return list_fold(todos$134)(0)(((entry$141) => {
+  return ((count$142) => {
   return (function($) { switch ($.$T) {
-case 'True':   return ((_$283) => {
-  return integer$237.add(count$278)(1);
+case 'True':   return ((_$147) => {
+  return int_add(count$142)(1);
 })($.$V)
-case 'False':   return ((_$294) => {
-  return count$278;
+case 'False':   return ((_$156) => {
+  return count$142;
 })($.$V)
-}})(entry$277.completed);
+}})(entry$141.completed);
 });
 }));
 });
-let add$300 = ((state$301) => {
-  return ((title$302) => {
-  return ({...state$301, todos: [({id: state$301.next_id, title: title$302, completed: {$T: "False", $V: ({})}}), state$301.todos], next_id: integer$237.add(state$301.next_id)(1)});
+let add$162 = ((state$163) => {
+  return ((title$164) => {
+  return ({...state$163, todos: [({id: state$163.next_id, title: title$164, completed: {$T: "False", $V: ({})}}), state$163.todos], next_id: int_add(state$163.next_id)(1)});
 });
 });
-let flip$342 = ((entry$343) => {
-  return ({...entry$343, completed: boolean$245.negate(entry$343.completed)});
+let flip$202 = ((entry$203) => {
+  return ({...entry$203, completed: negate_bool$114(entry$203.completed)});
 });
-let with_completed$355 = ((entry$356) => {
-  return ((completed$357) => {
-  return ({...entry$356, completed: completed$357});
-});
-});
-let with_title$363 = ((entry$364) => {
-  return ((title$365) => {
-  return ({...entry$364, title: title$365});
+let with_completed$213 = ((entry$214) => {
+  return ((completed$215) => {
+  return ({...entry$214, completed: completed$215});
 });
 });
-let toggle$371 = ((state$372) => {
-  return ((id$373) => {
-  return bind(list$241.map(((entry$382) => {
+let with_title$221 = ((entry$222) => {
+  return ((title$223) => {
+  return ({...entry$222, title: title$223});
+});
+});
+let toggle$229 = ((state$230) => {
+  return ((id$231) => {
+  return ({...state$230, todos: map_list$14(((entry$238) => {
   return (function($) { switch ($.$T) {
-case 'True':   return ((_$387) => {
-  return flip$342(entry$382);
+case 'True':   return ((_$243) => {
+  return flip$202(entry$238);
 })($.$V)
-case 'False':   return ((_$394) => {
-  return entry$382;
+case 'False':   return ((_$250) => {
+  return entry$238;
 })($.$V)
-}})(equality$249.equal(entry$382.id)(id$373));
-}))(state$372.todos), (($k7) => {
-  return ({...state$372, todos: $k7});
+}})(equal(entry$238.id)(id$231));
+}))(state$230.todos)});
+});
+});
+let all_completed$264 = ((todos$265) => {
+  return list_fold(todos$265)({$T: "True", $V: ({})})(((entry$274) => {
+  return ((acc$275) => {
+  return (function($) { switch ($.$T) {
+case 'True':   return ((_$280) => {
+  return (function($) { switch ($.$T) {
+case 'True':   return ((_$285) => {
+  return {$T: "True", $V: ({})};
+})($.$V)
+case 'False':   return ((_$292) => {
+  return {$T: "False", $V: ({})};
+})($.$V)
+}})(entry$274.completed);
+})($.$V)
+case 'False':   return ((_$303) => {
+  return {$T: "False", $V: ({})};
+})($.$V)
+}})(acc$275);
+});
 }));
 });
-});
-let all_completed$410 = ((todos$411) => {
-  return list$241.fold(todos$411)({$T: "True", $V: ({})})(((entry$422) => {
-  return ((acc$423) => {
-  return (function($) { switch ($.$T) {
-case 'True':   return ((_$428) => {
-  return (function($) { switch ($.$T) {
-case 'True':   return ((_$433) => {
-  return {$T: "True", $V: ({})};
-})($.$V)
-case 'False':   return ((_$440) => {
+let toggle_all$309 = ((state$310) => {
+  let target$311 = (function($) { switch ($.$T) {
+case 'True':   return ((_$316) => {
   return {$T: "False", $V: ({})};
 })($.$V)
-}})(entry$422.completed);
-})($.$V)
-case 'False':   return ((_$451) => {
-  return {$T: "False", $V: ({})};
-})($.$V)
-}})(acc$423);
-});
-}));
-});
-let toggle_all$457 = ((state$458) => {
-  let target$459 = (function($) { switch ($.$T) {
-case 'True':   return ((_$464) => {
-  return {$T: "False", $V: ({})};
-})($.$V)
-case 'False':   return ((_$471) => {
+case 'False':   return ((_$323) => {
   return {$T: "True", $V: ({})};
 })($.$V)
-}})(all_completed$410(state$458.todos));
-  return bind(list$241.map(((entry$489) => {
-  return with_completed$355(entry$489)(target$459);
-}))(state$458.todos), (($k8) => {
-  return ({...state$458, todos: $k8});
-}));
+}})(all_completed$264(state$310.todos));
+  return ({...state$310, todos: map_list$14(((entry$339) => {
+  return with_completed$213(entry$339)(target$311);
+}))(state$310.todos)});
 });
-let edit$499 = ((state$500) => {
-  return ((id$501) => {
-  return ((title$502) => {
-  return bind(list$241.map(((entry$511) => {
+let edit$349 = ((state$350) => {
+  return ((id$351) => {
+  return ((title$352) => {
+  return ({...state$350, todos: map_list$14(((entry$359) => {
   return (function($) { switch ($.$T) {
-case 'True':   return ((_$516) => {
-  return with_title$363(entry$511)(title$502);
+case 'True':   return ((_$364) => {
+  return with_title$221(entry$359)(title$352);
 })($.$V)
-case 'False':   return ((_$525) => {
-  return entry$511;
+case 'False':   return ((_$373) => {
+  return entry$359;
 })($.$V)
-}})(equality$249.equal(entry$511.id)(id$501));
-}))(state$500.todos), (($k9) => {
-  return ({...state$500, todos: $k9});
-}));
+}})(equal(entry$359.id)(id$351));
+}))(state$350.todos)});
 });
 });
 });
-let remove$541 = ((state$542) => {
-  return ((id$543) => {
-  return bind(list$241.filter(((entry$552) => {
-  return boolean$245.negate(equality$249.equal(entry$552.id)(id$543));
-}))(state$542.todos), (($k10) => {
-  return ({...state$542, todos: $k10});
-}));
+let remove$387 = ((state$388) => {
+  return ((id$389) => {
+  return ({...state$388, todos: filter_list$53(((entry$396) => {
+  return negate_bool$114(equal(entry$396.id)(id$389));
+}))(state$388.todos)});
 });
 });
-let clear_completed$570 = ((state$571) => {
-  return bind(list$241.filter(((entry$580) => {
+let clear_completed$410 = ((state$411) => {
+  return ({...state$411, todos: filter_list$53(((entry$418) => {
   return (function($) { switch ($.$T) {
-case 'False':   return ((_$585) => {
+case 'False':   return ((_$423) => {
   return {$T: "True", $V: ({})};
 })($.$V)
-case 'True':   return ((_$592) => {
+case 'True':   return ((_$430) => {
   return {$T: "False", $V: ({})};
 })($.$V)
-}})(entry$580.completed);
-}))(state$571.todos), (($k11) => {
-  return ({...state$571, todos: $k11});
-}));
+}})(entry$418.completed);
+}))(state$411.todos)});
 });
-let set_filter$604 = ((state$605) => {
-  return ((filter$606) => {
-  return ({...state$605, filter: filter$606});
+let set_filter$442 = ((state$443) => {
+  return ((filter$444) => {
+  return ({...state$443, filter: filter$444});
 });
 });
-let visible$612 = ((state$613) => {
+let visible$450 = ((state$451) => {
   return (function($) { switch ($.$T) {
-case 'True':   return ((_$618) => {
-  return list$241.filter(((entry$624) => {
+case 'True':   return ((_$456) => {
+  return filter_list$53(((entry$460) => {
   return (function($) { switch ($.$T) {
-case 'False':   return ((_$629) => {
+case 'False':   return ((_$465) => {
   return {$T: "True", $V: ({})};
 })($.$V)
-case 'True':   return ((_$636) => {
+case 'True':   return ((_$472) => {
   return {$T: "False", $V: ({})};
 })($.$V)
-}})(entry$624.completed);
-}))(state$613.todos);
+}})(entry$460.completed);
+}))(state$451.todos);
 })($.$V)
-case 'False':   return ((_$650) => {
+case 'False':   return ((_$486) => {
   return (function($) { switch ($.$T) {
-case 'True':   return ((_$655) => {
-  return list$241.filter(((entry$661) => {
+case 'True':   return ((_$491) => {
+  return filter_list$53(((entry$495) => {
   return (function($) { switch ($.$T) {
-case 'True':   return ((_$666) => {
+case 'True':   return ((_$500) => {
   return {$T: "True", $V: ({})};
 })($.$V)
-case 'False':   return ((_$673) => {
+case 'False':   return ((_$507) => {
   return {$T: "False", $V: ({})};
 })($.$V)
-}})(entry$661.completed);
-}))(state$613.todos);
+}})(entry$495.completed);
+}))(state$451.todos);
 })($.$V)
-case 'False':   return ((_$687) => {
-  return state$613.todos;
+case 'False':   return ((_$521) => {
+  return state$451.todos;
 })($.$V)
-}})(equality$249.equal(state$613.filter)("completed"));
+}})(equal(state$451.filter)("completed"));
 })($.$V)
-}})(equality$249.equal(state$613.filter)("active"));
+}})(equal(state$451.filter)("active"));
 });
-let completed_count$711 = ((state$712) => {
-  return count_completed$267(state$712.todos);
+let completed_count$541 = ((state$542) => {
+  return count_completed$133(state$542.todos);
 });
-let all_completed_state$718 = ((state$719) => {
+let all_completed_state$548 = ((state$549) => {
   return (function($) { switch ($.$T) {
-case 'Error':   return ((_$724) => {
+case 'Error':   return ((_$554) => {
   return {$T: "False", $V: ({})};
 })($.$V)
-case 'Ok':   return ((_$731) => {
-  return all_completed$410(state$719.todos);
+case 'Ok':   return ((_$561) => {
+  return all_completed$264(state$549.todos);
 })($.$V)
-}})(list$241.pop(state$719.todos));
+}})(list_pop(state$549.todos));
 });
-let program = bind(json_encode, ((json_encode$745) => {
-  return bind(json_decode, ((json_decode$747) => {
-  let encode_state$749 = ((state$750) => {
-  return json_encode$745(state$750);
+let program = bind(((state$574) => {
+  return json_encode(state$574);
+}), ((encode_state$573) => {
+  return bind(((text$579) => {
+  return json_decode(text$579);
+}), ((decode_state$578) => {
+  let active_count$583 = ((state$584) => {
+  return int_subtract(list_fold(state$584.todos)(0)(((entry$596) => {
+  return ((count$597) => {
+  return int_add(count$597)(1);
 });
-  let is_valid_filter$754 = ((filter$755) => {
-  return (function($) { switch ($.$T) {
-case 'True':   return ((_$760) => {
-  return {$T: "True", $V: ({})};
-})($.$V)
-case 'False':   return ((_$767) => {
-  return (function($) { switch ($.$T) {
-case 'True':   return ((_$772) => {
-  return {$T: "True", $V: ({})};
-})($.$V)
-case 'False':   return ((_$779) => {
-  return equality$249.equal(filter$755)("completed");
-})($.$V)
-}})(equality$249.equal(filter$755)("active"));
-})($.$V)
-}})(equality$249.equal(filter$755)("all"));
+})))(completed_count$541(state$584));
 });
-  let decode_state$803 = ((text$804) => {
-  return (function($) { switch ($.$T) {
-case 'Ok':   return ((state$809) => {
-  return (function($) { switch ($.$T) {
-case 'True':   return ((_$814) => {
-  return {$T: "Ok", $V: state$809};
-})($.$V)
-case 'False':   return ((_$821) => {
-  return {$T: "Error", $V: ({})};
-})($.$V)
-}})(is_valid_filter$754(state$809.filter));
-})($.$V)
-case 'Error':   return ((_$834) => {
-  return {$T: "Error", $V: ({})};
-})($.$V)
-}})(json_decode$747(text$804));
-});
-  let active_count$842 = ((state$843) => {
-  return integer$237.subtract(list$241.fold(state$843.todos)(0)(((entry$859) => {
-  return ((count$860) => {
-  return integer$237.add(count$860)(1);
-});
-})))(completed_count$711(state$843));
-});
-  let todos$871 = ({empty_state: empty_state$253, add: (...args) => add$300(args[0])(args[1]), toggle: (...args) => toggle$371(args[0])(args[1]), toggle_all: toggle_all$457, edit: (...args) => edit$499(args[0])(args[1])(args[2]), remove: (...args) => remove$541(args[0])(args[1]), clear_completed: clear_completed$570, set_filter: (...args) => set_filter$604(args[0])(args[1]), visible: visible$612, active_count: active_count$842, completed_count: completed_count$711, all_completed: all_completed_state$718, encode_state: encode_state$749, decode_state: decode_state$803});
-  return todos$871;
+  let todos$606 = ({empty_state: empty_state$0, add: (...args) => add$162(args[0])(args[1]), toggle: (...args) => toggle$229(args[0])(args[1]), toggle_all: toggle_all$309, edit: (...args) => edit$349(args[0])(args[1])(args[2]), remove: (...args) => remove$387(args[0])(args[1]), clear_completed: clear_completed$410, set_filter: (...args) => set_filter$442(args[0])(args[1]), visible: visible$450, active_count: active_count$583, completed_count: completed_count$541, all_completed: all_completed_state$548, encode_state: encode_state$573, decode_state: decode_state$578});
+  return todos$606;
 }));
 }));
 export default run(program)

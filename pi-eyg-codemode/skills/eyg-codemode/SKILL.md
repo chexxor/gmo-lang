@@ -6,12 +6,12 @@ description: "Use when a session's side effects must go through EYG instead of b
 # EYG codemode: effects are the only channel to the outside world
 
 An EYG program reaches the outside world only through effects; a host policy gates each.
-Capability question first: `guides/use/cli_effects_reference.md` opens with `Every effect at a glance`,
+Capability question first: `guides/cli_effects_reference.md` opens with `Every effect at a glance`,
 one row per effect with the policy field it sits under and its gate class - that answers "can I
 perform this here" without deriving it. Then the one-line smoke test `perform StandardOut("ok")`
 shows the gate answering. Read `eyg_packages/overlay/policy.eyg` only when authoring a preset; the
 renderer, the timeout shape and the registry scopes are in `pi-eyg-codemode/README.md`, presets
-and security in `guides/use/pi_codemode_agent.md`, surface syntax in `guides/learn/syntax.md`.
+and security in `guides/pi_codemode_agent.md`, surface syntax in `guides/syntax.md`.
 
 ## Calling the tool
 

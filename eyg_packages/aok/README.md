@@ -1,7 +1,7 @@
 # aok
 
 Typed assertions and ordered effect expectations for EYG tests.
-The guide is [`guides/use/writing_tests_with_aok.md`](../../guides/use/writing_tests_with_aok.md);
+The guide is [`guides/writing_tests_with_aok.md`](../../guides/writing_tests_with_aok.md);
 this README lists the API surface only.
 
 A test is a `{name, test}` record; `test` returns any value and aborts on

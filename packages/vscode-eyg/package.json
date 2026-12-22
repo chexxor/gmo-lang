@@ -7,7 +7,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/chexxor/gmo-lang.git",
+    "url": "https://github.com/crowdhailer/eyg-lang.git",
     "directory": "packages/vscode-eyg"
   },
   "engines": {
@@ -41,7 +41,7 @@
     ]
   },
   "scripts": {
-    "package": "vsce package --baseContentUrl https://github.com/chexxor/gmo-lang/blob/main/packages/vscode-eyg --baseImagesUrl https://github.com/chexxor/gmo-lang/raw/main/packages/vscode-eyg"
+    "package": "vsce package --baseContentUrl https://github.com/CrowdHailer/eyg-lang/blob/main/packages/vscode-eyg --baseImagesUrl https://github.com/CrowdHailer/eyg-lang/raw/main/packages/vscode-eyg"
   },
   "devDependencies": {
     "@vscode/vsce": "^3.9.2"

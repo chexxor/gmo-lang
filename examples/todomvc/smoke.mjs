@@ -9,7 +9,7 @@
 import { strict as assert } from "node:assert"
 import * as jsonHost from "./js/json_host.mjs"
 // rules.js calls eygForeign at load, so the host must be registered
-// under the exact --extern module string before the module is imported.
+// under the exact --ffi key before the module is imported.
 globalThis.__eygFfiHosts = { "./js/json_host.mjs": jsonHost }
 const { default: todos } = await import("./rules.js")
 // Adapt once at the edge, as the page does.

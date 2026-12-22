@@ -1,5 +1,5 @@
 You are auditing a Lean 4 mirror of Gleam functions, one citation at a time. You have only
-the `read` tool. Working directory: .. Lean file: formal/lean/Theorems.lean.
+the `read` tool. Working directory: /home/chexxor/Git/eyg-lang. Lean file: formal/lean/Theorems.lean.
 
 For EVERY citation below:
 1. read the Lean comment line quoted, and the definition that follows it;

@@ -1,7 +1,7 @@
 # fs
 
 Filesystem helpers. Build an absolute path via `perform CWD({})`
-See `guides/use/file_resolution.md` and the note in `.agents/notes/`.
+See `guides/file_resolution.md` and the note in `.agents/notes/`.
 
 ## Public API
 

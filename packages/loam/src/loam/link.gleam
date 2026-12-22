@@ -10,7 +10,6 @@ import eyg/parser/location
 import eyg/parser/parser as parse
 import gleam/int
 import gleam/list
-import gleam/option.{type Option, None, Some}
 import gleam/result
 import loam/execute
 import loam/system
@@ -68,52 +67,6 @@ pub fn plan(
   origin: source.Origin,
   answers: List(#(String, String)),
 ) -> Result(ir.Node(source.Location), Outcome) {
-  case parse_answers(answers, origin) {
-    Error(outcome) -> Error(outcome)
-    Ok(answered) -> do_link(code, origin, answered, [])
-  }
-}
-
-/// The compile-time half of `plan`: EYG-source answers plus foreign
-/// answers. A foreign answer (`name`, `module`, `export`, `arity`) fills
-/// the extern's `Vacant` with a synthetic `ir.Builtin(name)` node and its
-/// arity is checked against the ascription's `Fun` depth; the caller
-/// appends the same binding to the `js.Foreign` list so codegen turns
-/// it into an `eygForeign` call. The empty-span `Json` annotation makes
-/// a refusal omit its `at` clause: a foreign answer has no source of
-/// its own to point at.
-pub fn plan_compile(
-  code: String,
-  origin: source.Origin,
-  answers: List(#(String, String)),
-  foreign: List(#(String, String, String, Int)),
-) -> Result(ir.Node(source.Location), Outcome) {
-  use answered <- result.try(parse_answers(answers, origin))
-  let foreign_nodes =
-    list.map(foreign, fn(entry) {
-      let #(name, _module, _export, _arity) = entry
-      #(name, #(ir.Builtin(name), source.Location(origin, source.Json)))
-    })
-  let combined = list.append(answered, foreign_nodes)
-  case duplicate_name(list.map(combined, fn(pair) { pair.0 })) {
-    Some(name) -> Error(Refused(link.DuplicateAnswer(name)))
-    None ->
-      do_link(
-        code,
-        origin,
-        combined,
-        list.map(foreign, fn(entry) { #(entry.0, entry.3) }),
-      )
-  }
-}
-
-/// The shared link core: parse, coverage, ascriptions, fill.
-fn do_link(
-  code: String,
-  origin: source.Origin,
-  answered: List(#(String, ir.Node(source.Location))),
-  foreign_arities: List(#(String, Int)),
-) -> Result(ir.Node(source.Location), Outcome) {
   case source.parse(code, origin) {
     Error(message) -> Error(Unreadable(message))
     Ok(module) ->
@@ -123,26 +76,18 @@ fn do_link(
           // there would be a toolchain bug, not an authoring one.
           Error(Unreadable("the module source is invalid"))
         Ok(#(_, declarations, _)) ->
-          case coverage(declarations, answered) {
-            Error(failure) -> Error(Refused(failure))
-            Ok(Nil) ->
-              case ascriptions(declarations, answered, foreign_arities) {
+          case parse_answers(answers, origin) {
+            Error(outcome) -> Error(outcome)
+            Ok(answered) ->
+              case coverage(declarations, answered) {
                 Error(failure) -> Error(Refused(failure))
-                Ok(Nil) -> Ok(link.fill(answered, module))
+                Ok(Nil) ->
+                  case ascriptions(declarations, answered) {
+                    Error(failure) -> Error(Refused(failure))
+                    Ok(Nil) -> Ok(link.fill(answered, module))
+                  }
               }
           }
-      }
-  }
-}
-
-/// The first name answered twice, in answer order.
-fn duplicate_name(names: List(String)) -> Option(String) {
-  case names {
-    [] -> None
-    [first, ..rest] ->
-      case list.contains(rest, first) {
-        True -> Some(first)
-        False -> duplicate_name(rest)
       }
   }
 }
@@ -176,34 +121,6 @@ fn coverage(
   }
 }
 
-/// The answer's form must match the declaration's kind: an `extern ffi`
-/// is filled only by a foreign answer (a name in `foreign_arities`), a
-/// plain `extern` only by an EYG-source answer. The kind is declared in
-/// the source, so a mismatch is a refusal here rather than a guess at
-/// which loader the author meant.
-fn check_kind(
-  declaration: parse.Declaration,
-  foreign_arities: List(#(String, Int)),
-) -> Result(Nil, link.Failure) {
-  let is_foreign =
-    list.any(foreign_arities, fn(pair) { pair.0 == declaration.name })
-  case declaration.kind, is_foreign {
-    parse.Plain, True ->
-      Error(link.KindMismatch(
-        name: declaration.name,
-        declared: "extern",
-        answered: "a foreign export",
-      ))
-    parse.Ffi, False ->
-      Error(link.KindMismatch(
-        name: declaration.name,
-        declared: "extern ffi",
-        answered: "EYG source",
-      ))
-    _, _ -> Ok(Nil)
-  }
-}
-
 /// Change C: every answer is checked against its parsed ascription, not only
 /// where a use site happens to fix the type - an extern the module body never
 /// uses is still checked, from the declaration table. An ascription the
@@ -213,47 +130,20 @@ fn check_kind(
 fn ascriptions(
   declarations: List(parse.Declaration),
   answered: List(#(String, ir.Node(source.Location))),
-  foreign_arities: List(#(String, Int)),
 ) -> Result(Nil, link.Failure) {
   case
     list.try_map(declarations, fn(declaration) {
       case list.key_find(answered, declaration.name) {
         Ok(answer) ->
-          case check_kind(declaration, foreign_arities) {
-            Error(failure) -> Error(failure)
-            Ok(Nil) ->
-              case extern_ascription.parse(declaration.type_) {
-                Ok(mono) ->
-                  case list.key_find(foreign_arities, declaration.name) {
-                    Ok(arity) ->
-                      case answer.0 {
-                        ir.Builtin(_) ->
-                          foreign_ascribed(
-                            #(declaration.name, declaration.type_),
-                            arity,
-                            mono,
-                          )
-                        _ ->
-                          ascribed(
-                            #(declaration.name, declaration.type_),
-                            answer,
-                            mono,
-                          )
-                      }
-                    Error(_) ->
-                      ascribed(
-                        #(declaration.name, declaration.type_),
-                        answer,
-                        mono,
-                      )
-                  }
-                Error(_) ->
-                  link.shape(
-                    #(declaration.name, declaration.type_),
-                    answer.0,
-                    position_of(answer),
-                  )
-              }
+          case extern_ascription.parse(declaration.type_) {
+            Ok(mono) ->
+              ascribed(#(declaration.name, declaration.type_), answer, mono)
+            Error(_) ->
+              link.shape(
+                #(declaration.name, declaration.type_),
+                answer.0,
+                position_of(answer),
+              )
           }
         // Coverage has already refused a missing answer.
         Error(Nil) -> Ok(Nil)
@@ -309,34 +199,6 @@ fn ascribed(
           ))
         _ -> leaf(name, ascribed_text, mono, answer)
       }
-  }
-}
-
-/// A foreign answer's arity against its ascription: the `Fun` depth must
-/// equal the declared arity. A leaf ascription has depth 0, so a foreign
-/// binding (arity 1..4) always mismatches it. Position is empty: a
-/// foreign answer has no source of its own.
-fn foreign_ascribed(
-  declaration: #(String, String),
-  arity: Int,
-  mono: Mono,
-) -> Result(Nil, link.Failure) {
-  case fun_depth(mono) == arity {
-    True -> Ok(Nil)
-    False ->
-      Error(link.ShapeMismatch(
-        declaration.0,
-        declaration.1,
-        "a foreign function of arity " <> int.to_string(arity),
-        "",
-      ))
-  }
-}
-
-fn fun_depth(mono: Mono) -> Int {
-  case mono {
-    t.Fun(_, _, rest) -> 1 + fun_depth(rest)
-    _ -> 0
   }
 }
 

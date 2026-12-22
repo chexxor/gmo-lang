@@ -14,8 +14,8 @@ separate a *declaration* from its *implementation*:
   (`PROPOSAL.md`): modules declare `extern name : type`; a loader supplies
   implementations and fails the load on gaps.
 - **Effects** — EYG's effect system: computations `perform` named effects;
-  handlers supply behavior at runtime (`guides/learn/syntax.md` §perform/handle,
-  `guides/use/advanced_effects.md`).
+  handlers supply behavior at runtime (`guides/syntax.md` §perform/handle,
+  `guides/advanced_effects.md`).
 - **FFI** — the foreign-function-interface work (`.ai-work/ffi-two-axes/`,
   `.ai-work/ffi-design/`, `.ai-work/ffi-grant/`): definitions whose behavior
   is supplied by the host toolchain along two axes (capability, performance).
@@ -44,7 +44,7 @@ Conventions: **[FACT]** verified against repo artifacts (paths/anchors given)
 
 - **What is declared:** effect *operations* raised by a computation —
   `perform EffectName(payload)`; the effect name must start uppercase
-  (`guides/learn/syntax.md`: "perform EffectName sends an effect"). Effect
+  (`guides/syntax.md`: "perform EffectName sends an effect"). Effect
   availability is per-runtime (CLI effects in
   `packages/loam/src/loam/platform/computer.gleam`).
 - **Who supplies:** a *handler*, installed per computation via
@@ -58,7 +58,7 @@ Conventions: **[FACT]** verified against repo artifacts (paths/anchors given)
 - **Resolution:** dynamic, by label, at the point of `handle`. Each
   `handle` applies to a single effect label; multiple effects need nested
   handlers with care for shared state — a deliberate simplification of the
-  type system (**[FACT]** `guides/use/advanced_effects.md`).
+  type system (**[FACT]** `guides/advanced_effects.md`).
 
 ### FFI (two axes)
 
@@ -160,7 +160,7 @@ risks found while writing this doc:
    declaration and ascription. **[FACT]** (error exists) / **[INFERENCE]**
    (message shape).
 4. **Effect-handler state complexity.** Single-label handles force nesting
-   and manual state sharing (`guides/use/advanced_effects.md`); an extern
+   and manual state sharing (`guides/advanced_effects.md`); an extern
    answer performing several effects multiplies this cost per answer.
    **Risk: effectful answers are ergonomically heavier than pure ones.**
    **[FACT]** (guide) / **[INFERENCE]** (risk).
@@ -196,8 +196,8 @@ risks found while writing this doc:
 
 - `spike/module-as-lambda/PROPOSAL.md`, `SURVEY.md`, `v3/effects.eyg`,
   `v5/*` (externs mechanism, runnable evidence).
-- `guides/learn/syntax.md` (perform/handle §), `guides/use/advanced_effects.md` +
-  `guides/use/advanced_effects/` (single-label handles, stateful handlers).
+- `guides/syntax.md` (perform/handle §), `guides/advanced_effects.md` +
+  `guides/advanced_effects/` (single-label handles, stateful handlers).
 - `packages/loam/src/loam/ir.gleam` (Vacant, Perform, Handle, Builtin,
   record/list desugarings), `packages/gleam_ir/src/eyg/ir/tree.gleam`
   (node list), `packages/gleam_interpreter/src/eyg/interpreter/state.gleam`

@@ -50,7 +50,7 @@ fn header() {
     "",
     "## Packages",
     "",
-    "Officially supported eyg packages can be found in the [source repo](https://github.com/chexxor/gmo-lang/tree/main/eyg_packages)",
+    "Officially supported eyg packages can be found in the [source repo](https://github.com/CrowdHailer/eyg-lang/tree/main/eyg_packages)",
     "",
   ]
 }
@@ -75,8 +75,8 @@ fn source() {
   [
     "## Source",
     "",
-    "- [Source repository](https://github.com/chexxor/gmo-lang): Language definition, implementation, website, package hub and package sources.",
-    "- [IR and evaluation spec](https://github.com/chexxor/gmo-lang/tree/main/spec): Stable JSON spec and evaluation fixtures for implementers.",
+    "- [Source repository](https://github.com/CrowdHailer/eyg-lang): Language definition, implementation, website, package hub and package sources.",
+    "- [IR and evaluation spec](https://github.com/CrowdHailer/eyg-lang/tree/main/spec): Stable JSON spec and evaluation fixtures for implementers.",
     "",
   ]
 }
@@ -110,7 +110,7 @@ fn optional() {
     "## Optional",
     "",
     "- [News](https://eyg.run/news): Development updates, talks, podcasts and newsletter archive.",
-    "- [GitHub issues](https://github.com/chexxor/gmo-lang/issues): Ask questions, report bugs or propose improvements.",
+    "- [GitHub issues](https://github.com/CrowdHailer/eyg-lang/issues): Ask questions, report bugs or propose improvements.",
     "- [CrowdHailer on X](https://x.com/CrowdHailer): Project author updates. Prefer Bsky",
     "- [CrowdHailer on Bsky](https://bsky.app/profile/crowdhailer.bsky.social): Project author updates.",
   ]

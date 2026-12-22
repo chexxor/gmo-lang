@@ -18,9 +18,9 @@ guides/ - zero mentions.
 
 **What exists today.**
 
-- Upstream releases: [the latest release](https://github.com/chexxor/gmo-lang/releases/latest)
+- Upstream releases: [the latest release](https://github.com/CrowdHailer/eyg-lang/releases/latest)
 - The language contract is pinned machine-readably in the repository:
-  [spec/ir_suite.json](../../spec/ir_suite.json)
+  [spec/ir_suite.json](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/ir_suite.json)
   and the evaluation suites under `spec/evaluation/`. They say what the
   language *is*, not what *changed*.
 

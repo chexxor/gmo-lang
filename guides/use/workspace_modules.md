@@ -55,16 +55,3 @@ let relative = import "./index.eyg.json"
 let absolute = import "/lib/http.eyg.json"
 ```
 Addresses must be string literals, there is no support for dynamic import
-
-## Limitations of relative references
-
-Relative references address a location in the current workspace, not content.
-They are the development-time form of a reference: `eyg share` rewrites them
-into content references, and published modules may only contain content
-references and pinned releases.
-
-Because nothing verifies content and the address only means something inside a
-matching workspace, relative references are not portable and cannot be compiled
-into standalone JavaScript artifacts. See
-[Limitations of relative references](../learn/syntax.md#limitations-of-relative-references)
-for the full list.

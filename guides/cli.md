@@ -1,13 +1,15 @@
 ---
 name: cli
 description: The eyg command line - what each stream carries, and the machine-readable diagnostic form chosen by --format.
+group: Tooling
+order: 270
 ---
 
 # The `eyg` command line
 
 `eyg help` lists every command and flag; this page is about the two rules that hold across all of
 them - which stream carries what, and how to ask for the report as data. What each message says once
-you have it is [reading error messages](reading_error_messages.md).
+you have it is [reading error messages](/guides/reading-error-messages).
 
 ```sh
 eyg [--format text|json] [<command> [<args>]]

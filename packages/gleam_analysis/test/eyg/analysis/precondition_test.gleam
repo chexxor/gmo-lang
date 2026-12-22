@@ -8,11 +8,7 @@ fn exp(node: ir.Node(Nil)) -> ir.Expression(Nil) {
   node.0
 }
 
-fn call(
-  builtin: String,
-  left: ir.Node(Nil),
-  right: ir.Node(Nil),
-) -> ir.Node(Nil) {
+fn call(builtin: String, left: ir.Node(Nil), right: ir.Node(Nil)) -> ir.Node(Nil) {
   ir.apply(ir.apply(ir.builtin(builtin), left), right)
 }
 
@@ -30,23 +26,23 @@ pub fn the_boundary_is_inclusive_test() {
   // 2^53 - 1 is the largest integer the target holds exactly, so the guard would
   // not have fired and the checker may discharge it.
   let assert Ok(discharge) =
-    call("int_multiply", ir.integer(9_007_199_254_740_991), ir.integer(1))
+    call("int_multiply", ir.integer(9007199254740991), ir.integer(1))
     |> exp
     |> precondition.discharged_call
-  should.equal(discharge.arguments, [9_007_199_254_740_991, 1])
+  should.equal(discharge.arguments, [9007199254740991, 1])
 }
 
 pub fn a_product_outside_the_range_is_not_discharged_test() {
   // 2^53 is the first integer the target cannot hold, on either side of zero.
   should.be_error(
-    call("int_multiply", ir.integer(4_503_599_627_370_496), ir.integer(2))
+    call("int_multiply", ir.integer(4503599627370496), ir.integer(2))
     |> exp
-    |> precondition.discharged_call,
+    |> precondition.discharged_call
   )
   should.be_error(
-    call("int_multiply", ir.integer(-4_503_599_627_370_496), ir.integer(2))
+    call("int_multiply", ir.integer(-4503599627370496), ir.integer(2))
     |> exp
-    |> precondition.discharged_call,
+    |> precondition.discharged_call
   )
 }
 
@@ -54,12 +50,12 @@ pub fn a_argument_that_is_not_a_literal_is_not_discharged_test() {
   should.be_error(
     call("int_multiply", ir.integer(6), ir.variable("x"))
     |> exp
-    |> precondition.discharged_call,
+    |> precondition.discharged_call
   )
   should.be_error(
     call("int_multiply", ir.string("6"), ir.integer(7))
     |> exp
-    |> precondition.discharged_call,
+    |> precondition.discharged_call
   )
 }
 
@@ -67,12 +63,12 @@ pub fn a_partial_application_keeps_the_guard_test() {
   should.be_error(
     ir.builtin("int_multiply")
     |> exp
-    |> precondition.discharged_call,
+    |> precondition.discharged_call
   )
   should.be_error(
     ir.apply(ir.builtin("int_multiply"), ir.integer(6))
     |> exp
-    |> precondition.discharged_call,
+    |> precondition.discharged_call
   )
 }
 
@@ -81,7 +77,7 @@ pub fn only_builtin_with_a_rule_can_be_discharged_test() {
   should.be_error(
     call("int_add", ir.integer(1), ir.integer(2))
     |> exp
-    |> precondition.discharged_call,
+    |> precondition.discharged_call
   )
 }
 
@@ -90,7 +86,7 @@ pub fn discharged_calls_lists_every_call_site_test() {
     ir.let_(
       "a",
       call("int_multiply", ir.integer(3), ir.integer(4)),
-      call("int_multiply", ir.integer(4_503_599_627_370_496), ir.integer(2)),
+      call("int_multiply", ir.integer(4503599627370496), ir.integer(2)),
     )
   let found = precondition.discharged_calls(term)
   should.equal(list.length(found), 1)
@@ -100,26 +96,23 @@ pub fn discharged_calls_lists_every_call_site_test() {
 
 pub fn a_definition_is_emitted_while_any_call_needs_it_test() {
   let discharged_only = call("int_multiply", ir.integer(6), ir.integer(7))
-  should.equal(
-    precondition.needs_definition(discharged_only, "int_multiply"),
-    False,
-  )
+  should.equal(precondition.needs_definition(discharged_only, "int_multiply"), False)
 
-  let guarded =
-    call("int_multiply", ir.integer(4_503_599_627_370_496), ir.integer(2))
+  let guarded = call("int_multiply", ir.integer(4503599627370496), ir.integer(2))
   should.equal(precondition.needs_definition(guarded, "int_multiply"), True)
 
   let both =
-    ir.let_("a", call("int_multiply", ir.integer(6), ir.integer(7)), guarded)
+    ir.let_(
+      "a",
+      call("int_multiply", ir.integer(6), ir.integer(7)),
+      guarded,
+    )
   should.equal(precondition.needs_definition(both, "int_multiply"), True)
 
   // A builtin used as a value, never applied: no proof is possible.
   let passed_as_a_function =
     ir.apply(ir.builtin("list_fold"), ir.builtin("int_multiply"))
-  should.equal(
-    precondition.needs_definition(passed_as_a_function, "int_multiply"),
-    True,
-  )
+  should.equal(precondition.needs_definition(passed_as_a_function, "int_multiply"), True)
 }
 
 pub fn an_unrelated_builtin_is_never_dropped_test() {

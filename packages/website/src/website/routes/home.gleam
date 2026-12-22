@@ -48,8 +48,8 @@ fn layout(body) {
       ],
       common.page_meta(
         "/",
-        "gmo-lang",
-        "gmo-lang: an experimental EYG language and toolchain, written substantially by LLMs and kept honest by its gates.",
+        "EYG",
+        "EYG is a programming language for predictable, useful and most of all confident development.",
       ),
       common.diagnostics(),
     ]),

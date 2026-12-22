@@ -45,16 +45,12 @@ page: compile once, call forever, and prove it without a browser.
 
 `examples/todomvc/todos.eyg` ends with the record a host imports
 to get at the rules. The transitions are plain functions over
-records and lists, using only named functions imported from the
-`pantry` package — no `!builtin` appears in the file:
+records and lists, built on `!fix` recursion and `!list_fold`:
 
 ```eyg
-let pantry = import "../../eyg_packages/pantry/index.eyg"
-let {integer, list, boolean, equality} = pantry
-
 let add = (state, title) -> {
   {todos: [{id: state.next_id, title, completed: False({})}, ..state.todos],
-   next_id: integer.add(state.next_id, 1), ..state}
+   next_id: !int_add(state.next_id, 1), ..state}
 }
 ```
 
@@ -69,21 +65,20 @@ the smoke test asserts that too.
 
 ```sh
 cd examples/todomvc
-eyg compile --extern json_encode=./js/json_host.mjs:jsonEncode:1 \
-  --extern json_decode=./js/json_host.mjs:jsonDecode:1 \
-  --module --uncurried ./todos.eyg > rules.js
+# The JSON host must be granted before the core compiles: !json_encode
+# and !json_decode are foreign, declared in js/json_host.eygffi.json.
+eyg --ffi ./js/json_host.mjs compile --module --uncurried ./todos.eyg > rules.js
 ```
 
-The JSON persistence functions are `extern ffi` in `todos.eyg`; the
-`--extern` answers link them at compile time to the host module
-`js/json_host.mjs`, which owns JSON syntax and shape validation.
-Which filters exist is a business rule, so `decode_state` checks it
-in the EYG core rather than trusting the host.
-The compiled file is a self-contained ES module whose default
-export is the rules record, so getting the API is an import:
+The compiled file is an ES module whose default export is the rules
+record. It is not self-contained: it calls `eygForeign` at load, so
+the host module must be registered under the exact `--ffi` key before
+the import:
 
 ```js
-import rules from "./rules.js"
+import * as jsonHost from "./js/json_host.mjs"
+globalThis.__eygFfiHosts = { "./js/json_host.mjs": jsonHost }
+const { default: rules } = await import("./rules.js")
 ```
 
 ## Let the page call it

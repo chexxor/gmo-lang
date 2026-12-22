@@ -1,6 +1,6 @@
 // Effect presets for a codemode agent: the record of decisions the host asks
 // before it performs an effect. The gate is host side, so the agent's program
-// cannot reach this record - see guides/use/pi_codemode_agent.md.
+// cannot reach this record - see guides/pi_codemode_agent.md.
 //
 // Built from `eyg_packages/overlay/policy.eyg` without changing that module, so
 // a preset is a choice, not a new default. A decision is:

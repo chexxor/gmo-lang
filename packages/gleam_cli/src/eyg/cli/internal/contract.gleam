@@ -8,12 +8,9 @@
 // `infer.with_effects(...)` already sits is fed the declared set rather than the
 // literal table in `contextual.gleam`.
 //
-// Where the contract comes from, in order:
+// Where the file comes from, in order:
 //
-// 1. the argument given by `--contract`: a file path, or a CID resolved from
-//    the content store (a CID the store does not carry is an error, never a
-//    fall-through - research response 10's Change 2: without an address,
-//    "this package typechecked" is a claim about an unnamed premise);
+// 1. the path given by `--contract <file>`;
 // 2. the `EYG_BUILTINS` environment variable;
 // 3. `spec/builtins.json` under the working directory;
 // 4. the table the analysis package carries, which the contract tests in
@@ -23,15 +20,11 @@
 // The fallback exists because a CLI binary is not the repository. A program
 // checked with no contract reachable is still checked against the same names -
 // it is just not checked against *this* repository's declaration of them.
-// Every reachable file carries its address: the CID its bytes hash to, under
-// the same addressing as the store's blocks.
 
 import eyg/analysis/inference/levels_j/contextual as infer
 import eyg/analysis/type_/isomorphic as t
 import eyg/cli/internal/config
 import eyg/interpreter/ffi
-import filepath
-import gleam/bit_array
 import gleam/dict
 import gleam/dynamic/decode
 import gleam/int
@@ -39,10 +32,7 @@ import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
-import loam/os
-import loam/store
 import loam/system
-import multiformats/cid/v1
 import simplifile
 
 pub type Entry {
@@ -158,13 +148,7 @@ fn entry_decoder() {
 /// internal entry, so granting it would be a hole in the boundary: the checker would
 /// let you write `!fixed` and the runtime would have nothing to call.
 pub fn decode_contract(text: String) -> Result(Contract, String) {
-  decode_contract_bytes(bit_array.from_string(text))
-}
-
-/// The contract from raw bytes: the store serves verified bytes, not text, and
-/// a contract's address is over those exact bytes.
-pub fn decode_contract_bytes(bytes: BitArray) -> Result(Contract, String) {
-  case json.parse_bits(bytes, contract_decoder()) {
+  case json.parse(text, contract_decoder()) {
     Ok(entries) -> Ok(Contract(path: "", entries: entries))
     Error(_error) -> Error("the contract is not shaped like spec/builtins.json")
   }
@@ -192,87 +176,12 @@ pub fn read(path: String) -> system.Effect(Option(Contract)) {
   }
 }
 
-/// What the contract ladder resolved: a contract document and its address -
-/// the CID its bytes hash to - or the checker's default table when no file
-/// was reachable.
-pub type Resolution {
-  Resolution(contract: Contract, cid: v1.Cid)
-  Default
-}
-
-/// The contract for this run.
-///
-/// `--contract` takes a file path or a CID. A CID is resolved from the
-/// content store, and a CID the store does not carry is an error, never a
-/// silent fall-through to another source: a check against an unnamed premise
-/// is the hole the contract's address closes. A path that cannot be read or
-/// is not shaped like the contract moves to the next source, as before:
-/// `EYG_BUILTINS`, then the repository's `spec/builtins.json`. With no
-/// source reachable, the checker's default table carries the names.
-pub fn resolve(
+/// The grant the checker infers against: the contract if one is reachable,
+/// otherwise the table the analysis package carries.
+pub fn grant(
   cwd: String,
   override: Option(String),
-  content_store: store.Store,
-) -> system.Effect(Result(Resolution, String)) {
-  case override {
-    Some(text) ->
-      case bare_cid(text) {
-        Some(cid) -> from_store(content_store, cid)
-        None -> file_ladder(Some(text), cwd)
-      }
-    None -> file_ladder(None, cwd)
-  }
-}
-
-/// The override as a CID, when it is one: a bare CID string, no leftover.
-fn bare_cid(text: String) -> Option(v1.Cid) {
-  case v1.from_string(text) {
-    Ok(#(cid, <<>>)) -> Some(cid)
-    _ -> None
-  }
-}
-
-/// The contract the store carries under a CID, verified by the store's own
-/// read-back rule. A missing CID is named as such: the caller should land
-/// the bytes first, not be told about a different contract.
-fn from_store(
-  content_store: store.Store,
-  cid: v1.Cid,
-) -> system.Effect(Result(Resolution, String)) {
-  let address = v1.to_string(cid)
-  use contents <- system.then(store.get(content_store, cid))
-  case contents {
-    store.Found(bytes) ->
-      case decode_contract_bytes(bytes) {
-        Ok(contract) ->
-          system.Done(Ok(Resolution(Contract(..contract, path: address), cid)))
-        Error(_) ->
-          system.Done(Error(
-            "the contract at "
-            <> address
-            <> " is not shaped like spec/builtins.json",
-          ))
-      }
-    store.Missing ->
-      system.Done(Error(
-        "the contract "
-        <> address
-        <> " is not in the store; blocks land only with `eyg add` - name the contract with --contract <path> instead",
-      ))
-    store.Corrupt(reason) ->
-      system.Done(Error(
-        "the contract at " <> address <> " is corrupt in the store: " <> reason,
-      ))
-  }
-}
-
-/// The file ladder: the override first, then `EYG_BUILTINS`, then the
-/// repository's contract. The first file that reads and decodes wins; its
-/// address is the CID its bytes hash to.
-fn file_ladder(
-  override: Option(String),
-  cwd: String,
-) -> system.Effect(Result(Resolution, String)) {
+) -> system.Effect(List(#(String, infer.Grant))) {
   use from_env <- system.then(system.env("EYG_BUILTINS"))
   let paths =
     list.append(
@@ -288,48 +197,22 @@ fn file_ladder(
         [cwd <> "/" <> contract_file, contract_file],
       ),
     )
-  first_file(paths)
+  first_grant(paths)
 }
 
-fn first_file(
+fn first_grant(
   paths: List(String),
-) -> system.Effect(Result(Resolution, String)) {
+) -> system.Effect(List(#(String, infer.Grant))) {
   case paths {
-    [] -> system.Done(Ok(Default))
+    [] -> system.Done(infer.default_grant() |> dict.to_list)
     [path, ..rest] -> {
       use contract <- system.then(read(path))
       case contract {
-        Some(contract) -> {
-          use cid <- system.then(cid_of_file(path))
-          case cid {
-            Ok(cid) ->
-              system.Done(Ok(Resolution(Contract(..contract, path: path), cid)))
-            Error(reason) -> system.Done(Error(reason))
-          }
-        }
-        None -> first_file(rest)
+        Some(contract) -> system.Done(grant_of(contract))
+        None -> first_grant(rest)
       }
     }
   }
-}
-
-/// The CID a contract file's bytes hash to: the contract's address, under
-/// the same addressing as the store's blocks. Raw bytes, not the decoded
-/// text - the file IS the document, and a re-serialization is a different
-/// document. Read through the host's own filesystem, like `read`: the
-/// contract is the host's declaration, not the program's to touch.
-pub fn cid_of_file(path: String) -> system.Effect(Result(v1.Cid, String)) {
-  case simplifile.read_bits(from: path) {
-    Error(_) -> system.Done(Error("the contract could not be read: " <> path))
-    Ok(bytes) -> store.cid_of_bytes(bytes)
-  }
-}
-
-/// The names the checker's default table carries. The requirements report
-/// splits a package's `!`-names against the reachable contract, and when no
-/// file is reachable the default table is the contract.
-pub fn default_names() -> List(String) {
-  infer.default_grant() |> dict.keys
 }
 
 pub fn grant_of(contract: Contract) -> List(#(String, infer.Grant)) {
@@ -406,115 +289,11 @@ pub fn declare(
 ) {
   use cwd <- system.then(system.cwd())
   use cwd <- system.try(cwd)
-  // Finding 2 (research review 7.3): a declaration whose bytes arrived by
-  // bundle extraction is browsable, never grantable. The provenance rule is
-  // enforced here, where the declaration is read, before a certificate byte
-  // is read.
-  case
-    refuse_extracted_certificates(config.dirs, config.opt_in.certificates, cwd)
-  {
-    Error(reason) -> system.Done(Error(reason))
-    Ok(Nil) -> declare_ladder(config, cwd)
-  }
-}
-
-fn declare_ladder(
-  config: config.Config,
-  cwd: String,
-) -> system.Effect(
-  Result(#(List(#(String, infer.Grant)), List(Foreign)), String),
-) {
-  use resolution <- system.then(resolve(
-    cwd,
-    config.opt_in.contract,
-    store.open(config.dirs),
-  ))
-  use resolution <- system.try(resolution)
-  let base = case resolution {
-    Resolution(contract, _) -> grant_of(contract)
-    Default -> infer.default_grant() |> dict.to_list
-  }
+  use base <- system.then(grant(cwd, config.opt_in.contract))
   use hosts <- system.then(attach(config.opt_in.ffi, config.opt_in.certificates))
   case hosts {
     Error(reason) -> system.Done(Error(reason))
     Ok(hosts) -> collect(hosts, base, [])
-  }
-}
-
-/// The certificate-provenance rule (Finding 2 of the conformance sweep): a
-/// certificate grants only when its bytes are under the consumer's control.
-/// A path that resolves inside a landing zone the package manager owns - the
-/// content store or the record registry, where `eyg add` extracts bundle bytes
-/// - names bytes that arrived by extraction: browsable, never grantable. The
-/// check is lexical and happens before any certificate byte is read, so a
-/// refusal cannot be steered past by the bytes themselves.
-fn refuse_extracted_certificates(
-  dirs: os.Directories,
-  certificates: List(String),
-  cwd: String,
-) -> Result(Nil, String) {
-  let zones = [
-    filepath.join(dirs.data_dir, "eyg"),
-    filepath.join(dirs.config_dir, "eyg"),
-  ]
-  case certificates {
-    [] -> Ok(Nil)
-    [path, ..rest] -> {
-      case zone_of(path, zones, cwd) {
-        Some(zone) ->
-          Error(
-            "--certificate "
-            <> path
-            <> ": this path resolves inside "
-            <> zone
-            <> ", a landing zone of the package manager, so the bytes it names arrived by bundle extraction; bytes that arrived by extraction are browsable, never grantable - copy the declaration into a file you control and name that",
-          )
-        None -> refuse_extracted_certificates(dirs, rest, cwd)
-      }
-    }
-  }
-}
-
-/// The landing zone a certificate path resolves inside, if any. A relative
-/// path resolves against the working directory; `.` and `..` segments are
-/// expanded before the comparison, so a path cannot walk into a zone by a
-/// detour.
-fn zone_of(path: String, zones: List(String), cwd: String) -> Option(String) {
-  let candidate = case filepath.is_absolute(path) {
-    True -> path
-    False -> filepath.join(cwd, path)
-  }
-  case zones {
-    [] -> None
-    [zone, ..rest] -> {
-      case under(zone, candidate) {
-        True -> Some(zone)
-        False -> zone_of(path, rest, cwd)
-      }
-    }
-  }
-}
-
-/// Is `candidate` strictly inside `zone`? Both are expanded first, then
-/// compared segment by segment, so `/home/x/eyg-evil` is not inside
-/// `/home/x/eyg`.
-fn under(zone: String, candidate: String) -> Bool {
-  case filepath.expand(zone), filepath.expand(candidate) {
-    Ok(zone_path), Ok(candidate_path) ->
-      case filepath.split(zone_path), filepath.split(candidate_path) {
-        zone_parts, candidate_parts ->
-          list.length(candidate_parts) > list.length(zone_parts)
-          && segments_prefix(zone_parts, candidate_parts)
-      }
-    _, _ -> False
-  }
-}
-
-fn segments_prefix(prefix: List(String), rest: List(String)) -> Bool {
-  case prefix, rest {
-    [], _ -> True
-    [p, ..rest_p], [r, ..rest_r] -> p == r && segments_prefix(rest_p, rest_r)
-    _, _ -> False
   }
 }
 

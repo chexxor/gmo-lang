@@ -44,7 +44,7 @@ rung is asserting a tier the project does not have. Naming the tier honestly is 
 of most proposals.
 
 **6. Is it reversible, and who pays the compatibility cost?**
-`guides/build/ir_backends.md`: adding a constructor is allowed with a spec entry and a suite; removing or
+`guides/ir_backends.md`: adding a constructor is allowed with a spec entry and a suite; removing or
 renumbering one is not. Syntax behind an opt-in flag (`--classes`/`--table`) is reversible; syntax
 that becomes the only spelling is not, because published modules already carry the old spelling.
 

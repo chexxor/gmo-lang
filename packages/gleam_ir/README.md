@@ -2,7 +2,7 @@
 
 Work with the intermediate representation of the [EYG](https://eyg.run) language.
 The EYG language is "AST first", there is no textual syntax.
-Instead the [AST specification](https://github.com/chexxor/gmo-lang/blob/main/ir/README.md) is the public interface of the language.
+Instead the [AST specification](https://github.com/CrowdHailer/eyg-lang/blob/main/ir/README.md) is the public interface of the language.
 
 This means the language does not need a lexer parser.
 Writing interpreters or compilers is therefor much simpler.

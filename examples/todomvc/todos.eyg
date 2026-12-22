@@ -4,28 +4,47 @@
 // comments delimit snippets the guide references; they are comments,
 // so the file compiles as-is:
 //
-//     cd examples/todomvc && eyg compile \
-//       --extern json_encode=./js/json_host.mjs:jsonEncode:1 \
-//       --extern json_decode=./js/json_host.mjs:jsonDecode:1 \
-//       --module --uncurried ./todos.eyg > rules.js
+//     eyg compile examples/todomvc/todos.eyg > examples/todomvc/rules.js
 //
 // The rules are pure: no effects, no host. The page owns rendering,
 // input and storage; the rules own the state machine. A Todo is a
 // record {id, title, completed}; the State is a record {todos,
 // next_id, filter}. Booleans are True({}) / False({}).
-//
-// Every named function comes from the pantry: no `!builtin` appears
-// in this file. The builtins live inside pantry's own source.
-
-let pantry = import "../../eyg_packages/pantry/index.eyg"
-let {integer, list, boolean, equality} = pantry
 
 let empty_state = {todos: [], next_id: 1, filter: "all"}
 
+// --- list helpers (built on !fix recursion and !list_fold) ---
+
+let map_list = !fix((self, f, xs) -> {
+  match !list_pop(xs) {
+    Ok({head, tail}) -> { [f(head), ..self(f, tail)] }
+    Error(_) -> { [] }
+  }
+})
+
+let filter_list = !fix((self, pred, xs) -> {
+  match !list_pop(xs) {
+    Ok({head, tail}) -> {
+      match !equal(pred(head), True({})) {
+        True(_) -> { [head, ..self(pred, tail)] }
+        False(_) -> { self(pred, tail) }
+      }
+    }
+    Error(_) -> { [] }
+  }
+})
+
+let negate_bool = (value) -> {
+  match value {
+    True(_) -> { False({}) }
+    False(_) -> { True({}) }
+  }
+}
+
 let count_completed = (todos) -> {
-  list.fold(todos, 0, (entry, count) -> {
+  !list_fold(todos, 0, (entry, count) -> {
     match entry.completed {
-      True(_) -> { integer.add(count, 1) }
+      True(_) -> { !int_add(count, 1) }
       False(_) -> { count }
     }
   })
@@ -36,12 +55,12 @@ let count_completed = (todos) -> {
 //! [add]
 let add = (state, title) -> {
   {todos: [{id: state.next_id, title, completed: False({})}, ..state.todos],
-   next_id: integer.add(state.next_id, 1), ..state}
+   next_id: !int_add(state.next_id, 1), ..state}
 }
 //! [/add]
 
 let flip = (entry) -> {
-  {completed: boolean.negate(entry.completed), ..entry}
+  {completed: negate_bool(entry.completed), ..entry}
 }
 
 let with_completed = (entry, completed) -> {
@@ -54,8 +73,8 @@ let with_title = (entry, title) -> {
 
 //! [toggle]
 let toggle = (state, id) -> {
-  {todos: list.map((entry) -> {
-    match equality.equal(entry.id, id) {
+  {todos: map_list((entry) -> {
+    match !equal(entry.id, id) {
       True(_) -> { flip(entry) }
       False(_) -> { entry }
     }
@@ -64,7 +83,7 @@ let toggle = (state, id) -> {
 //! [/toggle]
 
 let all_completed = (todos) -> {
-  list.fold(todos, True({}), (entry, acc) -> {
+  !list_fold(todos, True({}), (entry, acc) -> {
     match acc {
       True(_) -> {
         match entry.completed {
@@ -83,14 +102,14 @@ let toggle_all = (state) -> {
       True(_) -> { False({}) }
       False(_) -> { True({}) }
     }
-  {todos: list.map((entry) -> { with_completed(entry, target) })(state.todos),
+  {todos: map_list((entry) -> { with_completed(entry, target) })(state.todos),
    ..state}
 }
 
 //! [edit]
 let edit = (state, id, title) -> {
-  {todos: list.map((entry) -> {
-    match equality.equal(entry.id, id) {
+  {todos: map_list((entry) -> {
+    match !equal(entry.id, id) {
       True(_) -> { with_title(entry, title) }
       False(_) -> { entry }
     }
@@ -100,13 +119,13 @@ let edit = (state, id, title) -> {
 
 //! [remove]
 let remove = (state, id) -> {
-  {todos: list.filter((entry) -> { boolean.negate(equality.equal(entry.id, id)) })(state.todos), ..state}
+  {todos: filter_list((entry) -> { negate_bool(!equal(entry.id, id)) })(state.todos), ..state}
 }
 //! [/remove]
 
 //! [clear_completed]
 let clear_completed = (state) -> {
-  {todos: list.filter((entry) -> {
+  {todos: filter_list((entry) -> {
     match entry.completed {
       False(_) -> { True({}) }
       True(_) -> { False({}) }
@@ -122,9 +141,9 @@ let set_filter = (state, filter) -> {
 // --- derived views ---
 
 let visible = (state) -> {
-  match equality.equal(state.filter, "active") {
+  match !equal(state.filter, "active") {
     True(_) -> {
-      list.filter((entry) -> {
+      filter_list((entry) -> {
         match entry.completed {
           False(_) -> { True({}) }
           True(_) -> { False({}) }
@@ -132,9 +151,9 @@ let visible = (state) -> {
       })(state.todos)
     }
     False(_) -> {
-      match equality.equal(state.filter, "completed") {
+      match !equal(state.filter, "completed") {
         True(_) -> {
-          list.filter((entry) -> {
+          filter_list((entry) -> {
             match entry.completed {
               True(_) -> { True({}) }
               False(_) -> { False({}) }
@@ -150,70 +169,33 @@ let visible = (state) -> {
 let completed_count = (state) -> { count_completed(state.todos) }
 
 let all_completed_state = (state) -> {
-  match list.pop(state.todos) {
+  match !list_pop(state.todos) {
     Error(_) -> { False({}) }
     Ok(_) -> { all_completed(state.todos) }
   }
 }
 
-// --- JSON persistence over externs ---
+// --- JSON persistence over the FFI ---
 //
 // The storage shape is JSON: {"todos":[{"id":1,"title":"...",
 // "completed":true}],"next_id":2,"filter":"all"}. The syntax work is
-// the host's: json_encode stringifies the state record and
-// json_decode parses a stored string back, rejecting anything that
-// is not exactly that shape with Error({}). Both are declared here
-// as `extern ffi` and filled at compile time by --extern answers pointing
-// at examples/todomvc/js/json_host.mjs - the `ffi` marker is what tells
-// the loader a foreign export, not EYG source, must answer them:
-//
-//     cd examples/todomvc
-//     eyg compile --extern json_encode=./js/json_host.mjs:jsonEncode:1 \
-//                 --extern json_decode=./js/json_host.mjs:jsonDecode:1 \
-//                 --module --uncurried ./todos.eyg > rules.js
-//
-// and the host module is registered under globalThis.__eygFfiHosts
-// (keyed by exactly those --extern module strings) before importing
-// rules.js. The ascriptions name Json, a type the checker does not
-// know, so the link checks only that each answer is callable of the
-// right arity; use sites constrain the result through ordinary
-// inference. The state machine above never touches JSON directly, and
-// the host never touches the transitions. The one business rule in
-// decoding - which filters exist - is checked here, not in the host:
-// the host only promises JSON of the right *shape*.
+// the host's: !json_encode stringifies the state record and
+// !json_decode parses a stored string back, rejecting anything that
+// is not exactly that shape with Error({}). The host module is
+// examples/todomvc/js/json_host.mjs, declared in the sibling
+// json_host.eygffi.json; compile with
+// `eyg --ffi ./js/json_host.mjs compile --module --uncurried` and
+// register the module under globalThis.__eygFfiHosts before importing
+// rules.js. The state machine above never touches JSON directly, and
+// the host never touches the transitions.
 
-extern ffi json_encode : (Json) -> String
-extern ffi json_decode : (String) -> Json
+let encode_state = (state) -> { !json_encode(state) }
 
-let encode_state = (state) -> { json_encode(state) }
-
-let is_valid_filter = (filter) -> {
-  match equality.equal(filter, "all") {
-    True(_) -> { True({}) }
-    False(_) -> {
-      match equality.equal(filter, "active") {
-        True(_) -> { True({}) }
-        False(_) -> { equality.equal(filter, "completed") }
-      }
-    }
-  }
-}
-
-let decode_state = (text) -> {
-  match json_decode(text) {
-    Ok(state) -> {
-      match is_valid_filter(state.filter) {
-        True(_) -> { Ok(state) }
-        False(_) -> { Error({}) }
-      }
-    }
-    Error(_) -> { Error({}) }
-  }
-}
+let decode_state = (text) -> { !json_decode(text) }
 
 let active_count = (state) -> {
-  integer.subtract(
-    list.fold(state.todos, 0, (entry, count) -> { integer.add(count, 1) }),
+  !int_subtract(
+    !list_fold(state.todos, 0, (entry, count) -> { !int_add(count, 1) }),
     completed_count(state))
 }
 

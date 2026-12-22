@@ -562,36 +562,6 @@ let {list} = import "../eyg_packages/standard/index.eyg.json"
 
 The imported value is the module's exported value (usually a record of functions).
 
-### Limitations of relative references
-
-A relative reference identifies a location in a workspace, not a piece of
-content. This has consequences:
-
-- **Relative references cannot be shared or published.** A module containing
-  relative imports must first be bundled with `eyg share`, which rewrites every
-  relative import into a content reference. Publishing requires modules to
-  contain only content references and pinned releases.
-- **Nothing verifies content.** Unlike a content reference (`#cid`), a relative
-  import is never checked against a digest. The same path can resolve to
-  different code in different workspaces, and moving or renaming a file changes
-  what the import means.
-- **Relative references are not portable.** A module with relative imports only
-  runs inside a workspace whose layout matches. Copying a single file elsewhere,
-  or loading it in a browser editor, will not resolve its imports.
-- **Compiled artifacts cannot contain references.** `eyg compile` renders
-  JavaScript from self-contained expressions. A program containing any
-  reference — relative, package, or content — fails with
-  `unsupported compilation expression` unless its dependencies are supplied to
-  the compiler separately.
-- **Inline sources resolve against the CWD.** Code passed with `-c` or stdin
-  has no source directory, so its relative imports resolve from the directory
-  the `eyg` process was started in. The same import text can mean different
-  things depending on how the program was run.
-- **Workspaces are not always filesystems.** The address format is defined by
-  the workspace; for example, a spreadsheet can address its cells. Only modules
-  on the file system have a source directory, and imports and relative file
-  system operations fail for published modules.
-
 ---
 
 ### Node paths

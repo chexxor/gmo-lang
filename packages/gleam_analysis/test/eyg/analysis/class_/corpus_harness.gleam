@@ -692,13 +692,7 @@ pub fn run(spec: Case) -> Run {
   let context = j.pure()
   let analysis = j.check_with_references(context, references, source)
   let outcome =
-    e.elaborate(
-      source,
-      spec.classes,
-      context,
-      j.RefTable(references, dict.new()),
-      spec.externals,
-    )
+    e.elaborate(source, spec.classes, context, references, spec.externals)
   Run(
     spec: spec,
     analysis: analysis,
@@ -726,7 +720,7 @@ fn again_run(
           rewritten,
           spec.classes,
           context,
-          j.RefTable(references, dict.new()),
+          references,
           spec.externals,
         ),
       ))

@@ -2,8 +2,8 @@
 id: guides.index
 type: entity
 owner: delegate
-status: suspect
-verified_at: 2026-12-21
+status: current
+verified_at: 2026-12-18
 verify: "grep -q '^name: EYG syntax guide' guides/syntax.md && grep -q '^name: Builtins reference' guides/builtins_reference.md"
 confidence: high
 sources: [guides/syntax.md, guides/builtins_reference.md, guides/cli_effects_reference.md]

@@ -17,7 +17,7 @@ There is "no syntax" for the EYG language. This differs from most languages wher
 
 Tools that build on EYG do not have to reimplement parsing before they can work with programs as a structural level.
 
-A guided introduction to the representation itself is in [`../guides/internals/ir.md`](../guides/internals/ir.md); the contract a second runtime or compiler must keep is in [`../guides/build/ir_backends.md`](../guides/build/ir_backends.md).
+A guided introduction to the representation itself is in [`../guides/ir.md`](../guides/ir.md); the contract a second runtime or compiler must keep is in [`../guides/ir_backends.md`](../guides/ir_backends.md).
 
 - Want your own syntax? Build a parser to target the IR and use the rest of the EYG tooling to run it. 
 - Need a new runtime? Use the EYG editor and build your own interpreter or compiler.
@@ -26,10 +26,7 @@ A guided introduction to the representation itself is in [`../guides/internals/i
 ## Intermediate Representation(IR) in JSON
 
 This section describes the JSON structure of a stored EYG program.
-Tests for encoding, decoding and hashing are in [ir_suite.json](./ir_suite.json).
-Each entry may also carry a `text` field: the surface form that parses to
-exactly the entry's term. `text` is `null` for entries whose term has no
-exact surface form; the term-level contract is unchanged.
+Tests for encoding, decoding and hashing are in [ir_suite.json](./ir_suite.json)
 
 **NOTE:** EYG does not have an official syntax, instead the IR is the front-end for the language tooling.
 
@@ -101,20 +98,6 @@ References are encoded as Content IDentifiers (CIDs).
 {"0": "@", "p": string, "r": integer, "l": cid}
 ```
 
-## Addressing and packaging
-
-- [node_paths.md](./node_paths.md) - the frozen grammar of node paths,
-  layout addresses inside a serialized IR document.
-- [pkg_format.md](./pkg_format.md) - the hash-schema tag every block carries,
-  the bundle manifest's `spec: "eyg/pkg/1"`, and the preserve-never-rehash
-  policy.
-- [lock_format.md](./lock_format.md) - the `eyg/lock/1` lockfile: root CIDs
-  for direct `@name` references with their provenance, and the merge
-  driver's contract.
-- [ns_format.md](./ns_format.md) - the `eyg/ns/1` namespace record: the signed
-  evidence that a name resolves to a module, the chain rules that make
-  rollback and fork visible, and the anchor pointer an anchor publishes.
-
 ## Builtins
 
 Builtins must behave the same way for all implementations.
@@ -126,14 +109,6 @@ refuses it before anything runs. The tests that compare this file with the inter
 the checker's types and the JavaScript backend's definitions are in
 `packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam` and
 `packages/gleam_compiler/test/eyg/compile/builtin_contract_test.gleam`.
-
-The contract's address is the CID its bytes hash to - `store.cid_of_bytes`, a sha256 CIDv1 -
-and that is the whole canonicalisation rule: **the file's bytes are the contract's canonical
-form**. Nothing serialises the contract into the CID; the file is hand-written and frozen, no
-tool regenerates it, and a change to the contract is an explicit edit to this file, subject to
-sign-off like any spec change. The CID therefore moves only when the contract does, by design:
-every requirement report and attestation premise that names a contract CID is stable across
-versions, because the bytes are the contract.
 
 The set of builtins is as small as possible so consistency accross implementations is achievable.
 Builtins should not be considered the EYG standard library.

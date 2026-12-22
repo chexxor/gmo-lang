@@ -27,7 +27,4 @@ pub fn missing_script_field_error_anchors_to_source_test() {
   let assert [error] = sandbox.stderr
   let assert True = string.contains(error, "record {a: 1} has no field: script")
   let assert True = string.contains(error, "{a: 1}")
-  let assert True =
-    string.contains(error, "a script module is a record with a `script` field")
-  let assert True = string.contains(error, "use `eyg run` instead")
 }

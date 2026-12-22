@@ -32,9 +32,7 @@ import gleam/string
 import gleam_community/ansi
 import loam/execute
 import loam/platform/computer
-import loam/records
 import loam/source as source_io
-import loam/store
 import loam/system
 import midas/continuation.{type Continuation as K}
 import overlay/agent
@@ -79,15 +77,7 @@ pub fn execute(
   config: config.Config,
   format: report.Format,
 ) -> system.Effect(Result(Int, String)) {
-  let state =
-    execute.State(
-      config.client.origin,
-      cache.empty(),
-      store: Some(store.open(config.dirs)),
-      records: Some(records.open(config.dirs)),
-      offline: False,
-      lock: None,
-    )
+  let state = execute.State(config.client.origin, cache.empty())
   use #(result, state) <- system.then(setup(
     input,
     config,

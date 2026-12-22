@@ -2,7 +2,6 @@ import eyg/analysis/precondition
 import eyg/ir/tree as ir
 import gleam/int
 import gleam/list
-import gleam/option.{type Option, None, Some}
 import gleam/string
 
 /// A function the host declared, as the CLI read it from the module's certificate.
@@ -65,12 +64,8 @@ pub fn basic() -> String {
   ])
 }
 
-pub type Options {
-  Options(module: Bool, uncurried: Bool)
-}
-
 pub fn render(exp: ir.Node(Nil), handler: String) -> String {
-  render_with(exp, handler, [], Options(module: False, uncurried: False))
+  render_with(exp, handler, [])
 }
 
 /// Render with the host's declared foreign functions.
@@ -85,7 +80,6 @@ pub fn render_with(
   exp: ir.Node(Nil),
   handler: String,
   foreign: List(Foreign),
-  options: Options,
 ) -> String {
   // A builtin the checker discharged at every call site has no caller left: the
   // guarded definition would be emitted and never reached.
@@ -94,7 +88,7 @@ pub fn render_with(
     |> ir.list_builtins
     |> list.filter(fn(name) { precondition.needs_definition(exp, name) })
   let #(definitions, program) = case needs_effect_runtime(exp) {
-    False -> #(list.map(used, render_builtin), exp)
+    False -> #(list.map(used, render_builtin), do_render(exp))
     True -> {
       let used = [
         "bind",
@@ -103,13 +97,9 @@ pub fn render_with(
       ]
       #(
         [extrinsic(handler), ..list.map(used, render_builtin)],
-        assign_to(exp, "program"),
+        do_render(assign_to(exp, "program")),
       )
     }
-  }
-  let program = case options.module || options.uncurried {
-    False -> do_render(program)
-    True -> render_program(program, options)
   }
   list.append(foreign_definitions(foreign), list.append(definitions, [program]))
   |> list.filter(fn(x) { x != "" })
@@ -242,243 +232,6 @@ function eygForeign(module, exported, arity) {
   };
   return arity === 0 ? plainToEyg(host()) : gather(0, []);
 }"
-
-fn render_program(source: ir.Node(Nil), options: Options) -> String {
-  let #(lets, final) = peel_lets(source, [])
-  // A program that needs the effect runtime is wrapped by `assign_to`
-  // as `let program = <program>; run(program)`, so the record a host
-  // wants may sit in a `let` binding rather than as the final
-  // expression. Uncurry record-valued bindings as well as the final
-  // expression, so the façade survives the wrap.
-  let render_binding = fn(binding: #(String, ir.Node(Nil))) {
-    "let "
-    <> binding.0
-    <> " = "
-    <> case options.uncurried {
-      True ->
-        case uncurried_record(binding.1, lets) {
-          Some(rendered) -> rendered
-          None -> do_render(binding.1)
-        }
-      False -> do_render(binding.1)
-    }
-  }
-  // The last binding is the one `assign_to` adds when a program needs
-  // the effect runtime (`let program = bind(...); run(program)`), and
-  // the record a host wants sits at the tail of the bind chain, not
-  // at the head `peel_lets` can see. Render the last binding and the
-  // final expression through `render_tail`, which descends bind
-  // continuations and uncurries only a record in tail position.
-  let last_index = list.length(lets) - 1
-  let statements =
-    list.index_map(lets, fn(binding, index) {
-      case options.uncurried && index == last_index {
-        True -> "let " <> binding.0 <> " = " <> render_tail(binding.1, lets)
-        False -> render_binding(binding)
-      }
-    })
-  let final = case options.uncurried {
-    True -> render_tail(final, lets)
-    False -> do_render(final)
-  }
-  let tail = case options.module {
-    True -> "export default " <> final
-    False -> final
-  }
-  list.append(statements, [tail])
-  |> list.intersperse(";\n")
-  |> string.concat
-}
-
-/// Render a tail position: the last binding of a program wrapped by
-/// `assign_to`, or the final expression. `monadic` turns an impure
-/// `Let` into `bind(value, (x) => body)`, so the record a host
-/// wants may sit at the tail of a chain of bind continuations rather
-/// than at the head of a peeled `let`. Descend continuations and
-/// `Let`s, uncurrying a record only when it is the tail - a record
-/// bound by a `let` whose continuation just returns it, or a record
-/// expression in tail position - and render everything else exactly
-/// as `do_render` does. Only the tail is uncurried: an intermediate
-/// record's function fields are called curried by the program itself.
-fn render_tail(
-  source: ir.Node(Nil),
-  env: List(#(String, ir.Node(Nil))),
-) -> String {
-  let #(exp, _meta) = source
-  case exp {
-    ir.Let(x, value, then) ->
-      "let "
-      <> x
-      <> " = "
-      <> render_let_value(value, then, x, env)
-      <> ";\n"
-      <> render_tail(then, env)
-    ir.Apply(#(ir.Apply(#(ir.Builtin("bind"), _), value), _), then) ->
-      case then.0 {
-        ir.Lambda(x, body) ->
-          "bind("
-          <> do_render(value)
-          <> ", (("
-          <> x
-          <> ") => {\n"
-          <> render_body_tail(body, env)
-          <> ";\n})"
-          <> ")"
-        _ -> do_render(source)
-      }
-    _ ->
-      case uncurried_record(source, env) {
-        Some(rendered) -> rendered
-        None -> do_render(source)
-      }
-  }
-}
-
-/// The body of a bind continuation, in tail position: `Let`s are
-/// peeled with `do_render` values (except a record `let` that just
-/// returns the binding, which is uncurried), and the tail goes
-/// through `render_tail`.
-fn render_body_tail(
-  source: ir.Node(Nil),
-  env: List(#(String, ir.Node(Nil))),
-) -> String {
-  let #(body, _meta) = source
-  case body {
-    ir.Let(x, v, t) ->
-      "  let "
-      <> x
-      <> " = "
-      <> render_let_value(v, t, x, env)
-      <> ";\n"
-      <> render_body_tail(t, env)
-    _other -> "  return " <> render_tail(source, env)
-  }
-}
-
-/// A `let` value, uncurried when it is a record whose continuation
-/// just returns the binding (through further `let`s).
-fn render_let_value(
-  value: ir.Node(Nil),
-  then: ir.Node(Nil),
-  name: String,
-  env: List(#(String, ir.Node(Nil))),
-) -> String {
-  case uncurried_record(value, env), ends_in_variable(then, name) {
-    Some(rendered), True -> rendered
-    _, _ -> do_render(value)
-  }
-}
-
-fn ends_in_variable(node: ir.Node(Nil), name: String) -> Bool {
-  case node.0 {
-    ir.Variable(x) -> x == name
-    ir.Let(_, _, then) -> ends_in_variable(then, name)
-    _ -> False
-  }
-}
-
-/// The final record, with multi-argument function fields wrapped. `None`
-/// when the final expression is not a record built by `Extend` onto
-/// `Empty`, in which case the caller renders it as written.
-fn uncurried_record(
-  source: ir.Node(Nil),
-  env: List(#(String, ir.Node(Nil))),
-) -> Option(String) {
-  let #(exp, _meta) = source
-  case exp {
-    ir.Apply(#(ir.Apply(#(ir.Extend(label), _), value), _), rest) -> {
-      let #(fields, tail) = gather_extends(rest, [#(label, value)])
-      case tail.0 {
-        ir.Empty -> {
-          let rendered =
-            list.map(fields, fn(field) {
-              string.concat([field.0, ": ", uncurried_field(field.1, env)])
-            })
-            |> list.intersperse(", ")
-            |> string.concat
-          Some("({" <> rendered <> "})")
-        }
-        _ -> None
-      }
-    }
-    _ -> None
-  }
-}
-
-/// One record field: a `(...args) =>` wrapper when the field resolves
-/// through top-level `let` aliases to a lambda chain of arity >= 2,
-/// otherwise the field rendered as written.
-fn uncurried_field(
-  node: ir.Node(Nil),
-  env: List(#(String, ir.Node(Nil))),
-) -> String {
-  case lambda_arity(resolve_alias(node, env, [])) {
-    arity if arity >= 2 -> {
-      let base = case node.0 {
-        ir.Variable(name) -> name
-        _ -> do_render(node)
-      }
-      "(...args) => "
-      <> base
-      <> {
-        arg_indices(arity - 1)
-        |> list.map(fn(i) { "(args[" <> int.to_string(i) <> "])" })
-        |> string.concat
-      }
-    }
-    _ -> do_render(node)
-  }
-}
-
-/// Follow `Variable` aliases through the top-level `let` environment.
-/// The visited list keeps a cyclic alias from looping forever.
-fn resolve_alias(
-  node: ir.Node(Nil),
-  env: List(#(String, ir.Node(Nil))),
-  visited: List(String),
-) -> ir.Node(Nil) {
-  case node.0 {
-    ir.Variable(name) ->
-      case list.contains(visited, name) {
-        True -> node
-        False ->
-          case list.find(env, fn(binding) { binding.0 == name }) {
-            Ok(binding) ->
-              resolve_alias(binding.1, env, list.append(visited, [name]))
-            Error(Nil) -> node
-          }
-      }
-    _ -> node
-  }
-}
-
-/// The number of nested `Lambda`s at the head of a node (0 when the head
-/// is not a lambda). Aliases are followed by the caller first, so a field
-/// bound to a lambda through a `let` alias counts its arguments.
-fn lambda_arity(node: ir.Node(Nil)) -> Int {
-  case node.0 {
-    ir.Lambda(_, body) -> 1 + lambda_arity(body)
-    _ -> 0
-  }
-}
-
-fn arg_indices(n: Int) -> List(Int) {
-  case n < 0 {
-    True -> []
-    False -> list.append(arg_indices(n - 1), [n])
-  }
-}
-
-fn peel_lets(
-  source: ir.Node(Nil),
-  acc: List(#(String, ir.Node(Nil))),
-) -> #(List(#(String, ir.Node(Nil))), ir.Node(Nil)) {
-  let #(exp, _meta) = source
-  case exp {
-    ir.Let(x, value, then) -> peel_lets(then, list.append(acc, [#(x, value)]))
-    _ -> #(acc, source)
-  }
-}
 
 fn needs_effect_runtime(node: ir.Node(Nil)) {
   case node.0 {

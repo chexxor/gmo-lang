@@ -25,7 +25,7 @@ runtimes. Three properties define it:
 - **The IR is the interface.** EYG has no official syntax. The intermediate
   representation - a minimal tree stored as content-addressed JSON - is the
   stable interface of the language, and
-  [`spec/ir_suite.json`](../../spec/ir_suite.json)
+  [`spec/ir_suite.json`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/ir_suite.json)
   is the suite every implementation must pass. The curly-brace text you type
   is a convenience parsed into that IR; tools can target the IR directly
   without parsing anything.

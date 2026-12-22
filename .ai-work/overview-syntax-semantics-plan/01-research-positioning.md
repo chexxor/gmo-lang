@@ -129,7 +129,7 @@ P8. Praxis docs carry a staleness/maintenance statement (the Effective Go banner
 
 Pedagogy (tutorial + explanation): EYG's distinctive teaching content is the effects philosophy - an EYG program can only interact with the outside world through effects, and each runtime declares its own - plus the package/workspace model. An overview must answer: what is EYG, why effects-only, what can a program do here.
 
-Syntax: guides/learn/syntax.md is the surface-syntax reference (Diataxis reference mode).
+Syntax: guides/syntax.md is the surface-syntax reference (Diataxis reference mode).
 
 Semantics (the IR): spec/README.md plus spec/ir_suite.json declare the intermediate representation as the stable interface of EYG and the suite every implementation must pass. This is EYG's normative layer (P4) - unique among the benchmarks, because EYG is multi-implementation (interpreter, compiled targets, the loam/unixfs runtimes) and the IR is what keeps them honest.
 

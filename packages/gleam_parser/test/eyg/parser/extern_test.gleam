@@ -1,8 +1,6 @@
 import eyg/ir/dag_json
 import eyg/parser
-import eyg/parser/parser.{
-  Declaration, Expected, Ffi, InvalidExternDeclaration, Plain,
-} as _
+import eyg/parser/parser.{Declaration, Expected, InvalidExternDeclaration} as _
 import eyg/parser/token.{Extern}
 import gleam/json
 import gleam/list
@@ -20,12 +18,7 @@ pub fn extern_desugars_to_vacant_binding_test() {
     )
   should.equal(left, [])
   should.equal(declarations, [
-    Declaration(
-      name: "http",
-      type_: "(Unit) -> String",
-      span: #(0, 6),
-      kind: Plain,
-    ),
+    Declaration(name: "http", type_: "(Unit) -> String", span: #(0, 6)),
   ])
   // The gathered assignments carry the name bound to Vacant, the body
   // follows as the tail.
@@ -62,7 +55,7 @@ pub fn extern_chains_with_let_test() {
     )
   should.equal(left, [])
   should.equal(declarations, [
-    Declaration(name: "y", type_: "Int", span: #(10, 16), kind: Plain),
+    Declaration(name: "y", type_: "Int", span: #(10, 16)),
   ])
   let #(assignments, tail) = gathered
   // Both bindings are gathered, the body is the tail.
@@ -77,18 +70,8 @@ pub fn declaration_table_is_ir_data_test() {
     )
   should.equal(left, [])
   should.equal(declarations, [
-    Declaration(
-      name: "http",
-      type_: "(Unit) -> String",
-      span: #(0, 6),
-      kind: Plain,
-    ),
-    Declaration(
-      name: "clock",
-      type_: "(Unit) -> Int",
-      span: #(31, 37),
-      kind: Plain,
-    ),
+    Declaration(name: "http", type_: "(Unit) -> String", span: #(0, 6)),
+    Declaration(name: "clock", type_: "(Unit) -> Int", span: #(31, 37)),
   ])
   // The table is a list of `{name, type}` records in source order, as IR data.
   should.equal(
@@ -123,12 +106,7 @@ pub fn ascription_whitespace_is_normalised_test() {
     )
   should.equal(tight, spaced)
   should.equal(tight, [
-    Declaration(
-      name: "http",
-      type_: "(Unit) -> String",
-      span: #(0, 6),
-      kind: Plain,
-    ),
+    Declaration(name: "http", type_: "(Unit) -> String", span: #(0, 6)),
   ])
 }
 
@@ -138,39 +116,8 @@ pub fn nested_ascription_keeps_its_parens_test() {
       "extern apply : ((Unit) -> String) -> Int\n{}",
     )
   should.equal(declarations, [
-    Declaration(
-      name: "apply",
-      type_: "((Unit) -> String) -> Int",
-      span: #(0, 6),
-      kind: Plain,
-    ),
+    Declaration(name: "apply", type_: "((Unit) -> String) -> Int", span: #(0, 6)),
   ])
-}
-
-pub fn extern_ffi_marks_the_declaration_foreign_test() {
-  // `extern ffi <name> : <type>` records the foreign kind, so the loader
-  // can refuse an EYG-source answer for it; the span still names the
-  // `extern` keyword.
-  let assert Ok(#(_, declarations, left)) =
-    parser.block_with_declarations_from_string(
-      "extern ffi http : (Unit) -> String\n{http}",
-    )
-  should.equal(left, [])
-  should.equal(declarations, [
-    Declaration(
-      name: "http",
-      type_: "(Unit) -> String",
-      span: #(0, 6),
-      kind: Ffi,
-    ),
-  ])
-}
-
-pub fn extern_ffi_requires_a_name_after_the_marker_test() {
-  should.equal(
-    parser.all_from_string("extern ffi : Int"),
-    Error(InvalidExternDeclaration(span: #(11, 12))),
-  )
 }
 
 pub fn extern_is_a_reserved_keyword_test() {

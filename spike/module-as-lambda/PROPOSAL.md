@@ -49,7 +49,7 @@ implementation comes from — that is the loader's decision (README §1).
 
 | Proposed construct | Existing IR node(s) | Evidence |
 |---|---|---|
-| `extern <name> : <type>` | `Vacant` binding + declaration-table record | `Vacant` exists in `packages/loam/src/loam/ir.gleam`; the parser already produces it (`guides/learn/syntax.md` "Vacant") — only textual syntax is missing |
+| `extern <name> : <type>` | `Vacant` binding + declaration-table record | `Vacant` exists in `packages/loam/src/loam/ir.gleam`; the parser already produces it (`guides/syntax.md` "Vacant") — only textual syntax is missing |
 | module body functions | `Lambda`, `Apply`, record literal | unchanged from today's EYG |
 | module export | record literal | unchanged |
 

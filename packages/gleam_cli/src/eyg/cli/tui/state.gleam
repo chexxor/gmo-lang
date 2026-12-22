@@ -365,7 +365,7 @@ fn transition(state: State, event: Event) {
               ),
               [],
             )
-            Error(_) -> #(fail(state, "Choose a published cultivar"), [])
+            Error(_) -> #(fail(state, "Choose a published package"), [])
           }
       }
     FreeInput(input:, kind:), Input(backend.KeyPress(key:)) ->

@@ -137,7 +137,7 @@ for pkg in "${pkgs[@]}"; do
 
   echo "== $pkg  targets: ${target_list# }"
   if [ "$have_gleam" -eq 0 ]; then
-    echo "   UNVERIFIED gleam is not installed; see guides/learn/install_from_source.md"
+    echo "   UNVERIFIED gleam is not installed; see guides/install_from_source.md"
     unver=$((unver + 1))
     continue
   fi
@@ -158,7 +158,7 @@ for pkg in "${pkgs[@]}"; do
 done
 
 if [ "$have_gleam" -eq 1 ] && [ "$have_erl" -eq 0 ]; then
-  echo "note  gleam is installed but escript is not, so a beam FAIL above is a missing Erlang/OTP runtime on this host - guides/learn/install_from_source.md, not a code fault"
+  echo "note  gleam is installed but escript is not, so a beam FAIL above is a missing Erlang/OTP runtime on this host - guides/install_from_source.md, not a code fault"
 fi
 
 # ---- the EYG suite -------------------------------------------------------------

@@ -1,25 +1,6 @@
 ![penelopea mascot for EYG](https://eyg.run/assets/pea.8C463682609CAA4A5A638D66BAA7C5F8115EB83B6ED1D7FA3DE7ABC8F2CAB5AA.webp)
 
-# gmo-lang
-
 Source code for the EYG language and Overlay harness.
-
-**Experimental.** gmo-lang is an experiment in building a language and its
-toolchain with large language models doing most of the writing. A human
-sets the direction and reviews the work; the gates in `bin/agent/` — format,
-tests, audits and the world-model checks — are what keep it honest. Treat
-it as research software: expect sharp edges and breaking changes.
-
-**No promise of stability yet.** At the moment this is a language
-experiment, not a released language: syntax, CLI, packages and
-documentation may change incompatibly at any time, and nothing is
-stable until a first release. The exception is the EYG IR: we keep
-it compatible, because that is what keeps GMO inside the EYG ecosystem.
-If you need a language that will not change under you, use a
-released language.
-
-The project is presented as **gmo-lang**; the language itself is still EYG
-and the CLI binary is still `eyg`.
 
 Try them out on the [website](https://eyg.run) or install the CLI locally:
 
@@ -42,21 +23,20 @@ Projects in this repo introduce extra contraints, over regular programming langu
 ## Resources
 
 - For the full CLI reference see [`packages/gleam_cli/README.md`](./packages/gleam_cli/README.md).
-- How a command reports a failure, in text or as JSON, is in [`guides/use/cli.md`](./guides/use/cli.md).
-- To create, protect, and use publishing identities see [`guides/use/managing_signatories.md`](./guides/use/managing_signatories.md).
-- The language syntax is described in [`guides/learn/syntax.md`](./guides/learn/syntax.md), including the opt-in `"""` string blocks.
-- What you can verify about a module you have installed is in [`guides/use/consuming_shared_modules.md`](./guides/use/consuming_shared_modules.md); how a module gets published and what the hub keeps beside it is in [`guides/use/publishing_modules.md`](./guides/use/publishing_modules.md).
-- How this sharing model compares to npm, PyPI and Cargo - terminology table, deliberate differences, and the settled vocabulary for the named-unit and lookup tiers (cultivar, directory, procure) - is in [`guides/use/comparing_package_systems.md`](./guides/use/comparing_package_systems.md).
-- Programs are intermediate representations, not text: see [`guides/internals/ir.md`](./guides/internals/ir.md). To write your own runtime or compiler, see [`guides/build/ir_backends.md`](./guides/build/ir_backends.md).
-- What happens to a program between the text you type and the result it prints is mapped stage by stage in [`guides/internals/compilation_pipeline.md`](./guides/internals/compilation_pipeline.md); the machine that actually runs the IR is described in [`guides/internals/ir_interpreter.md`](./guides/internals/ir_interpreter.md).
-- Every `!builtin` is catalogued in [`guides/use/builtins_reference.md`](./guides/use/builtins_reference.md).
-- Full effect reference is in [`./guides/use/cli_effects_reference.md`](./guides/use/cli_effects_reference.md).
-- Write assertions and ordered effect expectations with [aok](./guides/use/writing_tests_with_aok.md).
-- File and import path resolution is explained in [`guides/use/file_resolution.md`](./guides/use/file_resolution.md).
-- To install from source see [`./guides/learn/install_from_source.md`](./guides/learn/install_from_source.md).
-- Class dictionaries (choosing a record by type) are described in [`guides/internals/class_dictionaries.md`](./guides/internals/class_dictionaries.md). Note that the `class monoid(a) { … }` spelling in that guide is documentation notation for a JSON class table: the parser has no `class` keyword, and the pass runs only when a class table is supplied.
+- How a command reports a failure, in text or as JSON, is in [`guides/cli.md`](./guides/cli.md).
+- To create, protect, and use publishing identities see [`guides/managing_signatories.md`](./guides/managing_signatories.md).
+- The language syntax is described in [`guides/syntax.md`](./guides/syntax.md), including the opt-in `"""` string blocks.
+- What you can verify about a module you have installed is in [`guides/consuming_shared_modules.md`](./guides/consuming_shared_modules.md); how a module gets published and what the hub keeps beside it is in [`guides/publishing_modules.md`](./guides/publishing_modules.md).
+- Programs are intermediate representations, not text: see [`guides/ir.md`](./guides/ir.md). To write your own runtime or compiler, see [`guides/ir_backends.md`](./guides/ir_backends.md).
+- What happens to a program between the text you type and the result it prints is mapped stage by stage in [`guides/compilation_pipeline.md`](./guides/compilation_pipeline.md); the machine that actually runs the IR is described in [`guides/ir_interpreter.md`](./guides/ir_interpreter.md).
+- Every `!builtin` is catalogued in [`guides/builtins_reference.md`](./guides/builtins_reference.md).
+- Full effect reference is in [`./guides/cli_effects_reference.md`](./guides/cli_effects_reference.md).
+- Write assertions and ordered effect expectations with [aok](./guides/writing_tests_with_aok.md).
+- File and import path resolution is explained in [`guides/file_resolution.md`](./guides/file_resolution.md).
+- To install from source see [`./guides/install_from_source.md`](./guides/install_from_source.md).
+- Class dictionaries (choosing a record by type) are described in [`guides/class_dictionaries.md`](./guides/class_dictionaries.md). Note that the `class monoid(a) { … }` spelling in that guide is documentation notation for a JSON class table: the parser has no `class` keyword, and the pass runs only when a class table is supplied.
 - The class pass and the `"""` string blocks are both opt-in, switched on by one flag, `--classes <table>` (`--classes -` reads the table from stdin). Neither `elaborate` nor that flag is in the released CLI: the binary you get from `https://eyg.run/install` lexes and parses exactly as it did before, so anything that uses them runs from this repository.
-- To understand the machine-checked proof of that pass, start with [`guides/internals/understanding_the_formal_proof.md`](./guides/internals/understanding_the_formal_proof.md); the entry point at the proof itself is [`formal/README.md`](./formal/README.md).
+- To understand the machine-checked proof of that pass, start with [`guides/understanding_the_formal_proof.md`](./guides/understanding_the_formal_proof.md); the entry point at the proof itself is [`formal/README.md`](./formal/README.md).
 
 ## Packages
 

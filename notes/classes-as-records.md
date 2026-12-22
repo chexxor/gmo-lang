@@ -27,7 +27,7 @@ sides. The module is experimental: it has no published package name and its path
 and `elaborate` is not in a published `eyg` binary yet.
 
 The user-facing explanation, with the two programs that need this functionality, is in
-`guides/internals/class_dictionaries.md`. Everything below is the design record: what is expressible
+`guides/class_dictionaries.md`. Everything below is the design record: what is expressible
 in the language today, what the spike demonstrates, and what is blocked on what.
 
 # Why
@@ -44,7 +44,7 @@ These are the ground facts the design has to work with, each with the check that
 
 | finding | where | re-check |
 | --- | --- | --- |
-| Class = record type, instance = ordinary value, explicit passing works with no compiler change. | any `.eyg`; `!list_fold` is `(List(a), b, (a,b) -> b) -> b` in `guides/use/builtins_reference.md` | the command below prints `10 24 9` |
+| Class = record type, instance = ordinary value, explicit passing works with no compiler change. | any `.eyg`; `!list_fold` is `(List(a), b, (a,b) -> b) -> b` in `guides/builtins_reference.md` | the command below prints `10 24 9` |
 | Two instances for the same type coexist with no newtype wrapper, because an instance is a value in scope, not a global table entry: `mono` and `mul` are both dictionaries over `Int`. | the snippet below | `... fold(mono, [1,2,3,4])` is `10`, `... fold(mul, [1,2,3,4])` is `24` |
 | Consumers need only the fields they use: a dictionary with extra fields is accepted. Row polymorphism already gives class extension. | `t.RowExtend` / `rewrite_row` in `packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam` | `fold({empty: 0, append: ..., extra: 7}, [4,5])` is `9` |
 
@@ -69,7 +69,7 @@ is not a new kind of thing in EYG - it is what the language already does.
 | The IR has no declaration or type node: every constructor of `Expression` is a value node. Classes/instances have no IR encoding, so syntax for them must be elaborated *before* the IR or a node added. | `packages/gleam_ir/src/eyg/ir/tree.gleam`; `spec/README.md` node list | `sed -n '/pub type Expression/,/^}/p' packages/gleam_ir/src/eyg/ir/tree.gleam` |
 | Inference is node-for-node: `all_errors`/`info_at` `strict_zip` the original and annotated trees, so analysis cannot insert a dictionary argument without changing that invariant (or adding the node upstream). | `contextual.gleam` lines 131 and 161 | `grep -n strict_zip packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` |
 | Inference is levels-J with row polymorphism: `Context{env: List(#(String, Poly)), level, bindings}`, `gen`/`instantiate` in `type_/binding.gleam`, work-list unification in `type_/binding/unify.gleam`, expected-type push in `with_expected_type`. | `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` | `cd packages/gleam_analysis && gleam test` |
-| Functions carry their effect row in their type (`Fun(arg, eff, ret)`) and effect rows are row-polymorphic: the language already resolves "which handler answers this label" structurally, which is the same shape as instance search. | `isomorphic.gleam` `EffectExtend`; `unify.gleam` `rewrite_effect` | see `guides/use/advanced_effects.md` |
+| Functions carry their effect row in their type (`Fun(arg, eff, ret)`) and effect rows are row-polymorphic: the language already resolves "which handler answers this label" structurally, which is the same shape as instance search. | `isomorphic.gleam` `EffectExtend`; `unify.gleam` `rewrite_effect` | see `guides/advanced_effects.md` |
 
 Consequence: the cheap half of the plan (dictionaries as values, coherence by scope,
 composition by row extension) is expressible *today* as library code. What is missing is
@@ -134,7 +134,7 @@ Rejected:
 
 | alternative | why not |
 | --- | --- |
-| `vacant` as the hole | it has no textual syntax (`guides/learn/syntax.md` "Vacant"), and the word itself parses as an identifier: `eyg eval -c 'vacant'` reports `variable undefined: vacant`. |
+| `vacant` as the hole | it has no textual syntax (`guides/syntax.md` "Vacant"), and the word itself parses as an identifier: `eyg eval -c 'vacant'` reports `variable undefined: vacant`. |
 | a hand-written `<class>_canonical` accessor | it is explicit, so it performs no selection; a `let` already does this today. Useful as the *table*, not as the spelling. |
 | a new builtin (`!select`) | builtin signatures live in the spec suite; a new builtin is a spec change, out of bounds. |
 | a new IR node or type annotations | both are IR/parser changes, out of bounds, and the node-for-node invariant in `contextual.gleam:131,161` is what keeps analysis consumers working. |
@@ -211,7 +211,7 @@ needs and leaves the rest. Two encodings, both expressible now:
   `d.collection.insert`, which reads like a module rather than a class.
 
 Recommend flat, but build it field by field, not with `..`. Corrected 2026-11-22: `..` is an
-*overwrite*, it cannot add a field (`guides/learn/syntax.md` "Record Update (Overwrite)"), so
+*overwrite*, it cannot add a field (`guides/syntax.md` "Record Update (Overwrite)"), so
 `{fold: ..., ..collection_dict}` is a program that fails at runtime:
 
 ```sh

@@ -3,7 +3,7 @@ id: pi.codemode-gate
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-21
+verified_at: 2026-12-18
 verify: "test -f pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q -- '\"--policy\"' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'join(dir, \"policies\", \"agent-roots.eyg\")' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'policy_runner.run(input, policy, config)' packages/gleam_cli/src/eyg_cli.gleam && grep -q 'defaultTools' .pi/settings.json && grep -q 'codemode_policy' entry.eyg && grep -q 'computer.Search(input)' packages/loam/src/loam/platform/computer.gleam && grep -q 'Search.*policy.PolicyField(\"read_file\")' packages/gleam_cli/src/eyg/cli/overlay.gleam && grep -q 'renderCall:' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'renderResult:' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'prepareArguments:' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'DEFAULT_TIMEOUT_S' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'list_functions' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'buildRegistry' pi-eyg-codemode/extensions/eyg-codemode.ts && test -f pi-eyg-codemode/lib/render-helpers.mjs && grep -q 'export function callLines' pi-eyg-codemode/lib/render-helpers.mjs && test -f notes/pi_codemode_registry_probe.md"
 confidence: high
 sources: [pi-eyg-codemode/extensions/eyg-codemode.ts, pi-eyg-codemode/policies/agent-roots.eyg, pi-eyg-codemode/package.json, pi-eyg-codemode/lib/render-helpers.mjs, pi-eyg-codemode/README.md, .pi/settings.json, packages/gleam_cli/src/eyg_cli.gleam, eyg_packages/codemode_policy/index.eyg, guides/pi_codemode_agent.md, notes/pi_codemode_host_gate.md, notes/pi_codemode_registry_probe.md]
@@ -14,7 +14,7 @@ superseded_by: null
 # The pi agent's coding tool is EYG behind the CLI gate
 
 `pi-eyg-codemode/` is a local pi package (`pi list` resolves the declaration in
-`.pi/settings.json` to `pi-eyg-codemode`) whose one
+`.pi/settings.json` to `/home/chexxor/Git/eyg-lang/pi-eyg-codemode`) whose one
 extension registers one tool, `eyg`. With `"defaultTools": []` the built-in `read`,
 `bash`, `edit`, `write`, `grep`, `find`, `ls` are not declared and `"-builtin:codemode"`
 disables the built-in JavaScript codemode, so the model's only channel to the outside

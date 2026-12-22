@@ -157,7 +157,7 @@ flowchart LR
 ```
 
 See [`guides/internals/class_dictionaries.md`](/guides/class-dictionaries) for the semantics and
-[`notes/metatheory-class-dictionaries.md`](../../notes/metatheory-class-dictionaries.md) for the
+[`notes/metatheory-class-dictionaries.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/metatheory-class-dictionaries.md) for the
 normative rules.
 
 ### 5. Type inference (optional)
@@ -271,6 +271,29 @@ the *cache* directory, not the block store's data directory, because the store
 may hold the only copy of a fetched block (`eyg add`) while a cache entry never
 does.
 
+#### Output options: `--module` and `--uncurried`
+
+`eyg compile --module` and `--uncurried` arrive as `js.Options` through
+`compiler.to_js_with_options` (`packages/gleam_compiler/src/eyg/compiler/js.gleam`).
+With neither set, `render_with` uses the ordinary `do_render` path; with
+either set it switches to `render_program`, which first peels the top-level
+`let` chain (`peel_lets`) so the final expression can be shaped.
+
+- `--module` makes the tail `export default <final>` — an ES module whose
+  default export is the program's result. A program needing the effect
+  runtime is first wrapped by `assign_to` as `let program = …; run(program)`,
+  so the export is the `run()` result.
+- `--uncurried` rewrites a final record built by `Extend` onto `Empty`
+  (`uncurried_record` / `uncurried_field`): a field resolving through
+  top-level `let` aliases to a lambda chain of arity ≥ 2 becomes
+  `(...args) => f(args[0])(args[1])…`. Record-valued `let` bindings are
+  uncurried too, so the façade survives the `run(program)` wrap. Anything
+  else — single-argument fields, non-record finals — renders as written.
+
+Neither option is part of the cache key (`fetch_cached` and the store step
+skip it when either is set), so a module-shaped request can never be served
+default bytes from the cache.
+
 ### 8. Publishing: IR becomes an address
 
 A published module is the dag-json encoding of its IR, wrapped in a CAR archive
@@ -333,10 +356,10 @@ The behaviour of the language is fixed by suites, not by prose:
 
 | suite | cases | what it fixes |
 | --- | --- | --- |
-| [`spec/ir_suite.json`](../../spec/ir_suite.json) | one per constructor | the dag-json encoding and the CID of each node |
-| [`spec/evaluation/core_suite.json`](../../spec/evaluation/core_suite.json) | 27 | evaluation of the core constructors |
-| [`spec/evaluation/builtins_suite.json`](../../spec/evaluation/builtins_suite.json) | 70 | every builtin, including edge cases |
-| [`spec/evaluation/effects_suite.json`](../../spec/evaluation/effects_suite.json) | 10 | `perform` and `handle` semantics |
+| [`spec/ir_suite.json`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/ir_suite.json) | one per constructor | the dag-json encoding and the CID of each node |
+| [`spec/evaluation/core_suite.json`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/evaluation/core_suite.json) | 27 | evaluation of the core constructors |
+| [`spec/evaluation/builtins_suite.json`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/evaluation/builtins_suite.json) | 70 | every builtin, including edge cases |
+| [`spec/evaluation/effects_suite.json`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/evaluation/effects_suite.json) | 10 | `perform` and `handle` semantics |
 
 A change that passes these suites is a compatible change. `eyg script entry.eyg` from the
 repository root runs every suite in `eyg_packages/`.

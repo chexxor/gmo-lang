@@ -2,8 +2,8 @@
 id: surface-ir-bridge
 type: adr
 owner: delegate
-status: suspect
-verified_at: 2026-12-21
+status: proposed
+verified_at: 2026-12-18
 verify: "! grep -q 'gleam_parser' formal/lean/Theorems.lean && grep -q 'No theorem connects source text to IR' formal/README.md && grep -q 'would be a \*parser\* theorem' guides/understanding_the_formal_proof.md && [ \"$(grep -cE '^theorem ' formal/lean/Theorems.lean)\" = 126 ] && [ \"$(grep -cE '^theorem .*Expr' formal/lean/Theorems.lean)\" = 38 ] && [ \"$(grep -c 'Mirrors ' formal/lean/Theorems.lean)\" = 89 ] && [ \"$(wc -l < formal/lean/Theorems.lean)\" = 3711 ] && grep -q 'opt_in.gleam:122' docs/world/proposed/surface-ir-bridge.md && grep -q '126 / 126 / 89 / 3711' docs/world/proposed/surface-ir-bridge.md"
 confidence: high
 sources: [formal/README.md, guides/understanding_the_formal_proof.md, formal/lean/Theorems.lean, packages/gleam_parser/src/eyg/parser/parser.gleam, spec/README.md, notes/formal-proof-plan.md, notes/metatheory-class-dictionaries.md]
@@ -96,7 +96,7 @@ spec.
 
 ## Verification performed
 
-Run in `.` on branch `modula`, 2026-11-25:
+Run in `/home/chexxor/Git/eyg-lang` on branch `modula`, 2026-11-25:
 
 ```
 grep -c gleam_parser formal/lean/Theorems.lean        # 0   (exit 1: no match)

@@ -206,12 +206,5 @@ pub fn type_of_of_a_pure_expression_has_no_effects_test() {
 }
 
 fn state() -> execute.State {
-  execute.State(
-    origin: helpers.config.client.origin,
-    cache: cache.empty(),
-    store: None,
-    records: None,
-    offline: False,
-    lock: None,
-  )
+  execute.State(origin: helpers.config.client.origin, cache: cache.empty())
 }
