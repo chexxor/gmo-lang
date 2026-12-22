@@ -50,18 +50,71 @@ runs their own copy of the ceremony against their own checkout.
   default list. A second public mirror is a separate pin, not a fallback
   this page may invent.
 
+## Storage design (researched 2026-12-21)
+
+Split persistence by mutability, because the two shapes have opposite
+needs. Durable Objects are available on the Workers Free plan, but
+only with the SQLite storage backend (Cloudflare Durable Objects
+pricing docs, 2026-12-08).
+
+- **Pointers (`/_eyg/<name>`) → one Durable Object per name.** The
+  pointer is the only mutable thing in the system: a `{rec, key}`
+  pair that flips on every release. A Durable Object is single-threaded
+  and strongly consistent, so the pointer-last invariant can be
+  enforced atomically inside it: on `PUT /_eyg/<name>`, first check
+  the named `rec` exists in R2, then write the pointer row - a pointer
+  can never name absent bytes, and two concurrent publishes to one
+  name serialize instead of racing. Shard by `idFromName(name)` so one
+  popular package cannot hotspot a single object.
+- **Immutable objects → R2.** Record envelopes, module blocks and key
+  hex are CID-addressed and never change. R2 is the natural home:
+  free egress, no per-value size cap, and reads are Class B
+  operations. Bytes in a Durable Object would burn row-write budget
+  and cap at 8 MB per value for no benefit - the object only needs
+  to know the CID.
+- **Not Workers KV for pointers.** The free plan allows only 1,000
+  writes/day and 1 write/second to the same key, and KV is eventually
+  consistent - the wrong consistency for "the pointer must never name
+  bytes that aren't there yet". KV is only a candidate for
+  never-changing metadata, of which this service has none.
+
+### Persistence flow
+
+Publish (writes, token-authenticated, Worker stays thin): the Worker
+checks the bearer token, `POST /records/<cid>` writes the envelope to
+R2 (idempotent, CID-addressed; refuse an overwrite that does not
+re-hash to the CID), then delegates to the name's Durable Object,
+which verifies the record exists and flips the pointer - record
+first, pointer last, as `record.gleam` already orders the CLI side.
+Resolve (reads, unauthenticated): `GET /_eyg/<name>` reads the
+pointer from the Durable Object (no long edge cache - a stale pointer
+hides releases); `GET /records/<cid>` and `/.well-known/eyg/*` read
+immutable bytes from R2, cacheable forever at the edge.
+
 ## Feasibility check before building (free plan)
 
-The free plan's request and storage limits are provider facts, not repo
-facts, and they change: measure them at build time, do not quote them from
-memory. The shape to validate against a live Worker: sustained GETs for
-`/_eyg/*` and `/records/*` within the daily request budget for expected
-consumer counts; storage (Workers KV vs R2 vs static assets) holding
-signed CBOR records and dag-JSON modules; and a write path that accepts
-`POST /records/<cid>` + `PUT /_eyg/<name>` with token auth without
-exceeding write limits. If the free plan cannot carry the write path,
-keep reads public on the free plan and publish by hand-placed files (the
-`pantry_wordcount` README flow), which needs no writable endpoint at all.
+Free-plan limits are provider facts and change; the numbers below were
+read from Cloudflare's pricing/limits docs on 2026-12-21 (Workers
+pricing 2026-12-08, Durable Objects pricing 2026-12-08, KV limits
+2026-10-30, R2 pricing 2026-12-15) and must be re-read at build time.
+
+| | Free plan |
+|---|---|
+| Workers | 100,000 requests/day; 10 ms CPU; 50 subrequests |
+| Durable Objects (SQLite only) | 100,000 requests/day; 13,000 GB-s/day; 5M row reads/day; 100,000 row writes/day; 5 GB total storage |
+| R2 | 10 GB-month; 1M Class A (writes) / 10M Class B (reads) per month; egress free |
+| Workers KV (not used for pointers) | 100,000 reads/day; 1,000 writes/day; 1 write/sec per key; 1 GB |
+
+These admit the design: publishes are rare (pointer writes are the
+only Durable Object writes), and the client witness/cache tier
+absorbs repeat resolutions. The binding ceiling is the shared
+100,000 Workers requests/day - if it ever bites, the answer is a
+second mirror through the trust pin's ladder (`trust.gleam`), not a
+paid plan. Keep the Worker thin (auth, routing, delegation) and put
+the ordering logic in the Durable Object: Worker CPU is 10 ms on the
+free plan, Durable Object requests get up to 30 s. If a live Worker
+shows any limit the table understates, fall back to the
+`pantry_wordcount` README flow (hand-placed files) for writes.
 
 ## Done when
 
@@ -82,5 +135,7 @@ grep -q 'is not https: the carriage ladder fetches over https only' packages/gle
 
 This verifies the preconditions the proposal depends on (HTTPS-only
 ladder, pointer-last publish order, the `/_eyg/<name>` pointer path, and
-the static file layout). It does not verify Cloudflare free-plan limits -
-no Worker exists yet; that check is the first build step.
+the static file layout). The free-plan limits quoted in the storage
+design section were read from Cloudflare's pricing/limits docs on
+2026-12-21 (URLs in that section); no Worker exists yet, so their
+currency at build time is still the first build step.
