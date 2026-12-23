@@ -1,0 +1,31 @@
+// pantry_wordcount: count words and report their frequencies.
+//
+// The app imports the pantry prelude through the package manager -
+// `@pantry` is a cultivar reference, resolved from the local record
+// registry after `eyg cultivar resolve pantry --directory <origin>
+// --fingerprint <fp>` (see README.md). The core in `words.eyg` only
+// ever sees the pantry as a value, so the same functions are tested
+// against a relative import in `entry.eyg`.
+
+let pantry = @pantry
+let words = import "./words.eyg"
+let counts = words.counts(pantry)
+
+let report = (text) -> {
+  {
+    words: counts.word_count(text),
+    frequencies: counts.frequencies(text),
+  }
+}
+
+{
+  script: (_) -> {
+    let count =
+      pantry.integer.to_string(report("the pantry counts the pantry").words)
+    let line = pantry.string.append("the pantry counts the pantry: ", count)
+    let message = pantry.string.append(line, " words\n")
+    let _ = perform StandardOut(message)
+    0
+  },
+  shell: (_) -> { perform Break({}) }
+}

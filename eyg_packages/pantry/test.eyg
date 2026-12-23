@@ -1,0 +1,132 @@
+let {assert} = @aok
+let pantry = import "./index.eyg"
+
+let {integer, list, boolean, equality, string, result} = pantry
+
+[
+  {name: "integer.add adds",
+   test: (_) -> { assert.equal(integer.add(2, 3), 5) }},
+  {name: "integer.subtract subtracts",
+   test: (_) -> { assert.equal(integer.subtract(5, 2), 3) }},
+  {name: "list.map maps every element",
+   test: (_) -> {
+     assert.equal(list.map((x) -> { integer.add(x, 1) })([1, 2, 3]), [2, 3, 4])
+   }},
+  {name: "list.map of the empty list is empty",
+   test: (_) -> { assert.equal(list.map((x) -> { x })([]), []) }},
+  {name: "list.filter keeps matches",
+   test: (_) -> {
+     assert.equal(
+       list.filter((x) -> { equality.equal(x, 2) })([1, 2, 3, 2]),
+       [2, 2])
+   }},
+  {name: "list.fold accumulates",
+   test: (_) -> {
+     assert.equal(list.fold([1, 2, 3], 0, (x, acc) -> { integer.add(acc, x) }), 6)
+   }},
+  {name: "list.pop returns head and tail",
+   test: (_) -> {
+     match list.pop([1, 2]) {
+       Ok(parts) -> {
+         let _ = assert.equal(parts.head, 1)
+         assert.equal(parts.tail, [2])
+       }
+       Error(_) -> { assert.true(False({})) }
+     }
+   }},
+  {name: "list.pop of the empty list is Error",
+   test: (_) -> {
+     match list.pop([]) {
+       Error(_) -> { assert.true(True({})) }
+       Ok(_) -> { assert.true(False({})) }
+     }
+   }},
+  {name: "boolean.is_true / is_false",
+   test: (_) -> {
+     let _ = assert.true(boolean.is_true(True({})))
+     let _ = assert.true(boolean.is_false(False({})))
+     {}
+   }},
+  {name: "boolean.negate flips",
+   test: (_) -> {
+     let _ = assert.equal(boolean.negate(True({})), False({}))
+     let _ = assert.equal(boolean.negate(False({})), True({}))
+     {}
+   }},
+  {name: "equality.equal compares values",
+   test: (_) -> {
+     let _ = assert.true(equality.equal("all", "all"))
+     let _ = assert.false(equality.equal("all", "active"))
+     {}
+   }},
+  {name: "integer.to_string renders",
+   test: (_) -> { assert.equal(integer.to_string(42), "42") }},
+  {name: "string.append joins",
+   test: (_) -> { assert.equal(string.append("a", "b"), "ab") }},
+  {name: "string.length counts graphemes",
+   test: (_) -> { assert.equal(string.length("héllo"), 5) }},
+  {name: "string.uppercase and lowercase",
+   test: (_) -> {
+     let _ = assert.equal(string.uppercase("aBc"), "ABC")
+     assert.equal(string.lowercase("aBc"), "abc")
+   }},
+  {name: "string.starts_with / ends_with",
+   test: (_) -> {
+     let _ = assert.true(string.starts_with("hello", "he"))
+     let _ = assert.false(string.starts_with("hello", "lo"))
+     let _ = assert.true(string.ends_with("hello", "lo"))
+     assert.false(string.ends_with("hello", "he"))
+   }},
+  {name: "string.replace replaces all",
+   test: (_) -> { assert.equal(string.replace("a-b-a", "a", "x"), "x-b-x") }},
+  {name: "string.split returns head and flat tail",
+   test: (_) -> {
+     assert.equal(string.split("a,b,c", ","), {head: "a", tail: ["b", "c"]})
+   }},
+  {name: "string.split_once splits on first occurrence",
+   test: (_) -> {
+     match string.split_once("a,b,c", ",") {
+       Ok(parts) -> {
+         let _ = assert.equal(parts.pre, "a")
+         assert.equal(parts.post, "b,c")
+       }
+       Error(_) -> { assert.true(False({})) }
+     }
+   }},
+  {name: "string.split_once of absent separator is Error",
+   test: (_) -> {
+     match string.split_once("ab", ",") {
+       Error(_) -> { assert.true(True({})) }
+       Ok(_) -> { assert.true(False({})) }
+     }
+   }},
+  {name: "string binary round trip",
+   test: (_) -> {
+     match string.from_binary(string.to_binary("hi")) {
+       Ok(value) -> { assert.equal(value, "hi") }
+       Error(_) -> { assert.true(False({})) }
+     }
+   }},
+  {name: "result.ok / error construct",
+   test: (_) -> {
+     let _ = assert.equal(result.ok(5), Ok(5))
+     assert.equal(result.error("no"), Error("no"))
+   }},
+  {name: "result.is_ok / is_error",
+   test: (_) -> {
+     let _ = assert.true(result.is_ok(Ok(1)))
+     let _ = assert.false(result.is_ok(Error({})))
+     let _ = assert.true(result.is_error(Error({})))
+     assert.false(result.is_error(Ok(1)))
+   }},
+  {name: "result.map transforms Ok and leaves Error",
+   test: (_) -> {
+     let _ = assert.equal(result.map((x) -> { integer.add(x, 1) })(Ok(1)), Ok(2))
+     assert.equal(result.map((x) -> { integer.add(x, 1) })(Error("no")), Error("no"))
+   }},
+  {name: "result.unwrap_or falls back on Error",
+   test: (_) -> {
+     let _ = assert.equal(result.unwrap_or(Ok(1), 9), 1)
+     assert.equal(result.unwrap_or(Error({}), 9), 9)
+   }},
+]
