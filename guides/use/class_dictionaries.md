@@ -73,8 +73,9 @@ table naming the class, its parameter, and its fields:
 ```
 
 Pass it with `--classes <table>` (`-` reads it from stdin). The same pass
-runs in `run`, `eval`, `check`, `compile`, `parse`, `script`, `pack` and
-`upgrade` when the flag is given, and never without it. `eyg elaborate`
+runs in `run`, `eval`, `check`, `compile`, `parse` and `script` when the
+flag is given, and never without it (the `pack` and `upgrade` modules exist
+in the source tree but are not exposed as CLI commands). `eyg elaborate`
 always runs it and prints one selection line per hole before the rewritten
 program as IR JSON:
 

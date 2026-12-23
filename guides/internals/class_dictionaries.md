@@ -18,7 +18,9 @@ opt-in: no command runs the pass unless it is given a class table with
   class table as JSON, prints the dictionary selected for every class hole, then the
   rewritten program as IR JSON. It always runs the pass; it has no other mode.
 - **`eyg run`, `eyg eval`, `eyg check`, `eyg compile`, `eyg parse`, `eyg script`, `eyg pack` and `eyg upgrade` run the
-  same pass when they are given a table with `--classes`, and never without it.** A program
+  same pass when they are given a table with `--classes`, and never without it.** (`pack` and
+  `upgrade` exist as command modules calling `opt_in.with_classes`, but the CLI argument parser
+  does not route them, so `--classes` reaches them only through the modules, not `eyg --help`.) A program
   that writes a class name where a dictionary belongs still fails in them when the flag is
   absent, and has always failed, with an undefined-variable error - which is exactly what
   the `run`, `eval` and `check` fences on this page record.

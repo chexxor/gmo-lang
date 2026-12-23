@@ -1141,9 +1141,9 @@ Two runs from
 [`guides/internals/class_dictionaries.md`](/guides/class-dictionaries) are written here as `Expr` values -
 the IR the pass actually consumes - together with the `FirstPass` data the base inference pass
 would have produced. The first is the fence under `Example 1: one call site, behaviour chosen
-by type` (`class_dictionaries.md:393`), the dictionary in scope. The second is not Example 2; it
+by type` (`class_dictionaries.md:395`), the dictionary in scope. The second is not Example 2; it
 is the published-instance run the same guide describes under `Instances the program does not
-have in scope` (`class_dictionaries.md:459`), where the
+have in scope` (`class_dictionaries.md:461`), where the
 table entry carries a `content` id instead of a label, so the rewritten hole becomes a
 `Reference` node rather than a variable.
 
@@ -1283,8 +1283,8 @@ an in-scope instance is just a binding.
 Two documents are prerequisites for this section, and neither is on the three-file reading path
 above: [`guides/internals/class_dictionaries.md`](/guides/class-dictionaries) for the class table as data and
 the two instance kinds (`Example 1: one call site, behaviour chosen by type` at
-`class_dictionaries.md:393`, `Instances the program does not have in scope` at
-`class_dictionaries.md:459`), and
+`class_dictionaries.md:395`, `Instances the program does not have in scope` at
+`class_dictionaries.md:461`), and
 [`class_/elaborate.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam) (where `Failure` is defined) and [`class_/canonical.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam) (where `Reason` is defined) for the
 `Failure`/`Reason` vocabulary the reports below print.
 

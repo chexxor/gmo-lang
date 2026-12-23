@@ -218,6 +218,23 @@ fn extern_cases() -> List(Case) {
       format: report.Text,
       expect: Success("[sent] Receipt for ada@example.com | AUTH-2500"),
     ),
+    Case(
+      key: "eyg run --answer 'charge=(amount) -> { !int_to_string(amount) }' \\
+  --answer 'send_receipt=(text) -> { text }' -c \\
+  'extern charge : (Integer) -> String
+   extern send_receipt : (String) -> String
+   perform StandardOut(send_receipt(charge(42)))'",
+      skip: None,
+      kind: RunLinked,
+      file: False,
+      code: "extern charge : (Integer) -> String\nextern send_receipt : (String) -> String\nperform StandardOut(send_receipt(charge(42)))",
+      answers: [
+        #("charge", "(amount) -> { !int_to_string(amount) }"),
+        #("send_receipt", "(text) -> { text }"),
+      ],
+      format: report.Text,
+      expect: Success("42"),
+    ),
   ]
 }
 

@@ -11,7 +11,9 @@ order: 270
 them - which stream carries what, and how to ask for the report as data. What each message says once
 you have it is [reading error messages](/guides/reading-error-messages). The package commands -
 `bundle`, `add`, `lock`, `cid` and `fetch`, and the lookup ladder their names resolve through - are in
-[packages](/guides/packages).
+[packages](/guides/packages). The full command reference, generated from the CLI source so it cannot
+drift, is in [commands](./commands.md); what `compile` emits and how to run it is in
+[compiling to JavaScript](./compiling.md).
 
 ```sh
 eyg [--format text|json] [<command> [<args>]]
