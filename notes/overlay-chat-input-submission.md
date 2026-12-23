@@ -1,7 +1,7 @@
 ---
 name: Overlay chat input submission
 description: Why the chat send button uses the same message as the textarea keyboard handler.
-date: 2026-08-11
+date: 2026-12-23
 ---
 
 The Overlay chat input is not a form. Enter in the textarea and clicking the

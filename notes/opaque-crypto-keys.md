@@ -1,7 +1,7 @@
 ---
 name: Opaque crypto keys
 description: The current effects for creating keys and signing expose key material
-date: 2026-06-02
+date: 2026-12-23
 ---
 
 The CLI currently implements two cryptographic effects:

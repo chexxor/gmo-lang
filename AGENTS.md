@@ -249,15 +249,14 @@ Every piece carries its own loop, and the loop's cost is written down next to it
 | area | loop | cost, measured 2026-11-14 |
 | --- | --- | --- |
 | the world model gate | the two rows above | 0.04-0.09 s wall for lint plus map check |
-| the EYG suite | `eyg script entry.eyg` | **a loop, and it runs**: 100 tests, 0 failed, 5.9 s wall (`@measured 2026-11-17`); `eyg` v0.1.0 resolves to `~/.local/bin/eyg`, so the host has the CLI even without the gleam/OTP toolchain |
-| one EYG package | its `entry.eyg` exports a `tests` field collected by the repository `entry.eyg` | `bin/agent/gate.sh <pkg>` runs the root suite when the diff touches `eyg_packages/`: same 5-6 s |
-| a Gleam package | `cd packages/<pkg> && gleam format --check src test && gleam build --warnings-as-errors && gleam test` (`CONTRIBUTING.md`) | runs on this host: `escript`, `erl` and `bun` are present (@measured 2026-12-14; `bin/agent/gate.sh` PASS on gleam_ir, gleam_analysis, loam and gleam_cli) - the earlier "escript not found" blocker (@measured 2026-11-15) is gone |
+| the EYG suite | `eyg script entry.eyg` | **a loop, and it runs**: 194 passed, 0 failed, ~6 s wall (`@measured 2026-12-23`); the host has the CLI even without the gleam/OTP toolchain |
+| one EYG package | its `entry.eyg` exports a `tests` field collected by the repository `entry.eyg` | `bin/agent/gate.sh <pkg>` runs the root suite when the diff touches `eyg_packages/`: same ~6 s |
+| a Gleam package | `cd packages/<pkg> && gleam format --check src test && gleam build --warnings-as-errors && gleam test` (`CONTRIBUTING.md`) | runs on this host (`escript`, `erl`, `bun` present; gate PASS on gleam_ir, gleam_analysis, loam, gleam_cli, gleam_parser @measured 2026-12-23) |
 | the language contract | `spec/ir_suite.json` is the evaluation-rule suite every implementation must pass | reading; running it needs an implementation built against it |
 | a one-line change to EYG source | no offline loop exists yet | the loop must be earned (`S077`): a tool joins the repo only with a test, a mutation proof and a measured cost |
 
-Anything slower than a second - the CLI install, a hub upload, a browser, a network
-call - is not a loop: it is an event, and it names its cost on the row that introduces it.
-If a change cannot be verified in under a second offline, say so before writing it.
+Anything slower than a second - CLI install, hub upload, browser, network call - is
+not a loop: it is an event, and it names its cost on the row that introduces it.
 
 **Every tool call carries a timeout** (`S069`). Estimate the length first, then set the
 timeout to the estimate plus a margin - never a bare call, never a limit invented after
@@ -270,16 +269,14 @@ the one that worked in `docs/world/traps.md`.
 | `grep`, `ls`, reading one file | 30 s | local |
 | one `node` script of the world model | 60 s | under 0.3 s of work, margin for a cold start |
 | `pi --world-model-check` | 60 s | 0.6 s measured; Pi startup dominates |
-| installing the EYG CLI, or a hub round trip | 300 s | a download and a sha check |
-| a browser or a real service | 300 s | launch dominates |
+| installing the EYG CLI, a hub round trip, a browser or a real service | 300 s | a download and a sha check; launch dominates |
 
 ### How the edit tool actually works
 
-`edit` takes `edits` as an array of `{oldText, newText}`. It fails, and nothing on disk
-changes, when: `edits` is passed as a string rather than an array; `oldText` is not unique
+`edit` takes `edits` as an array of `{oldText, newText}`. It fails, changing nothing on
+disk, when: `edits` is passed as a string rather than an array; `oldText` is not unique
 (add the neighbouring line); two entries touch the same block (each is matched against the
 **original** file, so merge them); or a match carries unchanged context that then shifts.
-A rejected call changes nothing, so retrying is safe; the cost is the call.
 
 ## Skills: load on the trigger event, not on the topic
 
@@ -295,20 +292,19 @@ are gitignored there.
 | the package is installed but its skill is not loading | the declaration in `.pi/settings.json` must stay parseable; a skill with an unquoted `description:` is dropped silently (`P138`) |
 
 **A skill that is wrong is a bug, and you do not get to decide that silently.** Here the
-copy is tracked in git, so a fix is a commit and a deviation is visible in `git log`;
-record the reason in `notes/` with front-matter rather than in a gitignored deviations file.
+copy is tracked in git, so a fix is a commit and a deviation shows in `git log`; record
+the reason in `notes/` with front-matter, not in a gitignored deviations file.
 
 **Facts versus procedures.** `AGENTS.md` holds facts: commands, paths, contracts, budgets,
-rules. Procedures live in `guides/` and in the package's skill files. Never put a
-procedure in `AGENTS.md`; never put a repository fact in a guide - a fact in two places
-drifts.
+rules. Procedures live in `guides/` and skill files. Never put a procedure here or a
+repository fact in a guide - a fact in two places drifts.
 
 ## Hard rules
 
-- **Nothing tracked may contain our credentials.** `spaces/oss/.gitignore` already keeps
+- **Nothing tracked may contain our credentials.** `spaces/oss/.gitignore` keeps
   `.env.eyg` and `.netlify-token` out of the tree; `.admin.eyg` imports the token rather
-  than holding it. Do not copy a token into a note, a claim, a commit message or a guide.
-  The placeholder values in `.github/workflows/test.yml` are CI test values, not secrets.
+  than holding it. Never copy a token into a note, claim, commit message or guide (the
+  `.github/workflows/test.yml` placeholders are CI test values, not secrets).
 - **EYG reaches the outside world only through effects** (top section). Do not add an
   effect to get around a boundary; the CLI's computer effects live in
   `packages/loam/src/loam/platform/computer.gleam`, and that file is the answer to
@@ -347,21 +343,17 @@ drifts.
 
 ## What is not here yet
 
-- **No planning system.** `PLAN.md`, `NEXT.md`, `QUESTIONS.md`, the milestones `MS01`-`MS13`
-  and the gates `G1`-`G6` are the publisher's; nothing here carries a queue. Trigger to port
+- **No planning system.** `PLAN.md`, `NEXT.md`, `QUESTIONS.md`, milestones `MS01`-`MS13`
+  and gates `G1`-`G6` are the publisher's; nothing here carries a queue. Trigger to port
   one: a task from the operator that spans several milestones.
 - **The gate is not in CI.** Trigger: the first change to `.github/workflows`.
-- **Two copies of the tool.** `pi-simple-world-model/` here and the publisher's copy; drift
-  between them is invisible. Revisit trigger: the two `CHANGELOG.md` files differ, or a third
-  workspace wants the same tool - then publish it as an npm or git package.
-- **Two harness tools, not three.** `bin/agent/audit.sh`, `bin/agent/gate.sh` and
-  `scripts/mutation-check.mjs` exist now; a cost-measuring script still does not - the
-  publisher has one because a quoted cost once mixed wall and in-process (`P073`) and
-  because deleting-a-rule proofs get skipped. Trigger: the first such slip here, per `S077`.
-- **Everything the gate needs is tracked.** `docs/world/`, the thirteen `PURPOSE`
+- **Two harness tools, not three; two copies of the tool.** `bin/agent/audit.sh`,
+  `bin/agent/gate.sh` and `scripts/mutation-check.mjs` exist now; a cost-measuring script
+  still does not (publisher's exists because a cost once mixed wall and in-process, `P073`).
+  `pi-simple-world-model/` here and the publisher's copy drift invisibly. Trigger: the first
+  such slip here, per `S077`, or the two `CHANGELOG.md` files differing.
+- **Everything the gate needs is tracked.** `docs/world/`, the fourteen `PURPOSE`
   files, `pi-simple-world-model/` and `.pi/settings.json` are committed, as of
-  2026-11-14. The pi goal-state files under `.pi/` (the goal pool and its
-  snapshot) are gitignored: they are one session's work state on one machine. The lint's PURPOSE rule and the
-  map's layout table read `git ls-files`, so a directory that is not in the tree is
-  invisible to both - which is why these are tracked rather than left to whoever
-  remembers to stage them.
+  2026-11-14. The pi goal-state files under `.pi/` are gitignored: one session's work
+  state on one machine. The lint's PURPOSE rule and the map read `git ls-files`, so
+  an untracked directory is invisible to both.

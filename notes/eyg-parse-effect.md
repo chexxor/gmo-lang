@@ -1,7 +1,7 @@
 ---
 name: EYG parse effect
 description: Design notes for the EYGParse effect and flat AST representation.
-date: 2026-06-02
+date: 2026-12-23
 ---
 
 This effect was added as a performance optimisation.

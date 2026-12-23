@@ -1,7 +1,7 @@
 ---
 name: Integer precision on JavaScript
 description: Numbers on JavaScript are float which limits integer precision.
-date: 2026-05-29
+date: 2026-12-23
 ---
 
 The EYG source is saved as DAG-JSON, the native JSON.parse implementation uses double-precision floating-point numbers.

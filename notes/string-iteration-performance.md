@@ -1,7 +1,7 @@
 ---
 name: String iteration performance and lexing
 description: Discussion of performance issues with pop_grapheme.
-date: 2026-05-30
+date: 2026-12-23
 ---
 
 The original [discord discussion](https://discord.com/channels/768594524158427167/1256241016877350994/1256555020493787247).
