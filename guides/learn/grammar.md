@@ -152,3 +152,13 @@ Semantics, one line per production:
 - The ascription grammar is minimal: names and parenthesised chains only.
   It is normalised (whitespace around `->` collapsed) so two spellings of
   one ascription share one identity.
+
+## Keeping this page true
+
+This page is derived, not authoritative: `packages/gleam_parser/src/eyg/parser/parser.gleam`
+and `token.gleam` are. A change to either file that adds, removes or re-spells a keyword
+or punctuation token must update this page in the same commit —
+`packages/gleam_parser/test/eyg/grammar_guide_test.gleam` reads this file and fails when a
+keyword from `token.keywords()` is unmentioned here. Productions that change meaning without
+changing spelling are caught only by review: when you touch `parser.gleam`, re-read the
+production you changed against the semantics note under it.

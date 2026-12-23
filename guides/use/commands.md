@@ -15,10 +15,26 @@ prints - by `scripts/gen-commands.mjs`. Regenerate with
 `node scripts/gen-commands.mjs`; `bin/agent/audit.sh` fails when the
 committed page differs from what the source would generate.
 
+Links below are relative file paths, so they resolve both on the website
+(slug = frontmatter `name`) and when reading the tree directly.
+
 For how diagnostics travel on the failure channel, see
-[The `eyg` command line](/guides/cli). For the package commands in
-practice, see [Cultivars and names](/guides/packages). For extern answers,
-see [Externs](/guides/extern).
+[The `eyg` command line](./cli.md). For the package commands in
+practice, see [Cultivars and names](./packages.md). For extern answers,
+see [Externs](../build/extern.md).
+
+## Where each command is documented
+
+| Command | Read |
+| --- | --- |
+| `run`, `eval`, `check`, `parse` | [The `eyg` command line](./cli.md) — streams, `--format`, exit status |
+| `script` | [Writing scripts](../learn/writing_scripts.md) |
+| `compile` | [Compiling to JavaScript](./compiling-to-javascript.md) |
+| `elaborate`, `--classes` | [Class dictionaries](./class_dictionaries.md) |
+| `run --answer` | [Externs and link](../build/extern.md) |
+| `share`, `fetch`, `publish`, `cultivar` | [Cultivars and names](./packages.md), [Publishing modules](./publishing_modules.md) |
+| `signatory` | [Managing signatories](./managing_signatories.md) |
+| `shell`, `tui`, `overlay` | No dedicated page yet — `--help` above is the reference. |
 
 ```text
 eyg — run EYG programs and interact with the EYG hub

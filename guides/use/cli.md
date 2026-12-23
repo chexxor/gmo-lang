@@ -13,7 +13,7 @@ you have it is [reading error messages](/guides/reading-error-messages). The pac
 `bundle`, `add`, `lock`, `cid` and `fetch`, and the lookup ladder their names resolve through - are in
 [packages](/guides/packages). The full command reference, generated from the CLI source so it cannot
 drift, is in [commands](./commands.md); what `compile` emits and how to run it is in
-[compiling to JavaScript](./compiling.md).
+[compiling to JavaScript](./compiling-to-javascript.md).
 
 ```sh
 eyg [--format text|json] [<command> [<args>]]
