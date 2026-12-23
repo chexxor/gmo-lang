@@ -382,3 +382,14 @@ The block is not yet wired into the record (that rides the record split), and th
 no command enforcement yet: `eyg upgrade` exists - it re-resolves a pinned name through the trust
 path - but it does not check the accepts rule. The mechanism is the format and the library, and
 this page will carry the check when it exists.
+
+## Worked example: pantry_wordcount
+
+`examples/pantry_wordcount/` is a complete app built only on the `pantry`
+prelude, resolved through the package manager exactly as this page
+describes: serve its `repository/` directory, run `eyg cultivar resolve
+pantry` with the fingerprint from the repository, then `eyg script
+main.eyg` prints `the pantry counts the pantry: 5 words`. Its
+`entry.eyg` tests are wired into the repository `entry.eyg`, so the
+example is exercised by the root suite. Start at
+[`examples/pantry_wordcount/README.md`](../../examples/pantry_wordcount/README.md).

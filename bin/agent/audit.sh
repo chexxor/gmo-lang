@@ -173,6 +173,10 @@ if [ -f docs/world/00-map.md ]; then
   done < <(awk -F'|' 'NF >= 5 { id = $2; gsub(/^[ 	]+|[ 	]+$/, "", id); if (id != "id" && id ~ /^[a-z][a-z0-9.-]*$/) print id }' docs/world/00-map.md | sort -u)
 fi
 
+# 5. the command reference is generated, not hand-maintained: regenerate
+#    guides/use/commands.md from args.gleam's help_text and diff.
+node scripts/gen-commands.mjs --check || fail "guides/use/commands.md is stale - regenerate with node scripts/gen-commands.mjs"
+
 unwired=()
 for dir in eyg_packages/*/; do
   pkg="${dir#eyg_packages/}"; pkg="${pkg%/}"

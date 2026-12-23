@@ -207,15 +207,47 @@ eyg run \
 [sent] Receipt for ada@example.com | AUTH-2500
 ```
 
+The flags may sit anywhere among the command's own flags, and the source may
+be a file, `-c <code>`, or `-` for stdin, as with any `run`:
+
+```sh
+eyg run --answer 'charge=(amount) -> { !int_to_string(amount) }' \
+  --answer 'send_receipt=(text) -> { text }' -c \
+  'extern charge : (Integer) -> String
+   extern send_receipt : (String) -> String
+   perform StandardOut(send_receipt(charge(42)))'
+```
+
+```text
+42
+```
+
+One answer per extern: a second `--answer` for the same name is refused
+rather than guessed at, as is a pair without `=` or with an empty name or
+source:
+
+```text
+a second answer for `charge`; one answer per extern
+```
+
 Two limits of v1. `--answer` belongs to `run`: `eval` is a pure loop, and
 `script` passes its positional arguments to the script, so a runner flag there
 needs a carve-out the source forms do not have yet. And `--answer` does not
 combine with `--policy`: the policy path links separately, so the parser
-refuses the pairing rather than dropping either flag. The refusals travel as
-words, not positioned diagnostics — a refusal's position names a spot in the
-answer's own source, not the module file the reader has open, so a caret would
-point at the wrong text. The wordings are pinned in
-[Reading error messages](/guides/reading-error-messages).
+refuses the pairing rather than dropping either flag:
+
+```text
+eyg run --answer does not combine with --policy yet; drop one of the two
+```
+
+`--answer` does not combine with `--classes` either, but more quietly: the
+linked path does not run the class-dictionary pass, so a `--classes` table is
+ignored and a class hole in the entry program still reports as an undefined
+variable. Use `--classes` on a plain `run`, or elaborate the program before
+linking it. The refusals travel as words, not positioned diagnostics — a
+refusal's position names a spot in the answer's own source, not the module
+file the reader has open, so a caret would point at the wrong text. The
+wordings are pinned in [Reading error messages](/guides/reading-error-messages).
 
 ## What externs are not
 

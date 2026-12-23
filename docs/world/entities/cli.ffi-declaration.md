@@ -2,7 +2,7 @@
 id: cli.ffi-declaration
 type: entity
 owner: delegate
-status: current
+status: suspect
 verified_at: 2026-12-23
 verify: "test -f packages/gleam_cli/src/eyg/cli/internal/contract.gleam && grep -q '__eygFfi' packages/gleam_interpreter/src/eyg/interpreter/ffi_ffi.mjs && grep -q 'eygForeign' packages/gleam_compiler/src/eyg/compiler/js.gleam && grep -q 'pub const max_host_arity = 4' packages/gleam_cli/src/eyg/cli/internal/contract.gleam && grep -q 'missing_export_error' packages/gleam_cli/src/eyg/cli/internal/contract.gleam && test -f spec/evaluation/ffi_suite.json && (cd packages/gleam_cli && gleam test --target javascript 2>&1 | tail -1 | grep -q 'no failures')"
 confidence: high
