@@ -6,6 +6,7 @@ import eyg/cli/diagnostics
 import eyg/cli/internal/config
 import eyg/cli/internal/contract
 import eyg/cli/internal/opt_in
+import eyg/cli/internal/project_lock
 import eyg/cli/report
 import eyg/hub/cache
 import eyg/ir/tree as ir
@@ -13,10 +14,13 @@ import eyg/parser
 import filepath
 import gleam/dict
 import gleam/list
-import gleam/option.{Some}
+import gleam/option.{type Option, Some}
 import loam/execute
+import loam/lock
 import loam/platform/computer
+import loam/records
 import loam/source as source_io
+import loam/store
 import loam/system
 import touch_grass/file_system
 import touch_grass/interface
@@ -38,6 +42,24 @@ pub fn execute(
     source.parse_diagnostic_with(code, input, cwd, opt_in.blocks(config.opt_in)),
     format,
   )
+  // The project lockfile beside the source, when there is one: a name
+  // pinned in it resolves through the pinned CID, records and the hub only
+  // after. A lockfile that is not a lockfile is a refusal.
+  use lock_result <- system.then(project_lock.load(node, cwd))
+  case lock_result {
+    Error(reason) -> system.Done(Error(reason))
+    Ok(locked) -> check_with_lock(node, config, format, cwd, locked, code)
+  }
+}
+
+fn check_with_lock(
+  node: ir.Node(source.Location),
+  config: config.Config,
+  format: report.Format,
+  cwd: String,
+  locked: Option(lock.Lockfile),
+  code: String,
+) -> system.Effect(Result(Int, String)) {
   opt_in.with_classes(node, cwd, config, fn(program) {
     // The two halves of the surface, both declared data: which labels the program
     // may perform, and which primitives it may name. See ADR-003.
@@ -48,8 +70,15 @@ pub fn execute(
       |> infer.with_effects(interface.types(computer.effects()))
       |> infer.with_declarations(extern_declarations(code))
       |> infer.with_builtins(grant)
-    let state = execute.State(config.client.origin, cache.empty())
-
+    let state =
+      execute.State(
+        config.client.origin,
+        cache.empty(),
+        store: Some(store.open(config.dirs)),
+        records: Some(records.open(config.dirs)),
+        offline: False,
+        lock: locked,
+      )
     use #(_poly, type_, errors, _) <- system.then(check_from(
       program,
       cwd,

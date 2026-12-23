@@ -1,13 +1,18 @@
 import eyg/cli/internal/arguments as cli_arguments
 import eyg/cli/internal/config
 import eyg/cli/internal/opt_in
+import eyg/cli/internal/project_lock
 import eyg/cli/report
 import eyg/hub/cache
 import eyg/interpreter/cast
 import eyg/interpreter/state
-import gleam/option.{None, Some}
+import eyg/ir/tree as ir
+import gleam/option.{type Option, None, Some}
 import loam/execute
+import loam/lock
+import loam/records
 import loam/source as source_io
+import loam/store
 import loam/system
 import touch_grass/source
 
@@ -28,8 +33,34 @@ pub fn execute(
     source.parse_diagnostic_with(code, input, cwd, opt_in.blocks(config.opt_in)),
     format,
   )
+  // The project lockfile beside the source, when there is one: a name
+  // pinned in it resolves through the pinned CID, records and the hub only
+  // after. A lockfile that is not a lockfile is a refusal.
+  use lock_result <- system.then(project_lock.load(node, cwd))
+  case lock_result {
+    Error(reason) -> system.Done(Error(reason))
+    Ok(locked) -> script_with_lock(node, arguments, config, format, cwd, locked)
+  }
+}
+
+fn script_with_lock(
+  node: ir.Node(source.Location),
+  arguments: List(String),
+  config: config.Config,
+  format: report.Format,
+  cwd: String,
+  locked: Option(lock.Lockfile),
+) -> system.Effect(Result(Int, String)) {
   opt_in.with_classes(node, cwd, config, fn(source) {
-    let state = execute.State(config.client.origin, cache.empty())
+    let state =
+      execute.State(
+        config.client.origin,
+        cache.empty(),
+        store: Some(store.open(config.dirs)),
+        records: Some(records.open(config.dirs)),
+        offline: False,
+        lock: locked,
+      )
     // The synthetic `.script(arguments)` wrapper carries the user source's
     // location so any error here is rendered against the actual source.
     let user_meta = source.1

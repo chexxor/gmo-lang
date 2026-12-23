@@ -15,7 +15,7 @@ id: invariant.cli.test-suite
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-22
+verified_at: 2026-12-23
 verify: "for p in aok standard eyg overlay json fs edit option http; do grep -q eyg_packages/$p/ entry.eyg || exit 1; done && grep -q 'eyg script entry.eyg' .github/workflows/test.yml"
 confidence: high
 sources: [entry.eyg, .github/workflows/test.yml]
@@ -38,7 +38,7 @@ id: invariant.cli.effect-surface
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-22
+verified_at: 2026-12-23
 verify: "grep -q 'pub type Effect' packages/touch_grass/src/touch_grass/harness/computer.gleam"
 confidence: high
 sources: [packages/touch_grass/src/touch_grass/harness/computer.gleam, packages/loam/src/loam/platform/computer.gleam]
@@ -55,7 +55,7 @@ id: invariant.cli.diagnostic-channel
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-22
+verified_at: 2026-12-23
 verify: "grep -q 'pub fn write(' packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'system.write_stderr' packages/gleam_cli/src/eyg/cli/report.gleam && ! grep -q 'system.stdout' packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'report.write' packages/gleam_cli/src/eyg/cli/check.gleam && grep -q 'report.write' packages/gleam_cli/src/eyg_cli.gleam && grep -q 'report.halt_on' packages/gleam_cli/src/eyg/cli/compile.gleam && grep -q 'diagnostic.to_json' packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'format text|json' packages/gleam_cli/src/eyg/cli/args.gleam"
 confidence: high
 sources: [packages/gleam_cli/src/eyg/cli/report.gleam, packages/gleam_cli/src/eyg/cli/check.gleam, packages/gleam_cli/src/eyg/cli/eval.gleam, packages/gleam_cli/src/eyg/cli/run.gleam, packages/gleam_cli/src/eyg/cli/compile.gleam, packages/gleam_cli/src/eyg/cli/args.gleam, packages/gleam_parser/src/eyg/parser/diagnostic.gleam, packages/gleam_cli/test/eyg/cli/machine_form_test.gleam, packages/gleam_cli/src/eyg_cli.gleam]
@@ -83,7 +83,7 @@ id: invariant.ir.position-from-a-document-the-tool-can-read
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-22
+verified_at: 2026-12-23
 verify: "grep -q 'dag_json.decode_spanned' packages/touch_grass/src/touch_grass/source.gleam && grep -q 'pub fn decode_spanned' packages/gleam_ir/src/eyg/ir/dag_json.gleam && grep -q 'pub fn read' packages/gleam_ir/src/eyg/ir/json_layout.gleam && grep -q 'D1.bad_effect.eyg.json:1' packages/gleam_cli/test/birdie_snapshots/corpus_d1_run.accepted && ! grep -rn 'span' spec/ir_suite.json && ! grep -q 'json_layout' packages/gleam_ir/src/eyg/ir/cid.gleam"
 confidence: high
 sources: [packages/gleam_ir/src/eyg/ir/json_layout.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, packages/touch_grass/src/touch_grass/source.gleam, packages/gleam_cli/test/birdie_snapshots/corpus_d1_run.accepted, packages/gleam_cli/test/eyg/cli/machine_form_test.gleam, packages/gleam_ir/test/eyg/ir/json_layout_test.gleam, spec/ir_suite.json]
@@ -107,7 +107,7 @@ id: invariant.compile.no-host-under-compiled-code
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-22
+verified_at: 2026-12-23
 verify: "test \"$(grep -c '^  #(\"' packages/gleam_compiler/src/eyg/compiler/js.gleam)\" = 2 && grep -q 'Object.hasOwn(effects, label)' packages/gleam_compiler/src/eyg/compiler/js.gleam && grep -q 'UnsupportedEffect: label' packages/gleam_compiler/src/eyg/compiler/js.gleam && grep -q 'js.supported_effects' packages/gleam_compiler/src/eyg/compiler/capability.gleam && grep -q 'capability.unsupported' packages/gleam_cli/src/eyg/cli/compile.gleam && grep -q 'report.halt_on' packages/gleam_cli/src/eyg/cli/compile.gleam && grep -q '\[\"Alert\", \"Log\"\]' packages/gleam_compiler/test/eyg/compile/capability_test.gleam"
 confidence: high
 sources: [packages/gleam_compiler/src/eyg/compiler/js.gleam, packages/gleam_compiler/src/eyg/compiler/capability.gleam, packages/gleam_compiler/test/eyg/compile/capability_test.gleam, packages/gleam_cli/src/eyg/cli/compile.gleam, packages/gleam_cli/test/eyg/cli/error_corpus_test.gleam, spec/error_corpus/reproduce.mjs]
@@ -132,7 +132,7 @@ id: invariant.check.mismatch-required-before-supplied
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-22
+verified_at: 2026-12-23
 verify: "grep -q 'TypeMismatch(supplied: binding.Mono, required: binding.Mono)' packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam && grep -q '\" required, \"' packages/gleam_analysis/src/eyg/analysis/type_/binding/debug.gleam && grep -q 'error.swap(reason)' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && grep -q 'Integer required, String supplied' packages/gleam_cli/test/eyg/cli/check_test.gleam"
 confidence: high
 sources: [packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/debug.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_cli/test/eyg/cli/check_test.gleam, guides/use/reading_error_messages.md, commit:7c50a899]
@@ -154,7 +154,7 @@ id: invariant.check.mismatch-carries-its-requirement-origin
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-22
+verified_at: 2026-12-23
 verify: "grep -q 'fn origins(' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && grep -q 'by: Body' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && grep -q 'diagnostic.Frame' packages/gleam_cli/src/eyg/cli/diagnostics.gleam && grep -q 'Frame -> \"frame\"' packages/gleam_parser/src/eyg/parser/diagnostic.gleam"
 confidence: high
 sources: [packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_cli/src/eyg/cli/diagnostics.gleam, packages/gleam_parser/src/eyg/parser/diagnostic.gleam, packages/gleam_cli/test/eyg/cli/check_test.gleam, guides/use/reading_error_messages.md, commit:98518ebd]
@@ -176,7 +176,7 @@ id: invariant.guides.every-reason-is-explained
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-22
+verified_at: 2026-12-23
 verify: "grep -q 'reading_guide_examples_test' packages/gleam_cli/test/eyg/cli/reading_guide_test.gleam"
 confidence: high
 sources: [guides/use/reading_error_messages.md, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam, packages/gleam_compiler/src/eyg/compiler/capability.gleam, packages/gleam_interpreter/src/eyg/interpreter/break.gleam, packages/gleam_cli/test/eyg/cli/reading_guide_test.gleam, commit:060d389f, commit:252ac10a]
@@ -199,7 +199,7 @@ id: invariant.world-model.project-local
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-22
+verified_at: 2026-12-23
 verify: "grep -q 'pi-simple-world-model' .pi/settings.json && test -f docs/world/00-map.md"
 confidence: high
 sources: [.pi/settings.json, docs/world/00-map.md]
@@ -217,7 +217,7 @@ id: invariant.manifest-outside-the-term
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-22
+verified_at: 2026-12-23
 verify: "grep -q 'Builtin(identifier: String)' packages/gleam_ir/src/eyg/ir/tree.gleam && ! grep -qE '(Rewrite|Substitution|Manifest|Foreign|Guard)\(' packages/gleam_ir/src/eyg/ir/tree.gleam"
 confidence: high
 sources: [packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_ir/src/eyg/ir/cid.gleam, packages/gleam_ir/src/eyg/ir/car.gleam, docs/world/decisions/ADR-004-performance-ffi.md, notes/ffi-backlog.md]

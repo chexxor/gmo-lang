@@ -45,7 +45,7 @@ import gleam/http/request
 import gleam/http/response
 import gleam/int
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{None}
 import gleeunit/should
 import kryptos/eddsa
 import loam/anchor
@@ -127,6 +127,10 @@ pub fn the_two_machine_acceptance_scenario_test() {
           #(module_cid, cache.Module(v.String("hello from alice"), t.String)),
         ]),
       ),
+      store: None,
+      records: None,
+      offline: False,
+      lock: None,
     )
   let first_run = {
     use outcome <- system.then(

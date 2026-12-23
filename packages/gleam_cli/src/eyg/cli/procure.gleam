@@ -44,7 +44,15 @@ fn procure(
   case maybe {
     Some(record) -> landed(name, record.module, "the local record", config)
     None -> {
-      let state = execute.State(config.client.origin, cache.empty())
+      let state =
+        execute.State(
+          config.client.origin,
+          cache.empty(),
+          store: None,
+          records: None,
+          offline: False,
+          lock: None,
+        )
       // The hub pull resolves the name to the module CID of its latest
       // release; the module itself is not evaluated here - procure lands the
       // bytes, it does not run them.

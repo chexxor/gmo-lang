@@ -77,7 +77,15 @@ pub fn execute(
   config: config.Config,
   format: report.Format,
 ) -> system.Effect(Result(Int, String)) {
-  let state = execute.State(config.client.origin, cache.empty())
+  let state =
+    execute.State(
+      config.client.origin,
+      cache.empty(),
+      store: None,
+      records: None,
+      offline: False,
+      lock: None,
+    )
   use #(result, state) <- system.then(setup(
     input,
     config,

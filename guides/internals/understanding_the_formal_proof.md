@@ -91,7 +91,7 @@ The pass is called from exactly one place in the whole source tree:
 
 ```
 grep -rn 'elaborate\.elaborate' --include='*.gleam' packages/*/src | grep -v '/build/'
-# packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:125:  system.Done(elaborate.elaborate(tree, classes, context, references, instances))
+# packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:133:  system.Done(elaborate.elaborate(tree, classes, context, references, instances))
 ```
 
 which is `opt_in.elaborate_tree`, the one function every command that runs the pass calls.
@@ -1825,7 +1825,7 @@ wc -l < packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.g
 grep -cE '^  [A-Z][A-Za-z0-9_]*([({].*)?$' packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam  # 16 constructors of error.Reason (the file has one pub type), vs 6 mirrored
 grep -c '^  | ' formal/lean/Theorems.lean                                  # 345 Lean constructor clauses, all inductives
 git hash-object packages/gleam_ir/src/eyg/ir/tree.gleam                    # 1fb9a7ad… — the sha the mirror must cite
-grep -rn 'elaborate\.elaborate' --include='*.gleam' packages/*/src | grep -v '/build/'   # one hit, cli/internal/opt_in.gleam:125
+grep -rn 'elaborate\.elaborate' --include='*.gleam' packages/*/src | grep -v '/build/'   # one hit, cli/internal/opt_in.gleam:133
 ```
 
 Two figures on this page cannot be re-derived by grep. The axiom distribution in

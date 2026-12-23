@@ -152,7 +152,15 @@ fn prove(
       |> infer.with_effects(interface.types(computer.effects()))
       |> infer.with_declarations(extern_declarations(code))
       |> infer.with_builtins(grant)
-    let state = execute.State(config.client.origin, cache.empty())
+    let state =
+      execute.State(
+        config.client.origin,
+        cache.empty(),
+        store: None,
+        records: None,
+        offline: False,
+        lock: None,
+      )
     use #(_, _, errors, _) <- system.then(check.check_from(
       program,
       cwd,

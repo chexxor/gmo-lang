@@ -32,7 +32,15 @@ pub fn execute(
   input: Option(source.Input),
   config: config.Config,
 ) -> promise.Promise(Result(Int, String)) {
-  let state = execute.State(config.client.origin, cache.ready())
+  let state =
+    execute.State(
+      config.client.origin,
+      cache.ready(),
+      store: None,
+      records: None,
+      offline: False,
+      lock: None,
+    )
   use #(scope, state) <- promise.try_await(
     system.run(shell.read_input(input, state)),
   )

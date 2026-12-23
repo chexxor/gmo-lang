@@ -9,8 +9,11 @@ import eyg/cli/internal/config
 import eyg/cli/overlay
 import eyg/cli/parse
 import eyg/cli/policy_runner
+import eyg/cli/procure
 import eyg/cli/publish
+import eyg/cli/record
 import eyg/cli/report
+import eyg/cli/resolve
 import eyg/cli/run
 import eyg/cli/script
 import eyg/cli/share
@@ -139,6 +142,84 @@ fn with_config(
     args.Fetch(cid:) -> fetch.execute(cid, config) |> system.run()
     args.Publish(package:, file:) ->
       publish.execute(package, file, config) |> system.run()
+    args.RecordInit(
+      name:,
+      keys:,
+      threshold:,
+      next:,
+      rotate:,
+      anchor:,
+      token_env:,
+      releases:,
+      latest:,
+      gateways:,
+      domain:,
+      witness:,
+    ) ->
+      record.init(
+        record.Request(
+          name:,
+          keys:,
+          threshold:,
+          next:,
+          rotate:,
+          anchor:,
+          token_env:,
+          releases:,
+          latest:,
+          gateways:,
+          domain:,
+          witness:,
+        ),
+        config,
+      )
+      |> system.run()
+    args.RecordPublish(
+      name:,
+      keys:,
+      threshold:,
+      next:,
+      rotate:,
+      anchor:,
+      token_env:,
+      releases:,
+      latest:,
+      gateways:,
+      domain:,
+      witness:,
+    ) ->
+      record.publish(
+        record.Request(
+          name:,
+          keys:,
+          threshold:,
+          next:,
+          rotate:,
+          anchor:,
+          token_env:,
+          releases:,
+          latest:,
+          gateways:,
+          domain:,
+          witness:,
+        ),
+        config,
+      )
+      |> system.run()
+    args.RecordShow(name:) -> record.show(name, config) |> system.run()
+    args.PackageResolve(name:, anchor:, fingerprint:, key:, force:) ->
+      resolve.execute(
+        resolve.Request(
+          name: name,
+          anchor: anchor,
+          fingerprint: fingerprint,
+          public_key_text: key,
+          force: force,
+        ),
+        config,
+      )
+      |> system.run()
+    args.CultivarProcure(name:) -> procure.execute(name, config) |> system.run()
     args.SignatoryInitial(name:) ->
       signatory.initial(name, config) |> system.run()
     args.SignatoryList -> signatory.list(config) |> system.run()

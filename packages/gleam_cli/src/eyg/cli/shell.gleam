@@ -20,7 +20,15 @@ import loam/system
 import touch_grass/source
 
 pub fn execute(input, config: config.Config) {
-  let state = execute.State(config.client.origin, cache.empty())
+  let state =
+    execute.State(
+      config.client.origin,
+      cache.empty(),
+      store: None,
+      records: None,
+      offline: False,
+      lock: None,
+    )
   use initial <- system.then(read_input(input, state))
   use #(scope, state) <- system.try(initial)
   use Nil <- system.then(system.stdout("type /help for shell commands"))

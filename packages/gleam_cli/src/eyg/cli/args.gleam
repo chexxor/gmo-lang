@@ -1,4 +1,5 @@
 import eyg/cli/report.{type Format, Json, Text}
+import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
@@ -37,6 +38,43 @@ pub type Args {
   SignatoryList
   SignatoryShow(alias: String)
   Publish(package: String, file: String)
+  RecordInit(
+    name: String,
+    keys: List(String),
+    threshold: Option(Int),
+    next: Option(String),
+    rotate: Option(String),
+    anchor: Option(String),
+    token_env: Option(String),
+    releases: List(#(String, String)),
+    latest: Option(String),
+    gateways: List(String),
+    domain: Option(String),
+    witness: Option(String),
+  )
+  RecordPublish(
+    name: String,
+    keys: List(String),
+    threshold: Option(Int),
+    next: Option(String),
+    rotate: Option(String),
+    anchor: Option(String),
+    token_env: Option(String),
+    releases: List(#(String, String)),
+    latest: Option(String),
+    gateways: List(String),
+    domain: Option(String),
+    witness: Option(String),
+  )
+  RecordShow(name: String)
+  PackageResolve(
+    name: String,
+    anchor: Option(String),
+    fingerprint: Option(String),
+    key: Option(String),
+    force: Bool,
+  )
+  CultivarProcure(name: String)
   Overlay(input: source.Input)
   InvalidArguments(message: String)
   Help
@@ -181,7 +219,7 @@ pub fn parse(arguments: List(String)) -> #(Args, Format) {
 const commands = [
   "shell", "tui", "run", "eval", "script", "check", "compile", "parse",
   "elaborate", "share", "fetch", "publish", "signatory", "overlay", "help",
-  "version",
+  "version", "cultivar",
 ]
 
 const flag_usage =
@@ -340,6 +378,7 @@ fn command(args: List(String), classes: Option(source.Input)) -> Args {
     ["share", file] -> Share(source.File(file))
     ["fetch", cid] -> Fetch(cid:)
     ["publish", package, file] -> Publish(package:, file:)
+    ["cultivar", ..rest] -> record_args(rest)
     ["signatory", "initial", name] -> SignatoryInitial(name:)
     ["signatory", "list"] -> SignatoryList
     ["signatory", "show", alias] -> SignatoryShow(alias:)
@@ -439,6 +478,32 @@ commands:
   share -c, --code <code>share inline EYG source
   fetch <cid>            fetch a module by content id
   publish <pkg> <file>   publish a module under a package name
+  publish <pkg> <file>   publish a module under a cultivar name (the hub is a
+                        legacy name tier, never an authority)
+  cultivar <action>      the cultivar (package) commands: init, publish,
+                        show, resolve, procure
+  cultivar init <name>   sign the genesis record for <name> and place it at
+                        --directory <origin>; --release <token>=<cid> names a
+                        release (repeat for more), --key <alias> the signatory,
+                        --latest <token> what the record points at, --token-env
+                        <VAR> the directory's bearer token variable (default
+                        EYG_ANCHOR_TOKEN); without --directory the signed bytes
+                        and the placement instructions are printed
+  cultivar publish <name>
+                        extend the record: seq bumps, releases append, the
+                        chain is re-verified first, and the new record is
+                        placed at --directory as above
+  cultivar show <name>   render the local record chain, re-verifying every
+                        link and every signature against the local store
+  cultivar procure <name>
+                        resolve a name from the directory and land its module
+                        in the block store, verified; a later `eyg eval @<name>`
+                        resolves offline from the store
+  cultivar resolve <name>
+                        first contact with a name's record: --directory
+                        <origin> plus --fingerprint <fp> (the key fingerprint
+                        was told out of band) or --key <pubkey>; the pin lands,
+                        and a later resolve moves it only with --force
   signatory initial <n>  create a signatory principal called <n>
   signatory list         list local signatory metadata and current hub status
   signatory show <name>  show signatory metadata and complete hub event history
@@ -597,5 +662,281 @@ fn script_args(rest, classes) {
       Script(source.Code(code), arguments, None, classes)
     [file, ..arguments] -> Script(source.File(file), arguments, None, classes)
     [] -> InvalidArguments("usage: eyg script <file> [args...]")
+  }
+}
+
+const record_usage =
+  "usage: eyg cultivar init <name> [--key <alias> ...] [--threshold <n>] [--next <keyid>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--directory <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
+  <> " | eyg cultivar publish <name> [--key <alias> ...] [--threshold <n>] [--next <keyid>] [--rotate <alias>] [--release <token>=<cid> ...] [--latest <token>] [--directory <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
+  <> " | eyg cultivar show <name>"
+  <> " | eyg cultivar procure <name>"
+  <> " | eyg cultivar resolve <name> --directory <origin> (--fingerprint <fp> | --key <pubkey>) [--force]"
+
+// `eyg cultivar resolve <name> --directory <origin> (--fingerprint <fp> |
+// --key <pubkey>) [--force]`: the first-contact ceremony. The flags may sit
+// in any order after the name; which key form the consumer chose is
+// checked by the ceremony, not here.
+const resolve_usage =
+  "usage: eyg cultivar resolve <name> --directory <origin> (--fingerprint <fp> | --key <pubkey>) [--force]"
+
+// `eyg cultivar procure <name>`: the user-facing sourcing command - resolve
+// a name from the directory and land its module in the store.
+const procure_usage =
+  "usage: eyg cultivar procure <name> - resolve a name from the directory and land its module in the store"
+
+type ResolveFlags {
+  ResolveFlags(
+    anchor: Option(String),
+    fingerprint: Option(String),
+    key: Option(String),
+    force: Bool,
+  )
+}
+
+fn resolve_flags(words: List(String)) -> Result(ResolveFlags, String) {
+  resolve_flags_go(words, ResolveFlags(None, None, None, False))
+}
+
+fn resolve_flags_go(
+  words: List(String),
+  flags: ResolveFlags,
+) -> Result(ResolveFlags, String) {
+  case words {
+    [] -> Ok(flags)
+    ["--directory"] ->
+      Error("--directory needs an origin: --directory <origin>")
+    ["--directory", directory, ..rest] ->
+      case flags.anchor {
+        Some(_) -> Error("--directory given twice; the directory is one origin")
+        None ->
+          resolve_flags_go(rest, ResolveFlags(..flags, anchor: Some(directory)))
+      }
+    ["--fingerprint"] ->
+      Error("--fingerprint needs a fingerprint: --fingerprint <fp>")
+    ["--fingerprint", fp, ..rest] ->
+      case flags.fingerprint {
+        Some(_) -> Error("--fingerprint given twice")
+        None ->
+          resolve_flags_go(rest, ResolveFlags(..flags, fingerprint: Some(fp)))
+      }
+    ["--key"] -> Error("--key needs a key: --key <pubkey>")
+    ["--key", key, ..rest] ->
+      case flags.key {
+        Some(_) -> Error("--key given twice")
+        None -> resolve_flags_go(rest, ResolveFlags(..flags, key: Some(key)))
+      }
+    ["--force"] -> resolve_flags_go([], ResolveFlags(..flags, force: True))
+    [other, ..] -> Error("unknown flag '" <> other <> "': " <> resolve_usage)
+  }
+}
+
+type RecordFlags {
+  RecordFlags(
+    keys: List(String),
+    threshold: Option(Int),
+    next: Option(String),
+    rotate: Option(String),
+    anchor: Option(String),
+    token_env: Option(String),
+    releases: List(#(String, String)),
+    latest: Option(String),
+    gateways: List(String),
+    domain: Option(String),
+    witness: Option(String),
+  )
+}
+
+fn record_args(rest: List(String)) -> Args {
+  case rest {
+    ["show", name] -> RecordShow(name:)
+    ["show", ..] -> InvalidArguments("usage: eyg cultivar show <name>")
+    ["procure", name] -> CultivarProcure(name:)
+    ["procure", ..] ->
+      InvalidArguments("procure needs a name: " <> procure_usage)
+    ["init", name, ..flags] ->
+      case record_flags(flags) {
+        Error(message) -> InvalidArguments(message)
+        Ok(flags) ->
+          RecordInit(
+            name:,
+            keys: flags.keys,
+            threshold: flags.threshold,
+            next: flags.next,
+            rotate: flags.rotate,
+            anchor: flags.anchor,
+            token_env: flags.token_env,
+            releases: flags.releases,
+            latest: flags.latest,
+            gateways: flags.gateways,
+            domain: flags.domain,
+            witness: flags.witness,
+          )
+      }
+    ["publish", name, ..flags] ->
+      case record_flags(flags) {
+        Error(message) -> InvalidArguments(message)
+        Ok(flags) ->
+          RecordPublish(
+            name:,
+            keys: flags.keys,
+            threshold: flags.threshold,
+            next: flags.next,
+            rotate: flags.rotate,
+            anchor: flags.anchor,
+            token_env: flags.token_env,
+            releases: flags.releases,
+            latest: flags.latest,
+            gateways: flags.gateways,
+            domain: flags.domain,
+            witness: flags.witness,
+          )
+      }
+    ["resolve", name, ..flags] ->
+      case resolve_flags(flags) {
+        Error(message) -> InvalidArguments(message)
+        Ok(flags) ->
+          PackageResolve(
+            name: name,
+            anchor: flags.anchor,
+            fingerprint: flags.fingerprint,
+            key: flags.key,
+            force: flags.force,
+          )
+      }
+    ["resolve"] -> InvalidArguments("resolve needs a name: " <> resolve_usage)
+    ["init"] | ["publish"] ->
+      InvalidArguments("the record ceremony needs a name: " <> record_usage)
+    _ -> InvalidArguments(record_usage)
+  }
+}
+
+fn record_flags(words: List(String)) -> Result(RecordFlags, String) {
+  record_flags_go(
+    words,
+    RecordFlags([], None, None, None, None, None, [], None, [], None, None),
+  )
+}
+
+fn record_flags_go(
+  words: List(String),
+  flags: RecordFlags,
+) -> Result(RecordFlags, String) {
+  case words {
+    [] -> Ok(flags)
+    ["--key"] -> Error("--key needs a signatory alias: --key <alias>")
+    ["--key", alias, ..rest] ->
+      record_flags_go(
+        rest,
+        RecordFlags(..flags, keys: list.append(flags.keys, [alias])),
+      )
+    ["--threshold"] -> Error("--threshold needs a number: --threshold <n>")
+    ["--threshold", value, ..rest] ->
+      case int.parse(value) {
+        Error(_) -> Error("--threshold needs a number: --threshold <n>")
+        Ok(n) ->
+          case repeated("--threshold", flags.threshold) {
+            Error(message) -> Error(message)
+            Ok(Nil) ->
+              record_flags_go(rest, RecordFlags(..flags, threshold: Some(n)))
+          }
+      }
+    ["--next"] -> Error("--next needs a successor key id: --next <keyid>")
+    ["--next", keyid, ..rest] ->
+      case repeated("--next", flags.next) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, next: Some(keyid)))
+      }
+    ["--rotate"] -> Error("--rotate needs a signatory alias: --rotate <alias>")
+    ["--rotate", alias, ..rest] ->
+      case repeated("--rotate", flags.rotate) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, rotate: Some(alias)))
+      }
+    ["--directory"] ->
+      Error("--directory needs an origin: --directory <origin>")
+    ["--directory", directory, ..rest] ->
+      case repeated("--directory", flags.anchor) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, anchor: Some(directory)))
+      }
+    ["--token-env"] ->
+      Error("--token-env needs a variable name: --token-env <VAR>")
+    ["--token-env", name, ..rest] ->
+      case repeated("--token-env", flags.token_env) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, token_env: Some(name)))
+      }
+    ["--release"] ->
+      Error("a release is `token=<cid>`: --release <token>=<cid>")
+    ["--release", pair, ..rest] ->
+      case string.split_once(pair, "=") {
+        Error(Nil) ->
+          Error("a release is `token=<cid>`; `" <> pair <> "` has no `=`")
+        Ok(#(token, cid)) ->
+          case token, cid {
+            "", _ -> Error("a release needs a token before its `=`")
+            _, "" -> Error("the release `" <> token <> "` has no CID")
+            _, _ ->
+              record_flags_go(
+                rest,
+                RecordFlags(
+                  ..flags,
+                  releases: list.append(flags.releases, [#(token, cid)]),
+                ),
+              )
+          }
+      }
+    ["--latest"] -> Error("--latest needs a token: --latest <token>")
+    ["--latest", token, ..rest] ->
+      case repeated("--latest", flags.latest) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, latest: Some(token)))
+      }
+    // The carriage ladder (ns/2): repeatable, and validated at publish time
+    // - every entry must be an https origin that answers a probe fetch.
+    ["--gateway"] -> Error("--gateway needs an origin: --gateway <origin>")
+    ["--gateway", url, ..rest] ->
+      record_flags_go(
+        rest,
+        RecordFlags(..flags, gateways: list.append(flags.gateways, [url])),
+      )
+    // The domain field (ns/2): given once, validated at publish time - a
+    // DNS hostname in shape (ns.domain_problem), normalised before signing.
+    // The bidirectional proof's enforcement is gated on the M1.5 merge;
+    // the field itself ships now (spec/ns_format.md, ns/2 `domain`).
+    ["--domain"] -> Error("--domain needs a domain: --domain <domain>")
+    ["--domain", domain, ..rest] ->
+      case repeated("--domain", flags.domain) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, domain: Some(domain)))
+      }
+    // The head-witness sidecar (T18): a `.ots` proof file attached to the
+    // record this ceremony signs. Given once; the file is read before
+    // anything is signed (a bad edit does not land) and attached after the
+    // record lands. No calendar submission happens here: the submission
+    // wire format is unverified and the first real submission is
+    // operator-gated (witness.gleam's module header).
+    ["--witness"] -> Error("--witness needs a file: --witness <ots-file>")
+    ["--witness", path, ..rest] ->
+      case repeated("--witness", flags.witness) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, witness: Some(path)))
+      }
+    [other, ..] ->
+      Error("`" <> other <> "` is not a record flag; " <> record_usage)
+  }
+}
+
+fn repeated(flag: String, seen: Option(a)) -> Result(Nil, String) {
+  case seen {
+    Some(_) -> Error("a second " <> flag <> "; " <> flag <> " is given once")
+    None -> Ok(Nil)
   }
 }

@@ -120,7 +120,15 @@ pub fn elaborate_tree(
 ) {
   let context =
     infer.pure() |> infer.with_effects(interface.types(computer.effects()))
-  let state = execute.State(config.client.origin, cache.empty())
+  let state =
+    execute.State(
+      config.client.origin,
+      cache.empty(),
+      store: None,
+      records: None,
+      offline: False,
+      lock: None,
+    )
   use references <- system.then(instance_types(instances, state, dict.new()))
   system.Done(elaborate.elaborate(tree, classes, context, references, instances))
 }

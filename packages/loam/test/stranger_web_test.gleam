@@ -453,6 +453,10 @@ fn bob_state() -> execute.State {
         ),
       ]),
     ),
+    store: None,
+    records: None,
+    offline: False,
+    lock: None,
   )
 }
 

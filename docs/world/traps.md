@@ -47,7 +47,7 @@ records the move (`notes/porting-modula-world-model.md`) stays local to `error-r
 
 - 2026-12-15 — the host's prebuilt `eyg` (v0.1.0) predates the current diagnostics ("type mismatch given", no `extern` parsing); RESOLVED same day:
   rebuilt from chexxor (`cd packages/gleam_cli && ./bin/compile`), installed over ~/.local/bin/eyg, v0.1.0 kept as `~/.local/bin/eyg.v0.1.0.bak`;
-  the host now prints current diagnostics. verify: `eyg check -c '!int_add(1, "2")' 2>&1 | grep -q 'type mismatch given: Integer expected: String'`
+  the host now prints current diagnostics. Wording re-verified 2026-12-22 against a fresh `dist/eyg` build: the mismatch now reads required-before-supplied. verify: `packages/gleam_cli/dist/eyg check -c '!int_add(1, "2")' 2>&1 | grep -q 'Integer required, String supplied'`
 
 - 2026-12-15 — a record missing a field reads as a missing effect: under `check`,
   `perform ReadFile({ path: "/x" })` fails "unhandled effect 'offset'" ('limit' when offset is given) -

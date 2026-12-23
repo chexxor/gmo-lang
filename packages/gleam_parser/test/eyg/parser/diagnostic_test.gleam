@@ -120,7 +120,7 @@ pub fn unmapped_primary_says_so_test() {
       ],
     )
   assert diagnostic.render([unmapped])
-    == "error: unhandled effect Log(\"x\")\nhint: handle this effect or run the program in a runtime that supports it\n\n→ in @standard:3 (no source)"
+    == "error: unhandled effect Log(\"x\")\nhint: handle this effect or run the program in a runtime that supports it\n\n→ in @standard:3 (no source; node paths unavailable)"
 }
 
 pub fn no_position_prints_nothing_test() {
@@ -224,7 +224,7 @@ pub fn primary_is_marked_not_first_test() {
     )
   assert diagnostic.primary(trace) == Some(user)
   assert diagnostic.render([trace])
-    == "error: Aborted with reason: \"bad arg\"\n\n  in #bafy (42)\n→ in main.eyg:1 (42)\n 1 | lib(42)\n     ^^^^^^^"
+    == "error: Aborted with reason: \"bad arg\"\n\n  in #bafy (no source; node paths unavailable) (42)\n→ in main.eyg:1 (42)\n 1 | lib(42)\n     ^^^^^^^"
 }
 
 /// A cause layer: the `caused by:` row sits between the message and the hint,

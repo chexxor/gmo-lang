@@ -2,13 +2,18 @@ import eyg/cli/diagnostics
 import eyg/cli/internal/config
 import eyg/cli/internal/contract
 import eyg/cli/internal/opt_in
+import eyg/cli/internal/project_lock
 import eyg/cli/report
 import eyg/hub/cache
 import eyg/ir/link as link_failure
 import eyg/ir/tree as ir
+import gleam/option.{type Option, Some}
 import loam/execute
 import loam/link
+import loam/lock
+import loam/records
 import loam/source as source_io
+import loam/store
 import loam/system
 import touch_grass/source
 
@@ -99,7 +104,32 @@ fn run_module(
   format: report.Format,
   cwd: String,
 ) -> system.Effect(Result(Int, String)) {
-  let state = execute.State(config.client.origin, cache.empty())
+  // The project lockfile beside the source, when there is one: a name
+  // pinned in it resolves through the pinned CID, records and the hub only
+  // after.
+  use lock_result <- system.then(project_lock.load(module, cwd))
+  case lock_result {
+    Error(reason) -> system.Done(Error(reason))
+    Ok(locked) -> run_with_lock(module, config, format, cwd, locked)
+  }
+}
+
+fn run_with_lock(
+  module: ir.Node(source.Location),
+  config: config.Config,
+  format: report.Format,
+  cwd: String,
+  locked: Option(lock.Lockfile),
+) -> system.Effect(Result(Int, String)) {
+  let state =
+    execute.State(
+      config.client.origin,
+      cache.empty(),
+      store: Some(store.open(config.dirs)),
+      records: Some(records.open(config.dirs)),
+      offline: False,
+      lock: locked,
+    )
   use #(result, _, produced) <- system.then(execute.block_tracked(
     module,
     [],

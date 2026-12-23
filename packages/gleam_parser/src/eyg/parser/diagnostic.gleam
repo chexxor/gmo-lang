@@ -308,11 +308,11 @@ fn site_row(site: Site, label: String) -> String {
     Text -> location.line_at(site.code, site.span.0)
     _ -> 0
   }
-  // Only the primary says it has no text: it is the site that would otherwise
-  // have shown an excerpt. A frame row is a summary either way.
-  let unmapped = case site.mapping, site.role {
-    NoText, Primary -> " (no source)"
-    _, _ -> ""
+  // Every NoText row says what it cannot (W4 fallback): no source text and no
+  // node path; the CID row is followed into package code, primary and frame alike.
+  let unmapped = case site.mapping {
+    NoText -> " (no source; node paths unavailable)"
+    _ -> ""
   }
   let detail = case site.detail {
     Some(value) -> " (" <> value <> ")"

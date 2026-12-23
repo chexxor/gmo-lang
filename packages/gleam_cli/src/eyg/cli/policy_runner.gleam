@@ -56,7 +56,15 @@ pub fn load(
     String,
   ),
 ) {
-  let empty = execute.State(config.client.origin, cache.empty())
+  let empty =
+    execute.State(
+      config.client.origin,
+      cache.empty(),
+      store: None,
+      records: None,
+      offline: False,
+      lock: None,
+    )
   use input <- system.try(source.normalize_input(cwd, input))
   use code <- system.then(source_io.read_input(input))
   use code <- system.try(code)

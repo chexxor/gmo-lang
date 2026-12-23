@@ -7,8 +7,8 @@ test_name: abort_in_release_module_focuses_on_user_call_test
 error: Aborted with reason: "bad arg"
 hint: handle the abort effect or avoid performing it in this runtime
 
-  in @std:3
-  in @std:3 (42)
+  in @std:3 (no source; node paths unavailable)
+  in @std:3 (no source; node paths unavailable) (42)
 → in main.eyg:2 (42)
  2 | lib(42)
      ^^^^^^^
