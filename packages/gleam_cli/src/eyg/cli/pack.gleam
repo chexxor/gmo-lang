@@ -13,6 +13,8 @@ import eyg/cli/internal/config
 import eyg/cli/internal/opt_in
 import eyg/cli/share
 import eyg/hub/cache
+import eyg/ir/attachment
+import eyg/ir/cid
 import eyg/ir/dag_json
 import eyg/ir/tree as ir
 import filepath
@@ -22,6 +24,7 @@ import gleam/option.{None, Some}
 import gleam/result
 import loam/source as source_io
 import loam/system
+import midas/effect
 import multiformats/cid/v1
 import touch_grass/source
 
@@ -79,7 +82,25 @@ fn pack(
   )
   let #(root, _) = module
   use blocks <- system.try(block_deps([module, ..dependencies]))
-  use bytes <- system.try(bundle.build([root], blocks))
+  // The release descriptor binds the roots (and, when attachments land,
+  // the attachment set) under the release codec; a bundle packed here has
+  // no declared release, so name/version are empty and seq is 0.
+  let descriptor_bytes = bundle.descriptor_bytes("", "", 0, [root], [])
+  use release_cid <- system.then(
+    cid.from_block_with(attachment.release_code, descriptor_bytes, fn(b) {
+      system.Hash(effect.Sha256, b, _)
+    })(fn(calculated) { system.Done(Ok(calculated)) }),
+  )
+  use release_cid <- system.try(release_cid)
+  let release =
+    bundle.Release(
+      name: "",
+      version: "",
+      seq: 0,
+      cid: release_cid,
+      bytes: descriptor_bytes,
+    )
+  use bytes <- system.try(bundle.build([root], blocks, release, [], []))
   system.Done(Ok(#(bytes, root)))
 }
 

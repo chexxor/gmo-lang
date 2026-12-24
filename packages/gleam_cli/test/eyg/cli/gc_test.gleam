@@ -17,8 +17,10 @@
 //// an unknown digest algorithm is refused, not counted.
 
 import eyg/cli/gc
+import eyg/cli/helpers
 import eyg/cli/internal/client
 import eyg/cli/internal/config
+import eyg/ir/attachment
 import eyg/ir/dag_json
 import eyg/parser
 import gleam/bit_array
@@ -295,6 +297,26 @@ pub fn an_orphan_block_is_removed_and_the_removal_is_reported_test() {
   should_contains(output, "removed: 1 block(s)")
   let #(present, _) = block_facts(orphan, swept)
   case present {
+    True -> panic as "the orphan block survived the sweep"
+    False -> Nil
+  }
+}
+
+// §8.3.10: GC after manifest loss retains indexed (attachment-code)
+// blocks - the sweep never evicts them by reachability.
+pub fn gc_retains_attachment_code_blocks_test() {
+  let base = project()
+  let bytes = bit_array.from_string("the class table")
+  let attachment_cid = helpers.attachment_cid(attachment.classes_code, bytes)
+  let assert #(sandbox.Returned(Ok(Nil)), base) =
+    store.put(store.open(dirs()), attachment_cid, bytes) |> sandbox.run(base)
+  let #(orphan, base) = landed_block("\"orphan\"", base)
+  let assert #(sandbox.Returned(Ok(0)), swept) =
+    gc.execute(True, test_config()) |> sandbox.run(base)
+  let #(attachment_present, swept) = block_facts(attachment_cid, swept)
+  assert attachment_present
+  let #(orphan_present, _) = block_facts(orphan, swept)
+  case orphan_present {
     True -> panic as "the orphan block survived the sweep"
     False -> Nil
   }

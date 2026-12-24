@@ -406,7 +406,15 @@ fn verify_store_block(
   cid: v1.Cid,
   bytes: BitArray,
 ) -> system.Effect(Result(ir.Node(Nil), String)) {
-  use calculation <- system.then(store.cid_of_bytes(bytes))
+  // Tag-bound hash check (§6.3): the bytes must hash to the CID under
+  // the codec the CID itself carries. The decode check below stays
+  // dag-json only, because this path only ever answers module
+  // lookups; attachment bytes are fetched raw by
+  // `store.lookup_attachment`, never decoded here.
+  use calculation <- system.then(store.cid_of_bytes_with_code(
+    cid.content_type,
+    bytes,
+  ))
   case calculation {
     Error(reason) -> system.Done(Error(reason))
     Ok(calculated) ->

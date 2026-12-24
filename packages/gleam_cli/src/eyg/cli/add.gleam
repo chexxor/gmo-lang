@@ -62,11 +62,22 @@ pub fn execute(
   use resolution <- system.then(resolve_contract(config))
   use resolution <- system.try(resolution)
   let #(requirements, gaps) = requirements.of_blocks(container.blocks)
+  let content_store = store.open(config.dirs)
+  use landed <- system.then(land_blocks(content_store, container.blocks))
+  use Nil <- system.try(landed)
+  // The descriptor and the attachment blocks land too, verified by hash
+  // under their own codecs by `store.put`, then each attachment is
+  // indexed by (for, cid) so lookup and GC see the association.
   use landed <- system.then(land_blocks(
-    store.open(config.dirs),
-    container.blocks,
+    content_store,
+    list.append(container.attachment_blocks, [container.descriptor]),
   ))
   use Nil <- system.try(landed)
+  use indexed <- system.then(index_attachments(
+    content_store,
+    container.manifest.attachments,
+  ))
+  use Nil <- system.try(indexed)
   use name <- system.try(record_name(file, name))
   let registry = records.open(config.dirs)
   use existing <- system.then(records.get(registry, name))
@@ -308,6 +319,27 @@ fn land_blocks(
   case blocks {
     [] -> system.Done(Ok(Nil))
     [block, ..rest] -> land_one(content_store, block, rest)
+  }
+}
+
+fn index_attachments(
+  content_store: store.Store,
+  attachments: List(bundle.Attachment),
+) -> system.Effect(Result(Nil, String)) {
+  case attachments {
+    [] -> system.Done(Ok(Nil))
+    [attachment, ..rest] -> {
+      use outcome <- system.then(store.index_add(
+        content_store,
+        attachment.for,
+        attachment.tag,
+        attachment.cid,
+      ))
+      case outcome {
+        Error(reason) -> system.Done(Error(reason))
+        Ok(_) -> index_attachments(content_store, rest)
+      }
+    }
   }
 }
 

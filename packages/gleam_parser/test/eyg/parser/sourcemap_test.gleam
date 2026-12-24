@@ -70,6 +70,20 @@ pub fn non_ascii_source_keeps_byte_offsets_test() {
   )
 }
 
+pub fn sugar_keeps_a_span_at_the_bare_operator_name_test() {
+  // §8.3.18: `1 add 2` desugars to `add(1, 2)`, but the function
+  // occurrence keys at the bare operator name in the source (50..53),
+  // not at a synthetic position.
+  let assert Ok(entries) =
+    sourcemap.from_source(
+      "let infixl 6 add = (x, y) -> { !int_add(x, y) }\n1 add 2",
+    )
+  assert list.contains(
+    entries,
+    sourcemap.Entry(address: ["t", "f", "f"], span: #(50, 53)),
+  )
+}
+
 pub fn unparseable_source_has_no_map_test() {
   sourcemap.from_source("let = ")
   |> should.be_error

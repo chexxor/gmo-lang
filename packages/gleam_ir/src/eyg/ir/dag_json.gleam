@@ -12,6 +12,13 @@ import gleam/string
 import multiformats/cid/v1
 import multiformats/hashes
 
+/// The multicodec code module blocks are named under. Re-exported so
+/// callers that only depend on `eyg_ir` (the store, the hub) can ask
+/// the module codec without depending on the hex `dag_json` package.
+pub fn code() -> Int {
+  codec.code()
+}
+
 fn label_decoder(
   for: fn(String) -> ir.Expression(meta),
   meta: meta,

@@ -64,7 +64,8 @@ fn sample_bundle() -> BitArray {
     #(root, bit_array.from_string("the root module"), [dependency]),
     #(dependency, bit_array.from_string("the imported module"), []),
   ]
-  let assert Ok(bytes) = bundle.build([root], blocks)
+  let assert Ok(bytes) =
+    bundle.build([root], blocks, helpers.release_for([root]), [], [])
   bytes
 }
 
@@ -187,7 +188,8 @@ pub fn add_refuses_an_unspellable_as_name_test() {
 pub fn add_resolves_a_single_block_bundle_test() {
   let root = cid_of(bit_array.from_string("the only module"))
   let blocks = [#(root, bit_array.from_string("the only module"), [])]
-  let assert Ok(bytes) = bundle.build([root], blocks)
+  let assert Ok(bytes) =
+    bundle.build([root], blocks, helpers.release_for([root]), [], [])
   let sandbox =
     sandbox.sandbox()
     |> sandbox.with_file_bits("/bundles/solo.eygpkg", bytes)
@@ -252,7 +254,13 @@ pub fn add_prints_the_derived_requirements_test() {
   let node = ir.let_("x", ir.builtin("equal"), ir.perform("ReadFile"))
   let root = cid_of(dag_json.to_block(node))
   let assert Ok(bytes) =
-    bundle.build([root], [#(root, dag_json.to_block(node), [])])
+    bundle.build(
+      [root],
+      [#(root, dag_json.to_block(node), [])],
+      helpers.release_for([root]),
+      [],
+      [],
+    )
   let sandbox =
     sandbox.sandbox()
     |> sandbox.with_file_bits("/bundles/hello.eygpkg", bytes)

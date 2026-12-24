@@ -18,6 +18,7 @@
 //// silently upgrades: both are asserted below.
 
 import eyg/cli/add
+import eyg/cli/helpers
 import eyg/cli/internal/bundle
 import eyg/cli/internal/client
 import eyg/cli/internal/config
@@ -445,7 +446,13 @@ pub fn a_record_inside_a_bundle_stays_unkeyed_test() {
   // through a `.eygpkg`, not through a ceremony.
   let root = bundle_cid(bit_array.from_string("the root module"))
   let assert Ok(bytes) =
-    bundle.build([root], [#(root, bit_array.from_string("the root module"), [])])
+    bundle.build(
+      [root],
+      [#(root, bit_array.from_string("the root module"), [])],
+      helpers.release_for([root]),
+      [],
+      [],
+    )
   let sandbox =
     sandbox.sandbox()
     |> sandbox.with_file_bits("/bundles/hello.eygpkg", bytes)
@@ -486,7 +493,13 @@ pub fn the_ceremony_promotes_an_existing_record_to_keyed_test() {
   let kp = fresh_keypair()
   let root = bundle_cid(bit_array.from_string("the root module"))
   let assert Ok(bytes) =
-    bundle.build([root], [#(root, bit_array.from_string("the root module"), [])])
+    bundle.build(
+      [root],
+      [#(root, bit_array.from_string("the root module"), [])],
+      helpers.release_for([root]),
+      [],
+      [],
+    )
   let sandbox =
     sandbox.sandbox()
     |> sandbox.with_file_bits("/bundles/hello.eygpkg", bytes)

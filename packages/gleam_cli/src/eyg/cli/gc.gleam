@@ -33,6 +33,7 @@
 //// run that needs it fetches it.
 
 import eyg/cli/internal/config
+import eyg/ir/attachment
 import eyg/ir/dag_json
 import eyg/ir/tree as ir
 import filepath
@@ -106,7 +107,13 @@ pub fn execute(
   use marked_and_notes <- system.then(closure(marked0, blocks))
   let #(marked, closure_notes) = marked_and_notes
 
-  let swept = list.filter(all_blocks, fn(cid) { !contains(marked, cid) })
+  // Attachment-code blocks (descriptors included) are never swept by
+  // reachability: they are evidence of a release, retained verbatim
+  // until a descriptor-aware mark set says otherwise (§6.3).
+  let swept =
+    list.filter(all_blocks, fn(cid) {
+      !contains(marked, cid) && !attachment.is_attachment_code(cid.content_type)
+    })
 
   let lines =
     render(

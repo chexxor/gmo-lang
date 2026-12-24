@@ -99,20 +99,65 @@ layers that bind manifests to provenance.
 
 ### Manifest serialisation
 
-The manifest is a JSON object with **exactly three fields, in this order**:
+The manifest is a JSON object with **exactly five fields, in this order**:
 
 1. `spec` - the string `"eyg/pkg/1"`.
 2. `roots` - a non-empty array of CID strings. `eyg bundle` writes exactly one
    root: the entry module's CID.
-3. `blocks` - an array of block objects: the root first, then the closure's
+3. `release` - the CID of the release descriptor (§ below), named under the
+   `eyg/release/1` codec. The descriptor travels as a `blocks/<cid>` tar
+   entry but is **not** in the `blocks` inventory: the inventory is the
+   module closure, and `release` points at the block that binds the roots
+   and the attachment set together, so a lockfile pinning one descriptor CID
+   pins both.
+4. `blocks` - an array of block objects: the root first, then the closure's
    other blocks, in the order the manifest lists them.
+5. `attachments` - an array of attachment objects, canonically sorted by
+   `(for, cid)`; empty when the bundle carries no attachments. Each object
+   carries exactly three fields, in order - `for` (the module CID the
+   attachment belongs to), `tag`, and `cid` - and is unique per `(for, tag)`.
 
-`eyg/pkg/1` has **no optional fields**: a writer always emits all three, and
+`eyg/pkg/1` has **no optional fields**: a writer always emits all five, and
 each block object always carries exactly two fields, in order - `cid`, then
 `dependencies`, an empty array when the block imports nothing inside the
 bundle. There is no field whose presence may vary between two bundles of the
 same content. A spec version that wants an optional field freezes the rule
 for it when it freezes that version.
+
+**Unknown top-level manifest fields are refused by name.** A reader that
+meets a field it does not know refuses (`the bundle manifest carries an
+unknown field ...`) rather than guessing; an unknown *attachment tag* is not
+ a field and is retained verbatim (§6.1 of the packet-cooperation proposal).
+
+### The release descriptor and the attachment registry
+
+The descriptor is canonical JSON `{"spec": "eyg/release/1", "name",
+"version", "seq", "roots", "attachments"}` with exactly those six fields in
+that order. `eyg bundle` packs with `name` and `version` empty and `seq` 0
+(a bundle has no declared release yet); a hub release sets them when it
+signs the descriptor. Its CID is the descriptor's bytes hashed under the
+`eyg/release/1` codec. The descriptor must agree with the manifest it sits
+beside: same roots, same attachment set, or the bundle is refused. A
+`release` CID the tar does not carry is a named refusal.
+
+An attachment is a block whose CID is named under a private-use multicodec
+code, allocated append-only from `0x300000`–`0x3FFFFF`; the tag is a
+function of the CID's code, so a reader derives it from the address alone.
+A code in the range that is not in the registry is an *unknown* tag: it is
+retained on `add`, by GC and by unknown-codec lookup, and verified by
+re-hash under its own code, but no consumer reads it.
+
+| tag | code |
+| --- | --- |
+| `eyg/classes/1` | `0x300001` |
+| `eyg/source/1` | `0x300002` |
+| `eyg/sourcemap/1` | `0x300003` |
+| `eyg/release/1` | `0x300004` |
+
+The registry lives in code in `packages/gleam_ir/src/eyg/ir/attachment.gleam`
+and is mirrored here; a new tag appends a row and a code, never reuses
+one. A 39-byte CIDv1 encodes to 63 base32 characters, 71 with the `blocks/`
+prefix - under the 100-character ustar name limit.
 
 ### Determinism across machines
 

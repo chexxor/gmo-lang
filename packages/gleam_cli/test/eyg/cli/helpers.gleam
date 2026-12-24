@@ -1,7 +1,9 @@
+import eyg/cli/internal/bundle
 import eyg/cli/internal/client
 import eyg/cli/internal/config
 import eyg/hub/cache
 import eyg/hub/schema
+import eyg/ir/attachment
 import eyg/ir/car
 import eyg/ir/cid
 import eyg/ir/dag_json
@@ -87,4 +89,27 @@ fn hash_sha256(bytes) {
 
 pub fn cid_from_tree(source: ir.Node(_)) -> v1.Cid {
   cid.from_tree(source, hash_sha256)(fn(x) { x })
+}
+
+/// The descriptor CID for a release, hashed under the release codec.
+/// Tests build bundles with this so the manifest's `release` field and
+/// the descriptor block always agree.
+pub fn release_for(roots: List(v1.Cid)) -> bundle.Release {
+  release_with(roots, [])
+}
+
+pub fn release_with(
+  roots: List(v1.Cid),
+  attachments: List(bundle.Attachment),
+) -> bundle.Release {
+  let bytes = bundle.descriptor_bytes("", "", 0, roots, attachments)
+  let release_cid =
+    cid.from_block_with(attachment.release_code, bytes, hash_sha256)(fn(x) { x })
+  bundle.Release(name: "", version: "", seq: 0, cid: release_cid, bytes:)
+}
+
+/// The CID of bytes hashed under an attachment codec code (e.g.
+/// `attachment.source_code`), so tests can name attachment blocks.
+pub fn attachment_cid(code: Int, bytes: BitArray) -> v1.Cid {
+  cid.from_block_with(code, bytes, hash_sha256)(fn(x) { x })
 }
