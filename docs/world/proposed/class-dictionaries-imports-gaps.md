@@ -3,7 +3,7 @@ id: class-dictionaries-imports-gaps
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-23
+verified_at: 2026-12-24
 verify: "grep -q 'pub fn with_classes' packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'linked_execute' packages/gleam_cli/src/eyg/cli/run.gleam && grep -q 'fn lookup_relative' packages/loam/src/loam/execute.gleam && grep -q 'entry program' guides/use/class_dictionaries.md"
 confidence: high
 sources: [packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam, packages/gleam_cli/src/eyg/cli/run.gleam, packages/loam/src/loam/execute.gleam, guides/use/class_dictionaries.md]

@@ -15,7 +15,7 @@ id: invariant.cli.test-suite
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-23
+verified_at: 2026-12-24
 verify: "for p in aok standard eyg overlay json fs edit option http; do grep -q eyg_packages/$p/ entry.eyg || exit 1; done && grep -q 'eyg script entry.eyg' .github/workflows/test.yml"
 confidence: high
 sources: [entry.eyg, .github/workflows/test.yml]
@@ -55,7 +55,7 @@ id: invariant.cli.diagnostic-channel
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-23
+verified_at: 2026-12-24
 verify: "grep -q 'pub fn write(' packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'system.write_stderr' packages/gleam_cli/src/eyg/cli/report.gleam && ! grep -q 'system.stdout' packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'report.write' packages/gleam_cli/src/eyg/cli/check.gleam && grep -q 'report.write' packages/gleam_cli/src/eyg_cli.gleam && grep -q 'report.halt_on' packages/gleam_cli/src/eyg/cli/compile.gleam && grep -q 'diagnostic.to_json' packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'format text|json' packages/gleam_cli/src/eyg/cli/args.gleam"
 confidence: high
 sources: [packages/gleam_cli/src/eyg/cli/report.gleam, packages/gleam_cli/src/eyg/cli/check.gleam, packages/gleam_cli/src/eyg/cli/eval.gleam, packages/gleam_cli/src/eyg/cli/run.gleam, packages/gleam_cli/src/eyg/cli/compile.gleam, packages/gleam_cli/src/eyg/cli/args.gleam, packages/gleam_parser/src/eyg/parser/diagnostic.gleam, packages/gleam_cli/test/eyg/cli/machine_form_test.gleam, packages/gleam_cli/src/eyg_cli.gleam]
@@ -83,7 +83,7 @@ id: invariant.ir.position-from-a-document-the-tool-can-read
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-23
+verified_at: 2026-12-24
 verify: "grep -q 'dag_json.decode_spanned' packages/touch_grass/src/touch_grass/source.gleam && grep -q 'pub fn decode_spanned' packages/gleam_ir/src/eyg/ir/dag_json.gleam && grep -q 'pub fn read' packages/gleam_ir/src/eyg/ir/json_layout.gleam && grep -q 'D1.bad_effect.eyg.json:1' packages/gleam_cli/test/birdie_snapshots/corpus_d1_run.accepted && ! grep -rn 'span' spec/ir_suite.json && ! grep -q 'json_layout' packages/gleam_ir/src/eyg/ir/cid.gleam"
 confidence: high
 sources: [packages/gleam_ir/src/eyg/ir/json_layout.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, packages/touch_grass/src/touch_grass/source.gleam, packages/gleam_cli/test/birdie_snapshots/corpus_d1_run.accepted, packages/gleam_cli/test/eyg/cli/machine_form_test.gleam, packages/gleam_ir/test/eyg/ir/json_layout_test.gleam, spec/ir_suite.json]
@@ -217,7 +217,7 @@ id: invariant.manifest-outside-the-term
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-23
+verified_at: 2026-12-24
 verify: "grep -q 'Builtin(identifier: String)' packages/gleam_ir/src/eyg/ir/tree.gleam && ! grep -qE '(Rewrite|Substitution|Manifest|Foreign|Guard)\(' packages/gleam_ir/src/eyg/ir/tree.gleam"
 confidence: high
 sources: [packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_ir/src/eyg/ir/cid.gleam, packages/gleam_ir/src/eyg/ir/car.gleam, docs/world/decisions/ADR-004-performance-ffi.md, notes/ffi-backlog.md]
