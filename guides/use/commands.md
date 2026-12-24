@@ -9,9 +9,9 @@ order: 270
 
 This page exists because `eyg --help` is the only place that lists every
 command, and a hand-written copy of it drifts the moment a flag is added.
-This page is generated from `pub const help_text` in
-`packages/gleam_cli/src/eyg/cli/args.gleam` - the exact string the binary
-prints - by `scripts/gen-commands.mjs`. Regenerate with
+This page is generated from the `help_commands` records in
+`packages/gleam_cli/src/eyg/cli/args.gleam`, which `help_text()` renders
+into the exact string the binary prints - by `scripts/gen-commands.mjs`. Regenerate with
 `node scripts/gen-commands.mjs`; `bin/agent/audit.sh` fails when the
 committed page differs from what the source would generate.
 

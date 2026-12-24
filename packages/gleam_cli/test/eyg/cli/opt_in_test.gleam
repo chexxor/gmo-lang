@@ -98,7 +98,7 @@ pub fn elaborate_reads_classes_as_table_test() {
 }
 
 pub fn the_help_text_names_the_flag_test() {
-  assert string.contains(args.help_text, "--classes <file>")
+  assert string.contains(args.help_text(), "--classes <file>")
   assert string.contains(
     args.elaborate_usage,
     "--classes is a synonym of --table",

@@ -78,6 +78,7 @@ pub type Args {
   Overlay(input: source.Input)
   InvalidArguments(message: String)
   Help
+  HelpCommand(name: String)
   Version
 }
 
@@ -205,13 +206,20 @@ fn class_table_input(table: String) -> source.Input {
 /// and anywhere else it is refused rather than handed to a script that never asked
 /// for it.
 pub fn parse(arguments: List(String)) -> #(Args, Format) {
-  case take_classes(arguments) {
-    Ok(#(rest, classes)) ->
-      case take_format(rest) {
-        Ok(#(format, words)) -> #(command(words, classes), format)
+  case arguments {
+    ["--classes", "--help"] | ["--classes", "-h"] | ["help", "--classes"] -> #(
+      HelpCommand(name: "--classes"),
+      Text,
+    )
+    _ ->
+      case take_classes(arguments) {
+        Ok(#(rest, classes)) ->
+          case take_format(rest) {
+            Ok(#(format, words)) -> #(command(words, classes), format)
+            Error(message) -> #(InvalidArguments(message), Text)
+          }
         Error(message) -> #(InvalidArguments(message), Text)
       }
-    Error(message) -> #(InvalidArguments(message), Text)
   }
 }
 
@@ -297,6 +305,39 @@ pub fn classes(parsed: Args) -> Option(source.Input) {
 }
 
 fn command(args: List(String), classes: Option(source.Input)) -> Args {
+  case help_intercept(args) {
+    Some(parsed) -> parsed
+    None -> command_rest(args, classes)
+  }
+}
+
+/// Per-command help is recognised before source-form matching, so
+/// `eyg run --help` shows help instead of treating `--help` as a file.
+fn help_intercept(args: List(String)) -> Option(Args) {
+  case args {
+    ["help"] -> Some(Help)
+    ["help", "--help"] | ["help", "-h"] -> Some(HelpCommand("help"))
+    ["help", name] -> Some(HelpCommand(name:))
+    ["help", name, sub] -> Some(HelpCommand(name <> " " <> sub))
+    [first, flag] ->
+      case flag, list.contains(commands, first) {
+        "--help", True | "-h", True -> Some(HelpCommand(first))
+        _, _ -> None
+      }
+    [first, sub, flag] ->
+      case flag, first {
+        "--help", "cultivar"
+        | "--help", "signatory"
+        | "-h", "cultivar"
+        | "-h", "signatory"
+        -> Some(HelpCommand(first <> " " <> sub))
+        _, _ -> None
+      }
+    _ -> None
+  }
+}
+
+fn command_rest(args: List(String), classes: Option(source.Input)) -> Args {
   case args {
     [] -> Shell(None)
     ["shell", "-c", code] | ["shell", "--code", code] ->
@@ -407,123 +448,410 @@ pub const elaborate_usage =
   "usage: eyg elaborate <file> | - | -c <code> [--table <file> | --table -]"
   <> " (--classes is a synonym of --table)"
 
-pub const help_text =
-  "eyg — run EYG programs and interact with the EYG hub
-usage: eyg [--format text|json] [<command> [<args>]]
-commands:
-  (no args)              start the shell
-  shell <file>           start a shell with the file as shell config
-  shell #<mod>, @<pkg>   start a shell with a module or package as shell config
-  shell -, --stdin       start a shell with stdin as shell config
-  shell -c, --code <code>start a shell with inline shell config
-  tui                    start the tui
-  tui <file>             start a tui with the file as shell config
-  tui #<mod>, @<pkg>     start a tui with a module or package as shell config
-  tui -, --stdin         start a tui with stdin as shell config
-  tui -c, --code <code>  start a tui with inline shell config
-  script <file>          run the script from the provided file
-  script -, --stdin      run a script read from stdin
-  script -c, --code <code>
-  script #<mod>, @<pkg>  run a script from a module or package
-                         run a script from inline source
-  script --policy <m> <file> [args...]
-                         run a script with every effect decided by the policy
-                         module <m>
-  <file> [args...]       run a script with the remaining CLI args
-  #<cid> [args...]       run a script fetched by content id
-  @<pkg> [args...]       run a script from a published package
-  eval <file>            evaluate and print an expression with no side effects
-  eval -, --stdin        evaluate EYG source read from stdin
-  eval -c, --code <code> evaluate inline EYG source with no side effects
-  eval --policy <m>      load the policy module <m>, then evaluate as above
-  eval #<mod>, @<pkg>    evaluate a module or package
-  check <file>           type check a script
-  check -, --stdin       type check EYG source read from stdin
-  check -c, --code <code>type check inline EYG source
-  check #<mod>, @<pkg>   type check a module or package
-  run <file>             run EYG source from file
-  run -, --stdin         run EYG source read from stdin
-  run -c, --code <code>  run inline EYG source
-  run --policy <m> <src>
-                         run EYG source with every effect decided by the policy
-                         module <m>; <src> is a file, -, --stdin, -c <code> or #<cid>
-  run --answer <name>=<source> <src>
-                         run EYG source with <source> as the host answer for the
-                         extern <name>; repeat --answer for each extern. Coverage
-                         and ascription refusals come before any module code
-                         runs; does not combine with --policy yet
-  run #<mod>, @<pkg>     run a module or package
-  compile <file>         compile a script to JavaScript
-  compile -, --stdin     compile EYG source read from stdin
-  compile -c, --code <code>
-                         compile inline EYG source to JavaScript
-  compile #<mod>, @<pkg> Compile a module or package to JavaScript
-  parse <file>           parse EYG source from file and write JSON to stdout
-  parse -, --stdin       parse EYG source read from stdin and write JSON to stdout
-  parse -c, --code <code>parse inline EYG source and write JSON to stdout
-  parse #<mod>, @<pkg>   parse a module or package and write JSON to stdout
-  elaborate <file>       run the class-dictionary pass over a script
-  elaborate -, --stdin   elaborate EYG source read from stdin
-  elaborate -c, --code <code>
-                         elaborate inline EYG source
-  elaborate --table <file>
-                         the class table, as JSON (see the flag after any form;
-                         --table - reads the table from stdin)
-  --classes <file>
-                         opt in to the class-dictionary pass and the \"\"\" string
-                         blocks for run, eval, check, compile, parse and script;
-                         --classes - reads the table from stdin
-  share <file>           share EYG source from file
-  share -, --stdin       share EYG source read from stdin
-  share -c, --code <code>share inline EYG source
-  fetch <cid>            fetch a module by content id
-  publish <pkg> <file>   publish a module under a package name
-  publish <pkg> <file>   publish a module under a cultivar name (the hub is a
-                        legacy name tier, never an authority)
-  cultivar <action>      the cultivar (package) commands: init, publish,
-                        show, resolve, procure
-  cultivar init <name>   sign the genesis record for <name> and place it at
-                        --directory <origin>; --release <token>=<cid> names a
-                        release (repeat for more), --key <alias> the signatory,
-                        --latest <token> what the record points at, --token-env
-                        <VAR> the directory's bearer token variable (default
-                        EYG_ANCHOR_TOKEN); without --directory the signed bytes
-                        and the placement instructions are printed
-  cultivar publish <name>
-                        extend the record: seq bumps, releases append, the
-                        chain is re-verified first, and the new record is
-                        placed at --directory as above
-  cultivar show <name>   render the local record chain, re-verifying every
-                        link and every signature against the local store
-  cultivar procure <name>
-                        resolve a name from the directory and land its module
-                        in the block store, verified; a later `eyg eval @<name>`
-                        resolves offline from the store
-  cultivar resolve <name>
-                        first contact with a name's record: --directory
-                        <origin> plus --fingerprint <fp> (the key fingerprint
-                        was told out of band) or --key <pubkey>; the pin lands,
-                        and a later resolve moves it only with --force
-  signatory initial <n>  create a signatory principal called <n>
-  signatory list         list local signatory metadata and current hub status
-  signatory show <name>  show signatory metadata and complete hub event history
-  overlay <file>         start an overlay session with config file
-  overlay -, --stdin     start an overlay session with config from stdin
-  overlay -c, --code <code>
-                         start an overlay session with inline config
-  help, --help, -h       show this message
-  version, --version, -V show the eyg version
-diagnostics:
-  A command that fails writes its report to standard error and exits non-zero;
-  standard output keeps only what the command produced. --format chooses the
-  encoding of that report, the stream does not change with it.
-  --format text          default: error:, hint:, then the file, line and caret
-  --format json          the same diagnostics as a JSON array
-  --format goes first or straight after the command; a script's own arguments
-  are passed to the script
-environment:
-  EYG_ORIGIN             override the hub origin (default: https://eyg.run)
-"
+/// One command as it appears in help: its verbatim usage lines, a summary,
+/// the prose page it links to, and concrete examples. The top-level
+/// `help_text` is rendered from `help_commands`, and `gen-commands.mjs` parses
+/// the same records from source, so terminal help and the website share
+/// one definition (decision D1).
+pub type Command {
+  Command(
+    name: String,
+    summary: String,
+    lines: List(String),
+    doc: Option(String),
+    examples: List(String),
+  )
+}
+
+pub const help_commands: List(Command) = [
+  Command(
+    name: "shell",
+    summary: "start a shell",
+    lines: [
+      "  (no args)              start the shell",
+      "  shell <file>           start a shell with the file as shell config",
+      "  shell #<mod>, @<pkg>   start a shell with a module or package as shell config",
+      "  shell -, --stdin       start a shell with stdin as shell config",
+      "  shell -c, --code <code>start a shell with inline shell config",
+    ],
+    doc: None,
+    examples: [],
+  ),
+  Command(
+    name: "tui",
+    summary: "start the tui",
+    lines: [
+      "  tui                    start the tui",
+      "  tui <file>             start a tui with the file as shell config",
+      "  tui #<mod>, @<pkg>     start a tui with a module or package as shell config",
+      "  tui -, --stdin         start a tui with stdin as shell config",
+      "  tui -c, --code <code>  start a tui with inline shell config",
+    ],
+    doc: None,
+    examples: [],
+  ),
+  Command(
+    name: "script",
+    summary: "run a script",
+    lines: [
+      "  script <file>          run the script from the provided file",
+      "  script -, --stdin      run a script read from stdin",
+      "  script -c, --code <code>",
+      "  script #<mod>, @<pkg>  run a script from a module or package",
+      "                         run a script from inline source",
+      "  script --policy <m> <file> [args...]",
+      "                         run a script with every effect decided by the policy",
+      "                         module <m>",
+      "  <file> [args...]       run a script with the remaining CLI args",
+      "  #<cid> [args...]       run a script fetched by content id",
+      "  @<pkg> [args...]       run a script from a published package",
+    ],
+    doc: Some("guides/learn/writing_scripts.md"),
+    examples: ["eyg script -c '{ script: (_) -> { 0 } }'"],
+  ),
+  Command(
+    name: "eval",
+    summary: "evaluate EYG source",
+    lines: [
+      "  eval <file>            evaluate and print an expression with no side effects",
+      "  eval -, --stdin        evaluate EYG source read from stdin",
+      "  eval -c, --code <code> evaluate inline EYG source with no side effects",
+      "  eval --policy <m>      load the policy module <m>, then evaluate as above",
+      "  eval #<mod>, @<pkg>    evaluate a module or package",
+    ],
+    doc: Some("guides/use/cli.md"),
+    examples: ["eyg eval -c '1'"],
+  ),
+  Command(
+    name: "check",
+    summary: "type check a script",
+    lines: [
+      "  check <file>           type check a script",
+      "  check -, --stdin       type check EYG source read from stdin",
+      "  check -c, --code <code>type check inline EYG source",
+      "  check #<mod>, @<pkg>   type check a module or package",
+    ],
+    doc: Some("guides/use/cli.md"),
+    examples: ["eyg check -c '1'"],
+  ),
+  Command(
+    name: "run",
+    summary: "run EYG source",
+    lines: [
+      "  run <file>             run EYG source from file",
+      "  run -, --stdin         run EYG source read from stdin",
+      "  run -c, --code <code>  run inline EYG source",
+      "  run --policy <m> <src>",
+      "                         run EYG source with every effect decided by the policy",
+      "                         module <m>; <src> is a file, -, --stdin, -c <code> or #<cid>",
+      "  run --answer <name>=<source> <src>",
+      "                         run EYG source with <source> as the host answer for the",
+      "                         extern <name>; repeat --answer for each extern. Coverage",
+      "                         and ascription refusals come before any module code",
+      "                         runs; does not combine with --policy yet",
+      "  run #<mod>, @<pkg>     run a module or package",
+    ],
+    doc: Some("guides/use/cli.md"),
+    examples: ["eyg run -c 'perform StandardOut(\"hello\")'"],
+  ),
+  Command(
+    name: "compile",
+    summary: "compile a script to JavaScript",
+    lines: [
+      "  compile <file>         compile a script to JavaScript",
+      "  compile -, --stdin     compile EYG source read from stdin",
+      "  compile -c, --code <code>",
+      "                         compile inline EYG source to JavaScript",
+      "  compile #<mod>, @<pkg> Compile a module or package to JavaScript",
+    ],
+    doc: Some("guides/use/compiling-to-javascript.md"),
+    examples: ["eyg compile -c '1'"],
+  ),
+  Command(
+    name: "parse",
+    summary: "parse EYG source and write JSON to stdout",
+    lines: [
+      "  parse <file>           parse EYG source from file and write JSON to stdout",
+      "  parse -, --stdin       parse EYG source read from stdin and write JSON to stdout",
+      "  parse -c, --code <code>parse inline EYG source and write JSON to stdout",
+      "  parse #<mod>, @<pkg>   parse a module or package and write JSON to stdout",
+    ],
+    doc: Some("guides/use/cli.md"),
+    examples: ["eyg parse -c '1'"],
+  ),
+  Command(
+    name: "elaborate",
+    summary: "run the class-dictionary pass over a script",
+    lines: [
+      "  elaborate <file>       run the class-dictionary pass over a script",
+      "  elaborate -, --stdin   elaborate EYG source read from stdin",
+      "  elaborate -c, --code <code>",
+      "                         elaborate inline EYG source",
+      "  elaborate --table <file>",
+      "                         the class table, as JSON (see the flag after any form;",
+      "                         --table - reads the table from stdin)",
+    ],
+    doc: Some("guides/use/class_dictionaries.md"),
+    examples: ["eyg elaborate -c '1'"],
+  ),
+  Command(
+    name: "--classes",
+    summary: "opt in to the class-dictionary pass",
+    lines: [
+      "  --classes <file>",
+      "                         opt in to the class-dictionary pass and the \\\"\\\"\\\" string",
+      "                         blocks for run, eval, check, compile, parse and script;",
+      "                         --classes - reads the table from stdin",
+    ],
+    doc: Some("guides/use/class_dictionaries.md"),
+    examples: [],
+  ),
+  Command(
+    name: "share",
+    summary: "share EYG source",
+    lines: [
+      "  share <file>           share EYG source from file",
+      "  share -, --stdin       share EYG source read from stdin",
+      "  share -c, --code <code>share inline EYG source",
+    ],
+    doc: Some("guides/use/packages.md"),
+    examples: ["eyg share -c '1'"],
+  ),
+  Command(
+    name: "fetch",
+    summary: "fetch a module by content id",
+    lines: ["  fetch <cid>            fetch a module by content id"],
+    doc: Some("guides/use/packages.md"),
+    examples: ["eyg fetch <cid>"],
+  ),
+  Command(
+    name: "publish",
+    summary: "publish a module",
+    lines: [
+      "  publish <pkg> <file>   publish a module under a package name",
+      "  publish <pkg> <file>   publish a module under a cultivar name (the hub is a",
+      "                        legacy name tier, never an authority)",
+    ],
+    doc: Some("guides/use/packages.md"),
+    examples: ["eyg publish <pkg> <file>"],
+  ),
+  Command(
+    name: "cultivar",
+    summary: "the cultivar (package) commands",
+    lines: [
+      "  cultivar <action>      the cultivar (package) commands: init, publish,",
+      "                        show, resolve, procure",
+      "  cultivar init <name>   sign the genesis record for <name> and place it at",
+      "                        --directory <origin>; --release <token>=<cid> names a",
+      "                        release (repeat for more), --key <alias> the signatory,",
+      "                        --latest <token> what the record points at, --token-env",
+      "                        <VAR> the directory's bearer token variable (default",
+      "                        EYG_ANCHOR_TOKEN); without --directory the signed bytes",
+      "                        and the placement instructions are printed",
+      "  cultivar publish <name>",
+      "                        extend the record: seq bumps, releases append, the",
+      "                        chain is re-verified first, and the new record is",
+      "                        placed at --directory as above",
+      "  cultivar show <name>   render the local record chain, re-verifying every",
+      "                        link and every signature against the local store",
+      "  cultivar procure <name>",
+      "                        resolve a name from the directory and land its module",
+      "                        in the block store, verified; a later `eyg eval @<name>`",
+      "                        resolves offline from the store",
+      "  cultivar resolve <name>",
+      "                        first contact with a name's record: --directory",
+      "                        <origin> plus --fingerprint <fp> (the key fingerprint",
+      "                        was told out of band) or --key <pubkey>; the pin lands,",
+      "                        and a later resolve moves it only with --force",
+    ],
+    doc: Some("guides/use/packages.md"),
+    examples: [],
+  ),
+  Command(
+    name: "signatory",
+    summary: "signatory commands",
+    lines: [
+      "  signatory initial <n>  create a signatory principal called <n>",
+      "  signatory list         list local signatory metadata and current hub status",
+      "  signatory show <name>  show signatory metadata and complete hub event history",
+    ],
+    doc: Some("guides/use/managing_signatories.md"),
+    examples: [],
+  ),
+  Command(
+    name: "overlay",
+    summary: "start an overlay session",
+    lines: [
+      "  overlay <file>         start an overlay session with config file",
+      "  overlay -, --stdin     start an overlay session with config from stdin",
+      "  overlay -c, --code <code>",
+      "                         start an overlay session with inline config",
+    ],
+    doc: None,
+    examples: [],
+  ),
+  Command(
+    name: "help",
+    summary: "help,",
+    lines: ["  help, --help, -h       show this message"],
+    doc: None,
+    examples: [],
+  ),
+  Command(
+    name: "version",
+    summary: "version,",
+    lines: ["  version, --version, -V show the eyg version"],
+    doc: None,
+    examples: [],
+  ),
+]
+
+pub const help_subcommands: List(Command) = [
+  Command(
+    name: "cultivar init",
+    summary: "sign the genesis record for a cultivar",
+    lines: [
+      "  cultivar init <name>   sign the genesis record for <name> and place it at",
+      "                        --directory <origin>; --release <token>=<cid> names a",
+      "                        release (repeat for more), --key <alias> the signatory,",
+      "                        --latest <token> what the record points at, --token-env",
+      "                        <VAR> the directory's bearer token variable (default",
+      "                        EYG_ANCHOR_TOKEN); without --directory the signed bytes",
+      "                        and the placement instructions are printed",
+    ],
+    doc: Some("guides/use/packages.md"),
+    examples: ["eyg cultivar init <name> --release <token>=<cid>"],
+  ),
+  Command(
+    name: "cultivar publish",
+    summary: "extend a cultivar record",
+    lines: [
+      "  cultivar publish <name>",
+      "                        extend the record: seq bumps, releases append, the",
+      "                        chain is re-verified first, and the new record is",
+      "                        placed at --directory as above",
+    ],
+    doc: Some("guides/use/packages.md"),
+    examples: [],
+  ),
+  Command(
+    name: "cultivar show",
+    summary: "render a local cultivar record chain",
+    lines: [
+      "  cultivar show <name>   render the local record chain, re-verifying every",
+      "                        link and every signature against the local store",
+    ],
+    doc: Some("guides/use/packages.md"),
+    examples: ["eyg cultivar show <name>"],
+  ),
+  Command(
+    name: "cultivar procure",
+    summary: "resolve a name and land its module in the store",
+    lines: [
+      "  cultivar procure <name>",
+      "                        resolve a name from the directory and land its module",
+      "                        in the block store, verified; a later `eyg eval @<name>`",
+      "                        resolves offline from the store",
+    ],
+    doc: Some("guides/use/packages.md"),
+    examples: [],
+  ),
+  Command(
+    name: "cultivar resolve",
+    summary: "first contact with a cultivar record",
+    lines: [
+      "  cultivar resolve <name>",
+      "                        first contact with a name's record: --directory",
+      "                        <origin> plus --fingerprint <fp> (the key fingerprint",
+      "                        was told out of band) or --key <pubkey>; the pin lands,",
+      "                        and a later resolve moves it only with --force",
+    ],
+    doc: Some("guides/use/packages.md"),
+    examples: [],
+  ),
+  Command(
+    name: "signatory initial",
+    summary: "create a signatory principal",
+    lines: ["  signatory initial <n>  create a signatory principal called <n>"],
+    doc: Some("guides/use/managing_signatories.md"),
+    examples: [],
+  ),
+  Command(
+    name: "signatory list",
+    summary: "list local signatory metadata",
+    lines: [
+      "  signatory list         list local signatory metadata and current hub status",
+    ],
+    doc: Some("guides/use/managing_signatories.md"),
+    examples: ["eyg signatory list"],
+  ),
+  Command(
+    name: "signatory show",
+    summary: "show signatory metadata and hub history",
+    lines: [
+      "  signatory show <name>  show signatory metadata and complete hub event history",
+    ],
+    doc: Some("guides/use/managing_signatories.md"),
+    examples: ["eyg signatory show <name>"],
+  ),
+]
+
+pub const help_header =
+  "eyg — run EYG programs and interact with the EYG hub\nusage: eyg [--format text|json] [<command> [<args>]]"
+
+pub const help_tail_lines: List(String) = [
+  "diagnostics:",
+  "  A command that fails writes its report to standard error and exits non-zero;",
+  "  standard output keeps only what the command produced. --format chooses the",
+  "  encoding of that report, the stream does not change with it.",
+  "  --format text          default: error:, hint:, then the file, line and caret",
+  "  --format json          the same diagnostics as a JSON array",
+  "  --format goes first or straight after the command; a script's own arguments",
+  "  are passed to the script",
+  "environment:",
+  "  EYG_ORIGIN             override the hub origin (default: https://eyg.run)",
+]
+
+pub fn help_text() -> String {
+  let lines =
+    list.append(
+      list.append(
+        [help_header, "commands:"],
+        list.flat_map(help_commands, fn(command) { command.lines }),
+      ),
+      help_tail_lines,
+    )
+  string.join(lines, "\n") <> "\n"
+}
+
+/// Render one command's help: usage lines, examples, and the prose page.
+/// Subcommands (`cultivar init`, `signatory list`, …) resolve too.
+pub fn help_for(name: String) -> Option(String) {
+  case list.find(help_commands, fn(command) { command.name == name }) {
+    Ok(command) -> Some(render_command(command))
+    Error(_) ->
+      case list.find(help_subcommands, fn(command) { command.name == name }) {
+        Ok(command) -> Some(render_command(command))
+        Error(_) -> None
+      }
+  }
+}
+
+fn render_command(command: Command) -> String {
+  let head = "eyg " <> command.name <> " — " <> command.summary
+  let body = string.join(command.lines, "\n")
+  let with_examples = case command.examples {
+    [] -> body
+    examples ->
+      body
+      <> "\nexamples:\n"
+      <> string.join(list.map(examples, fn(example) { "  " <> example }), "\n")
+  }
+  case command.doc {
+    Some(doc) -> head <> "\n" <> with_examples <> "\ndocs: " <> doc
+    None -> head <> "\n" <> with_examples
+  }
+}
 
 // `--policy <module.eyg>` is a runner side flag: it is read before the source
 // argument so one flag form covers every way of giving the program a source.

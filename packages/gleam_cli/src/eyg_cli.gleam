@@ -72,6 +72,7 @@ fn execute(
 ) -> promise.Promise(Result(Int, String)) {
   case parsed {
     args.Help -> help() |> system.run()
+    args.HelpCommand(name) -> help_command(name) |> system.run()
     args.Version -> version() |> system.run()
     args.InvalidArguments(message) ->
       system.Done(Error(message)) |> system.run()
@@ -81,8 +82,21 @@ fn execute(
 }
 
 fn help() {
-  use Nil <- system.map(system.stdout(args.help_text))
+  use Nil <- system.map(system.stdout(args.help_text()))
   Ok(0)
+}
+
+fn help_command(name: String) {
+  case args.help_for(name) {
+    Some(text) -> {
+      use Nil <- system.map(system.stdout(text))
+      Ok(0)
+    }
+    None ->
+      system.Done(Error(
+        "no help for '" <> name <> "'; run `eyg --help` for the command list",
+      ))
+  }
 }
 
 fn version() {
@@ -110,7 +124,7 @@ fn with_config(
       declared.certificates,
     )
   case parsed {
-    args.Help | args.Version | args.InvalidArguments(_) ->
+    args.Help | args.HelpCommand(_) | args.Version | args.InvalidArguments(_) ->
       panic as "handled above"
     args.Shell(input) -> shell.execute(input, config) |> system.run()
     args.Tui(input) -> tui.execute(input, config)
