@@ -18,6 +18,13 @@ imports, and the other gaps in the functionality. Nothing here is decided.
 This page records what is known to be broken or unmeasured, so the work can
 be picked up without re-measuring it.
 
+## Why
+
+Class dictionaries are documented for the entry program, but programs
+import other modules. Until the pass is understood across imports,
+users cannot tell whether a hole in a dependency is a language limit or
+a missing flag, and the user guide would overstate what works.
+
 ## Known gaps (measured, 2026-12-23)
 
 - **Entry program only.** `opt_in.with_classes` rewrites the one tree the

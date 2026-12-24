@@ -8,12 +8,12 @@
 //
 // The single source is `pub const help_text` in
 // packages/gleam_cli/src/eyg/cli/args.gleam - the exact string `eyg --help`
-// prints. The page embeds it verbatim in a fenced block; everything around
-// it (frontmatter, why, cross-links) is template in this script, so a
-// regeneration never edits prose by hand and never loses it.
+// prints. The page renders its `commands:` section as a linked list and
+// embeds the diagnostics/environment tail verbatim in a fenced block;
+// everything around it (frontmatter, why, cross-links) is template in this
+// script, so a regeneration never edits prose by hand and never loses it.
 
 import { readFileSync, writeFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -35,6 +35,69 @@ function extractHelpText(text) {
   return body.slice(firstQuote + 1, end);
 }
 
+// Where a command's prose page lives, relative to guides/use/commands.md.
+// Commands with no dedicated page (shell, tui, overlay, help, version)
+// stay unlinked rather than pointing at a page that does not cover them.
+const DOCS = {
+  run: "./cli.md",
+  eval: "./cli.md",
+  check: "./cli.md",
+  parse: "./cli.md",
+  script: "../learn/writing_scripts.md",
+  "<file>": "../learn/writing_scripts.md",
+  "#<cid>": "../learn/writing_scripts.md",
+  "@<pkg>": "../learn/writing_scripts.md",
+  compile: "./compiling-to-javascript.md",
+  elaborate: "./class_dictionaries.md",
+  "--classes": "./class_dictionaries.md",
+  share: "./packages.md",
+  fetch: "./packages.md",
+  publish: "./packages.md",
+  cultivar: "./packages.md",
+  signatory: "./managing_signatories.md",
+};
+
+// Render the `commands:` section of help_text as a Markdown list with each
+// command name linked to its prose page. A fenced block cannot carry links
+// (fences are literal), so the list is the linked form; the diagnostics and
+// environment sections, which have no command to link, stay verbatim.
+// Every line of help_text appears exactly once, in order, with its text
+// unchanged apart from the link wrapped around the command name.
+function linkedCommands(helpText) {
+  const lines = helpText.split("\n");
+  const start = lines.indexOf("commands:");
+  const end = lines.indexOf("diagnostics:");
+  if (start === -1 || end === -1) throw new Error("help_text has no commands:/diagnostics: sections");
+  const out = [];
+  for (const line of lines.slice(start + 1, end)) {
+    const entry = /^  (\S+)(.*)$/.exec(line);
+    if (!entry) {
+      // Continuation of the previous entry, indented under its description.
+      out.push("  " + line.trim());
+      continue;
+    }
+    const [token, rest] = entry.slice(1);
+    if (token === "run" && /^ --answer(\s|$)/.test(rest)) {
+      out.push("- [run --answer](../build/extern.md)" + rest.slice(" --answer".length));
+    } else if (DOCS[token]) {
+      const label = token.startsWith("<") || token.startsWith("#") || token.startsWith("@")
+        ? "`" + token + "`"
+        : token;
+      out.push("- [" + label + "](" + DOCS[token] + ")" + rest);
+    } else {
+      out.push("- " + token + rest);
+    }
+  }
+  return out.join("\n");
+}
+
+function verbatimTail(helpText) {
+  const lines = helpText.split("\n");
+  const start = lines.indexOf("diagnostics:");
+  if (start === -1) throw new Error("help_text has no diagnostics: section");
+  return lines.slice(start).join("\n");
+}
+
 function render(helpText) {
   return `---
 name: Command reference
@@ -53,29 +116,25 @@ prints - by \`scripts/gen-commands.mjs\`. Regenerate with
 \`node scripts/gen-commands.mjs\`; \`bin/agent/audit.sh\` fails when the
 committed page differs from what the source would generate.
 
-Links below are relative file paths, so they resolve both on the website
+Links are relative file paths, so they resolve both on the website
 (slug = frontmatter \`name\`) and when reading the tree directly.
 
-For how diagnostics travel on the failure channel, see
-[The \`eyg\` command line](./cli.md). For the package commands in
-practice, see [Cultivars and names](./packages.md). For extern answers,
-see [Externs](../build/extern.md).
+## Commands
 
-## Where each command is documented
+The list below is the \`commands:\` section of \`eyg --help\`, rendered one
+entry per line with each command name linked to its prose page. A fenced
+block cannot carry links - fences are literal - so this linked list, not a
+fence, is the form that links; \`eyg --help\` still prints the raw text.
+\`shell\`, \`tui\`, \`overlay\`, \`help\` and \`version\` have no dedicated page yet
+and stay unlinked. For how diagnostics travel on the failure channel, see
+[The \`eyg\` command line](./cli.md).
 
-| Command | Read |
-| --- | --- |
-| \`run\`, \`eval\`, \`check\`, \`parse\` | [The \`eyg\` command line](./cli.md) — streams, \`--format\`, exit status |
-| \`script\` | [Writing scripts](../learn/writing_scripts.md) |
-| \`compile\` | [Compiling to JavaScript](./compiling-to-javascript.md) |
-| \`elaborate\`, \`--classes\` | [Class dictionaries](./class_dictionaries.md) |
-| \`run --answer\` | [Externs and link](../build/extern.md) |
-| \`share\`, \`fetch\`, \`publish\`, \`cultivar\` | [Cultivars and names](./packages.md), [Publishing modules](./publishing_modules.md) |
-| \`signatory\` | [Managing signatories](./managing_signatories.md) |
-| \`shell\`, \`tui\`, \`overlay\` | No dedicated page yet — \`--help\` above is the reference. |
+${linkedCommands(helpText)}
+
+## Diagnostics and environment
 
 \`\`\`text
-${helpText}
+${verbatimTail(helpText)}
 \`\`\`
 `;
 }

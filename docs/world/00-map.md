@@ -83,6 +83,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 | capability-records | Proposal under consideration: should an EYG program name the effects it needs as a *record value*, the way early ... | delegate | 2026-12-23 |
 | class-dictionaries-imports-gaps | Proposal: further investigate class dictionaries as they relate to package imports, and the other gaps in the ... | delegate | 2026-12-23 |
 | classes-flag-deprecation | Proposal: consider deprecating the `--classes <table>` CLI flag and moving class dictionaries to userland. | delegate | 2026-12-23 |
+| cli-help-per-command | Proposal: give every command a `--help` of its own, generated from the same definition that generates the website's ... | delegate | 2026-12-24 |
 | doc-why-convention | Proposal: every end-user document in `guides/` must state, in its first screen, **why the document exists**, not only ... | delegate | 2026-12-23 |
 | ffi-layer | **Superseded by [ADR-002-ffi-two-axes](../decisions/ADR-002-ffi-two-axes.md).** The decision below still holds - ... | delegate | 2026-12-23 |
 | hole-vs-unreadable | A milestone plan, not a change. | delegate | 2026-12-23 |
@@ -106,7 +107,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 
 ## Where to look for a claim
 
-- entities: 29 · invariants: 10 · decisions: 30 · runbooks: 4 · traps: 13
+- entities: 29 · invariants: 10 · decisions: 31 · runbooks: 4 · traps: 13
 - suspect right now: ADR-007-one-report-two-encodings, agent.tooling, cli.effect-surface, cli.ffi-declaration, formal.audit-register, formal.lean-proof, formal.mirror-coverage, formal.proof-guide, guide.ffi-overview, overlay.policy-gate, doc-why-convention, surface-ir-bridge
 - re-check everything: `npm run world` · gate: `npm run world:lint` · regenerate this index: `npm run world:map`
 <!-- END GENERATED -->
