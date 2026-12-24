@@ -1,0 +1,1 @@
+[{"label": "monoid", "parameter": 1, "tail": 2, "fields": [["empty", ["var", 1]], ["append", ["fun", ["var", 1], "empty", ["fun", ["var", 1], "empty", ["var", 1]]]]]}]

@@ -11,10 +11,14 @@
 import eyg/analysis/inference/levels_j/contextual as infer
 import eyg/analysis/type_/binding/debug
 import eyg/analysis/type_/binding/error
+import eyg/cli/internal/source_map
 import eyg/compiler/capability
 import eyg/parser/diagnostic
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import loam/store
+import loam/system
+import multiformats/cid/v1
 import touch_grass/source
 
 /// Every error of a checked program, each pointing at the node the checker
@@ -23,16 +27,133 @@ pub fn from_analysis(
   reports: List(infer.Report(source.Location)),
   cwd: String,
 ) -> List(diagnostic.Diagnostic) {
-  list.map(reports, fn(report) {
-    diagnostic.Diagnostic(
-      stage: diagnostic.Check,
-      severity: diagnostic.Error,
-      message: debug.render_reason_at(report.reason, report.context),
-      cause: None,
-      hint: Some(debug.hint_at(report.reason, report.context)),
-      sites: report_sites(report, cwd),
-    )
-  })
+  list.map(reports, fn(report) { diagnostic_for(report, cwd) })
+}
+
+fn diagnostic_for(
+  report: infer.Report(source.Location),
+  cwd: String,
+) -> diagnostic.Diagnostic {
+  diagnostic.Diagnostic(
+    stage: diagnostic.Check,
+    severity: diagnostic.Error,
+    message: debug.render_reason_at(report.reason, report.context),
+    cause: None,
+    hint: Some(debug.hint_at(report.reason, report.context)),
+    sites: report_sites(report, cwd),
+  )
+}
+
+/// `from_analysis`, with a store behind it: a primary site read from
+/// IR JSON for a `Content(cid)` module - the annotation shape a
+/// store block carries - is upgraded to a caret when the store holds
+/// an `eyg/source/1` and an `eyg/sourcemap/1` for that CID and the
+/// map keys the report's occurrence address. Absent either block,
+/// or an unkeyed address, the diagnostic is exactly `from_analysis`'s:
+/// the caller renders as it did before the tenant existed.
+///
+/// Frame sites keep their `NoText` shape: a frame's origin location
+/// carries no occurrence address, so there is nothing to key on.
+pub fn from_analysis_enriched(
+  reports: List(infer.Report(source.Location)),
+  cwd: String,
+  content_store: store.Store,
+) -> system.Effect(List(diagnostic.Diagnostic)) {
+  enrich_all(reports, cwd, content_store, [])
+}
+
+fn enrich_all(
+  reports: List(infer.Report(source.Location)),
+  cwd: String,
+  content_store: store.Store,
+  acc: List(diagnostic.Diagnostic),
+) -> system.Effect(List(diagnostic.Diagnostic)) {
+  case reports {
+    [] -> system.Done(list.reverse(acc))
+    [report, ..rest] -> {
+      use enriched <- system.then(enrich_report(report, cwd, content_store))
+      enrich_all(rest, cwd, content_store, [enriched, ..acc])
+    }
+  }
+}
+
+fn enrich_report(
+  report: infer.Report(source.Location),
+  cwd: String,
+  content_store: store.Store,
+) -> system.Effect(diagnostic.Diagnostic) {
+  let base = diagnostic_for(report, cwd)
+  case primary_site(base) {
+    Some(site) if site.mapping == diagnostic.NoText ->
+      case content_cid(report.node) {
+        Some(cid) ->
+          upgrade_primary(base, site, cid, report.address, content_store)
+        None -> system.Done(base)
+      }
+    _ -> system.Done(base)
+  }
+}
+
+fn primary_site(diagnostic: diagnostic.Diagnostic) -> Option(diagnostic.Site) {
+  list.find(diagnostic.sites, fn(site) { site.role == diagnostic.Primary })
+  |> option_from_result
+}
+
+fn option_from_result(result: Result(a, Nil)) -> Option(a) {
+  case result {
+    Ok(value) -> Some(value)
+    Error(_) -> None
+  }
+}
+
+fn content_cid(location: source.Location) -> Option(v1.Cid) {
+  case location {
+    source.Location(source.Content(cid), _) -> Some(cid)
+    _ -> None
+  }
+}
+
+fn upgrade_primary(
+  base: diagnostic.Diagnostic,
+  site: diagnostic.Site,
+  cid: v1.Cid,
+  address: List(String),
+  content_store: store.Store,
+) -> system.Effect(diagnostic.Diagnostic) {
+  use map <- system.then(source_map.lookup(content_store, cid))
+  case map {
+    None -> system.Done(base)
+    Some(map) -> {
+      use text <- system.then(source_map.lookup_source(content_store, cid))
+      case text {
+        None -> system.Done(base)
+        Some(text) ->
+          case source_map.find_entry(map, address) {
+            None -> system.Done(base)
+            Some(entry) ->
+              system.Done(
+                diagnostic.Diagnostic(
+                  ..base,
+                  sites: list.map(base.sites, fn(other) {
+                    case other.role {
+                      diagnostic.Primary ->
+                        diagnostic.Site(
+                          role: diagnostic.Primary,
+                          label: site.label,
+                          code: text,
+                          span: #(entry.offset, entry.offset + entry.length),
+                          mapping: diagnostic.Text,
+                          detail: site.detail,
+                        )
+                      _ -> other
+                    }
+                  }),
+                ),
+              )
+          }
+      }
+    }
+  }
 }
 
 /// The caret's site, plus a frame when a mismatch says where its requirement

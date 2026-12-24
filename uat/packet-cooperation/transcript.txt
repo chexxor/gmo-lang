@@ -1,0 +1,96 @@
+# Blind CLI UAT - packet cooperation (fixtures landed by bundle + add only)
+# HOME=/tmp/eyg-uat.wTK9ts/home (isolated, fresh)
+# CLI: packages/gleam_cli, freshly built from /home/chexxor/Git/eyg-land-literate
+
++ eyg bundle --entry /home/chexxor/Git/eyg-land-literate/uat/packet-cooperation/fixtures/stock.eyg --out /tmp/eyg-uat.wTK9ts/stock.eygpkg
+   Compiled in 0.18s
+    Running eyg_cli.main
+baguqeerawiirywfpdwusfr4nlzpzijbnr54jqcvhcrbhplc3lxb6z6qbikia
+exit: 0
+
++ eyg bundle --entry /home/chexxor/Git/eyg-land-literate/uat/packet-cooperation/fixtures/ledger.eyg --out /tmp/eyg-uat.wTK9ts/ledger.eygpkg --classes /home/chexxor/Git/eyg-land-literate/uat/packet-cooperation/fixtures/tables.json
+   Compiled in 0.18s
+    Running eyg_cli.main
+baguqeera3b2scwtdjooreiw3gissqossdaeeywcxzsyxl2wa3k7j4oucnrhq
+exit: 0
+
++ eyg bundle --entry /home/chexxor/Git/eyg-land-literate/uat/packet-cooperation/fixtures/stock.eyg --out /tmp/eyg-uat.wTK9ts/stock-with-source.eygpkg --with-source
+   Compiled in 0.18s
+    Running eyg_cli.main
+baguqeerawiirywfpdwusfr4nlzpzijbnr54jqcvhcrbhplc3lxb6z6qbikia
+exit: 0
+
++ eyg add /tmp/eyg-uat.wTK9ts/stock.eygpkg --as stock
+   Compiled in 0.18s
+    Running eyg_cli.main
+Added stock baguqeerawiirywfpdwusfr4nlzpzijbnr54jqcvhcrbhplc3lxb6z6qbikia
+requires (derived from 1 block):
+  builtins: !int_add, !string_append
+  host grants needed: none
+  contract: none reachable - the checker's default table
+declared effects (under your declarations): none
+attestations in the local store: none
+exit: 0
+
++ eyg add /tmp/eyg-uat.wTK9ts/ledger.eygpkg --as ledger
+   Compiled in 0.18s
+    Running eyg_cli.main
+Added ledger baguqeera3b2scwtdjooreiw3gissqossdaeeywcxzsyxl2wa3k7j4oucnrhq
+requires (derived from 1 block):
+  builtins: !int_add, !string_append
+  host grants needed: none
+  contract: none reachable - the checker's default table
+declared effects (under your declarations): none
+attestations in the local store: none
+exit: 0
+
++ eyg add /tmp/eyg-uat.wTK9ts/stock-with-source.eygpkg --as stocksrc
+   Compiled in 0.18s
+    Running eyg_cli.main
+Added stocksrc baguqeerawiirywfpdwusfr4nlzpzijbnr54jqcvhcrbhplc3lxb6z6qbikia
+requires (derived from 1 block):
+  builtins: !int_add, !string_append
+  host grants needed: none
+  contract: none reachable - the checker's default table
+declared effects (under your declarations): none
+attestations in the local store: none
+exit: 0
+
++ eyg run /home/chexxor/Git/eyg-land-literate/uat/packet-cooperation/fixtures/main.eyg
+   Compiled in 0.18s
+    Running eyg_cli.main
+7exit: 0
+
++ eyg run /home/chexxor/Git/eyg-land-literate/uat/packet-cooperation/fixtures/ledger_main.eyg
+   Compiled in 0.18s
+    Running eyg_cli.main
+7exit: 0
+
++ eyg check /home/chexxor/Git/eyg-land-literate/uat/packet-cooperation/fixtures/main.eyg
+   Compiled in 0.18s
+    Running eyg_cli.main
+{}
+exit: 0
+
++ eyg run /home/chexxor/Git/eyg-land-literate/uat/packet-cooperation/fixtures/own.eyg   (expected to fail)
+   Compiled in 0.18s
+    Running eyg_cli.main
+error: variable undefined: monoid
+hint: check the variable name or add a `let` binding before it is used
+
+→ in /home/chexxor/Git/eyg-land-literate/uat/packet-cooperation/fixtures/own.eyg:4
+ 4 | let title = combine(monoid, "sum: ", "total")
+                         ^^^^^^
+exit: 1
+
++ eyg run /home/chexxor/Git/eyg-land-literate/uat/packet-cooperation/fixtures/own.eyg --classes /home/chexxor/Git/eyg-land-literate/uat/packet-cooperation/fixtures/tables.json
+   Compiled in 0.18s
+    Running eyg_cli.main
+sum: totalexit: 0
+
++ eyg add /tmp/eyg-uat.wTK9ts/stock.eygpkg --as stock   (expected to fail)
+   Compiled in 0.18s
+    Running eyg_cli.main
+a record for `stock` already exists; an unkeyed add never overwrites a record
+exit: 1
+

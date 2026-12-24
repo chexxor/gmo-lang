@@ -95,10 +95,15 @@ fn check_with_lock(
       _ -> {
         // The whole batch through the one renderer, in one write, on the
         // diagnostic channel. stdout keeps the type a successful check reports.
-        use Nil <- report.write(
-          report.diagnostics(diagnostics.from_analysis(errors, cwd)),
-          format,
-        )
+        // A Content(cid) site read from IR JSON gets a caret when the
+        // store holds its source and source map; absent them the
+        // diagnostic is the un-enriched one, byte for byte.
+        use enriched <- system.then(diagnostics.from_analysis_enriched(
+          errors,
+          cwd,
+          store.open(config.dirs),
+        ))
+        use Nil <- report.write(report.diagnostics(enriched), format)
         system.Done(Ok(1))
       }
     }

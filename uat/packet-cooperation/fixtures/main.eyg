@@ -1,0 +1,2 @@
+let stock = @stock
+perform StandardOut(!int_to_string(stock.add_int(3, 4)))

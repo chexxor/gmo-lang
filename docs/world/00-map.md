@@ -48,7 +48,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 | formal.proof-guide | `guides/internals/understanding_the_formal_proof.md` and `formal/README.md` are the reader's route into ... | delegate | 2026-12-23 |
 | guide.compilation-pipeline | `guides/internals/compilation_pipeline.md` is the end-to-end map of how an EYG program reaches a result: argv → read ... | delegate | 2026-12-24 |
 | guide.fence-gate | Every `eyg` fence in `guides/internals/class_dictionaries.md` is a complete program, and a test runs it. | delegate | 2026-12-23 |
-| guide.ffi-overview | `guides/build/ffi_overview.md` is the one-page, non-expert account of how an EYG program reaches the outside world. | delegate | 2026-12-23 |
+| guide.ffi-overview | `guides/build/ffi_overview.md` is the one-page, non-expert account of how an EYG program reaches the outside world. | delegate | 2026-12-24 |
 | guide.ir-interpreter | `guides/internals/ir_interpreter.md` documents the reference runtime: an explicit CEK machine in ... | delegate | 2026-12-24 |
 | guides.index | `guides/` holds the prose an agent should read before writing EYG: `syntax.md` is the surface syntax, ... | delegate | 2026-12-23 |
 | notes.format | `notes/` is where trade-offs go when they are not clear from the code: one file per subject, `name:`, `description:` ... | delegate | 2026-12-23 |
@@ -57,7 +57,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 | pi.codemode-gate | `pi-eyg-codemode/` is a local pi package (`pi list` resolves the declaration in `.pi/settings.json` to ... | delegate | 2026-12-24 |
 | repo.entry-eyg | `entry.eyg` is the whole EYG suite. | delegate | 2026-12-24 |
 | spec.ir-suite | `spec/README.md` states that the intermediate representation is the stable interface of EYG, and `spec/ir_suite.json` ... | delegate | 2026-12-23 |
-| spike.ffi-mechanism | `spike/ffi/` is a throwaway that runs the mechanism ADR-004 decided, on real data, without changing any shipped code. | delegate | 2026-12-23 |
+| spike.ffi-mechanism | `spike/ffi/` is a throwaway that runs the mechanism ADR-004 decided, on real data, without changing any shipped code. | delegate | 2026-12-24 |
 | world-model.package | `pi-simple-world-model/` is a pi package copied in from `~/Git/social-event-publisher` and declared in ... | delegate | 2026-12-23 |
 | invariant.cli.test-suite | `eyg script entry.eyg` from the repository root runs every suite in `eyg_packages/`. | human | 2026-12-24 |
 | invariant.cli.effect-surface | Everything an EYG program can do to the outside world is one of the constructors of ... | human | 2026-12-23 |
@@ -67,16 +67,16 @@ the command that re-checks each one. Task state and session narrative do not bel
 | invariant.check.mismatch-required-before-supplied | A type-mismatch report names the type the position needs before the type the value at the caret has: ... | human | 2026-12-23 |
 | invariant.check.mismatch-carries-its-requirement-origin | Every side of a mismatch carries what set it, and the report says so. | human | 2026-12-23 |
 | invariant.guides.every-reason-is-explained | The guide `guides/use/reading_error_messages.md` explains every message family the tools produce. | human | 2026-12-23 |
-| invariant.world-model.project-local | The world model package is declared project-locally in `.pi/settings.json`, so a session opened in this repository ... | human | 2026-12-23 |
+| invariant.world-model.project-local | The world model package is declared project-locally in `.pi/settings.json`, so a session opened in this repository ... | human | 2026-12-24 |
 | invariant.manifest-outside-the-term | The performance manifest is not part of the document. | human | 2026-12-24 |
-| ADR-000-world-model | ## Context Sessions start in this repository with no memory of the last one. | human | 2026-12-23 |
+| ADR-000-world-model | ## Context Sessions start in this repository with no memory of the last one. | human | 2026-12-24 |
 | ADR-001-ir-as-the-stable-interface | ## Context EYG has no surface syntax. | human | 2026-12-24 |
 | ADR-001-world-model-import | ## Context The world model tool (`pi-simple-world-model`) is authored in `~/Git/social-event-publisher`. | delegate | 2026-12-23 |
 | ADR-002-ffi-two-axes | ## Context [ffi-layer](../proposed/ffi-layer.md) decided that the builtin set is data in `spec/builtins.json` and that ... | delegate | 2026-12-24 |
-| ADR-003-capability-ffi | ## Context [ADR-002](ADR-002-ffi-two-axes.md) split the foreign boundary into two axes and sent capability to the ... | delegate | 2026-12-23 |
+| ADR-003-capability-ffi | ## Context [ADR-002](ADR-002-ffi-two-axes.md) split the foreign boundary into two axes and sent capability to the ... | delegate | 2026-12-24 |
 | ADR-004-performance-ffi | ## Context [ADR-002](ADR-002-ffi-two-axes.md) decided that a fast implementation of an existing definition is a ... | delegate | 2026-12-24 |
 | ADR-005-grant-precedence | ## Context [ADR-003](ADR-003-capability-ffi.md) decided that a builtin is a capability entry and that the checker ... | delegate | 2026-12-24 |
-| ADR-006-host-binding-audit | ## Context `notes/ffi-backlog.md` item 15 and `notes/ffi-plan.md` milestone 15 ask one question: an IR module can name ... | delegate | 2026-12-23 |
+| ADR-006-host-binding-audit | ## Context `notes/ffi-backlog.md` item 15 and `notes/ffi-plan.md` milestone 15 ask one question: an IR module can name ... | delegate | 2026-12-24 |
 | ADR-007-one-report-two-encodings | **A failing command writes one report, to standard error, in whichever encoding `--format` asks for (text or json).** ... | human | 2026-12-24 |
 | ADR-008-bytes-in-characters-out | **Spans are byte offsets everywhere inside the tools; one walk converts them to the line and character column a reader ... | human | 2026-12-23 |
 | attestation-record | The concrete version of [release-attestation](release-attestation.md): three columns, one type split, one endpoint. | delegate | 2026-12-24 |
@@ -84,7 +84,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 | class-dictionaries-imports-gaps | Proposal: further investigate class dictionaries as they relate to package imports, and the other gaps in the ... | delegate | 2026-12-24 |
 | classes-flag-deprecation | Proposal: consider deprecating the `--classes <table>` CLI flag and moving class dictionaries to userland. | delegate | 2026-12-24 |
 | cli-help-per-command | Proposal: give every command a `--help` of its own, generated from the same definition that generates the website's ... | delegate | 2026-12-24 |
-| doc-why-convention | Proposal: every end-user document in `guides/` must state, in its first screen, **why the document exists**, not only ... | delegate | 2026-12-23 |
+| doc-why-convention | Proposal: every end-user document in `guides/` must state, in its first screen, **why the document exists**, not only ... | delegate | 2026-12-24 |
 | ffi-layer | **Superseded by [ADR-002-ffi-two-axes](../decisions/ADR-002-ffi-two-axes.md).** The decision below still holds - ... | delegate | 2026-12-23 |
 | hole-vs-unreadable | A milestone plan, not a change. | delegate | 2026-12-24 |
 | ir-outbox | **Claim:** the language already carries the effect-policy machinery - `policy.Rule`, `policy.Policy`, ... | delegate | 2026-12-24 |
@@ -96,8 +96,8 @@ the command that re-checks each one. Task state and session narrative do not bel
 | publish-dialect-parity | Proposal: the publish path must run the same dialect and the same elaboration pass as `run`, `check` and `compile`, and ... | delegate | 2026-12-24 |
 | publish-local-gate | The concrete version of options A and B in [publish-check-gate](publish-check-gate.md): run the hub's gate in the CLI ... | delegate | 2026-12-24 |
 | record-merge | Proposal: build one record from two, the second record's fields winning. | delegate | 2026-12-23 |
-| release-attestation | Proposal: record *what was checked* about a published module, next to the module, so a consumer does not have to re-run ... | delegate | 2026-12-23 |
-| repository-architecture | **Prediction, stated as a proposal:** an EYG package repository needs four layers, and the line between them should be ... | delegate | 2026-12-23 |
+| release-attestation | Proposal: record *what was checked* about a published module, next to the module, so a consumer does not have to re-run ... | delegate | 2026-12-24 |
+| repository-architecture | **Prediction, stated as a proposal:** an EYG package repository needs four layers, and the line between them should be ... | delegate | 2026-12-24 |
 | surface-envelope | **Claim:** the effect surface - which effects a program may perform and under which policy fields - can be declared in ... | delegate | 2026-12-24 |
 | surface-ir-bridge | **Claim, not proved:** no theorem in `formal/lean/Theorems.lean` connects EYG source text to the IR, and no theorem in ... | delegate | 2026-12-23 |
 | codemode-effect-surface | ## Why A session that asks "which effects can I perform here?" currently derives the answer from three places: the ... | delegate | 2026-12-23 |

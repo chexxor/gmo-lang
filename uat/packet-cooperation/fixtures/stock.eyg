@@ -1,0 +1,4 @@
+{
+  add_int: (a, b) -> { !int_add(a, b) },
+  add_string: (a, b) -> { !string_append(a, b) },
+}

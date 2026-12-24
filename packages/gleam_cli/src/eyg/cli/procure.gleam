@@ -10,12 +10,15 @@
 //// Nothing is pinned here: `resolve` owns the first-contact pin ceremony and
 //// `lock` owns the lockfile. Procure only lands the bytes the name names.
 
+import eyg/cli/internal/bundle
 import eyg/cli/internal/config
 import eyg/hub/cache
 import eyg/hub/client
 import eyg/interpreter/simple_debug
+import eyg/ir/attachment
 import gleam/int
-import gleam/option.{None, Some}
+import gleam/list
+import gleam/option.{type Option, None, Some}
 import gleam/string
 import loam/execute
 import loam/ns
@@ -81,6 +84,14 @@ fn landed(
   config: config.Config,
 ) -> system.Effect(Result(Int, String)) {
   let the_store = store.open(config.dirs)
+  // Descriptor-first refusal (§8.3.15): the hub ships module blocks,
+  // never bundles, so a descriptor already in the store that binds this
+  // CID as a root with attachments means the name names a packet
+  // whose attachment set this command cannot land. Refuse before
+  // fetching any payload - landing the bare module would strand the
+  // attachments the descriptor binds to it.
+  use refused <- system.then(refuse_if_described(the_store, name, cid))
+  use Nil <- system.try(refused)
   use has <- system.then(store.has(the_store, cid))
   case has {
     True -> report_only(name, cid, source, "already in the store")
@@ -100,6 +111,79 @@ fn landed(
           Ok(bytes) -> land(name, cid, source, bytes, the_store)
         }
       })
+  }
+}
+
+/// Refuse when any release descriptor in the store names `cid` as a
+/// root with a non-empty attachment set. The refusal names the packet
+/// and the offending attachment count. Pure over the parsed
+/// descriptors, so the rule is testable without a hub.
+pub fn refusal_for(
+  descriptors: List(bundle.Descriptor),
+  name: String,
+  cid: v1.Cid,
+) -> Option(String) {
+  case
+    list.find(descriptors, fn(descriptor) {
+      list.any(descriptor.roots, fn(root) {
+        v1.to_string(root) == v1.to_string(cid)
+      })
+      && descriptor.attachments != []
+    })
+  {
+    Error(_) -> None
+    Ok(descriptor) ->
+      Some(
+        "the packet @"
+        <> name
+        <> " is described by a release descriptor carrying "
+        <> int.to_string(list.length(descriptor.attachments))
+        <> " attachment(s) for module "
+        <> v1.to_string(cid)
+        <> ": procure lands module blocks only, not the attachment set the descriptor binds to it",
+      )
+  }
+}
+
+/// Scan the store for release descriptors and refuse per `refusal_for`.
+/// Blocks that are not descriptors, and descriptor bytes that do
+/// not parse, are not this command's evidence and are skipped.
+pub fn refuse_if_described(
+  the_store: store.Store,
+  name: String,
+  cid: v1.Cid,
+) -> system.Effect(Result(Nil, String)) {
+  use all <- system.then(store.all(the_store))
+  use descriptors <- system.then(descriptors_in(the_store, all, []))
+  case refusal_for(descriptors, name, cid) {
+    Some(reason) -> system.Done(Error(reason))
+    None -> system.Done(Ok(Nil))
+  }
+}
+
+fn descriptors_in(
+  the_store: store.Store,
+  cids: List(v1.Cid),
+  acc: List(bundle.Descriptor),
+) -> system.Effect(List(bundle.Descriptor)) {
+  case cids {
+    [] -> system.Done(list.reverse(acc))
+    [first, ..rest] ->
+      case first.content_type == attachment.release_code {
+        False -> descriptors_in(the_store, rest, acc)
+        True -> {
+          use found <- system.then(store.get(the_store, first))
+          case found {
+            store.Found(bytes:) ->
+              case bundle.parse_descriptor(bytes) {
+                Ok(descriptor) ->
+                  descriptors_in(the_store, rest, [descriptor, ..acc])
+                Error(_) -> descriptors_in(the_store, rest, acc)
+              }
+            _ -> descriptors_in(the_store, rest, acc)
+          }
+        }
+      }
   }
 }
 

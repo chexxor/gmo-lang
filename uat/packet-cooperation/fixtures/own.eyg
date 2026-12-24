@@ -1,0 +1,5 @@
+let monoid_int = {empty: 0, append: (a, b) -> { !int_add(a, b) }}
+let monoid_string = {empty: "", append: (a, b) -> { !string_append(a, b) }}
+let combine = (d, x, y) -> { d.append(x, y) }
+let title = combine(monoid, "sum: ", "total")
+perform StandardOut(title)

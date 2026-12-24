@@ -1,0 +1,2 @@
+let ledger = @ledger
+perform StandardOut(!int_to_string(ledger.total_int))

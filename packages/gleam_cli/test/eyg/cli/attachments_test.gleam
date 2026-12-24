@@ -12,12 +12,13 @@ import eyg/cli/internal/bundle
 import eyg/cli/internal/config
 import eyg/cli/internal/tar
 import eyg/cli/pack
+import eyg/cli/procure
 import eyg/ir/attachment
 import eyg/ir/cid
 import gleam/bit_array
 import gleam/crypto
 import gleam/list
-import gleam/option.{None}
+import gleam/option.{None, Some}
 import gleam/string
 import loam/os
 import loam/sandbox
@@ -390,6 +391,71 @@ pub fn section8_20_unknown_codec_retained_and_verified_test() {
   let assert #(sandbox.Returned(store.Found(bytes: got)), _) =
     store.get(test_store(), attachment_cid) |> sandbox.run(landed)
   assert got == bytes
+}
+
+// §8.3.15: the hub-facing procure path refuses descriptor-first.
+// The hub ships module blocks only (no bundle/descriptor endpoint),
+// so when a release descriptor already in the store binds the
+// resolved CID as a root with attachments, procure refuses - naming
+// the packet and the attachment count - before fetching a payload.
+// The rule is exercised on the store scan itself, with a pre-landed
+// descriptor; no hub round trip is involved.
+pub fn section8_15_refusal_names_packet_and_attachment_count_test() {
+  let root = cid_of(bit_array.from_string("the root module"))
+  let descriptor =
+    bundle.parse_descriptor(
+      bundle.descriptor_bytes("", "", 0, [root], [
+        bundle.Attachment(for: root, tag: "eyg/source/1", cid: cid_of(<<1>>)),
+        bundle.Attachment(for: root, tag: "eyg/sourcemap/1", cid: cid_of(<<2>>)),
+      ]),
+    )
+    |> result_unwrap_descriptor
+  let assert Some(reason) = procure.refusal_for([descriptor], "stock", root)
+  assert string.contains(reason, "@stock")
+  assert string.contains(reason, "2 attachment(s)")
+  // A descriptor for another root, or with no attachments, refuses nothing.
+  let other_root = cid_of(bit_array.from_string("another module"))
+  assert procure.refusal_for([descriptor], "stock", other_root) == None
+  let bare =
+    bundle.parse_descriptor(bundle.descriptor_bytes("", "", 0, [root], []))
+    |> result_unwrap_descriptor
+  assert procure.refusal_for([bare], "stock", root) == None
+}
+
+fn result_unwrap_descriptor(
+  result: Result(bundle.Descriptor, String),
+) -> bundle.Descriptor {
+  case result {
+    Ok(descriptor) -> descriptor
+    Error(reason) -> panic as { "descriptor parses: " <> reason }
+  }
+}
+
+pub fn section8_15_refuse_if_described_scans_the_store_test() {
+  let root = cid_of(bit_array.from_string("the root module"))
+  let descriptor_bytes =
+    bundle.descriptor_bytes("", "", 0, [root], [
+      bundle.Attachment(for: root, tag: "eyg/source/1", cid: cid_of(<<1>>)),
+    ])
+  let descriptor_cid =
+    helpers.attachment_cid(attachment.release_code, descriptor_bytes)
+  let sandbox = sandbox.sandbox()
+  let assert #(sandbox.Returned(Ok(Nil)), landed) =
+    store.put(test_store(), descriptor_cid, descriptor_bytes)
+    |> sandbox.run(sandbox)
+  let assert #(sandbox.Returned(Error(reason)), _) =
+    procure.refuse_if_described(test_store(), "stock", root)
+    |> sandbox.run(landed)
+  assert string.contains(reason, "@stock")
+  assert string.contains(reason, "1 attachment(s)")
+  // A CID no descriptor binds is not refused.
+  let assert #(sandbox.Returned(Ok(Nil)), _) =
+    procure.refuse_if_described(
+      test_store(),
+      "stock",
+      cid_of(bit_array.from_string("unbound")),
+    )
+    |> sandbox.run(landed)
 }
 
 // §8.3.22: descriptor missing from a v1 tar is a named error.

@@ -11,6 +11,7 @@
 import eyg/cli/internal/bundle
 import eyg/cli/internal/config
 import eyg/cli/internal/opt_in
+import eyg/cli/internal/source_map
 import eyg/cli/share
 import eyg/hub/cache
 import eyg/ir/attachment
@@ -18,6 +19,7 @@ import eyg/ir/cid
 import eyg/ir/dag_json
 import eyg/ir/tree as ir
 import filepath
+import gleam/bit_array
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
@@ -33,7 +35,22 @@ pub fn execute(
   out: String,
   config: config.Config,
 ) -> system.Effect(Result(Int, String)) {
-  use packed <- system.then(pack(entry, config))
+  execute_with_source(entry, out, config, False)
+}
+
+/// `execute`, with `--with-source`: the bundle carries an
+/// `eyg/source/1` block (the user-written bytes, unnormalized) and an
+/// `eyg/sourcemap/1` block (occurrence-address -> span, keyed from the
+/// same bytes) for the entry and every dependency block, so a
+/// diagnostic against a landed block can draw a caret. Off by
+/// default: source is opt-in per publish, never by default.
+pub fn execute_with_source(
+  entry: source.Input,
+  out: String,
+  config: config.Config,
+  with_source: Bool,
+) -> system.Effect(Result(Int, String)) {
+  use packed <- system.then(pack(entry, config, with_source))
   use #(bytes, root) <- system.try(packed)
   use out_dir <- system.then(create_out_dir(out))
   use Nil <- system.try(out_dir)
@@ -49,6 +66,7 @@ pub fn execute(
 fn pack(
   entry: source.Input,
   config: config.Config,
+  with_source: Bool,
 ) -> system.Effect(Result(#(BitArray, v1.Cid), String)) {
   use cwd <- system.then(system.cwd())
   use cwd <- system.try(cwd)
@@ -74,23 +92,34 @@ fn pack(
     source.Content(..) -> #(cwd, "")
     source.Release(..) -> #(cwd, "")
   }
-  use loaded <- system.then(share.load(dir, path, parsed, cache.empty()))
-  use #(module, dependencies) <- system.try(
+  use loaded <- system.then(case with_source {
+    True -> share.load_with_sources(dir, path, parsed, cache.empty())
+    False ->
+      share.load(dir, path, parsed, cache.empty())
+      |> system.map(fn(result) {
+        result.map(result, fn(pair) { #(pair.0, pair.1, []) })
+      })
+  })
+  use #(module, dependencies, sources) <- system.try(
     result.map_error(loaded, fn(reference) {
       "unknown reference: " <> ir.reference_to_string(reference)
     }),
   )
   let #(root, _) = module
   use blocks <- system.try(block_deps([module, ..dependencies]))
+  use attachment_pair <- system.then(case with_source {
+    True -> source_attachments(root, code, sources)
+    False -> system.Done(Ok(#([], [])))
+  })
+  use #(attachments, attachment_blocks) <- system.try(attachment_pair)
   // The release descriptor binds the roots (and, when attachments land,
   // the attachment set) under the release codec; a bundle packed here has
   // no declared release, so name/version are empty and seq is 0.
-  let descriptor_bytes = bundle.descriptor_bytes("", "", 0, [root], [])
-  use release_cid <- system.then(
-    cid.from_block_with(attachment.release_code, descriptor_bytes, fn(b) {
-      system.Hash(effect.Sha256, b, _)
-    })(fn(calculated) { system.Done(Ok(calculated)) }),
-  )
+  let descriptor_bytes = bundle.descriptor_bytes("", "", 0, [root], attachments)
+  use release_cid <- system.then(hash_with(
+    attachment.release_code,
+    descriptor_bytes,
+  ))
   use release_cid <- system.try(release_cid)
   let release =
     bundle.Release(
@@ -100,8 +129,94 @@ fn pack(
       cid: release_cid,
       bytes: descriptor_bytes,
     )
-  use bytes <- system.try(bundle.build([root], blocks, release, [], []))
+  use bytes <- system.try(bundle.build(
+    [root],
+    blocks,
+    release,
+    attachments,
+    attachment_blocks,
+  ))
   system.Done(Ok(#(bytes, root)))
+}
+
+/// Hash `bytes` under an attachment/release codec: the CID the block
+/// is named by, computed the way `store.put` verifies it.
+fn hash_with(
+  code: Int,
+  bytes: BitArray,
+) -> system.Effect(Result(v1.Cid, String)) {
+  cid.from_block_with(code, bytes, fn(b) { system.Hash(effect.Sha256, b, _) })(
+    fn(calculated) { system.Done(Ok(calculated)) },
+  )
+}
+
+/// The `eyg/source/1` + `eyg/sourcemap/1` attachment pair for one
+/// module: the user-written bytes hashed under the source codec,
+/// and the map keyed from those same bytes under the sourcemap
+/// codec. A source that does not parse has no map, and packing with
+/// `--with-source` refuses rather than ship a sourceless map.
+fn source_attachments_for(
+  module_cid: v1.Cid,
+  text: String,
+) -> system.Effect(
+  Result(#(List(bundle.Attachment), List(#(v1.Cid, BitArray))), String),
+) {
+  let source_bytes = bit_array.from_string(text)
+  use source_cid <- system.then(hash_with(attachment.source_code, source_bytes))
+  use source_cid <- system.try(source_cid)
+  use map_bytes <- system.try(source_map.from_source(source_cid, text))
+  use map_cid <- system.then(hash_with(attachment.sourcemap_code, map_bytes))
+  use map_cid <- system.try(map_cid)
+  system.Done(
+    Ok(
+      #(
+        [
+          bundle.Attachment(
+            for: module_cid,
+            tag: "eyg/source/1",
+            cid: source_cid,
+          ),
+          bundle.Attachment(
+            for: module_cid,
+            tag: "eyg/sourcemap/1",
+            cid: map_cid,
+          ),
+        ],
+        [#(source_cid, source_bytes), #(map_cid, map_bytes)],
+      ),
+    ),
+  )
+}
+
+fn source_attachments(
+  root: v1.Cid,
+  entry_code: String,
+  sources: List(#(v1.Cid, String)),
+) -> system.Effect(
+  Result(#(List(bundle.Attachment), List(#(v1.Cid, BitArray))), String),
+) {
+  source_attachments_for_all([#(root, entry_code), ..sources], [], [])
+}
+
+fn source_attachments_for_all(
+  pending: List(#(v1.Cid, String)),
+  attachments: List(bundle.Attachment),
+  blocks: List(#(v1.Cid, BitArray)),
+) -> system.Effect(
+  Result(#(List(bundle.Attachment), List(#(v1.Cid, BitArray))), String),
+) {
+  case pending {
+    [] -> system.Done(Ok(#(attachments, blocks)))
+    [#(cid, text), ..rest] -> {
+      use pair <- system.then(source_attachments_for(cid, text))
+      use pair <- system.try(pair)
+      source_attachments_for_all(
+        rest,
+        list.append(attachments, pair.0),
+        list.append(blocks, pair.1),
+      )
+    }
+  }
 }
 
 /// Elaborate the entry module with the class table the caller named, so the packed

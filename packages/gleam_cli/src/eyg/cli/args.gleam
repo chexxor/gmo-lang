@@ -33,7 +33,12 @@ pub type Args {
   Parse(input: source.Input, classes: Option(source.Input))
   Elaborate(input: source.Input, table: source.Input)
   Share(input: source.Input)
-  Bundle(entry: source.Input, out: String, classes: Option(source.Input))
+  Bundle(
+    entry: source.Input,
+    out: String,
+    classes: Option(source.Input),
+    with_source: Bool,
+  )
   Add(file: String, name: Option(String))
   Fetch(cid: String)
   SignatoryInitial(name: String)
@@ -308,7 +313,7 @@ pub fn classes(parsed: Args) -> Option(source.Input) {
     Check(input: _, classes: classes) -> classes
     Compile(input: _, classes: classes) -> classes
     Parse(input: _, classes: classes) -> classes
-    Bundle(entry: _, out: _, classes: classes) -> classes
+    Bundle(entry: _, out: _, classes: classes, with_source: _) -> classes
     _ -> option.None
   }
 }
@@ -463,26 +468,31 @@ fn command_rest(args: List(String), classes: Option(source.Input)) -> Args {
 /// for stdin; the flags may sit in either order. The class table, when any,
 /// has already been pulled out by `take_classes`.
 fn bundle_args(words: List(String), classes: Option(source.Input)) -> Args {
-  case bundle_flags(words, None, None) {
-    Ok(#(Some(entry), Some(out))) -> Bundle(entry, out, classes)
+  case bundle_flags(words, None, None, False) {
+    Ok(#(Some(entry), Some(out), with_source)) ->
+      Bundle(entry, out, classes, with_source)
     _ -> InvalidArguments(bundle_usage)
   }
 }
 
 const bundle_usage =
-  "usage: eyg bundle --entry <file> --out <file> [--classes <table>]"
+  "usage: eyg bundle --entry <file> --out <file> [--classes <table>] [--with-source]"
 
 fn bundle_flags(
   words: List(String),
   entry: Option(source.Input),
   out: Option(String),
-) -> Result(#(Option(source.Input), Option(String)), Nil) {
+  with_source: Bool,
+) -> Result(#(Option(source.Input), Option(String), Bool), Nil) {
   case words {
-    [] -> Ok(#(entry, out))
-    ["--entry", "-", ..rest] -> bundle_flags(rest, Some(source.Stdin), out)
+    [] -> Ok(#(entry, out, with_source))
+    ["--entry", "-", ..rest] ->
+      bundle_flags(rest, Some(source.Stdin), out, with_source)
     ["--entry", file, ..rest] ->
-      bundle_flags(rest, Some(source.File(file)), out)
-    ["--out", path, ..rest] -> bundle_flags(rest, entry, Some(path))
+      bundle_flags(rest, Some(source.File(file)), out, with_source)
+    ["--out", path, ..rest] ->
+      bundle_flags(rest, entry, Some(path), with_source)
+    ["--with-source", ..rest] -> bundle_flags(rest, entry, out, True)
     _ -> Error(Nil)
   }
 }
@@ -744,11 +754,13 @@ pub const help_commands: List(Command) = [
     name: "bundle",
     summary: "bundle a module and its import closure into one file",
     lines: [
-      "  bundle --entry <file> --out <file> [--classes <table>]",
+      "  bundle --entry <file> --out <file> [--classes <table>] [--with-source]",
       "                        bundle a module and its import closure into one",
       "                        file; with --classes the class-dictionary pass runs",
       "                        before hashing, so the bundle carries the resolved",
-      "                        selection, not the hole",
+      "                        selection, not the hole; with --with-source the",
+      "                        bundle carries eyg/source/1 and eyg/sourcemap/1",
+      "                        attachments for the entry and its imports",
     ],
     doc: Some("guides/use/packages.md"),
     examples: ["eyg bundle --entry hello.eyg --out hello.eygpkg"],

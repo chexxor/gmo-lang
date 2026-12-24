@@ -14,6 +14,7 @@ import gleam/bit_array
 import gleam/crypto
 import gleam/list
 import gleam/option.{None}
+import gleam/result
 import gleam/string
 import loam/sandbox
 import loam/store
@@ -177,6 +178,83 @@ fn result_unwrap(result: Result(String, Nil)) -> String {
     Ok(text) -> text
     Error(_) -> panic as "text"
   }
+}
+
+// §8.3.9 (independent of §8.3.21): elaboration inputs are
+// reproducible offline from the lockfile's descriptor CID and the
+// pinned elaborator version. Two stores are built from scratch: the
+// first holds only the descriptor's table; the second also holds
+// rogue tables - one indexed under the entry CID itself, one under
+// a foreign module. Loading through the same descriptor CID in
+// both yields the same classes, the same table CIDs and the same
+// provenance bytes, and the provenance pins the elaborator version.
+pub fn section8_09_reproducible_from_descriptor_cid_and_elaborator_test() {
+  let entry = cid_of(bit_array.from_string("the entry module"))
+  let foreign = cid_of(bit_array.from_string("a foreign module"))
+  let rogue_table =
+    "[{\"label\": \"rogue\", \"parameter\": 1, \"tail\": 2, \"fields\": []}]"
+  // Store A: only the descriptor's table.
+  let #(table_cid, sandbox_a) =
+    land_classes(sandbox.sandbox(), entry, monoid_table)
+  let descriptor =
+    descriptor_with(entry, [
+      bundle.Attachment(for: entry, tag: "eyg/classes/1", cid: table_cid),
+    ])
+  let descriptor_cid =
+    helpers.attachment_cid(attachment.release_code, descriptor)
+  let assert #(sandbox.Returned(Ok(Nil)), sandbox_a) =
+    store.put(test_store(), descriptor_cid, descriptor)
+    |> sandbox.run(sandbox_a)
+  // Store B: the same, plus rogue tables under the entry and a
+  // foreign module - neither is named by the descriptor.
+  let #(rogue_entry_cid, sandbox_b) =
+    land_classes(sandbox.sandbox(), entry, rogue_table)
+  let #(_rogue_foreign_cid, sandbox_b) =
+    land_classes(sandbox_b, foreign, rogue_table)
+  let #(_again, sandbox_b) = land_classes(sandbox_b, entry, monoid_table)
+  let assert #(sandbox.Returned(Ok(Nil)), sandbox_b) =
+    store.put(test_store(), descriptor_cid, descriptor)
+    |> sandbox.run(sandbox_b)
+  assert rogue_entry_cid != table_cid
+  let selections = [
+    elaborate.Selection(
+      class: "monoid",
+      instance: "monoid_int",
+      head: "int",
+      origin: elaborate.InScope,
+    ),
+  ]
+  let workflow = {
+    use loaded <- system.then(tenant.load_classes_from_store(
+      test_store(),
+      descriptor_cid,
+      entry,
+    ))
+    system.Done(
+      result.map(loaded, fn(loaded_pair) {
+        let #(classes, instances, table_cids) = loaded_pair
+        #(
+          list.map(classes, fn(class) { class.label }),
+          list.length(instances),
+          table_cids,
+          tenant.provenance(entry, table_cids, None, selections),
+        )
+      }),
+    )
+  }
+  let assert #(sandbox.Returned(Ok(from_a)), _) =
+    workflow |> sandbox.run(sandbox_a)
+  let assert #(sandbox.Returned(Ok(from_b)), _) =
+    workflow |> sandbox.run(sandbox_b)
+  assert from_a == from_b
+  assert from_a.0 == ["monoid"]
+  assert from_a.2 == [table_cid]
+  let provenance_text = bit_array.to_string(from_a.3) |> result_unwrap
+  assert string.contains(provenance_text, tenant.elaborator_version)
+  // The descriptor CID is the pin: the same bytes in both stores
+  // carry the same attachment set, so the provenance above is a
+  // function of the pin plus the elaborator version alone.
+  assert string.contains(provenance_text, v1.to_string(entry))
 }
 
 // §8.3.19: one imported dictionary function used at `int` and at

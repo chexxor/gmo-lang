@@ -195,8 +195,8 @@ fn with_config(
     args.Elaborate(input:, table:) ->
       elaborate.execute(input, table, config, format) |> system.run()
     args.Share(input:) -> share.execute(input, config) |> system.run()
-    args.Bundle(entry:, out:, classes: _) ->
-      pack.execute(entry, out, config) |> system.run()
+    args.Bundle(entry:, out:, with_source:, ..) ->
+      pack.execute_with_source(entry, out, config, with_source) |> system.run()
     args.Add(file:, name:) -> add.execute(file, name, config) |> system.run()
     args.Fetch(cid:) -> fetch.execute(cid, config) |> system.run()
     args.Publish(package:, file:) ->

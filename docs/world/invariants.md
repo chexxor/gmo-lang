@@ -199,7 +199,7 @@ id: invariant.world-model.project-local
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-23
+verified_at: 2026-12-24
 verify: "grep -q 'pi-simple-world-model' .pi/settings.json && test -f docs/world/00-map.md"
 confidence: high
 sources: [.pi/settings.json, docs/world/00-map.md]

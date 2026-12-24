@@ -1,0 +1,7 @@
+let monoid_int = {empty: 0, append: (a, b) -> { !int_add(a, b) }}
+let monoid_string = {empty: "", append: (a, b) -> { !string_append(a, b) }}
+let combine = (d, x, y) -> { d.append(x, y) }
+{
+  total_int: combine(monoid, 3, 4),
+  total_string: combine(monoid, "pantry ", "ledger"),
+}

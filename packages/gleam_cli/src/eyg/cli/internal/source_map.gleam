@@ -254,6 +254,52 @@ pub fn caret(
   }
 }
 
+/// The `eyg/source/1` text indexed for `entry` in the store, when
+/// one was landed. Absent source: `None`, and the caller renders as
+/// it did before the tenant existed.
+pub fn lookup_source(
+  content_store: store.Store,
+  entry: v1.Cid,
+) -> system.Effect(Option(String)) {
+  use indexed <- system.then(store.index_all(content_store))
+  case
+    list.find(indexed, fn(entry_) {
+      entry_.tag == "eyg/source/1"
+      && v1.to_string(entry_.for) == v1.to_string(entry)
+    })
+  {
+    Error(_) -> system.Done(None)
+    Ok(indexed_entry) -> {
+      use found <- system.then(store.lookup_attachment(
+        content_store,
+        indexed_entry.for,
+        indexed_entry.cid,
+      ))
+      case found {
+        store.Found(bytes:) ->
+          case bit_array.to_string(bytes) {
+            Ok(text) -> system.Done(Some(text))
+            Error(_) -> system.Done(None)
+          }
+        _ -> system.Done(None)
+      }
+    }
+  }
+}
+
+/// The entry for one occurrence address, when the map keys it.
+pub fn find_entry(map: SourceMap, address: List(String)) -> Option(Entry) {
+  list.find(map.entries, fn(entry) { entry.address == address })
+  |> option_from_result
+}
+
+fn option_from_result(result: Result(Entry, Nil)) -> Option(Entry) {
+  case result {
+    Ok(entry) -> Some(entry)
+    Error(_) -> None
+  }
+}
+
 /// The source map indexed for `entry` in the store, when one was
 /// landed. Absent map: `None`, and the caller renders as it did
 /// before the tenant existed.

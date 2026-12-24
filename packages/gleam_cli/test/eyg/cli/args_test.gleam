@@ -496,15 +496,27 @@ pub fn help_after_source_argument_is_not_intercepted_test() {
 }
 
 pub fn bundle_parses_entry_and_out_test() {
-  assert args.Bundle(source.File("hello.eyg"), "hello.eygpkg", None)
+  assert args.Bundle(source.File("hello.eyg"), "hello.eygpkg", None, False)
     == command(["bundle", "--entry", "hello.eyg", "--out", "hello.eygpkg"])
-  assert args.Bundle(source.Stdin, "hello.eygpkg", None)
+  assert args.Bundle(source.Stdin, "hello.eygpkg", None, False)
     == command(["bundle", "--out", "hello.eygpkg", "--entry", "-"])
+}
+
+pub fn bundle_parses_with_source_test() {
+  assert args.Bundle(source.File("hello.eyg"), "hello.eygpkg", None, True)
+    == command([
+      "bundle",
+      "--entry",
+      "hello.eyg",
+      "--out",
+      "hello.eygpkg",
+      "--with-source",
+    ])
 }
 
 pub fn bundle_without_out_is_usage_test() {
   assert args.InvalidArguments(
-      "usage: eyg bundle --entry <file> --out <file> [--classes <table>]",
+      "usage: eyg bundle --entry <file> --out <file> [--classes <table>] [--with-source]",
     )
     == command(["bundle", "--entry", "hello.eyg"])
 }

@@ -71,9 +71,21 @@ fn hash_sha256(bytes) {
 // continuation based below
 
 pub fn load(directory, path, source, cache) {
-  do_load(directory, source, cache, [path], dict.new(), [])(fn(out) {
-    let #(module, _loaded, dependencies) = out
+  do_load(directory, source, cache, [path], dict.new(), [], [])(fn(out) {
+    let #(module, _loaded, dependencies, _sources) = out
     system.Done(Ok(#(module, dependencies)))
+  })
+}
+
+/// `load`, plus the user-written text of every dependency block it
+/// rewrote, keyed by the block's CID - the input `eyg bundle
+/// --with-source` turns into `eyg/source/1` / `eyg/sourcemap/1`
+/// attachments. The entry's own text is the caller's (it read it
+/// first); this returns only the closure's.
+pub fn load_with_sources(directory, path, source, cache) {
+  do_load(directory, source, cache, [path], dict.new(), [], [])(fn(out) {
+    let #(module, _loaded, dependencies, sources) = out
+    system.Done(Ok(#(module, dependencies, sources)))
   })
 }
 
@@ -94,11 +106,12 @@ fn do_load(
   visited: List(String),
   loaded: dict.Dict(String, v1.Cid),
   acc: List(#(v1.Cid, BitArray)),
+  sources: List(#(v1.Cid, String)),
 ) -> K(system.Effect(_), _) {
   use #(_replaced, source) <- then(pin_k(source, cache, halt))
-  use #(#(loaded, acc), source) <- then(
-    ir.rewrite_with(source, #(loaded, acc), fn(state, node) {
-      let #(loaded, acc) = state
+  use #(#(loaded, acc, sources), source) <- then(
+    ir.rewrite_with(source, #(loaded, acc, sources), fn(state, node) {
+      let #(loaded, acc, sources) = state
       let #(exp, meta) = node
       case exp {
         ir.Reference(ir.Relative(location:)) -> {
@@ -107,7 +120,7 @@ fn do_load(
               case dict.get(loaded, path) {
                 Ok(cid) ->
                   return(#(
-                    #(loaded, acc),
+                    #(loaded, acc, sources),
                     #(ir.Reference(ir.Content(cid)), meta),
                   ))
                 Error(Nil) ->
@@ -118,21 +131,33 @@ fn do_load(
                         Ok(code) ->
                           case source.parse_input(code, source.File(location)) {
                             Ok(dependency) -> {
-                              use #(#(cid, block), loaded, acc) <- then(do_load(
-                                filepath.directory_name(path),
-                                dependency,
-                                cache,
-                                [path, ..visited],
-                                loaded,
-                                acc,
-                              ))
+                              use #(#(cid, block), loaded, acc, inner_sources) <- then(
+                                do_load(
+                                  filepath.directory_name(path),
+                                  dependency,
+                                  cache,
+                                  [path, ..visited],
+                                  loaded,
+                                  acc,
+                                  sources,
+                                ),
+                              )
                               let loaded = dict.insert(loaded, path, cid)
                               let acc = case list.key_find(acc, cid) {
                                 Ok(_) -> acc
                                 Error(_) -> [#(cid, block), ..acc]
                               }
+                              let sources = [
+                                #(cid, code),
+                                ..list.filter(
+                                  inner_sources,
+                                  fn(entry: #(v1.Cid, String)) {
+                                    v1.to_string(entry.0) != v1.to_string(cid)
+                                  },
+                                )
+                              ]
                               return(#(
-                                #(loaded, acc),
+                                #(loaded, acc, sources),
                                 #(ir.Reference(ir.Content(cid)), meta),
                               ))
                             }
@@ -147,13 +172,13 @@ fn do_load(
             Error(_) -> halt(ir.Relative(location:))
           }
         }
-        _ -> return(#(#(loaded, acc), #(exp, meta)))
+        _ -> return(#(#(loaded, acc, sources), #(exp, meta)))
       }
     }),
   )
   let block = dag_json.to_block(source)
   use cid <- then(cid.from_block(block, hash_sha256))
-  return(#(#(cid, block), loaded, acc))
+  return(#(#(cid, block), loaded, acc, sources))
 }
 
 // fn pin(source, cache) -> system.Effect(Result(_, _)) {

@@ -46,6 +46,7 @@ pub fn four_vocabularies_one_renderer_test() {
           reason: error.MissingVariable(label: "missing_thing", candidates: []),
           context: debug.no_context(),
           origin: None,
+          address: [],
         ),
       ],
       origin_dir,

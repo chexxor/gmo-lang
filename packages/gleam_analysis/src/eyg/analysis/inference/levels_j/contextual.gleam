@@ -222,6 +222,12 @@ pub type Report(a) {
     reason: error.Reason,
     context: debug.Context,
     origin: Option(Origin(a)),
+    /// The occurrence address of the blamed node: the field-key path
+    /// (`eyg/parser/sourcemap`) into the module's canonical encoding,
+    /// in the same pre-order `get_annotation` reads the tree. A node
+    /// read from IR JSON carries no span, but its address survives -
+    /// that is what a stored `eyg/sourcemap/1` entry keys on.
+    address: List(String),
   )
 }
 
@@ -260,11 +266,14 @@ pub fn all_reports(inference: Analysis(a)) -> List(Report(a)) {
   let info = ir.get_annotation(acc)
   let where_ = places(acc, debug.Application)
   let origins = origins(source, [], None)
+  let addresses = occurrence_addresses(source, [])
   let assert Ok(zip) = list.strict_zip(meta, list.zip(info, where_))
   let assert Ok(zip) = list.strict_zip(origins, zip)
+  let assert Ok(zip) = list.strict_zip(addresses, zip)
 
   zip
   |> list.filter_map(fn(entry) {
+    let #(address, entry) = entry
     let #(origin, pair) = entry
     let #(node, info) = pair
     let #(result, type_, eff, _scope) = info.0
@@ -276,6 +285,7 @@ pub fn all_reports(inference: Analysis(a)) -> List(Report(a)) {
           reason: error.resolve(reason, bindings),
           context: report_context(type_, eff, info.1, bindings),
           origin: origin,
+          address:,
         ))
     }
   })
@@ -284,6 +294,38 @@ pub fn all_reports(inference: Analysis(a)) -> List(Report(a)) {
 pub fn all_errors(inference) {
   all_reports(inference)
   |> list.map(fn(report) { #(report.node, report.reason) })
+}
+
+/// One occurrence address per node, in the pre-order `get_annotation`
+/// reads the tree - the same walk `eyg/parser/sourcemap` keys, so an
+/// address computed here names the same occurrence a source map
+/// keyed from the module's source names.
+fn occurrence_addresses(
+  node: ir.Node(a),
+  address: List(String),
+) -> List(List(String)) {
+  let #(exp, _meta) = node
+  case exp {
+    ir.Lambda(_, body) -> [
+      address,
+      ..occurrence_addresses(body, list.append(address, ["b"]))
+    ]
+    ir.Apply(func, argument) -> [
+      address,
+      ..list.append(
+        occurrence_addresses(func, list.append(address, ["f"])),
+        occurrence_addresses(argument, list.append(address, ["a"])),
+      )
+    ]
+    ir.Let(_, definition, body) -> [
+      address,
+      ..list.append(
+        occurrence_addresses(definition, list.append(address, ["v"])),
+        occurrence_addresses(body, list.append(address, ["t"])),
+      )
+    ]
+    _ -> [address]
+  }
 }
 
 fn report_context(
