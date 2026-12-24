@@ -495,6 +495,26 @@ pub fn help_after_source_argument_is_not_intercepted_test() {
     == command(["main.eyg", "--help"])
 }
 
+pub fn bundle_parses_entry_and_out_test() {
+  assert args.Bundle(source.File("hello.eyg"), "hello.eygpkg", None)
+    == command(["bundle", "--entry", "hello.eyg", "--out", "hello.eygpkg"])
+  assert args.Bundle(source.Stdin, "hello.eygpkg", None)
+    == command(["bundle", "--out", "hello.eygpkg", "--entry", "-"])
+}
+
+pub fn bundle_without_out_is_usage_test() {
+  assert args.InvalidArguments(
+      "usage: eyg bundle --entry <file> --out <file> [--classes <table>]",
+    )
+    == command(["bundle", "--entry", "hello.eyg"])
+}
+
+pub fn add_parses_file_and_as_test() {
+  assert args.Add("hello.eygpkg", Some("hello"))
+    == command(["add", "hello.eygpkg", "--as", "hello"])
+  assert args.Add("hello.eygpkg", None) == command(["add", "hello.eygpkg"])
+}
+
 pub fn declaration_flags_need_their_argument_test() {
   let assert Error(reason) = args.take_declared(["run", "main.eyg", "--ffi"])
   assert string.contains(reason, "--ffi needs a module")

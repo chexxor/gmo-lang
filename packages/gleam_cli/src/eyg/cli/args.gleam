@@ -33,6 +33,8 @@ pub type Args {
   Parse(input: source.Input, classes: Option(source.Input))
   Elaborate(input: source.Input, table: source.Input)
   Share(input: source.Input)
+  Bundle(entry: source.Input, out: String, classes: Option(source.Input))
+  Add(file: String, name: Option(String))
   Fetch(cid: String)
   SignatoryInitial(name: String)
   SignatoryList
@@ -232,8 +234,8 @@ pub fn parse(arguments: List(String)) -> #(Args, Format) {
 /// The commands, so a flag straight after one is a flag on the tool.
 const commands = [
   "shell", "tui", "run", "eval", "script", "check", "compile", "parse",
-  "elaborate", "share", "fetch", "publish", "signatory", "overlay", "help",
-  "version", "cultivar", "completions",
+  "elaborate", "share", "bundle", "add", "fetch", "publish", "signatory",
+  "overlay", "help", "version", "cultivar", "completions",
 ]
 
 const flag_usage =
@@ -306,6 +308,7 @@ pub fn classes(parsed: Args) -> Option(source.Input) {
     Check(input: _, classes: classes) -> classes
     Compile(input: _, classes: classes) -> classes
     Parse(input: _, classes: classes) -> classes
+    Bundle(entry: _, out: _, classes: classes) -> classes
     _ -> option.None
   }
 }
@@ -423,6 +426,8 @@ fn command_rest(args: List(String), classes: Option(source.Input)) -> Args {
       Share(source.Code(code))
     ["share", "-"] | ["share", "--stdin"] -> Share(source.Stdin)
     ["share", file] -> Share(source.File(file))
+    ["bundle", ..rest] -> bundle_args(rest, classes)
+    ["add", ..rest] -> add_args(rest)
     ["fetch", cid] -> Fetch(cid:)
     ["publish", package, file] -> Publish(package:, file:)
     ["completions", "script"] -> Completions(None)
@@ -451,6 +456,62 @@ fn command_rest(args: List(String), classes: Option(source.Input)) -> Args {
     ["#" <> _ as code, ..arguments] | ["@" <> _ as code, ..arguments] ->
       Script(source.Code(code), arguments, None, classes)
     [file, ..arguments] -> Script(source.File(file), arguments, None, classes)
+  }
+}
+
+/// `eyg bundle --entry <file> --out <file>`: the entry may be a file or `-`
+/// for stdin; the flags may sit in either order. The class table, when any,
+/// has already been pulled out by `take_classes`.
+fn bundle_args(words: List(String), classes: Option(source.Input)) -> Args {
+  case bundle_flags(words, None, None) {
+    Ok(#(Some(entry), Some(out))) -> Bundle(entry, out, classes)
+    _ -> InvalidArguments(bundle_usage)
+  }
+}
+
+const bundle_usage =
+  "usage: eyg bundle --entry <file> --out <file> [--classes <table>]"
+
+fn bundle_flags(
+  words: List(String),
+  entry: Option(source.Input),
+  out: Option(String),
+) -> Result(#(Option(source.Input), Option(String)), Nil) {
+  case words {
+    [] -> Ok(#(entry, out))
+    ["--entry", "-", ..rest] -> bundle_flags(rest, Some(source.Stdin), out)
+    ["--entry", file, ..rest] ->
+      bundle_flags(rest, Some(source.File(file)), out)
+    ["--out", path, ..rest] -> bundle_flags(rest, entry, Some(path))
+    _ -> Error(Nil)
+  }
+}
+
+/// `eyg add <file> [--as <name>]`: without `--as` the name is the file's
+/// stem, which `add.execute` derives, so the variant carries `None`.
+fn add_args(words: List(String)) -> Args {
+  case add_flags(words, None, None) {
+    Ok(#(Some(file), name)) -> Add(file, name)
+    _ -> InvalidArguments(add_usage)
+  }
+}
+
+const add_usage = "usage: eyg add <file> [--as <name>]"
+
+fn add_flags(
+  words: List(String),
+  file: Option(String),
+  name: Option(String),
+) -> Result(#(Option(String), Option(String)), Nil) {
+  case words {
+    [] -> Ok(#(file, name))
+    ["--as", alias, ..rest] -> add_flags(rest, file, Some(alias))
+    ["--as"] -> Error(Nil)
+    [first, ..rest] ->
+      case file {
+        None -> add_flags(rest, Some(first), name)
+        Some(_) -> Error(Nil)
+      }
   }
 }
 
@@ -676,6 +737,34 @@ pub const help_commands: List(Command) = [
     ],
     doc: Some("guides/use/packages.md"),
     examples: ["eyg publish <pkg> <file>"],
+    why: "",
+    generated: False,
+  ),
+  Command(
+    name: "bundle",
+    summary: "bundle a module and its import closure into one file",
+    lines: [
+      "  bundle --entry <file> --out <file> [--classes <table>]",
+      "                        bundle a module and its import closure into one",
+      "                        file; with --classes the class-dictionary pass runs",
+      "                        before hashing, so the bundle carries the resolved",
+      "                        selection, not the hole",
+    ],
+    doc: Some("guides/use/packages.md"),
+    examples: ["eyg bundle --entry hello.eyg --out hello.eygpkg"],
+    why: "",
+    generated: False,
+  ),
+  Command(
+    name: "add",
+    summary: "land a bundle in the block store and record it under a name",
+    lines: [
+      "  add <file> [--as <name>]",
+      "                        land a bundle in the block store and record it;",
+      "                        without --as the name is the file's stem",
+    ],
+    doc: Some("guides/use/packages.md"),
+    examples: ["eyg add hello.eygpkg --as hello"],
     why: "",
     generated: False,
   ),
