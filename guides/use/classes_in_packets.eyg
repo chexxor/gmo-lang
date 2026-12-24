@@ -1,0 +1,30 @@
+let add_int = {add: (a, b) -> { !int_add(a, b) }}
+let add_string = {add: (a, b) -> { !string_append(a, b) }}
+let show_int = {show: (a) -> { !int_to_string(a) }}
+let show_string = {show: (a) -> { a }}
+let show_list = {show: (xs) -> {
+  !list_fold(xs, "", (x, acc) -> {
+    match !equal(acc, "") {
+      True(_) -> { !int_to_string(x) }
+      False(_) -> { !string_append(!string_append(acc, ","), !int_to_string(x)) }
+    }
+  })
+}}
+
+let total = (d, x, y) -> { d.add(x, y) }
+let describe = (d, x) -> { d.show(x) }
+
+let label = """
+  Pantry ledger
+  week 42
+  """
+
+let sum_ints = (x, y) -> { add_int.add(x, y) }
+
+let _ = perform StandardOut(!string_append(label, "\n"))
+let _ = perform StandardOut(!string_append(!int_to_string(total(add, 3, 4)), "\n"))
+let _ = perform StandardOut(!string_append(total(add, "a", "b"), "\n"))
+let _ = perform StandardOut(!string_append(describe(show, 42), "\n"))
+let _ = perform StandardOut(!string_append(describe(show, "hi"), "\n"))
+let _ = perform StandardOut(!string_append(describe(show, [1, 2, 3]), "\n"))
+perform StandardOut(!string_append(!int_to_string(sum_ints(10, 20)), "\n"))
