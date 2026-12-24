@@ -2,7 +2,7 @@
 id: cli-help-per-command
 type: adr
 owner: delegate
-status: proposed
+status: accepted
 verified_at: 2026-12-24
 verify: "grep -q 'pub fn help_text' packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'HelpCommand' packages/gleam_cli/src/eyg_cli.gleam && grep -q 'help_commands' scripts/gen-commands.mjs"
 confidence: high
@@ -15,8 +15,8 @@ superseded_by: null
 
 Proposal: give every command a `--help` of its own, generated from the same
 definition that generates the website's command reference, so terminal help
-and the guides cannot drift. Phases 0–2 are implemented (2026-12-24);
-Phases 3, 4 and 4a remain.
+and the guides cannot drift. Phases 0–2 committed 2026-12-24 (`4cee75c8`);
+Phases 3, 4 and 4a implemented 2026-12-24 (uncommitted at close-out).
 
 ## Why
 
@@ -65,15 +65,38 @@ Research backing this (CHI 2021 CLI accessibility; Seemann 2013; Norman
   (two examples were fixed: `run` now uses `perform StandardOut("hello")`,
   `script` uses `{ script: (_) -> { 0 } }`).
 - **Phase 3 — Per-command prose pages** (`guides/use/commands/<command>.md`
-  generated from the same records). Not started.
-- **Phase 4a — `--format json` for all CLI commands** (roadmap, D4). Not
-  started. `--format json` output was verified byte-identical to HEAD
-  (stdout and stderr, 3 diagnostic probes) after Phases 1–2.
+  generated from the same records). Done: 26 `Command` records gained
+  `why`/`generated` fields; `gen-commands.mjs` parses full records and emits
+  `guides/use/commands.md` plus 13 pages (first wave `shell`, `tui`,
+  `overlay`, `help`, `version`, then `cultivar`/`signatory` subcommands);
+  every generated page carries one runnable example executed by
+  `command_guide_test` — success where the command succeeds in the
+  sandbox (`help`, `version`, `signatory list`), otherwise the command's
+  deterministic refusal (`shell`/`tui`/`overlay` bad code, `cultivar`
+  with no local record or signatory, `signatory initial`/`show` with no
+  hub). No generated page is skipped.
+- **Phase 4a — `--format json` for all CLI commands** (roadmap, D4). Done:
+  `args_test.format_json_for_every_command_test` pins parse acceptance
+  for all 19 forms; `machine_form_test` pins the decoded JSON encoding
+  per command — stage, message and sites for `check`, `eval`, `run`,
+  `compile`, `parse`, `script` and `overlay`, and the wrapper-encoded
+  one-`host`-diagnostic form for `elaborate`, `share`, `fetch`, the
+  `cultivar` commands and `signatory show`. `elaborate.execute` takes
+  `report.Format` and Json failures go through `report.write` on stderr
+  (pinned by `an_unfilled_hole_in_json_is_one_stderr_report_test`);
+  diagnostics encoding unchanged. `--format json` output was verified
+  byte-identical to HEAD (stdout and stderr, 3 diagnostic probes) after
+  Phases 1–2.
 - **Phase 4 — Shell completion** (`eyg completions script [SHELL]`, D5).
-  Not started.
+  Done: `eyg/cli/completions.gleam` derives candidates at runtime from
+  `help_commands`/`help_subcommands` flags via hidden `__complete`; scripts
+  for bash, zsh, fish and PowerShell; an unnamed shell is inferred from
+  `$SHELL` by basename (`shell_from_env`, unset/unrecognised falls back to
+  bash, a named shell always wins); no hand-written completion tables.
+  8 tests in `completions_test.gleam`.
 
 ## Verification performed
 
-2026-12-24: `bin/agent/gate.sh gleam_cli` PASS (548 tests);
+2026-12-24: `bin/agent/gate.sh gleam_cli` PASS (562 tests);
 `node scripts/gen-commands.mjs --check` exit 0; `bin/agent/audit.sh`
 exit 0; world lint/map clean, `world_verify.mjs --all` 87 claims, 0 failed.

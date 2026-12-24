@@ -9,10 +9,20 @@
 
 import eyg/cli/check
 import eyg/cli/compile
+import eyg/cli/elaborate
 import eyg/cli/eval
+import eyg/cli/fetch
 import eyg/cli/helpers
+import eyg/cli/overlay
+import eyg/cli/parse
+import eyg/cli/procure
+import eyg/cli/record
 import eyg/cli/report
+import eyg/cli/resolve
 import eyg/cli/run
+import eyg/cli/script
+import eyg/cli/share
+import eyg/cli/signatory
 import eyg/parser/diagnostic
 import gleam/dynamic/decode.{type Decoder}
 import gleam/json
@@ -398,6 +408,145 @@ pub fn a_site_without_text_claims_no_line_test() {
   let assert Ok([Reported("run", "missing variable 'x'", [site])]) =
     json.parse(text, decode.list(reported()))
   assert At("primary", "a.eyg", 0, 0, "no_text", 0, 0) == site
+}
+
+/// The `parse` command itself, in the machine form: the same stage `parse`
+/// a bad expression reports through `eval`, with the same site.
+pub fn a_parse_command_failure_is_json_test() {
+  let #(return, stdout, _, form) =
+    parse.execute(source.Code("let v = [1, 2"), helpers.config, report.Json)
+    |> machine_form()
+  assert Ok(1) == return
+  assert [] == stdout
+  let assert [
+    Reported("parse", message, [At("primary", "<inline>", 8, 9, "text", 1, 9)]),
+  ] = form
+  assert string.contains(message, "unclosed list")
+}
+
+/// A script failure is a `run` diagnostic, on standard error, exit 1.
+pub fn a_script_failure_is_json_test() {
+  let #(return, stdout, _, form) =
+    script.execute(
+      source.Code("missing_thing"),
+      [],
+      helpers.config,
+      report.Json,
+    )
+    |> machine_form()
+  assert Ok(1) == return
+  assert [] == stdout
+  let assert [
+    Reported(
+      "run",
+      "variable undefined: missing_thing",
+      [At("primary", "<inline>", 0, 13, "text", 1, 1)],
+    ),
+  ] = form
+}
+
+/// An overlay config failure is a `check` diagnostic, on standard error.
+pub fn an_overlay_failure_is_json_test() {
+  let #(return, stdout, _, form) =
+    overlay.execute(source.Code("missing_thing"), helpers.config, report.Json)
+    |> machine_form()
+  assert Ok(1) == return
+  assert [] == stdout
+  let assert [
+    Reported(
+      "check",
+      "missing variable 'missing_thing'",
+      [At("primary", "<inline>", 0, 13, "text", 1, 1)],
+    ),
+  ] = form
+}
+
+/// Commands with no `format` parameter return their refusal as words; the
+/// top-level wrapper encodes those words through `report.write` with the
+/// caller's format. Run the command, then encode its refusal exactly as
+/// the wrapper does, and decode what a tool would read.
+fn wrapper_json(
+  effect: system.Effect(Result(Int, String)),
+) -> #(List(String), String, List(Reported)) {
+  let assert #(sandbox.Returned(Error(reason)), run) =
+    effect |> sandbox.run(sandbox.sandbox())
+  let assert [] = run.stdout
+  let assert #(sandbox.Returned(Nil), encoded) =
+    report.write(report.words(reason), report.Json, fn(_) { system.Done(Nil) })
+    |> sandbox.run(sandbox.sandbox())
+  let assert [text] = encoded.stderr
+  let assert Ok(form) = json.parse(text, decode.list(reported()))
+  #(run.stdout, text, form)
+}
+
+fn empty_record_request(name: String) -> record.Request {
+  record.Request(
+    name: name,
+    keys: [],
+    threshold: None,
+    next: None,
+    rotate: None,
+    anchor: None,
+    token_env: None,
+    releases: [],
+    latest: None,
+    gateways: [],
+    domain: None,
+    witness: None,
+  )
+}
+
+pub fn wrapper_encoded_failures_are_one_host_diagnostic_test() {
+  let #(_, elaborate_text, elaborate_form) =
+    wrapper_json(elaborate.execute(
+      source.Code("let v = [1, 2"),
+      source.Code("[]"),
+      helpers.config,
+      report.Json,
+    ))
+  let assert [Reported("host", _, [])] = elaborate_form
+  assert string.contains(elaborate_text, "unclosed list")
+  let #(_, share_text, share_form) =
+    wrapper_json(share.execute(source.Code("let v = [1, 2"), helpers.config))
+  let assert [Reported("host", _, [])] = share_form
+  assert string.contains(share_text, "unclosed list")
+  let #(_, fetch_text, fetch_form) =
+    wrapper_json(fetch.execute("not-a-cid", helpers.config))
+  let assert [Reported("host", "unsuppoted multibase encoding", [])] =
+    fetch_form
+  assert string.contains(fetch_text, "\"hint\":null")
+  let #(_, _, show_form) = wrapper_json(record.show("demo", helpers.config))
+  let assert [Reported("host", message, [])] = show_form
+  assert string.contains(message, "no local record for demo")
+  let #(_, _, publish_form) =
+    wrapper_json(record.publish(empty_record_request("demo"), helpers.config))
+  let assert [Reported("host", message, [])] = publish_form
+  assert string.contains(message, "no local record for demo")
+  let #(_, _, init_form) =
+    wrapper_json(record.init(empty_record_request("demo"), helpers.config))
+  let assert [Reported("host", message, [])] = init_form
+  assert string.contains(message, "No signatories created")
+  let #(_, _, procure_form) =
+    wrapper_json(procure.execute("demo", helpers.config))
+  let assert [Reported("host", message, [])] = procure_form
+  assert string.contains(message, "could not be resolved")
+  let #(_, _, resolve_form) =
+    wrapper_json(resolve.execute(
+      resolve.Request(
+        name: "demo",
+        anchor: None,
+        fingerprint: None,
+        public_key_text: None,
+        force: False,
+      ),
+      helpers.config,
+    ))
+  let assert [Reported("host", message, [])] = resolve_form
+  assert string.contains(message, "resolve needs a directory")
+  let #(_, _, signatory_form) =
+    wrapper_json(signatory.show("demo", helpers.config))
+  let assert [Reported("host", message, [])] = signatory_form
+  assert string.contains(message, "could not read local credential")
 }
 
 /// The encoding changes, the channel does not: the same failure under both

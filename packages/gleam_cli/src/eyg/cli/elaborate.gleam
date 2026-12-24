@@ -33,9 +33,11 @@
 
 import eyg/cli/internal/config
 import eyg/cli/internal/opt_in
+import eyg/cli/report
 import eyg/ir/dag_json
 import gleam/json
 import gleam/list
+import gleam/string
 import loam/source as source_io
 import loam/system
 import touch_grass/source
@@ -44,6 +46,7 @@ pub fn execute(
   input: source.Input,
   table: source.Input,
   config: config.Config,
+  format: report.Format,
 ) -> system.Effect(Result(Int, String)) {
   use cwd <- system.then(system.cwd())
   use cwd <- system.try(cwd)
@@ -64,13 +67,25 @@ pub fn execute(
       ))
       case pass {
         Error(failures) -> {
-          use Nil <- system.then(
-            list.map(failures, opt_in.failure_lines)
-            |> list.flatten
-            |> list.map(system.stdout)
-            |> system.each(),
-          )
-          Error("") |> system.Done()
+          let lines = list.map(failures, opt_in.failure_lines) |> list.flatten
+          case format {
+            report.Json -> {
+              // The machine form is one report on standard error, like every
+              // other command's failure; text mode keeps the lines on
+              // standard output, as the tests pin.
+              use Nil <- report.write(
+                report.words(string.join(lines, "\n")),
+                format,
+              )
+              Error("") |> system.Done()
+            }
+            _ -> {
+              use Nil <- system.then(
+                list.map(lines, system.stdout) |> system.each(),
+              )
+              Error("") |> system.Done()
+            }
+          }
         }
         Ok(#(rewritten, selections)) -> {
           use Nil <- system.then(

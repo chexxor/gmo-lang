@@ -9,6 +9,7 @@
 
 import eyg/cli/elaborate
 import eyg/cli/helpers
+import eyg/cli/report
 import gleam/list
 import gleam/string
 import loam/sandbox
@@ -20,7 +21,12 @@ pub fn class_dictionaries_guide_fence_elaborates_test() {
     simplifile.read("../../guides/use/class_dictionaries.md")
   let assert Ok(#(program, table)) = fences(guide)
   let assert #(sandbox.Returned(Ok(0)), sandbox) =
-    elaborate.execute(source.Code(program), source.Code(table), helpers.config)
+    elaborate.execute(
+      source.Code(program),
+      source.Code(table),
+      helpers.config,
+      report.Text,
+    )
     |> sandbox.run(sandbox.sandbox())
   // The sandbox captures stdout newest-first; the selection line is first.
   let assert [selection, ..] = list.reverse(sandbox.stdout)

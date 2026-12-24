@@ -230,6 +230,37 @@ pub fn a_duplicated_format_is_refused_test() {
     == report.Text
 }
 
+/// Phase 4a audit: every command accepts `--format json` in the two
+/// positions the flag owns (first, or straight after the command word) and
+/// parses to `report.Json`. Success output is the command's own product
+/// and is not re-encoded; the JSON encoding is the diagnostic channel,
+/// which the top-level `execute` wrapper applies to every command.
+fn format_json_accepted(arguments: List(String)) -> Bool {
+  args.parse(arguments).1 == report.Json
+}
+
+pub fn format_json_for_every_command_test() {
+  assert format_json_accepted(["--format", "json", "shell"])
+  assert format_json_accepted(["--format", "json", "tui"])
+  assert format_json_accepted(["--format", "json", "script", "-c", "1"])
+  assert format_json_accepted(["--format", "json", "eval", "-c", "1"])
+  assert format_json_accepted(["--format", "json", "check", "-c", "1"])
+  assert format_json_accepted(["--format", "json", "run", "-c", "1"])
+  assert format_json_accepted(["--format", "json", "compile", "-c", "1"])
+  assert format_json_accepted(["--format", "json", "parse", "-c", "1"])
+  assert format_json_accepted(["--format", "json", "elaborate", "-c", "1"])
+  assert format_json_accepted(["--format", "json", "share", "-c", "1"])
+  assert format_json_accepted(["--format", "json", "fetch", "bafy"])
+  assert format_json_accepted(["--format", "json", "publish", "pkg", "f.eyg"])
+  assert format_json_accepted(["--format", "json", "cultivar", "init", "n"])
+  assert format_json_accepted(["--format", "json", "cultivar", "show", "n"])
+  assert format_json_accepted(["--format", "json", "signatory", "list"])
+  assert format_json_accepted(["--format", "json", "overlay", "-c", "1"])
+  assert format_json_accepted(["eval", "--format", "json", "-c", "1"])
+  assert format_json_accepted(["elaborate", "--format", "json", "-c", "1"])
+  assert format_json_accepted(["signatory", "--format", "json", "list"])
+}
+
 pub fn help_documents_the_format_flag_test() {
   assert string.contains(args.help_text(), "--format json")
   assert string.contains(args.help_text(), "--format text")

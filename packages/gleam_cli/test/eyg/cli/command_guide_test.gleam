@@ -19,11 +19,25 @@
 // fails (a parser that silently found nothing cannot pass), and every entry
 // must be consumed by a block.
 
+import eyg/cli/args
 import eyg/cli/check
+import eyg/cli/elaborate
 import eyg/cli/eval
 import eyg/cli/helpers
+import eyg/cli/overlay
+import eyg/cli/parse
+import eyg/cli/procure
+import eyg/cli/record
 import eyg/cli/report
+import eyg/cli/resolve
 import eyg/cli/run
+import eyg/cli/script
+import eyg/cli/shell
+import eyg/cli/signatory
+import eyg/cli/version
+import eyg/hub/cache
+import loam/execute as loam_execute
+
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -54,6 +68,28 @@ type Kind {
   Run
   RunLinked
   Check
+  Parse
+  Elaborate
+  Script
+  /// `eyg help <topic>`: the record rendering, checked against the
+  /// first line of `args.help_for`.
+  Help
+  /// `eyg version`: the version string, checked against `version.string`.
+  Version
+  /// `eyg shell -c <code>`: the config read, checked against the refusal
+  /// the shell's own `read_input` returns for bad code.
+  Shell
+  /// `eyg tui -c <code>`: the same config read `tui.execute` starts from.
+  Tui
+  Overlay
+  RecordInit
+  RecordPublish
+  RecordShow
+  Procure
+  Resolve
+  SignatoryInitial
+  SignatoryList
+  SignatoryShow
 }
 
 /// What the suite asserts about a runnable example.
@@ -88,6 +124,78 @@ pub fn command_guide_examples_test() {
       ),
       check_guide("../../guides/use/cli.md", cli_cases()),
     )
+  let generated_failures =
+    list.append(
+      list.append(
+        check_guide("../../guides/use/commands/shell.md", shell_page_cases()),
+        check_guide("../../guides/use/commands/tui.md", tui_page_cases()),
+      ),
+      list.append(
+        check_guide(
+          "../../guides/use/commands/overlay.md",
+          overlay_page_cases(),
+        ),
+        list.append(
+          check_guide("../../guides/use/commands/help.md", help_page_cases()),
+          list.append(
+            check_guide(
+              "../../guides/use/commands/version.md",
+              version_page_cases(),
+            ),
+            list.append(
+              check_guide(
+                "../../guides/use/commands/cultivar-init.md",
+                cultivar_init_page_cases(),
+              ),
+              list.append(
+                check_guide(
+                  "../../guides/use/commands/cultivar-publish.md",
+                  cultivar_publish_page_cases(),
+                ),
+                list.append(
+                  check_guide(
+                    "../../guides/use/commands/cultivar-show.md",
+                    cultivar_show_page_cases(),
+                  ),
+                  list.append(
+                    check_guide(
+                      "../../guides/use/commands/cultivar-procure.md",
+                      cultivar_procure_page_cases(),
+                    ),
+                    list.append(
+                      check_guide(
+                        "../../guides/use/commands/cultivar-resolve.md",
+                        cultivar_resolve_page_cases(),
+                      ),
+                      list.append(
+                        check_guide(
+                          "../../guides/use/commands/signatory-initial.md",
+                          signatory_initial_page_cases(),
+                        ),
+                        list.append(
+                          check_guide(
+                            "../../guides/use/commands/signatory-list.md",
+                            signatory_list_page_cases(),
+                          ),
+                          list.append(
+                            check_guide(
+                              "../../guides/use/commands/signatory-show.md",
+                              signatory_show_page_cases(),
+                            ),
+                            [],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    )
+  let failures = list.append(failures, generated_failures)
   // Each failure names the guide, so the first one is actionable.
   assert failures == []
 }
@@ -373,7 +481,295 @@ fn entry_matches(case_entry: Case, block: String) -> Bool {
   }
 }
 
+fn help_page_cases() -> List(Case) {
+  [
+    Case(
+      key: "eyg help run",
+      skip: None,
+      kind: Help,
+      file: False,
+      code: "run",
+      answers: [],
+      format: report.Text,
+      expect: Success("eyg run \u{2014} run EYG source"),
+    ),
+  ]
+}
+
+fn version_page_cases() -> List(Case) {
+  [
+    Case(
+      key: "eyg version",
+      skip: None,
+      kind: Version,
+      file: False,
+      code: "",
+      answers: [],
+      format: report.Text,
+      expect: Success("eyg dev"),
+    ),
+  ]
+}
+
+fn shell_page_cases() -> List(Case) {
+  [
+    Case(
+      key: "eyg shell -c 'missing_thing'",
+      skip: None,
+      kind: Shell,
+      file: False,
+      code: "missing_thing",
+      answers: [],
+      format: report.Text,
+      expect: Fail("error: variable undefined: missing_thing"),
+    ),
+  ]
+}
+
+fn tui_page_cases() -> List(Case) {
+  [
+    Case(
+      key: "eyg tui -c 'missing_thing'",
+      skip: None,
+      kind: Tui,
+      file: False,
+      code: "missing_thing",
+      answers: [],
+      format: report.Text,
+      expect: Contains(["variable undefined: missing_thing"]),
+    ),
+  ]
+}
+
+fn overlay_page_cases() -> List(Case) {
+  [
+    Case(
+      key: "eyg overlay -c 'missing_thing'",
+      skip: None,
+      kind: Overlay,
+      file: False,
+      code: "missing_thing",
+      answers: [],
+      format: report.Text,
+      expect: Fail("error: missing variable 'missing_thing'"),
+    ),
+  ]
+}
+
+fn signatory_list_page_cases() -> List(Case) {
+  [
+    Case(
+      key: "eyg signatory list",
+      skip: None,
+      kind: SignatoryList,
+      file: False,
+      code: "",
+      answers: [],
+      format: report.Text,
+      expect: Success("No local signatories."),
+    ),
+  ]
+}
+
+fn cultivar_init_page_cases() -> List(Case) {
+  [
+    Case(
+      key: "eyg cultivar init demo",
+      skip: None,
+      kind: RecordInit,
+      file: False,
+      code: "demo",
+      answers: [],
+      format: report.Text,
+      expect: Contains(["No signatories created"]),
+    ),
+  ]
+}
+
+fn cultivar_publish_page_cases() -> List(Case) {
+  [
+    Case(
+      key: "eyg cultivar publish demo",
+      skip: None,
+      kind: RecordPublish,
+      file: False,
+      code: "demo",
+      answers: [],
+      format: report.Text,
+      expect: Contains(["no local record for demo"]),
+    ),
+  ]
+}
+
+fn cultivar_show_page_cases() -> List(Case) {
+  [
+    Case(
+      key: "eyg cultivar show demo",
+      skip: None,
+      kind: RecordShow,
+      file: False,
+      code: "demo",
+      answers: [],
+      format: report.Text,
+      expect: Contains(["no local record for demo"]),
+    ),
+  ]
+}
+
+fn cultivar_procure_page_cases() -> List(Case) {
+  [
+    Case(
+      key: "eyg cultivar procure demo",
+      skip: None,
+      kind: Procure,
+      file: False,
+      code: "demo",
+      answers: [],
+      format: report.Text,
+      expect: Contains(["could not be resolved"]),
+    ),
+  ]
+}
+
+fn cultivar_resolve_page_cases() -> List(Case) {
+  [
+    Case(
+      key: "eyg cultivar resolve demo",
+      skip: None,
+      kind: Resolve,
+      file: False,
+      code: "demo",
+      answers: [],
+      format: report.Text,
+      expect: Contains(["resolve needs a directory"]),
+    ),
+  ]
+}
+
+fn signatory_initial_page_cases() -> List(Case) {
+  [
+    Case(
+      key: "eyg signatory initial demo",
+      skip: None,
+      kind: SignatoryInitial,
+      file: False,
+      code: "demo",
+      answers: [],
+      format: report.Text,
+      expect: Contains(["could not be reached"]),
+    ),
+  ]
+}
+
+fn signatory_show_page_cases() -> List(Case) {
+  [
+    Case(
+      key: "eyg signatory show demo",
+      skip: None,
+      kind: SignatoryShow,
+      file: False,
+      code: "demo",
+      answers: [],
+      format: report.Text,
+      expect: Contains(["could not read local credential"]),
+    ),
+  ]
+}
+
+fn record_request(name: String) -> record.Request {
+  record.Request(
+    name: name,
+    keys: [],
+    threshold: None,
+    next: None,
+    rotate: None,
+    anchor: None,
+    token_env: None,
+    releases: [],
+    latest: None,
+    gateways: [],
+    domain: None,
+    witness: None,
+  )
+}
+
 fn run_example(
+  guide: String,
+  block: String,
+  case_entry: Case,
+) -> Option(String) {
+  case case_entry.kind {
+    Help -> run_help_example(case_entry)
+    Version -> run_version_example(case_entry)
+    Tui -> run_tui_example(case_entry)
+    _ -> run_command_example(guide, block, case_entry)
+  }
+}
+
+/// `eyg help <topic>` renders `args.help_for(topic)` on stdout, exit 0.
+fn run_help_example(case_entry: Case) -> Option(String) {
+  case case_entry.expect, args.help_for(case_entry.code) {
+    Success(expected), Some(text) ->
+      case first_line(text) == expected {
+        True -> None
+        False ->
+          Some(
+            "help text drifted\n  expected: "
+            <> expected
+            <> "\n  actual:   "
+            <> first_line(text),
+          )
+      }
+    _, None -> Some("no help for '" <> case_entry.code <> "'")
+    _, _ -> Some("a Help case must expect Success(first line)")
+  }
+}
+
+/// `eyg tui -c <code>` starts from `shell.read_input`, the config read
+/// `tui.execute` awaits before opening the terminal: a bad config refuses
+/// there, before any terminal is touched.
+fn run_tui_example(case_entry: Case) -> Option(String) {
+  let state =
+    loam_execute.State(
+      helpers.config.client.origin,
+      cache.empty(),
+      store: None,
+      records: None,
+      offline: False,
+      lock: None,
+    )
+  let assert #(sandbox.Returned(result), _sandbox) =
+    shell.read_input(Some(source.Code(case_entry.code)), state)
+    |> sandbox.run(sandbox.sandbox())
+  case result {
+    Error(reason) ->
+      case string.contains(reason, "variable undefined: missing_thing") {
+        True -> None
+        False -> Some("tui config refusal drifted\n  actual:   " <> reason)
+      }
+    Ok(_) -> Some("tui config should have refused 'missing_thing'")
+  }
+}
+
+/// `eyg version` prints `eyg ` <> version.string(), exit 0.
+fn run_version_example(case_entry: Case) -> Option(String) {
+  case case_entry.expect {
+    Success(expected) ->
+      case "eyg " <> version.string() == expected {
+        True -> None
+        False ->
+          Some(
+            "version drifted\n  expected: "
+            <> expected
+            <> "\n  actual:   eyg "
+            <> version.string(),
+          )
+      }
+    _ -> Some("a Version case must expect Success(first line)")
+  }
+}
+
+fn run_command_example(
   guide: String,
   block: String,
   case_entry: Case,
@@ -390,9 +786,35 @@ fn run_example(
   let effect = case case_entry.kind, case_entry.answers {
     Eval, _ -> eval.execute(input, helpers.config, case_entry.format)
     Check, _ -> check.execute(input, helpers.config, case_entry.format)
+    Parse, _ -> parse.execute(input, helpers.config, case_entry.format)
+    Elaborate, _ ->
+      elaborate.execute(input, source.Stdin, helpers.config, case_entry.format)
+    Script, _ -> script.execute(input, [], helpers.config, case_entry.format)
     Run, [] -> run.execute(input, helpers.config, case_entry.format)
     RunLinked, pairs ->
       run.linked_execute(input, helpers.config, case_entry.format, pairs)
+    Shell, _ -> shell.execute(Some(input), helpers.config)
+    Overlay, _ -> overlay.execute(input, helpers.config, case_entry.format)
+    RecordInit, _ ->
+      record.init(record_request(case_entry.code), helpers.config)
+    RecordPublish, _ ->
+      record.publish(record_request(case_entry.code), helpers.config)
+    RecordShow, _ -> record.show(case_entry.code, helpers.config)
+    Procure, _ -> procure.execute(case_entry.code, helpers.config)
+    Resolve, _ ->
+      resolve.execute(
+        resolve.Request(
+          name: case_entry.code,
+          anchor: None,
+          fingerprint: None,
+          public_key_text: None,
+          force: False,
+        ),
+        helpers.config,
+      )
+    SignatoryInitial, _ -> signatory.initial(case_entry.code, helpers.config)
+    SignatoryList, _ -> signatory.list(helpers.config)
+    SignatoryShow, _ -> signatory.show(case_entry.code, helpers.config)
     _, _ -> panic as "a kind with no command module"
   }
   let assert #(sandbox.Returned(result), sandbox) =

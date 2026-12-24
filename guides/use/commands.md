@@ -24,20 +24,20 @@ The list below is the `commands:` section of `eyg --help`, rendered one
 entry per line with each command name linked to its prose page. A fenced
 block cannot carry links - fences are literal - so this linked list, not a
 fence, is the form that links; `eyg --help` still prints the raw text.
-`shell`, `tui`, `overlay`, `help` and `version` have no dedicated page yet
-and stay unlinked. For how diagnostics travel on the failure channel, see
+Every command with a prose page is linked here; the generated pages live
+under [commands/](./commands/). For how diagnostics travel on the failure channel, see
 [The `eyg` command line](./cli.md).
 
 - (no args)              start the shell
-- shell <file>           start a shell with the file as shell config
-- shell #<mod>, @<pkg>   start a shell with a module or package as shell config
-- shell -, --stdin       start a shell with stdin as shell config
-- shell -c, --code <code>start a shell with inline shell config
-- tui                    start the tui
-- tui <file>             start a tui with the file as shell config
-- tui #<mod>, @<pkg>     start a tui with a module or package as shell config
-- tui -, --stdin         start a tui with stdin as shell config
-- tui -c, --code <code>  start a tui with inline shell config
+- [shell](./commands/shell.md) <file>           start a shell with the file as shell config
+- [shell](./commands/shell.md) #<mod>, @<pkg>   start a shell with a module or package as shell config
+- [shell](./commands/shell.md) -, --stdin       start a shell with stdin as shell config
+- [shell](./commands/shell.md) -c, --code <code>start a shell with inline shell config
+- [tui](./commands/tui.md)                    start the tui
+- [tui](./commands/tui.md) <file>             start a tui with the file as shell config
+- [tui](./commands/tui.md) #<mod>, @<pkg>     start a tui with a module or package as shell config
+- [tui](./commands/tui.md) -, --stdin         start a tui with stdin as shell config
+- [tui](./commands/tui.md) -c, --code <code>  start a tui with inline shell config
 - [script](../learn/writing_scripts.md) <file>          run the script from the provided file
 - [script](../learn/writing_scripts.md) -, --stdin      run a script read from stdin
 - [script](../learn/writing_scripts.md) -c, --code <code>
@@ -46,9 +46,9 @@ and stay unlinked. For how diagnostics travel on the failure channel, see
 - [script](../learn/writing_scripts.md) --policy <m> <file> [args...]
   run a script with every effect decided by the policy
   module <m>
-- [`<file>`](../learn/writing_scripts.md) [args...]       run a script with the remaining CLI args
-- [`#<cid>`](../learn/writing_scripts.md) [args...]       run a script fetched by content id
-- [`@<pkg>`](../learn/writing_scripts.md) [args...]       run a script from a published package
+- <file> [args...]       run a script with the remaining CLI args
+- #<cid> [args...]       run a script fetched by content id
+- @<pkg> [args...]       run a script from a published package
 - [eval](./cli.md) <file>            evaluate and print an expression with no side effects
 - [eval](./cli.md) -, --stdin        evaluate EYG source read from stdin
 - [eval](./cli.md) -c, --code <code> evaluate inline EYG source with no side effects
@@ -124,12 +124,27 @@ and stay unlinked. For how diagnostics travel on the failure channel, see
 - [signatory](./managing_signatories.md) initial <n>  create a signatory principal called <n>
 - [signatory](./managing_signatories.md) list         list local signatory metadata and current hub status
 - [signatory](./managing_signatories.md) show <name>  show signatory metadata and complete hub event history
-- overlay <file>         start an overlay session with config file
-- overlay -, --stdin     start an overlay session with config from stdin
-- overlay -c, --code <code>
+- [overlay](./commands/overlay.md) <file>         start an overlay session with config file
+- [overlay](./commands/overlay.md) -, --stdin     start an overlay session with config from stdin
+- [overlay](./commands/overlay.md) -c, --code <code>
   start an overlay session with inline config
 - help, --help, -h       show this message
 - version, --version, -V show the eyg version
+- completions script [SHELL]
+  print a completion script for bash (default),
+  zsh, fish or pwsh; the script calls the hidden
+  `eyg __complete` for candidates
+
+## Subcommands
+
+- [`eyg cultivar init`](./commands/cultivar-init.md) - sign the genesis record for a cultivar
+- [`eyg cultivar publish`](./commands/cultivar-publish.md) - extend a cultivar record
+- [`eyg cultivar show`](./commands/cultivar-show.md) - render a local cultivar record chain
+- [`eyg cultivar procure`](./commands/cultivar-procure.md) - resolve a name and land its module in the store
+- [`eyg cultivar resolve`](./commands/cultivar-resolve.md) - first contact with a cultivar record
+- [`eyg signatory initial`](./commands/signatory-initial.md) - create a signatory principal
+- [`eyg signatory list`](./commands/signatory-list.md) - list local signatory metadata
+- [`eyg signatory show`](./commands/signatory-show.md) - show signatory metadata and hub history
 
 ## Diagnostics and environment
 

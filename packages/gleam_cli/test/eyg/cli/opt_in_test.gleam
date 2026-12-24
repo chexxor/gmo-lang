@@ -172,6 +172,7 @@ pub fn the_flag_and_the_elaborate_command_agree_on_the_table_test() {
       source.Code(call_with_hole),
       source.Code(monoid_table),
       helpers.config,
+      report.Text,
     )
     |> sandbox.run(sandbox.sandbox())
   let assert #(sandbox.Returned(b), _) =

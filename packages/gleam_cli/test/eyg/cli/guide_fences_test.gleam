@@ -387,6 +387,7 @@ fn elaborate_fence(fence: Fence) {
       source.Code(fence.program),
       source.Code(fence.table),
       helpers.config,
+      report.Text,
     )
     |> sandbox.run(sandbox.sandbox())
   let printed = output_lines(captured.stdout)

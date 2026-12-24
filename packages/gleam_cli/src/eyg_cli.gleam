@@ -2,6 +2,7 @@ import argv
 import eyg/cli/args
 import eyg/cli/check
 import eyg/cli/compile
+import eyg/cli/completions
 import eyg/cli/elaborate
 import eyg/cli/eval
 import eyg/cli/fetch
@@ -23,6 +24,7 @@ import eyg/cli/tui
 import eyg/cli/version
 import gleam/javascript/promise
 import gleam/javascript/promisex
+import gleam/list
 import gleam/option.{None, Some}
 import gleam/result
 import loam/system
@@ -74,11 +76,45 @@ fn execute(
     args.Help -> help() |> system.run()
     args.HelpCommand(name) -> help_command(name) |> system.run()
     args.Version -> version() |> system.run()
+    args.Completions(shell) -> completions_command(shell) |> system.run()
+    args.Complete(words) -> complete_command(words) |> system.run()
     args.InvalidArguments(message) ->
       system.Done(Error(message)) |> system.run()
 
     _ -> with_config(parsed, format, declared)
   }
+}
+
+fn completions_command(
+  shell: option.Option(String),
+) -> system.Effect(Result(Int, String)) {
+  case shell {
+    Some(_) -> completions_command_for(shell, None)
+    None -> {
+      use env_shell <- system.then(system.env("SHELL"))
+      completions_command_for(shell, env_shell)
+    }
+  }
+}
+
+fn completions_command_for(
+  shell: option.Option(String),
+  env_shell: option.Option(String),
+) -> system.Effect(Result(Int, String)) {
+  case completions.execute_for_env(shell, env_shell) {
+    Error(message) -> system.Done(Error(message))
+    Ok(script) -> {
+      use Nil <- system.map(system.stdout(script))
+      Ok(0)
+    }
+  }
+}
+
+fn complete_command(words: List(String)) -> system.Effect(Result(Int, String)) {
+  use Nil <- system.then(
+    list.map(completions.candidates(words), system.stdout) |> system.each(),
+  )
+  Ok(0) |> system.Done()
 }
 
 fn help() {
@@ -124,8 +160,12 @@ fn with_config(
       declared.certificates,
     )
   case parsed {
-    args.Help | args.HelpCommand(_) | args.Version | args.InvalidArguments(_) ->
-      panic as "handled above"
+    args.Help
+    | args.HelpCommand(_)
+    | args.Version
+    | args.Completions(_)
+    | args.Complete(_)
+    | args.InvalidArguments(_) -> panic as "handled above"
     args.Shell(input) -> shell.execute(input, config) |> system.run()
     args.Tui(input) -> tui.execute(input, config)
     args.Run(input:, policy: Some(policy), answers: [], classes: _) ->
@@ -151,7 +191,7 @@ fn with_config(
     args.Parse(input:, classes: _) ->
       parse.execute(input, config, format) |> system.run()
     args.Elaborate(input:, table:) ->
-      elaborate.execute(input, table, config) |> system.run()
+      elaborate.execute(input, table, config, format) |> system.run()
     args.Share(input:) -> share.execute(input, config) |> system.run()
     args.Fetch(cid:) -> fetch.execute(cid, config) |> system.run()
     args.Publish(package:, file:) ->

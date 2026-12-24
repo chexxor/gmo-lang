@@ -80,6 +80,12 @@ pub type Args {
   Help
   HelpCommand(name: String)
   Version
+  /// `eyg completions script [SHELL]`: print a shell completion script
+  /// derived from the Command records.
+  Completions(shell: Option(String))
+  /// `eyg __complete <words...> <partial>`: the hidden completion
+  /// fallback a generated script calls for candidates.
+  Complete(words: List(String))
 }
 
 /// What the host declared before the program ran.
@@ -227,7 +233,7 @@ pub fn parse(arguments: List(String)) -> #(Args, Format) {
 const commands = [
   "shell", "tui", "run", "eval", "script", "check", "compile", "parse",
   "elaborate", "share", "fetch", "publish", "signatory", "overlay", "help",
-  "version", "cultivar",
+  "version", "cultivar", "completions",
 ]
 
 const flag_usage =
@@ -419,6 +425,10 @@ fn command_rest(args: List(String), classes: Option(source.Input)) -> Args {
     ["share", file] -> Share(source.File(file))
     ["fetch", cid] -> Fetch(cid:)
     ["publish", package, file] -> Publish(package:, file:)
+    ["completions", "script"] -> Completions(None)
+    ["completions", "script", shell] -> Completions(Some(shell))
+    ["completions"] -> InvalidArguments("usage: eyg completions script [SHELL]")
+    ["__complete", ..words] -> Complete(words)
     ["cultivar", ..rest] -> record_args(rest)
     ["signatory", "initial", name] -> SignatoryInitial(name:)
     ["signatory", "list"] -> SignatoryList
@@ -460,6 +470,14 @@ pub type Command {
     lines: List(String),
     doc: Option(String),
     examples: List(String),
+    // First-screen prose for the generated guides/use/commands/<name>.md
+    // page, used only when `generated` is true. Empty for commands whose
+    // prose lives in a hand-written page.
+    why: String,
+    // Whether scripts/gen-commands.mjs generates a prose page for this
+    // command. Pages with generated: false are hand-written or not yet
+    // written; the generator never touches them.
+    generated: Bool,
   )
 }
 
@@ -475,7 +493,9 @@ pub const help_commands: List(Command) = [
       "  shell -c, --code <code>start a shell with inline shell config",
     ],
     doc: None,
-    examples: [],
+    examples: ["eyg shell -c 'missing_thing'"],
+    why: "The bare `eyg` shell is where you explore EYG interactively: evaluate expressions, load a config, and keep working without writing a file first. This page exists because the shell has no other home in the guides.",
+    generated: True,
   ),
   Command(
     name: "tui",
@@ -488,7 +508,9 @@ pub const help_commands: List(Command) = [
       "  tui -c, --code <code>  start a tui with inline shell config",
     ],
     doc: None,
-    examples: [],
+    examples: ["eyg tui -c 'missing_thing'"],
+    why: "The TUI is the visual front door to the same shell: browse, edit and evaluate EYG in a terminal UI instead of at a prompt. This page exists because the TUI is otherwise only reachable by running it.",
+    generated: True,
   ),
   Command(
     name: "script",
@@ -508,6 +530,8 @@ pub const help_commands: List(Command) = [
     ],
     doc: Some("guides/learn/writing_scripts.md"),
     examples: ["eyg script -c '{ script: (_) -> { 0 } }'"],
+    why: "",
+    generated: False,
   ),
   Command(
     name: "eval",
@@ -521,6 +545,8 @@ pub const help_commands: List(Command) = [
     ],
     doc: Some("guides/use/cli.md"),
     examples: ["eyg eval -c '1'"],
+    why: "",
+    generated: False,
   ),
   Command(
     name: "check",
@@ -533,6 +559,8 @@ pub const help_commands: List(Command) = [
     ],
     doc: Some("guides/use/cli.md"),
     examples: ["eyg check -c '1'"],
+    why: "",
+    generated: False,
   ),
   Command(
     name: "run",
@@ -553,6 +581,8 @@ pub const help_commands: List(Command) = [
     ],
     doc: Some("guides/use/cli.md"),
     examples: ["eyg run -c 'perform StandardOut(\"hello\")'"],
+    why: "",
+    generated: False,
   ),
   Command(
     name: "compile",
@@ -566,6 +596,8 @@ pub const help_commands: List(Command) = [
     ],
     doc: Some("guides/use/compiling-to-javascript.md"),
     examples: ["eyg compile -c '1'"],
+    why: "",
+    generated: False,
   ),
   Command(
     name: "parse",
@@ -578,6 +610,8 @@ pub const help_commands: List(Command) = [
     ],
     doc: Some("guides/use/cli.md"),
     examples: ["eyg parse -c '1'"],
+    why: "",
+    generated: False,
   ),
   Command(
     name: "elaborate",
@@ -593,6 +627,8 @@ pub const help_commands: List(Command) = [
     ],
     doc: Some("guides/use/class_dictionaries.md"),
     examples: ["eyg elaborate -c '1'"],
+    why: "",
+    generated: False,
   ),
   Command(
     name: "--classes",
@@ -605,6 +641,8 @@ pub const help_commands: List(Command) = [
     ],
     doc: Some("guides/use/class_dictionaries.md"),
     examples: [],
+    why: "",
+    generated: False,
   ),
   Command(
     name: "share",
@@ -616,6 +654,8 @@ pub const help_commands: List(Command) = [
     ],
     doc: Some("guides/use/packages.md"),
     examples: ["eyg share -c '1'"],
+    why: "",
+    generated: False,
   ),
   Command(
     name: "fetch",
@@ -623,6 +663,8 @@ pub const help_commands: List(Command) = [
     lines: ["  fetch <cid>            fetch a module by content id"],
     doc: Some("guides/use/packages.md"),
     examples: ["eyg fetch <cid>"],
+    why: "",
+    generated: False,
   ),
   Command(
     name: "publish",
@@ -634,6 +676,8 @@ pub const help_commands: List(Command) = [
     ],
     doc: Some("guides/use/packages.md"),
     examples: ["eyg publish <pkg> <file>"],
+    why: "",
+    generated: False,
   ),
   Command(
     name: "cultivar",
@@ -666,6 +710,8 @@ pub const help_commands: List(Command) = [
     ],
     doc: Some("guides/use/packages.md"),
     examples: [],
+    why: "",
+    generated: False,
   ),
   Command(
     name: "signatory",
@@ -677,6 +723,8 @@ pub const help_commands: List(Command) = [
     ],
     doc: Some("guides/use/managing_signatories.md"),
     examples: [],
+    why: "",
+    generated: False,
   ),
   Command(
     name: "overlay",
@@ -688,7 +736,9 @@ pub const help_commands: List(Command) = [
       "                         start an overlay session with inline config",
     ],
     doc: None,
-    examples: [],
+    examples: ["eyg overlay -c 'missing_thing'"],
+    why: "An overlay session runs an EYG agent with a config file, stdin, or inline code, so the same overlay definition can be tried by hand before it is wired into a host. This page exists because overlay is experimental and its entry forms are easy to confuse with the shell's.",
+    generated: True,
   ),
   Command(
     name: "help",
@@ -696,6 +746,8 @@ pub const help_commands: List(Command) = [
     lines: ["  help, --help, -h       show this message"],
     doc: None,
     examples: [],
+    why: "Help is the map of the command line: every command, flag and input form, from the same definition that renders `eyg --help`. This page exists so the help command itself is documented, not just the commands it lists.",
+    generated: True,
   ),
   Command(
     name: "version",
@@ -703,6 +755,22 @@ pub const help_commands: List(Command) = [
     lines: ["  version, --version, -V show the eyg version"],
     doc: None,
     examples: [],
+    why: "The version command answers one question: which build of the CLI is running. This page exists because `eyg dev` (an untagged build) looks like a bug until the rule is written down.",
+    generated: True,
+  ),
+  Command(
+    name: "completions",
+    summary: "print a shell completion script",
+    lines: [
+      "  completions script [SHELL]",
+      "                         print a completion script for bash (default),",
+      "                         zsh, fish or pwsh; the script calls the hidden",
+      "                         `eyg __complete` for candidates",
+    ],
+    doc: None,
+    examples: ["eyg completions script bash"],
+    why: "",
+    generated: False,
   ),
 ]
 
@@ -720,7 +788,9 @@ pub const help_subcommands: List(Command) = [
       "                        and the placement instructions are printed",
     ],
     doc: Some("guides/use/packages.md"),
-    examples: ["eyg cultivar init <name> --release <token>=<cid>"],
+    examples: ["eyg cultivar init demo"],
+    why: "A cultivar is a named, signed record chain for a package. `init` signs the genesis record, so a name has an owner and a first release before anything is published. This page exists because the genesis record is the trust anchor every later command re-verifies.",
+    generated: True,
   ),
   Command(
     name: "cultivar publish",
@@ -732,7 +802,9 @@ pub const help_subcommands: List(Command) = [
       "                        placed at --directory as above",
     ],
     doc: Some("guides/use/packages.md"),
-    examples: [],
+    examples: ["eyg cultivar publish demo"],
+    why: "Publishing extends a cultivar record chain: the sequence bumps, releases append, and the chain is re-verified first. This page exists because publish is not a copy — it is an extension of a signed history.",
+    generated: True,
   ),
   Command(
     name: "cultivar show",
@@ -742,7 +814,9 @@ pub const help_subcommands: List(Command) = [
       "                        link and every signature against the local store",
     ],
     doc: Some("guides/use/packages.md"),
-    examples: ["eyg cultivar show <name>"],
+    examples: ["eyg cultivar show demo"],
+    why: "`show` renders the local record chain and re-verifies every link and signature against the local store. This page exists because a record you cannot inspect is a record you cannot trust.",
+    generated: True,
   ),
   Command(
     name: "cultivar procure",
@@ -754,7 +828,9 @@ pub const help_subcommands: List(Command) = [
       "                        resolves offline from the store",
     ],
     doc: Some("guides/use/packages.md"),
-    examples: [],
+    examples: ["eyg cultivar procure demo"],
+    why: "`procure` resolves a name from the directory and lands its verified module in the block store, so later `eyg eval @<name>` runs offline. This page exists because procurement is the boundary between the network and the local store.",
+    generated: True,
   ),
   Command(
     name: "cultivar resolve",
@@ -767,14 +843,18 @@ pub const help_subcommands: List(Command) = [
       "                        and a later resolve moves it only with --force",
     ],
     doc: Some("guides/use/packages.md"),
-    examples: [],
+    examples: ["eyg cultivar resolve demo"],
+    why: "`resolve` is first contact with a name: pin its fingerprint or key out of band, and later resolves move the pin only with `--force`. This page exists because the first contact is the one that sets the trust anchor.",
+    generated: True,
   ),
   Command(
     name: "signatory initial",
     summary: "create a signatory principal",
     lines: ["  signatory initial <n>  create a signatory principal called <n>"],
     doc: Some("guides/use/managing_signatories.md"),
-    examples: [],
+    examples: ["eyg signatory initial demo"],
+    why: "A signatory is the identity that signs package releases; the hub authorises a release by its principal. `initial` creates that principal locally. This page exists because creating an identity is the step every other signatory command assumes has happened.",
+    generated: True,
   ),
   Command(
     name: "signatory list",
@@ -784,6 +864,8 @@ pub const help_subcommands: List(Command) = [
     ],
     doc: Some("guides/use/managing_signatories.md"),
     examples: ["eyg signatory list"],
+    why: "`list` shows local signatory metadata and current hub status — who you are, locally, and what the hub says. This page exists because signatory state is otherwise invisible until a release is refused.",
+    generated: True,
   ),
   Command(
     name: "signatory show",
@@ -792,7 +874,9 @@ pub const help_subcommands: List(Command) = [
       "  signatory show <name>  show signatory metadata and complete hub event history",
     ],
     doc: Some("guides/use/managing_signatories.md"),
-    examples: ["eyg signatory show <name>"],
+    examples: ["eyg signatory show demo"],
+    why: "`show` prints one signatory's metadata and complete hub event history. This page exists because release authorisation is decided from that history, and a refusal is only diagnosable from it.",
+    generated: True,
   ),
 ]
 

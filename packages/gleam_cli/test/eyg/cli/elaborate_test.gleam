@@ -68,6 +68,7 @@ pub fn the_guide_program_one_selects_the_dictionary_of_each_use_site_test() {
       source.Code(example_1),
       source.Code(monoid_table),
       helpers.config,
+      report.Text,
     )
     |> sandbox.run(sandbox.sandbox())
   assert Ok(0) == output
@@ -86,6 +87,7 @@ pub fn the_guide_program_two_uses_the_nearer_instance_test() {
       source.Code(example_2),
       source.Code(showable_table),
       helpers.config,
+      report.Text,
     )
     |> sandbox.run(sandbox.sandbox())
   assert Ok(0) == output
@@ -103,6 +105,7 @@ pub fn the_rewrite_is_the_program_written_by_hand_test() {
       source.Code(example_1),
       source.Code(monoid_table),
       helpers.config,
+      report.Text,
     )
     |> sandbox.run(sandbox.sandbox())
   let assert [_, _, _, rewritten] = list.reverse(run.stdout)
@@ -121,6 +124,7 @@ pub fn an_unfilled_hole_is_reported_and_nothing_is_printed_test() {
       source.Code(call_with_hole),
       source.Code(monoid_table),
       helpers.config,
+      report.Text,
     )
     |> sandbox.run(sandbox.sandbox())
   assert Error("") == output
@@ -129,6 +133,24 @@ pub fn an_unfilled_hole_is_reported_and_nothing_is_printed_test() {
       <> "hint: define 'monoid_int' in scope, or 'monoid_any' for one that fits every type",
     ]
     == run.stdout
+}
+
+/// Phase 4a: in the machine form the same failure is one JSON report on
+/// standard error, with nothing on standard output, and still exits 1.
+pub fn an_unfilled_hole_in_json_is_one_stderr_report_test() {
+  let assert #(sandbox.Returned(output), run) =
+    elaborate.execute(
+      source.Code(call_with_hole),
+      source.Code(monoid_table),
+      helpers.config,
+      report.Json,
+    )
+    |> sandbox.run(sandbox.sandbox())
+  assert Error("") == output
+  assert [] == run.stdout
+  let assert [text] = run.stderr
+  assert string.starts_with(text, "[{\"stage\"")
+  assert string.contains(text, "missing dictionary 'monoid_int'")
 }
 
 /// With no class declared there is no hole: `monoid` is just an undefined variable,
@@ -140,6 +162,7 @@ pub fn an_undeclared_class_name_is_still_an_undefined_variable_test() {
       source.Code(call_with_hole),
       source.Code("[]"),
       helpers.config,
+      report.Text,
     )
     |> sandbox.run(sandbox.sandbox())
   assert Error("") == output
@@ -158,6 +181,7 @@ pub fn an_unusable_class_table_is_a_command_error_test() {
         "[{\"label\": \"monoid\", \"parameter\": 1, \"tail\": 2, \"fields\": [[\"empty\", [\"var\", 2]]]}]",
       ),
       helpers.config,
+      report.Text,
     )
     |> sandbox.run(sandbox.sandbox())
   let assert Error(message) = output
@@ -174,6 +198,7 @@ pub fn a_class_table_that_is_not_json_is_a_command_error_test() {
       source.Code(call_with_hole),
       source.Code("monoid"),
       helpers.config,
+      report.Text,
     )
     |> sandbox.run(sandbox.sandbox())
   let assert Error(message) = output
@@ -189,6 +214,7 @@ pub fn the_class_table_can_come_from_stdin_test() {
       source.Code(call_with_int_instance),
       source.Stdin,
       helpers.config,
+      report.Text,
     )
     |> sandbox.run(sandbox.with_stdin(sandbox.sandbox(), monoid_table))
   assert Ok(0) == output
@@ -209,6 +235,7 @@ pub fn a_program_read_from_a_file_test() {
       source.File("/main.eyg"),
       source.File("/monoid.json"),
       helpers.config,
+      report.Text,
     )
     |> sandbox.run(sandbox)
   assert Error("") == output

@@ -61,6 +61,7 @@ pub fn only_elaborate_reads_a_class_name_as_a_hole_test() {
       source.Code(call_with_hole),
       source.Code(monoid_table),
       helpers.config,
+      report.Text,
     )
     |> sandbox.run(sandbox.sandbox())
   assert Error("") == output
