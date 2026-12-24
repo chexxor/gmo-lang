@@ -97,6 +97,14 @@ under [commands/](./commands/). For how diagnostics travel on the failure channe
 - [publish](./packages.md) <pkg> <file>   publish a module under a package name
 - [publish](./packages.md) <pkg> <file>   publish a module under a cultivar name (the hub is a
   legacy name tier, never an authority)
+- bundle --entry <file> --out <file> [--classes <table>]
+  bundle a module and its import closure into one
+  file; with --classes the class-dictionary pass runs
+  before hashing, so the bundle carries the resolved
+  selection, not the hole
+- add <file> [--as <name>]
+  land a bundle in the block store and record it;
+  without --as the name is the file's stem
 - [cultivar](./packages.md) <action>      the cultivar (package) commands: init, publish,
   show, resolve, procure
 - [cultivar](./packages.md) init <name>   sign the genesis record for <name> and place it at
