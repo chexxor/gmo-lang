@@ -71,6 +71,21 @@ pub fn rows_with_the_same_common_tail_dont_unify_test() {
   |> should.be_error()
 }
 
+// Open-row acceptance (notes/implicits-phase1-plan.md, Resolutions #1):
+// a function expecting {op: Int -> Int -> Int} accepts the wider
+// closed record {op, zero} — width polymorphism via rewrite_row
+// binding the expected row's tail variable to the remainder.
+pub fn open_row_accepts_wider_record_test() {
+  let #(tail, bindings) = binding.mono(1, dict.new())
+  let op = t.Fun(t.Integer, t.Empty, t.Integer)
+  let expected = t.Record(t.RowExtend("op", op, tail))
+  let actual = t.record([#("op", op), #("zero", t.Integer)])
+  let assert Ok(bindings) =
+    unify.unify_with_bindings(expected, actual, 1, bindings)
+  assert binding.resolve(tail, bindings)
+    == t.RowExtend("zero", t.Integer, t.Empty)
+}
+
 pub fn effects_with_the_same_common_tail_dont_unify_test() {
   let bindings = dict.new()
   let #(root, bindings) = binding.mono(1, bindings)
