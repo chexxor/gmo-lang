@@ -87,6 +87,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 | doc-why-convention | Proposal: every end-user document in `guides/` must state, in its first screen, **why the document exists**, not only ... | delegate | 2026-12-24 |
 | ffi-layer | **Superseded by [ADR-002-ffi-two-axes](../decisions/ADR-002-ffi-two-axes.md).** The decision below still holds - ... | delegate | 2026-12-23 |
 | hole-vs-unreadable | A milestone plan, not a change. | delegate | 2026-12-24 |
+| hygienic-macro-layer | Proposal: a general-purpose hygienic macro layer for EYG, built first as spikes and docpages, usable for automatic ... | delegate | 2026-12-25 |
 | ir-outbox | **Claim:** the language already carries the effect-policy machinery - `policy.Rule`, `policy.Policy`, ... | delegate | 2026-12-24 |
 | ir-source-bridge | **Proposal:** give a published IR document a way back to the source it came from, so a debugger, an editor and a tool ... | delegate | 2026-12-24 |
 | ir-version-attribute | Proposal: give an EYG IR document a **format version** that a consumer can read before it interprets the document, and ... | delegate | 2026-12-24 |
@@ -107,7 +108,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 
 ## Where to look for a claim
 
-- entities: 29 · invariants: 10 · decisions: 31 · runbooks: 4 · traps: 13
+- entities: 29 · invariants: 10 · decisions: 32 · runbooks: 4 · traps: 13
 - suspect right now: ADR-007-one-report-two-encodings, agent.tooling, cli.effect-surface, cli.ffi-declaration, formal.audit-register, formal.lean-proof, formal.mirror-coverage, formal.proof-guide, guide.ffi-overview, overlay.policy-gate, doc-why-convention, surface-ir-bridge
 - re-check everything: `npm run world` · gate: `npm run world:lint` · regenerate this index: `npm run world:map`
 <!-- END GENERATED -->
