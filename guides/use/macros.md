@@ -96,6 +96,19 @@ expands to the same program.
   applications, so macros cannot define infix operators
   and parsing never needs the expander.
 
+## Where the macros live
+
+There is no macro-definition syntax in EYG programs.
+The macros are built into the toolchain, in
+`packages/gleam_analysis/src/eyg/analysis/macro_/expand.gleam`:
+`expand_add` performs dictionary insertion and
+`expand_merge` renames `merge` to `merge_records`, with
+`True`/`False` rewritten to `true`/`false`. A program
+only ever defines the *core* functions those rewrites
+target (`add`, `add_int`, `merge_records`) — see the
+inline comments in the examples below, which spell out
+the before/after form of each rewrite.
+
 ## Further reading
 
 - `examples/macros/` — the two examples above, runnable

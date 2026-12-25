@@ -1,9 +1,37 @@
 // Record merge behind --macros.
 //
-// `merge(a, b)` expands to `merge_records(a, b)` in a single
-// expansion phase before analysis. The second record wins on
-// shared labels. Without the flag, `merge` is an ordinary
-// (unbound) name.
+// There is NO macro definition in this file. The macro is
+// built into the toolchain: `eyg/analysis/macro_/expand.gleam`
+// (`expand_merge`), run as a single expansion phase after
+// parsing and before the class-dictionary pass and
+// `infer.check`. This file only defines the *core* the
+// macro targets:
+//
+//   merge_records  an ordinary function over two records
+//                  of the same shape. It takes every field
+//                  from the second record `b`, so the
+//                  second record wins on shared labels.
+//
+// The macro does exactly one rewrite — it renames the call
+// head, leaving both argument records untouched:
+//
+//   merge(a, b)  expands to  merge_records(a, b)
+//
+// So `merge({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})`
+// evaluates as `merge_records` on those two records and
+// yields `{x: 10, y: 20, z: 30}`. If you bind a name
+// `merge` yourself, your binding shadows the macro and
+// the call is left alone (unlike `add`, whose insertion
+// exists for your dictionary-first `add`).
+//
+// Inspect the rewrite (JSON IR, the head becomes
+// `"l":"merge_records"` only with the flag):
+//   eyg --macros parse examples/macros/merge_macros.eyg
+//   eyg parse examples/macros/merge_macros.eyg
+//
+// Without --macros, `merge` is an ordinary (unbound)
+// name and the program fails with "variable undefined:
+// merge".
 //
 //   eyg --macros eval examples/macros/merge_macros.eyg
 //   eyg eval examples/macros/merge_macros.eyg

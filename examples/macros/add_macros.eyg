@@ -1,10 +1,38 @@
 // Dictionary insertion behind --macros.
 //
-// With the flag, `add(1, 2)` expands to `add(add_int, 1, 2)`
-// before analysis: the literal types are observable before
-// inference, so no search is needed. Without the flag the
-// program is unchanged and `add(1, 2)` is a partial
-// application of the two-argument call.
+// There is NO macro definition in this file. The macro is
+// built into the toolchain: `eyg/analysis/macro_/expand.gleam`
+// (`expand_add`), run as a single expansion phase after
+// parsing and before the class-dictionary pass and
+// `infer.check`. This file only defines the *core* the
+// macro targets:
+//
+//   add_int   the dictionary: a record whose `op` field is
+//             the Int addition operation.
+//   add       the generic function, dictionary first:
+//             `add(d, x, y)` applies `d.op` to x and y.
+//
+// With --macros, the expander sees the two-argument call
+// `add(1, 2)`, recognises both arguments as Integer
+// literals (observable before inference — no search, no
+// guessing), and inserts the dictionary name for that
+// literal kind, Integer -> `add_int`:
+//
+//   add(1, 2)  expands to  add(add_int, 1, 2)
+//
+// which then runs as `add_int.op(1, 2)`, i.e. `!int_add`.
+// String literals insert `add_string` the same way.
+// Variable or mixed-kind arguments are an explicit error
+// telling you to write the dictionary explicitly.
+//
+// Inspect the rewrite (JSON IR, `"l":"add_int"` appears
+// only with the flag):
+//   eyg --macros parse examples/macros/add_macros.eyg
+//   eyg parse examples/macros/add_macros.eyg
+//
+// Without --macros the program is unchanged: `add` takes
+// three arguments, so `add(1, 2)` is a partial application
+// and the program evaluates to `fn(y) { ... }`.
 //
 //   eyg --macros eval examples/macros/add_macros.eyg   // 3
 //   eyg eval examples/macros/add_macros.eyg           // fn(y) { ... }
