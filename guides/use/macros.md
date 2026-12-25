@@ -98,8 +98,14 @@ expands to the same program.
 
 ## Where the macros live
 
-There is no macro-definition syntax in EYG programs.
-The macros are built into the toolchain, in
+There is no macro-definition syntax in EYG programs yet.
+The macros shipped so far are phase-1 built-ins — a
+bootstrap set of fixed rewrites, not the end state.
+Userland (guest-authored, CID-pinned) macros are the
+intended end state; the capability schema for them is
+deferred until the first guest-authored macro is
+published. Until then, the macros are built into the
+toolchain, in
 `packages/gleam_analysis/src/eyg/analysis/macro_/expand.gleam`:
 `expand_add` performs dictionary insertion and
 `expand_merge` renames `merge` to `merge_records`, with
@@ -107,7 +113,11 @@ The macros are built into the toolchain, in
 only ever defines the *core* functions those rewrites
 target (`add`, `add_int`, `merge_records`) — see the
 inline comments in the examples below, which spell out
-the before/after form of each rewrite.
+the before/after form of each rewrite. The built-in
+form is what phase 1 could ship without inventing a
+macro-definition syntax or a macro table format: the
+three rewrites are fixed, and `--macros` itself is the
+capability gate.
 
 ## Further reading
 

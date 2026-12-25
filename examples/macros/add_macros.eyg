@@ -1,7 +1,8 @@
 // Dictionary insertion behind --macros.
 //
-// There is NO macro definition in this file. The macro is
-// built into the toolchain: `eyg/analysis/macro_/expand.gleam`
+// There is NO macro definition in this file. This is a
+// phase-1 built-in: the macro is hard-coded in the
+// toolchain, in `eyg/analysis/macro_/expand.gleam`
 // (`expand_add`), run as a single expansion phase after
 // parsing and before the class-dictionary pass and
 // `infer.check`. This file only defines the *core* the

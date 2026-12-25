@@ -1,11 +1,16 @@
 // Record merge behind --macros.
 //
-// There is NO macro definition in this file. The macro is
-// built into the toolchain: `eyg/analysis/macro_/expand.gleam`
+// There is NO macro definition in this file. This is a
+// phase-1 built-in: the macro is hard-coded in the
+// toolchain, in `eyg/analysis/macro_/expand.gleam`
 // (`expand_merge`), run as a single expansion phase after
 // parsing and before the class-dictionary pass and
-// `infer.check`. This file only defines the *core* the
-// macro targets:
+// `infer.check`. Userland (guest-authored, CID-pinned)
+// macros are the intended end state — see
+// `notes/macros-flag-design.md` and
+// `docs/world/proposed/hygienic-macro-layer.md` — but no
+// macro-definition syntax or import resolution exists yet.
+// This file only defines the *core* the macro targets:
 //
 //   merge_records  an ordinary function over two records
 //                  of the same shape. It takes every field
