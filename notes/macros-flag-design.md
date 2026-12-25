@@ -76,11 +76,12 @@ macro being expanded; exhaustion is never a type error.
   same module: literal-keyed rewriting only
   (`add(1, 2)` → `add(add_int, 1, 2)`), keyed on literal
   types observable before inference. The instance table
-  is the built-in prelude (`int`/`float`); a literal
-  with no instance is an explicit error naming the
-  literal type and telling the user to write the
-  dictionary explicitly. Variable arguments are never
-  rewritten.
+  is the built-in prelude (`Integer` → `add_int`,
+  `String` → `add_string` — the IR has no float literal);
+  a literal with no instance is an explicit error naming
+  the shape that was expected and telling the user to
+  write the dictionary explicitly. Variable arguments
+  are never rewritten.
 
 ## Rejected alternatives
 

@@ -77,6 +77,65 @@ pub fn expansion_is_deterministic_test() {
   should.equal(first, second)
 }
 
+// --- dictionary insertion (literal-keyed) --------------------
+
+fn add_call(
+  first: ir.Node(Int),
+  second: ir.Node(Int),
+  at: Int,
+) -> ir.Node(Int) {
+  app(app(var("add", at), first, at), second, at)
+}
+
+pub fn add_int_literals_insert_add_int_test() {
+  let tree = add_call(#(ir.Integer(1), 1), #(ir.Integer(2), 2), 0)
+  let expected =
+    app(
+      app(app(var("add", 0), var("add_int", 0), 0), #(ir.Integer(1), 1), 0),
+      #(ir.Integer(2), 2),
+      0,
+    )
+  expand.expand(tree, True) |> should.equal(Ok(expected))
+}
+
+pub fn add_string_literals_insert_add_string_test() {
+  let tree = add_call(#(ir.String("a"), 1), #(ir.String("b"), 2), 0)
+  let expected =
+    app(
+      app(app(var("add", 0), var("add_string", 0), 0), #(ir.String("a"), 1), 0),
+      #(ir.String("b"), 2),
+      0,
+    )
+  expand.expand(tree, True) |> should.equal(Ok(expected))
+}
+
+pub fn add_variable_argument_is_an_explicit_error_test() {
+  let tree = add_call(var("x", 1), #(ir.Integer(2), 2), 0)
+  let assert Error([expand.Failure(at: 0, reason:)]) = expand.expand(tree, True)
+  should.equal(
+    reason,
+    "add(x, y) is only rewritten when both arguments are literals of the same kind (Integer or String); write add(add_int, x, y) or add(add_string, x, y) explicitly",
+  )
+}
+
+pub fn add_mixed_literal_kinds_is_an_explicit_error_test() {
+  let tree = add_call(#(ir.Integer(1), 1), #(ir.String("b"), 2), 0)
+  expand.expand(tree, True) |> should.be_error()
+}
+
+pub fn user_binding_shadows_add_test() {
+  let tree = #(
+    ir.Let("add", #(ir.Integer(1), 1), add_call(var("x", 2), var("y", 3), 0)),
+    0,
+  )
+  expand.expand(tree, True) |> should.equal(Ok(tree))
+}
+
+pub fn add_insertion_only_behind_the_flag_test() {
+  let tree = add_call(#(ir.Integer(1), 1), #(ir.Integer(2), 2), 0)
+  expand.expand(tree, False) |> should.equal(Ok(tree))
+}
+
 pub fn fuel_exhaustion_is_distinct_test() {
   // A chain of 40 nested merges needs 40 rewrites; the
   // fuel bound is 32.
