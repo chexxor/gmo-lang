@@ -9,6 +9,7 @@ import spike/kinds
 import spike/least_depth
 import spike/order
 import spike/prelude
+import spike/record_merge
 import spike/scope
 import spike/termination
 import spike/typed_macro
@@ -631,6 +632,159 @@ pub fn operator_kind_rejects_wrong_argument_kind_test() {
   let #(body, env, _) = kind_gen.instantiate(scheme, 1, 0)
   kinds.kind_of(body, env)
   |> should.equal(Error("type application: argument kind mismatch"))
+}
+
+// --- record merge + True/False sugar (second macro use-case) ---
+
+pub fn merge_second_record_wins_test() {
+  let first = record_merge.Record(fields: [#("x", 1), #("y", 2)])
+  let second = record_merge.Record(fields: [#("y", 20), #("z", 30)])
+  record_merge.merge(first, second)
+  |> should.equal(
+    record_merge.Record(fields: [
+      #("x", 1),
+      #("y", 20),
+      #("z", 30),
+    ]),
+  )
+}
+
+pub fn merge_duplicate_label_last_wins_test() {
+  let first = record_merge.Record(fields: [#("x", 1), #("x", 2)])
+  let second = record_merge.Record(fields: [])
+  record_merge.merge(first, second)
+  |> should.equal(record_merge.Record(fields: [#("x", 2)]))
+}
+
+pub fn merge_empty_is_identity_test() {
+  let first = record_merge.Record(fields: [#("x", 1)])
+  record_merge.merge(first, record_merge.Record(fields: []))
+  |> should.equal(first)
+  record_merge.merge(record_merge.Record(fields: []), first)
+  |> should.equal(first)
+}
+
+pub fn expand_merge_preserves_argument_scopes_test() {
+  let x =
+    hygiene.Var(
+      name: "a",
+      scopes: [1],
+      span: hygiene.Span(start: 0, end: 0),
+      origin: "user",
+    )
+  let y =
+    hygiene.Var(
+      name: "b",
+      scopes: [2],
+      span: hygiene.Span(start: 0, end: 0),
+      origin: "user",
+    )
+  let pattern =
+    hygiene.App(
+      hygiene.App(
+        hygiene.Var(
+          name: "merge",
+          scopes: [],
+          span: hygiene.Span(start: 0, end: 0),
+          origin: "user",
+        ),
+        x,
+      ),
+      y,
+    )
+  let assert Ok(expanded) = record_merge.expand_merge(pattern, 10)
+  should.equal(
+    expanded,
+    hygiene.App(
+      hygiene.App(
+        hygiene.Var(
+          name: "merge_records",
+          scopes: [10],
+          span: hygiene.Span(start: 0, end: 0),
+          origin: "macro:merge",
+        ),
+        x,
+      ),
+      y,
+    ),
+  )
+  record_merge.expand_merge(x, 10)
+  |> should.equal(Error("not a merge pattern"))
+}
+
+pub fn expand_merge_canonical_form_is_scope_token_independent_test() {
+  let pattern =
+    hygiene.App(
+      hygiene.App(
+        hygiene.Var(
+          name: "merge",
+          scopes: [],
+          span: hygiene.Span(start: 0, end: 0),
+          origin: "user",
+        ),
+        hygiene.Var(
+          name: "a",
+          scopes: [1],
+          span: hygiene.Span(start: 0, end: 0),
+          origin: "user",
+        ),
+      ),
+      hygiene.Var(
+        name: "b",
+        scopes: [2],
+        span: hygiene.Span(start: 0, end: 0),
+        origin: "user",
+      ),
+    )
+  let assert Ok(one) = record_merge.expand_merge(pattern, 10)
+  let assert Ok(other) = record_merge.expand_merge(pattern, 42)
+  hygiene.canonicalise(one) |> should.equal(hygiene.canonicalise(other))
+}
+
+pub fn expand_bool_stamps_origin_and_preserves_span_test() {
+  let pattern =
+    hygiene.Var(
+      name: "True",
+      scopes: [1],
+      span: hygiene.Span(start: 7, end: 11),
+      origin: "user",
+    )
+  let assert Ok(expanded) = record_merge.expand_bool(pattern, 10)
+  should.equal(
+    expanded,
+    hygiene.Var(
+      name: "true",
+      scopes: [10, 1],
+      span: hygiene.Span(start: 7, end: 11),
+      origin: "macro:True",
+    ),
+  )
+  let false_pattern =
+    hygiene.Var(
+      name: "False",
+      scopes: [],
+      span: hygiene.Span(start: 0, end: 0),
+      origin: "user",
+    )
+  record_merge.expand_bool(false_pattern, 10)
+  |> should.equal(
+    Ok(hygiene.Var(
+      name: "false",
+      scopes: [10],
+      span: hygiene.Span(start: 0, end: 0),
+      origin: "macro:False",
+    )),
+  )
+  record_merge.expand_bool(
+    hygiene.Var(
+      name: "x",
+      scopes: [],
+      span: hygiene.Span(start: 0, end: 0),
+      origin: "user",
+    ),
+    10,
+  )
+  |> should.equal(Error("not a True/False pattern"))
 }
 
 pub fn fuel_exhaustion_is_distinct_from_no_derivation_test() {
