@@ -88,3 +88,41 @@ Expected: an error naming the invocation span
 (`unknown variable at span 10-20`), not a macro-internal
 location.
 Spike evidence: `analysis_rejects_unknown_variable_with_span_test`.
+
+## 7. `--macros` insertion end to end, flag off is unchanged
+
+Persona: a user who has read `guides/use/macros.md`.
+
+Action:
+
+```sh
+eyg --macros eval examples/macros/add_macros.eyg
+eyg eval examples/macros/add_macros.eyg
+```
+
+Expected: `3` with the flag; without it the same file
+evaluates to the partial application `fn(y) { ... }`,
+byte-for-byte the pre-flag behaviour. Validated
+2026-12-25 with the rebuilt CLI (`./bin/compile`).
+Evidence: `add_int_literals_insert_add_string_test` (analysis
+unit tests) and the two example runs.
+
+## 8. Record merge expands before analysis
+
+Persona: a user combining two records of the same shape.
+
+Action: `eyg --macros eval examples/macros/merge_macros.eyg`.
+
+Expected: `{x: 10, y: 20, z: 30}` — the second record
+wins. Without the flag the same file fails with
+"variable undefined: merge". Validated 2026-12-25.
+
+## 9. Non-literal `add` is an explicit error under the flag
+
+Persona: a user writing `add(x, 2)` for a variable `x`.
+
+Action: `eyg --macros eval -c 'add(x, 2)'`.
+
+Expected: an error naming the literal-kind requirement
+and the explicit form to write, not a type error and
+not a guess. Evidence: `add_variable_argument_is_an_explicit_error_test`.
