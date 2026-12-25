@@ -1,0 +1,13 @@
+// Dictionary insertion behind --macros.
+//
+// With the flag, `add(1, 2)` expands to `add(add_int, 1, 2)`
+// before analysis: the literal types are observable before
+// inference, so no search is needed. Without the flag the
+// program is unchanged and `add(1, 2)` is a partial
+// application of the two-argument call.
+//
+//   eyg --macros eval examples/macros/add_macros.eyg   // 3
+//   eyg eval examples/macros/add_macros.eyg           // fn(y) { ... }
+let add_int = {op: (x, y) -> { !int_add(x, y) }}
+let add = (d, x, y) -> { d.op(x, y) }
+add(1, 2)

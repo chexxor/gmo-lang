@@ -141,18 +141,13 @@ fn expand_apply(
             True -> expand_children(func, argument, meta, state)
           }
         #(ir.Variable("add"), head_meta) ->
-          case bound(state, "add") {
-            False ->
-              expand_add(
-                first,
-                argument,
-                func_meta(func),
-                head_meta,
-                meta,
-                state,
-              )
-            True -> expand_children(func, argument, meta, state)
-          }
+          // Unlike `merge`, a user binding named `add` does not
+          // shadow insertion: insertion is for the user's own
+          // dictionary-first `add`, and the literal-keyed
+          // rewrite is what makes `add(1, 2)` usable. A user
+          // who wants a plain two-argument `add` runs without
+          // the flag (or names the function something else).
+          expand_add(first, argument, func_meta(func), head_meta, meta, state)
         _ -> expand_children(func, argument, meta, state)
       }
     _ -> expand_children(func, argument, meta, state)

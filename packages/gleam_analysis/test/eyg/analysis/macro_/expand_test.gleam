@@ -123,12 +123,30 @@ pub fn add_mixed_literal_kinds_is_an_explicit_error_test() {
   expand.expand(tree, True) |> should.be_error()
 }
 
-pub fn user_binding_shadows_add_test() {
+pub fn user_defined_add_still_inserts_test() {
+  // Insertion is for the user's dictionary-first `add`:
+  // binding the name does not shadow it (unlike `merge`).
   let tree = #(
-    ir.Let("add", #(ir.Integer(1), 1), add_call(var("x", 2), var("y", 3), 0)),
+    ir.Let(
+      "add",
+      #(ir.Integer(1), 1),
+      add_call(#(ir.Integer(1), 2), #(ir.Integer(2), 3), 0),
+    ),
     0,
   )
-  expand.expand(tree, True) |> should.equal(Ok(tree))
+  let expected = #(
+    ir.Let(
+      "add",
+      #(ir.Integer(1), 1),
+      app(
+        app(app(var("add", 0), var("add_int", 0), 0), #(ir.Integer(1), 2), 0),
+        #(ir.Integer(2), 3),
+        0,
+      ),
+    ),
+    0,
+  )
+  expand.expand(tree, True) |> should.equal(Ok(expected))
 }
 
 pub fn add_insertion_only_behind_the_flag_test() {

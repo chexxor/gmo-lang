@@ -1,0 +1,11 @@
+// Record merge behind --macros.
+//
+// `merge(a, b)` expands to `merge_records(a, b)` in a single
+// expansion phase before analysis. The second record wins on
+// shared labels. Without the flag, `merge` is an ordinary
+// (unbound) name.
+//
+//   eyg --macros eval examples/macros/merge_macros.eyg
+//   eyg eval examples/macros/merge_macros.eyg
+let merge_records = (a, b) -> { {x: b.x, y: b.y, z: b.z} }
+merge({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})
