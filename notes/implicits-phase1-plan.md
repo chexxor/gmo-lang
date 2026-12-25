@@ -227,6 +227,18 @@ real programs, at which point the strictly-smaller spike
   the §3.3.2 alias-coherence argument, even though direct
   instances may carry effect rows.
 
+## Editor / LSP impact (2026-12-25)
+
+Assessment of grout, the LSP, and structured editors
+(`~/Git/eyg-structured-editors/`, `feat/structured-editors`
+`fb87c4ec`) against dictionary insertion and hygienic
+macro expansion: `notes/grout-macro-dictionary-impact.md`.
+Headline: both features can land downstream of parsing,
+leaving grout's document model, shards, membranes, and
+the LSP protocol core unchanged; the hard parts are
+span/origin threading through expansion and the LSP's
+pure-context `Lookup` boundary.
+
 ## Housekeeping (flagged, not decided here)
 
 - `spike/implicits/manifest.toml` is untracked (generated

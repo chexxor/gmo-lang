@@ -114,6 +114,11 @@ them as macros over a small core, Turnstile-style.
   class-dictionary pass (which runs on the entry program
   only, after parsing)? Expansion order vs hole rewriting
   must be pinned before implementation.
+- Editor impact assessed 2026-12-25: see
+  `notes/grout-macro-dictionary-impact.md`. Expansion
+  must run downstream of parsing, never inside grout's
+  projection pipeline; scope sets never reach grout or
+  the LSP.
 
 ## Verification performed
 
