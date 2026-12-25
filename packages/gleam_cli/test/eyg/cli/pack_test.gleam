@@ -105,6 +105,18 @@ pub fn pack_refuses_an_import_that_does_not_resolve_test() {
   assert string.contains(reason, "unknown reference")
 }
 
+pub fn pack_rejects_a_free_name_test() {
+  let files = [#("/project/app/main.eyg", "typo")]
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_files(files)
+    |> sandbox.with_cwd("/project/app")
+  let assert #(sandbox.Returned(Error(reason)), _) =
+    pack.execute(source.File("main.eyg"), "/out/hello.eygpkg", helpers.config)
+    |> sandbox.run(sandbox)
+  assert string.contains(reason, "free name: typo")
+}
+
 pub fn pack_refuses_a_package_reference_it_cannot_resolve_locally_test() {
   let files = [#("/project/app/main.eyg", "@unknown")]
   let sandbox =
@@ -161,24 +173,21 @@ pub fn pack_elaborates_a_class_hole_before_hashing_test() {
   assert True == string.contains(block_text, "\"l\":\"monoid_int\"")
 }
 
-/// Without `--classes` the pass never runs, so the same module packs with the
-/// hole as it was written: the flag is the only switch, and one that is not given
-/// changes nothing about what is packed.
-pub fn pack_without_the_flag_still_carries_the_hole_test() {
+/// Without `--classes` the pass never runs, so the class hole is still a
+/// free name when the loader reaches it: the publish gate rejects it, naming
+/// the name. Packing a hole raw was the pre-gate behaviour; §5.2 makes a free
+/// name at publish a typo, and the elaborated path above is the only way a
+/// hole-shaped module is packed.
+pub fn pack_without_the_flag_rejects_the_free_name_test() {
   let files = [#("/project/mod.eyg", class_hole_module)]
   let sandbox =
     sandbox.sandbox()
     |> sandbox.with_files(files)
     |> sandbox.with_cwd("/project")
-  let assert #(sandbox.Returned(Ok(0)), written) =
+  let assert #(sandbox.Returned(Error(reason)), _) =
     pack.execute(source.File("mod.eyg"), "/out/mod.eygpkg", helpers.config)
     |> sandbox.run(sandbox)
-  let assert Ok(bytes) = fs.read_bits(written.file_system, "/out/mod.eygpkg")
-  let assert Ok(container) = bundle.parse(bytes)
-  let assert [#(_root, root_bytes)] = container.blocks
-  let assert Ok(block_text) = bit_array.to_string(root_bytes)
-  // The hole is packed as written when no table was named.
-  assert True == string.contains(block_text, "{\"0\":\"v\",\"l\":\"monoid\"}")
+  assert string.contains(reason, "free name: monoid")
 }
 
 /// The whole path the dispatcher takes: load the config from the environment,

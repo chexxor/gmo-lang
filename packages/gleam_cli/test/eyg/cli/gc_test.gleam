@@ -170,7 +170,13 @@ fn lockfile_with(locked: v1.Cid) -> String {
       entries: dict.from_list([
         #(
           "math",
-          lock.Entry(name: "math", cid: locked, record: "local", iface: None),
+          lock.Entry(
+            name: "math",
+            cid: locked,
+            record: "local",
+            iface: None,
+            table: None,
+          ),
         ),
       ]),
     ),

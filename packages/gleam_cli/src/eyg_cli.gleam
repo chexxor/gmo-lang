@@ -278,7 +278,7 @@ fn with_config(
         config,
       )
       |> system.run()
-    args.CultivarProcure(name:) -> procure.execute(name, config) |> system.run()
+    args.PacketProcure(name:) -> procure.execute(name, config) |> system.run()
     args.SignatoryInitial(name:) ->
       signatory.initial(name, config) |> system.run()
     args.SignatoryList -> signatory.list(config) |> system.run()

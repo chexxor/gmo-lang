@@ -9,7 +9,7 @@ order: 315
 
 **Why this page exists.** A signed record is the security unit of the
 namespace: whoever holds a record's signing key can mint resolution evidence
-under that name - a cultivar (package), EYG's word for the named, published
+under that name - a packet, EYG's word for the named, published
 unit - and directories, resolvers and the upgrade path all believe it.
 The machinery enforces signatures, thresholds and live-key rules; it cannot
 answer *who holds the key*, *what happens when a holder leaves*, or *what
@@ -40,7 +40,7 @@ So the process below is not asked to do work the code does not do:
 - Private keys live in the signatory store and never leave it (P1's
   contract (d): the ceremony signs with the store, it never exports a key).
 
-What this CLI can express today is narrower than the machinery. `eyg cultivar
+What this CLI can express today is narrower than the machinery. `eyg packet
 publish` signs the genesis record and nothing else it can build: `seq: 1`,
 one `--key`, `threshold: 1`, no successor (`keys.next: none`)
 (`packages/gleam_cli/src/eyg/cli/record.gleam`). No flag raises the threshold,
@@ -78,7 +78,7 @@ Rules that do not bend:
 2. `threshold` is at least 2 for any name the org publishes under, so no
    single holder can unilaterally sign a new record - and so a single
    departed holder cannot freeze the name. This rule is policy the org
-   upholds, not a property this CLI enforces: `eyg cultivar publish` writes
+   upholds, not a property this CLI enforces: `eyg packet publish` writes
    the genesis record with `threshold: 1`, no flag raises it, and nothing
    refuses a record below the org's threshold. Until the CLI can carry a
    threshold, rule 2 binds the people, not the machine.
@@ -119,7 +119,7 @@ keep serving the last record, resolvers keep believing it until it is
 superseded, and the org's out-of-band channel says so. Freezing is safe by
 design: a frozen name serves stale evidence, never false evidence.
 
-Retiring a cultivar for good is **deaccession** - the museum word for taking
+Retiring a packet for good is **deaccession** - the museum word for taking
 an object out of the collection. The system's shipped practice today is the
 freeze: a frozen name serves stale evidence, never false evidence, and the
 directory serves nothing new under it. A permanent deaccession - the name

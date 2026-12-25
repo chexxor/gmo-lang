@@ -1,7 +1,7 @@
 // Tests for the pantry_wordcount core, wired into the root
 // `entry.eyg` suite. The core takes the pantry as a value, so the
 // tests bind it with a relative import of the same source the
-// published cultivar carries; `main.eyg` binds it with `@pantry`
+// published packet carries; `main.eyg` binds it with `@pantry`
 // through the package manager.
 
 let {assert} = @aok

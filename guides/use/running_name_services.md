@@ -14,9 +14,9 @@ directory is, what the ladder does, what trust refuses - lives in
 [`guides/use/name_resolution.md`](/guides/name-resolution); this page is the operator's
 half: every service name resolution requires, what to create for it, how to
 verify it, and where the provider-specific how-to lives. To have a name, you
-run at least one directory. The name belongs to a **cultivar (package)** -
+run at least one directory. The name belongs to a **packet** -
 EYG's word for the named, published unit other systems call a package - and
-the publisher commands below are `eyg cultivar`. There is no service to run for
+the publisher commands below are `eyg packet`. There is no service to run for
 resolution itself - the resolver is built into the CLI (section 2).
 
 One naming note: the record format spec (`spec/ns_format.md`) is held for
@@ -73,13 +73,13 @@ services").
 - `/.well-known/eyg/records/<cid>` - the record bytes themselves;
 - `/.well-known/eyg/keys/<keyid>` - the publisher's public key (PEM - the
   standard key-file format - or the hex of the raw ed25519 key bytes), which
-  `eyg cultivar resolve` fetches and hash-checks against the fingerprint the
+  `eyg packet resolve` fetches and hash-checks against the fingerprint the
   consumer was told;
 - `/.well-known/eyg/modules/<cid>` - each release's module bytes, which the
   resolve ceremony fetches by CID so first contact lands the module too.
 
 The first two are what resolution needs; the last two are what first contact
-(`eyg cultivar resolve`, see `guides/use/publishing_modules.md`, "Serving the key:
+(`eyg packet resolve`, see `guides/use/publishing_modules.md`, "Serving the key:
 the publisher's duty") needs. This is the only directory a plain static host
 can serve: it changes the directory from "must know how to edit TXT" to
 "upload a file".
@@ -121,7 +121,7 @@ a directory-placement guide - it does not document this track.
 ### 1.4 Gateway
 
 **What to create.** Nothing, strictly: a gateway is any origin that serves
-CID-verified bytes at `/records/<cid>`, the path `eyg cultivar publish` POSTs
+CID-verified bytes at `/records/<cid>`, the path `eyg packet publish` POSTs
 to. A record's `gateways` field is an ordered list of such origins - origins,
 not URLs with paths - and the CLI validates every entry at publish: strict
 https origins, a reachability probe per entry. The hub is gateway zero by
@@ -139,7 +139,7 @@ is derived from the CID's own hash at fetch time, never a schema field.
 ## 2. Consumer-side services: the resolver is not one
 
 The resolver is built into the CLI - there is no standalone resolver daemon and
-no service to deploy for it (`eyg cultivar resolve` is the first-contact pin
+no service to deploy for it (`eyg packet resolve` is the first-contact pin
 ceremony, not a daemon). The ladder is a library the CLI calls;
 what a consumer configures is narrow:
 
@@ -167,7 +167,7 @@ Two external services attach evidence beside a record. Neither is a resolution
 requirement, and neither has a client to run today.
 
 - **OpenTimestamps calendars.** The `--witness <file>` mechanism is wired on
-  `eyg cultivar init|publish`: the proof file is read before anything is signed
+  `eyg packet init|publish`: the proof file is read before anything is signed
   and attached after the record lands, bound to the record CID. Verification
   against a calendar is NOT implemented - the submission wire format is
   unverified and the first real submission is operator-gated. A record is a
@@ -182,14 +182,14 @@ requirement, and neither has a client to run today.
 The procedure composes commands that exist today; there is no dedicated resolve
 command. With a test name and a throwaway key:
 
-1. **Sign the record.** `eyg cultivar init <name> --key <alias> --release
-   <token>=<cid>`; publish later releases with `eyg cultivar publish <name>`.
+1. **Sign the record.** `eyg packet init <name> --key <alias> --release
+   <token>=<cid>`; publish later releases with `eyg packet publish <name>`.
    Gateways (`--gateway`), domain (`--domain`) and witness (`--witness`) are
    validated before anything is signed.
 2. **Place the pointer.** Write `{"rec": <record CID>, "key": <keyid>}` at
    your chosen directory - the TXT at `_eyg.<name>`, the well-known files, or
    the git-track paths (sections 1.1-1.3). Both values are what the ceremony
-   printed: the `cid:` and `key:` lines of its summary; `eyg cultivar show
+   printed: the `cid:` and `key:` lines of its summary; `eyg packet show
    <name>` re-renders the chain with every signature re-verified.
 3. **Pin it.** `eyg trust <name> <pubkey> --from <origin> [--directory ...]`.
    This is the trust-on-first-use refusal's answer: first use is a deliberate

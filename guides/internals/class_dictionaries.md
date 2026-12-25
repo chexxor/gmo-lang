@@ -622,6 +622,29 @@ pass does not quietly fall back to the table, because a fallback would make the 
 name a dictionary the program never asked for
 (`a_broken_local_does_not_fall_back_to_the_table_test`).
 
+## Precedence: which dictionary fills a hole
+
+For a hole used at head `int` of class `monoid`, the candidates are exactly two names:
+`monoid_int` (exact) and `monoid_any` (the blanket entry that fits every type), whether
+they sit in the program's scope or in a `--classes` table. The rule, in order:
+
+1. **Exact hides blanket, wherever the two sit.** If any candidate is named `monoid_int`,
+   the blanket entry is not consulted at all — even a broken exact entry is fatal rather
+   than rescued by a working `monoid_any` (`an_exact_instance_hides_the_blanket_one_test`,
+   `a_broken_exact_instance_is_not_rescued_by_the_blanket_test`,
+   `a_published_exact_entry_hides_an_in_scope_blanket_test`).
+2. **A local binding wins its own name.** A published entry under a name the program
+   already binds in scope is dropped from the candidates; the local binding is the one
+   checked (`a_published_entry_does_not_hide_a_local_one_test`). Specificity still applies
+   across origins: a published exact entry hides an in-scope blanket one.
+3. **Otherwise, duplicates are `Ambiguous`.** Two published entries under one name, from
+   two modules, name no rule that picks between them, so the pass refuses and names both
+   (`two_published_entries_under_one_name_are_ambiguous_test`).
+
+This is a lexical/specificity rule, not a coherence guarantee: it makes the choice
+at one hole deterministic, and says nothing about two holes picking different
+dictionaries for the same type through different tables.
+
 ## Holes, `todo` and `vacant` are different things
 
 - `todo` is textual syntax for the vacant node:

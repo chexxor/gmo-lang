@@ -27,7 +27,10 @@ fn lock_with(entries: List(#(String, v1.Cid, String))) -> lock.Lockfile {
   lock.Lockfile(
     entries: dict.from_list(
       list.map(entries, fn(entry) {
-        #(entry.0, lock.Entry(entry.0, entry.1, entry.2, iface: None))
+        #(
+          entry.0,
+          lock.Entry(entry.0, entry.1, entry.2, iface: None, table: None),
+        )
       }),
     ),
   )
@@ -206,6 +209,7 @@ pub fn the_iface_field_round_trips_test() {
       cid: test_cid(cid_a),
       record: "local",
       iface: Some(test_cid(cid_b)),
+      table: None,
     )
   let file = lock.Lockfile(entries: dict.from_list([#("hello", entry)]))
   let text = lock.encode(file)

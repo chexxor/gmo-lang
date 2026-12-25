@@ -1,8 +1,8 @@
 //// The publisher ceremony of the record tier (plan P1).
 ////
-//// `eyg cultivar init` signs a name's genesis record and places it at the
-//// anchor; `eyg cultivar publish` extends the chain - seq bumps, releases
-//// append - and re-signs; `eyg cultivar show` renders the local chain and
+//// `eyg packet init` signs a name's genesis record and places it at the
+//// anchor; `eyg packet publish` extends the chain - seq bumps, releases
+//// append - and re-signs; `eyg packet show` renders the local chain and
 //// re-verifies every link. The record machinery is `loam/ns_record.gleam`,
 //// the anchor's URL conventions are `loam/anchor.gleam`', and this module
 //// is the CLI surface over them: the hub stays a legacy name tier, never an
@@ -46,7 +46,7 @@ import ogre/operation
 import ogre/origin
 import simplifile
 
-/// One `eyg cultivar` invocation. `key` is the signatory alias (None: the
+/// One `eyg packet` invocation. `key` is the signatory alias (None: the
 /// signatory whose key the record names as active); `anchor` is where the
 /// record is placed (None: print where the signed bytes live and the
 /// placement instructions instead - the print-and-instruct path); `token_env` names the environment variable holding
@@ -97,7 +97,7 @@ const default_token_env = "EYG_ANCHOR_TOKEN"
 
 /// Sign the genesis record of `request.name` and place it at the anchor.
 /// Genesis is one-shot: a name that already has a local record is refused -
-/// `eyg cultivar publish` extends a chain, `init` never re-mints it.
+/// `eyg packet publish` extends a chain, `init` never re-mints it.
 pub fn init(
   request: Request,
   config: config.Config,
@@ -126,7 +126,7 @@ pub fn init(
           Error(
             "a record for "
             <> request.name
-            <> " already exists locally; `eyg cultivar publish` extends it - `eyg cultivar init` makes genesis, once",
+            <> " already exists locally; `eyg packet publish` extends it - `eyg packet init` makes genesis, once",
           )
       })
       use signatories <- system.then(signatories_for(dirs, request.keys, None))
@@ -138,7 +138,7 @@ pub fn init(
             case dict.is_empty(releases) {
               True ->
                 Error(
-                  "`eyg cultivar init` needs at least one release: --release <token>=<cid> (a record with no releases is not a record)",
+                  "`eyg packet init` needs at least one release: --release <token>=<cid> (a record with no releases is not a record)",
                 )
               False -> Ok(releases)
             }
@@ -826,7 +826,7 @@ pub fn show(
       use Nil <- system.try(case chain {
         [] ->
           Error(
-            "no local record for " <> name <> ": run `eyg cultivar init` first",
+            "no local record for " <> name <> ": run `eyg packet init` first",
           )
         _ -> Ok(Nil)
       })
@@ -890,7 +890,7 @@ pub fn blame(
       use Nil <- system.try(case chain {
         [] ->
           Error(
-            "no local record for " <> name <> ": run `eyg cultivar init` first",
+            "no local record for " <> name <> ": run `eyg packet init` first",
           )
         _ -> Ok(Nil)
       })
@@ -1236,7 +1236,7 @@ fn head_of(name: String, chain: List(Stored)) -> Result(Stored, String) {
   case list.last(chain) {
     Ok(head) -> Ok(head)
     Error(Nil) ->
-      Error("no local record for " <> name <> ": run `eyg cultivar init` first")
+      Error("no local record for " <> name <> ": run `eyg packet init` first")
   }
 }
 
@@ -1276,7 +1276,7 @@ fn verify_links(chain: List(Stored), old: Stored) -> Result(Nil, String) {
 // ---------------------------------------------------------------------------
 
 /// The key id the record tier names a signing key with - the one derivation
-/// `eyg cultivar` and `eyg trust` share (`internal/keyids.gleam`), so a pin
+/// `eyg packet` and `eyg trust` share (`internal/keyids.gleam`), so a pin
 /// always matches the record it is meant to vouch for.
 fn key_id(signatory: store.Signatory) -> String {
   keyids.of_public_key(signatory.keypair.public_key)

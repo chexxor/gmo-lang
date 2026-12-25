@@ -95,7 +95,7 @@ under [commands/](./commands/). For how diagnostics travel on the failure channe
 - [share](./packages.md) -c, --code <code>share inline EYG source
 - [fetch](./packages.md) <cid>            fetch a module by content id
 - [publish](./packages.md) <pkg> <file>   publish a module under a package name
-- [publish](./packages.md) <pkg> <file>   publish a module under a cultivar name (the hub is a
+- [publish](./packages.md) <pkg> <file>   publish a module under a packet name (the hub is a
   legacy name tier, never an authority)
 - bundle --entry <file> --out <file> [--classes <table>] [--with-source]
   bundle a module and its import closure into one
@@ -107,26 +107,26 @@ under [commands/](./commands/). For how diagnostics travel on the failure channe
 - add <file> [--as <name>]
   land a bundle in the block store and record it;
   without --as the name is the file's stem
-- [cultivar](./packages.md) <action>      the cultivar (package) commands: init, publish,
+- [packet](./packages.md) <action>      the packet (package) commands: init, publish,
   show, resolve, procure
-- [cultivar](./packages.md) init <name>   sign the genesis record for <name> and place it at
+- [packet](./packages.md) init <name>   sign the genesis record for <name> and place it at
   --directory <origin>; --release <token>=<cid> names a
   release (repeat for more), --key <alias> the signatory,
   --latest <token> what the record points at, --token-env
   <VAR> the directory's bearer token variable (default
   EYG_ANCHOR_TOKEN); without --directory the signed bytes
   and the placement instructions are printed
-- [cultivar](./packages.md) publish <name>
+- [packet](./packages.md) publish <name>
   extend the record: seq bumps, releases append, the
   chain is re-verified first, and the new record is
   placed at --directory as above
-- [cultivar](./packages.md) show <name>   render the local record chain, re-verifying every
+- [packet](./packages.md) show <name>   render the local record chain, re-verifying every
   link and every signature against the local store
-- [cultivar](./packages.md) procure <name>
+- [packet](./packages.md) procure <name>
   resolve a name from the directory and land its module
   in the block store, verified; a later `eyg eval @<name>`
   resolves offline from the store
-- [cultivar](./packages.md) resolve <name>
+- [packet](./packages.md) resolve <name>
   first contact with a name's record: --directory
   <origin> plus --fingerprint <fp> (the key fingerprint
   was told out of band) or --key <pubkey>; the pin lands,
@@ -147,11 +147,11 @@ under [commands/](./commands/). For how diagnostics travel on the failure channe
 
 ## Subcommands
 
-- [`eyg cultivar init`](./commands/cultivar-init.md) - sign the genesis record for a cultivar
-- [`eyg cultivar publish`](./commands/cultivar-publish.md) - extend a cultivar record
-- [`eyg cultivar show`](./commands/cultivar-show.md) - render a local cultivar record chain
-- [`eyg cultivar procure`](./commands/cultivar-procure.md) - resolve a name and land its module in the store
-- [`eyg cultivar resolve`](./commands/cultivar-resolve.md) - first contact with a cultivar record
+- [`eyg packet init`](./commands/packet-init.md) - sign the genesis record for a packet
+- [`eyg packet publish`](./commands/packet-publish.md) - extend a packet record
+- [`eyg packet show`](./commands/packet-show.md) - render a local packet record chain
+- [`eyg packet procure`](./commands/packet-procure.md) - resolve a name and land its module in the store
+- [`eyg packet resolve`](./commands/packet-resolve.md) - first contact with a packet record
 - [`eyg signatory initial`](./commands/signatory-initial.md) - create a signatory principal
 - [`eyg signatory list`](./commands/signatory-list.md) - list local signatory metadata
 - [`eyg signatory show`](./commands/signatory-show.md) - show signatory metadata and hub history

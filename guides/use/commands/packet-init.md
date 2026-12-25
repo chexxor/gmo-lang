@@ -1,18 +1,18 @@
 ---
-name: eyg cultivar init
-description: sign the genesis record for a cultivar
+name: eyg packet init
+description: sign the genesis record for a packet
 group: Tooling
 order: 285
 ---
 
-# `eyg cultivar init`
+# `eyg packet init`
 
-A cultivar is a named, signed record chain for a package. `init` signs the genesis record, so a name has an owner and a first release before anything is published. This page exists because the genesis record is the trust anchor every later command re-verifies.
+A packet is a named, signed record chain for a package. `init` signs the genesis record, so a name has an owner and a first release before anything is published. This page exists because the genesis record is the trust anchor every later command re-verifies.
 
 ## Usage
 
 ```text
-  cultivar init <name>   sign the genesis record for <name> and place it at
+  packet init <name>   sign the genesis record for <name> and place it at
                         --directory <origin>; --release <token>=<cid> names a
                         release (repeat for more), --key <alias> the signatory,
                         --latest <token> what the record points at, --token-env
@@ -24,7 +24,7 @@ A cultivar is a named, signed record chain for a package. `init` signs the genes
 ## Example
 
 ```sh
-eyg cultivar init demo
+eyg packet init demo
 ```
 
 ## See also

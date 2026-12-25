@@ -539,6 +539,42 @@ pub fn resolve_package_cid(
   }
 }
 
+/// The module CID the hub resolves a versioned name (`@packet:version`) to —
+/// the value `eyg lock` pins for a named instance entry (§5.3), with the
+/// provenance "hub". The elaborate pass never calls this: named entries are
+/// resolved here, at lock time, and the pass reads the pin.
+pub fn resolve_version_cid(
+  package: String,
+  version: Int,
+  state: State,
+) -> system.Effect(#(Result(v1.Cid, Reason), State)) {
+  case state.offline {
+    True ->
+      system.Done(#(
+        Error(abort(
+          "the version @"
+          <> package
+          <> ":"
+          <> int.to_string(version)
+          <> " is not recorded locally, and an offline run performs no pull; land it with `eyg add`",
+        )),
+        state,
+      ))
+    False -> {
+      let cache = cache.pull(state.cache)
+      use state <- system.then(update(State(..state, cache:)))
+      case cache.unbound_release(state.cache, package, version) {
+        Ok(cid) -> system.Done(#(Ok(cid), state))
+        Error(Nil) ->
+          system.Done(#(
+            Error(break.UndefinedReference(ir.Version(package, version))),
+            state,
+          ))
+      }
+    }
+  }
+}
+
 pub fn lookup_package(
   package: String,
   state: State,

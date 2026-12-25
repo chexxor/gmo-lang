@@ -170,7 +170,10 @@ fn lock_with(
 ) -> lock.Lockfile {
   lock.Lockfile(
     entries: dict.from_list([
-      #(name, lock.Entry(name: name, cid: cid, record: "local", iface:)),
+      #(
+        name,
+        lock.Entry(name: name, cid: cid, record: "local", iface:, table: None),
+      ),
     ]),
   )
 }

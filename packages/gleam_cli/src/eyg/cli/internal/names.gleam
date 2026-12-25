@@ -21,7 +21,7 @@ import gleam/string
 /// is not - the reason says why, and what the rule is.
 pub fn surface_problem(name: String) -> Option(String) {
   case name {
-    "" -> Some("a cultivar name cannot be empty")
+    "" -> Some("a packet name cannot be empty")
     _ ->
       case string.to_graphemes(name) {
         [first, ..rest] ->
@@ -81,7 +81,7 @@ fn is_digit(char: String) -> Bool {
 fn not_spellable(name: String) -> String {
   "the name `"
   <> name
-  <> "` is not a name the language can spell: a cultivar name starts with a lowercase letter or underscore and continues with lowercase letters, digits or underscores - so `@"
+  <> "` is not a name the language can spell: a packet name starts with a lowercase letter or underscore and continues with lowercase letters, digits or underscores - so `@"
   <> name
   <> "` could never be written"
 }

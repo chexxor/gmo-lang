@@ -44,7 +44,16 @@ fn pin_json(name: String, cid: v1.Cid) -> String {
   let locked =
     lock.Lockfile(
       entries: dict.from_list([
-        #(name, lock.Entry(name: name, cid: cid, record: "local", iface: None)),
+        #(
+          name,
+          lock.Entry(
+            name: name,
+            cid: cid,
+            record: "local",
+            iface: None,
+            table: None,
+          ),
+        ),
       ]),
     )
   lock.encode(locked) <> "\n"

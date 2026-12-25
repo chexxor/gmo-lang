@@ -1,13 +1,21 @@
+import eyg/analysis/class_/canonical
 import eyg/analysis/class_/elaborate as pass
+import eyg/analysis/type_/isomorphic as t
 import eyg/cli/elaborate
 import eyg/cli/helpers
+import eyg/cli/internal/config
 import eyg/cli/internal/opt_in
 import eyg/cli/parse
 import eyg/cli/report
+import eyg/ir/dag_json
 import eyg/ir/tree as ir
+import eyg/parser
 import gleam/list
 import gleam/string
+import loam/os
 import loam/sandbox
+import loam/store
+import loam/system
 import multiformats/cid/v1
 import multiformats/hashes
 import touch_grass/source
@@ -269,4 +277,101 @@ pub fn a_selection_line_names_the_module_a_dictionary_came_from_test() {
       head: "int",
       origin: pass.Published(ir.Content(id)),
     ))
+}
+
+fn monoid_class() -> canonical.Class {
+  canonical.Class(
+    label: "monoid",
+    parameter: 1,
+    dictionary: t.Record(canonical.open_rows(
+      [
+        #("empty", t.Var(#(True, 1))),
+        #(
+          "append",
+          t.Fun(
+            t.Var(#(True, 1)),
+            t.Empty,
+            t.Fun(t.Var(#(True, 1)), t.Empty, t.Var(#(True, 1))),
+          ),
+        ),
+      ],
+      2,
+    )),
+  )
+}
+
+fn test_dirs() -> os.Directories {
+  os.Directories(
+    config_dir: "/project/.eyg/config",
+    cache_dir: "/project/.eyg/cache",
+    data_dir: "/project/.eyg/data",
+  )
+}
+
+/// Part 1 §5.1: a published instance already landed in the local store
+/// resolves offline through `elaborate_tree`'s `instance_types` — the store
+/// is opened there, once, and `lookup_reference` consults it before the hub.
+/// The sandbox has no network path to the hub, so an `Ok` here can only
+/// have come from the store.
+pub fn published_instance_resolves_from_local_store_offline_test() {
+  let assert Ok(module) =
+    parser.all_from_string("{empty: 0, append: (a, b) -> { !int_add(a, b) }}")
+  let bytes = dag_json.to_block(module)
+  let sandbox = sandbox.sandbox()
+  let assert #(sandbox.Returned(Ok(calculated)), sandbox) =
+    {
+      use calculated <- system.then(store.cid_of_bytes(bytes))
+      system.Done(calculated)
+    }
+    |> sandbox.run(sandbox)
+  let assert #(sandbox.Returned(Ok(Nil)), sandbox) =
+    store.put(store.open(test_dirs()), calculated, bytes)
+    |> sandbox.run(sandbox)
+  let assert Ok(tree) =
+    source.parse_input_with(call_with_hole, source.Code(call_with_hole), True)
+  let cfg = config.Config(..helpers.config, dirs: test_dirs())
+  let assert #(sandbox.Returned(Ok(#(_tree, selections, _table_cid))), _sandbox) =
+    opt_in.elaborate_tree(
+      [monoid_class()],
+      [pass.External(name: "monoid_int", reference: ir.Content(calculated))],
+      cfg,
+      tree,
+      calculated,
+      "",
+    )
+    |> sandbox.run(sandbox)
+  assert selections
+    == [
+      pass.Selection(
+        class: "monoid",
+        instance: "monoid_int",
+        head: "int",
+        origin: pass.Published(ir.Content(calculated)),
+      ),
+    ]
+}
+
+/// §5.3: a named (`@packet:version`) instance entry is pinned at `add`/lock
+/// time. Elaboration runs offline, so an entry still named here is refused
+/// as a missing reference — the sandbox has no network path, so a fetch
+/// would have failed the run rather than answering it.
+pub fn named_instance_entry_is_refused_offline_test() {
+  let assert Ok(tree) =
+    source.parse_input_with(call_with_hole, source.Code(call_with_hole), True)
+  let cfg = config.Config(..helpers.config, dirs: test_dirs())
+  let sandbox = sandbox.sandbox()
+  let assert #(sandbox.Returned(Error(_failures)), sandbox) =
+    opt_in.elaborate_tree(
+      [monoid_class()],
+      [pass.External(name: "monoid_int", reference: ir.Version("monoid", 1))],
+      cfg,
+      tree,
+      v1.Cid(
+        content_type: 297,
+        content: hashes.Multihash(algorithm: hashes.Sha256, digest: <<0>>),
+      ),
+      "",
+    )
+    |> sandbox.run(sandbox)
+  assert sandbox.network_state == Nil
 }

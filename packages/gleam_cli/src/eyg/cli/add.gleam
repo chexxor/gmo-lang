@@ -305,7 +305,7 @@ fn single_root(container: bundle.Container) -> Result(v1.Cid, String) {
     [] -> Error("the bundle states no roots")
     _ ->
       Error(
-        "this toolchain records one root per cultivar; this bundle states several",
+        "this toolchain records one root per packet; this bundle states several",
       )
   }
 }
@@ -366,7 +366,7 @@ fn record_name(file: String, name: Option(String)) -> Result(String, String) {
           Error(
             "the bundle file name `"
             <> stem
-            <> "` is not usable as a cultivar name; give one with --as <name>",
+            <> "` is not usable as a packet name; give one with --as <name>",
           )
       }
     }

@@ -81,7 +81,7 @@ pub type Args {
     key: Option(String),
     force: Bool,
   )
-  CultivarProcure(name: String)
+  PacketProcure(name: String)
   Overlay(input: source.Input)
   InvalidArguments(message: String)
   Help
@@ -240,7 +240,7 @@ pub fn parse(arguments: List(String)) -> #(Args, Format) {
 const commands = [
   "shell", "tui", "run", "eval", "script", "check", "compile", "parse",
   "elaborate", "share", "bundle", "add", "fetch", "publish", "signatory",
-  "overlay", "help", "version", "cultivar", "completions",
+  "overlay", "help", "version", "packet", "completions",
 ]
 
 const flag_usage =
@@ -340,9 +340,9 @@ fn help_intercept(args: List(String)) -> Option(Args) {
       }
     [first, sub, flag] ->
       case flag, first {
-        "--help", "cultivar"
+        "--help", "packet"
         | "--help", "signatory"
-        | "-h", "cultivar"
+        | "-h", "packet"
         | "-h", "signatory"
         -> Some(HelpCommand(first <> " " <> sub))
         _, _ -> None
@@ -439,7 +439,7 @@ fn command_rest(args: List(String), classes: Option(source.Input)) -> Args {
     ["completions", "script", shell] -> Completions(Some(shell))
     ["completions"] -> InvalidArguments("usage: eyg completions script [SHELL]")
     ["__complete", ..words] -> Complete(words)
-    ["cultivar", ..rest] -> record_args(rest)
+    ["packet", ..rest] -> record_args(rest)
     ["signatory", "initial", name] -> SignatoryInitial(name:)
     ["signatory", "list"] -> SignatoryList
     ["signatory", "show", alias] -> SignatoryShow(alias:)
@@ -742,7 +742,7 @@ pub const help_commands: List(Command) = [
     summary: "publish a module",
     lines: [
       "  publish <pkg> <file>   publish a module under a package name",
-      "  publish <pkg> <file>   publish a module under a cultivar name (the hub is a",
+      "  publish <pkg> <file>   publish a module under a packet name (the hub is a",
       "                        legacy name tier, never an authority)",
     ],
     doc: Some("guides/use/packages.md"),
@@ -781,29 +781,29 @@ pub const help_commands: List(Command) = [
     generated: False,
   ),
   Command(
-    name: "cultivar",
-    summary: "the cultivar (package) commands",
+    name: "packet",
+    summary: "the packet (package) commands",
     lines: [
-      "  cultivar <action>      the cultivar (package) commands: init, publish,",
+      "  packet <action>      the packet (package) commands: init, publish,",
       "                        show, resolve, procure",
-      "  cultivar init <name>   sign the genesis record for <name> and place it at",
+      "  packet init <name>   sign the genesis record for <name> and place it at",
       "                        --directory <origin>; --release <token>=<cid> names a",
       "                        release (repeat for more), --key <alias> the signatory,",
       "                        --latest <token> what the record points at, --token-env",
       "                        <VAR> the directory's bearer token variable (default",
       "                        EYG_ANCHOR_TOKEN); without --directory the signed bytes",
       "                        and the placement instructions are printed",
-      "  cultivar publish <name>",
+      "  packet publish <name>",
       "                        extend the record: seq bumps, releases append, the",
       "                        chain is re-verified first, and the new record is",
       "                        placed at --directory as above",
-      "  cultivar show <name>   render the local record chain, re-verifying every",
+      "  packet show <name>   render the local record chain, re-verifying every",
       "                        link and every signature against the local store",
-      "  cultivar procure <name>",
+      "  packet procure <name>",
       "                        resolve a name from the directory and land its module",
       "                        in the block store, verified; a later `eyg eval @<name>`",
       "                        resolves offline from the store",
-      "  cultivar resolve <name>",
+      "  packet resolve <name>",
       "                        first contact with a name's record: --directory",
       "                        <origin> plus --fingerprint <fp> (the key fingerprint",
       "                        was told out of band) or --key <pubkey>; the pin lands,",
@@ -877,10 +877,10 @@ pub const help_commands: List(Command) = [
 
 pub const help_subcommands: List(Command) = [
   Command(
-    name: "cultivar init",
-    summary: "sign the genesis record for a cultivar",
+    name: "packet init",
+    summary: "sign the genesis record for a packet",
     lines: [
-      "  cultivar init <name>   sign the genesis record for <name> and place it at",
+      "  packet init <name>   sign the genesis record for <name> and place it at",
       "                        --directory <origin>; --release <token>=<cid> names a",
       "                        release (repeat for more), --key <alias> the signatory,",
       "                        --latest <token> what the record points at, --token-env",
@@ -889,62 +889,62 @@ pub const help_subcommands: List(Command) = [
       "                        and the placement instructions are printed",
     ],
     doc: Some("guides/use/packages.md"),
-    examples: ["eyg cultivar init demo"],
-    why: "A cultivar is a named, signed record chain for a package. `init` signs the genesis record, so a name has an owner and a first release before anything is published. This page exists because the genesis record is the trust anchor every later command re-verifies.",
+    examples: ["eyg packet init demo"],
+    why: "A packet is a named, signed record chain for a package. `init` signs the genesis record, so a name has an owner and a first release before anything is published. This page exists because the genesis record is the trust anchor every later command re-verifies.",
     generated: True,
   ),
   Command(
-    name: "cultivar publish",
-    summary: "extend a cultivar record",
+    name: "packet publish",
+    summary: "extend a packet record",
     lines: [
-      "  cultivar publish <name>",
+      "  packet publish <name>",
       "                        extend the record: seq bumps, releases append, the",
       "                        chain is re-verified first, and the new record is",
       "                        placed at --directory as above",
     ],
     doc: Some("guides/use/packages.md"),
-    examples: ["eyg cultivar publish demo"],
-    why: "Publishing extends a cultivar record chain: the sequence bumps, releases append, and the chain is re-verified first. This page exists because publish is not a copy — it is an extension of a signed history.",
+    examples: ["eyg packet publish demo"],
+    why: "Publishing extends a packet record chain: the sequence bumps, releases append, and the chain is re-verified first. This page exists because publish is not a copy — it is an extension of a signed history.",
     generated: True,
   ),
   Command(
-    name: "cultivar show",
-    summary: "render a local cultivar record chain",
+    name: "packet show",
+    summary: "render a local packet record chain",
     lines: [
-      "  cultivar show <name>   render the local record chain, re-verifying every",
+      "  packet show <name>   render the local record chain, re-verifying every",
       "                        link and every signature against the local store",
     ],
     doc: Some("guides/use/packages.md"),
-    examples: ["eyg cultivar show demo"],
+    examples: ["eyg packet show demo"],
     why: "`show` renders the local record chain and re-verifies every link and signature against the local store. This page exists because a record you cannot inspect is a record you cannot trust.",
     generated: True,
   ),
   Command(
-    name: "cultivar procure",
+    name: "packet procure",
     summary: "resolve a name and land its module in the store",
     lines: [
-      "  cultivar procure <name>",
+      "  packet procure <name>",
       "                        resolve a name from the directory and land its module",
       "                        in the block store, verified; a later `eyg eval @<name>`",
       "                        resolves offline from the store",
     ],
     doc: Some("guides/use/packages.md"),
-    examples: ["eyg cultivar procure demo"],
+    examples: ["eyg packet procure demo"],
     why: "`procure` resolves a name from the directory and lands its verified module in the block store, so later `eyg eval @<name>` runs offline. This page exists because procurement is the boundary between the network and the local store.",
     generated: True,
   ),
   Command(
-    name: "cultivar resolve",
-    summary: "first contact with a cultivar record",
+    name: "packet resolve",
+    summary: "first contact with a packet record",
     lines: [
-      "  cultivar resolve <name>",
+      "  packet resolve <name>",
       "                        first contact with a name's record: --directory",
       "                        <origin> plus --fingerprint <fp> (the key fingerprint",
       "                        was told out of band) or --key <pubkey>; the pin lands,",
       "                        and a later resolve moves it only with --force",
     ],
     doc: Some("guides/use/packages.md"),
-    examples: ["eyg cultivar resolve demo"],
+    examples: ["eyg packet resolve demo"],
     why: "`resolve` is first contact with a name: pin its fingerprint or key out of band, and later resolves move the pin only with `--force`. This page exists because the first contact is the one that sets the trust anchor.",
     generated: True,
   ),
@@ -1010,7 +1010,7 @@ pub fn help_text() -> String {
 }
 
 /// Render one command's help: usage lines, examples, and the prose page.
-/// Subcommands (`cultivar init`, `signatory list`, …) resolve too.
+/// Subcommands (`packet init`, `signatory list`, …) resolve too.
 pub fn help_for(name: String) -> Option(String) {
   case list.find(help_commands, fn(command) { command.name == name }) {
     Ok(command) -> Some(render_command(command))
@@ -1179,23 +1179,23 @@ fn script_args(rest, classes) {
 }
 
 const record_usage =
-  "usage: eyg cultivar init <name> [--key <alias> ...] [--threshold <n>] [--next <keyid>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--directory <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
-  <> " | eyg cultivar publish <name> [--key <alias> ...] [--threshold <n>] [--next <keyid>] [--rotate <alias>] [--release <token>=<cid> ...] [--latest <token>] [--directory <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
-  <> " | eyg cultivar show <name>"
-  <> " | eyg cultivar procure <name>"
-  <> " | eyg cultivar resolve <name> --directory <origin> (--fingerprint <fp> | --key <pubkey>) [--force]"
+  "usage: eyg packet init <name> [--key <alias> ...] [--threshold <n>] [--next <keyid>] --release <token>=<cid> [--release <token>=<cid> ...] [--latest <token>] [--directory <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
+  <> " | eyg packet publish <name> [--key <alias> ...] [--threshold <n>] [--next <keyid>] [--rotate <alias>] [--release <token>=<cid> ...] [--latest <token>] [--directory <origin>] [--token-env <VAR>] [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]"
+  <> " | eyg packet show <name>"
+  <> " | eyg packet procure <name>"
+  <> " | eyg packet resolve <name> --directory <origin> (--fingerprint <fp> | --key <pubkey>) [--force]"
 
-// `eyg cultivar resolve <name> --directory <origin> (--fingerprint <fp> |
+// `eyg packet resolve <name> --directory <origin> (--fingerprint <fp> |
 // --key <pubkey>) [--force]`: the first-contact ceremony. The flags may sit
 // in any order after the name; which key form the consumer chose is
 // checked by the ceremony, not here.
 const resolve_usage =
-  "usage: eyg cultivar resolve <name> --directory <origin> (--fingerprint <fp> | --key <pubkey>) [--force]"
+  "usage: eyg packet resolve <name> --directory <origin> (--fingerprint <fp> | --key <pubkey>) [--force]"
 
-// `eyg cultivar procure <name>`: the user-facing sourcing command - resolve
+// `eyg packet procure <name>`: the user-facing sourcing command - resolve
 // a name from the directory and land its module in the store.
 const procure_usage =
-  "usage: eyg cultivar procure <name> - resolve a name from the directory and land its module in the store"
+  "usage: eyg packet procure <name> - resolve a name from the directory and land its module in the store"
 
 type ResolveFlags {
   ResolveFlags(
@@ -1262,8 +1262,8 @@ type RecordFlags {
 fn record_args(rest: List(String)) -> Args {
   case rest {
     ["show", name] -> RecordShow(name:)
-    ["show", ..] -> InvalidArguments("usage: eyg cultivar show <name>")
-    ["procure", name] -> CultivarProcure(name:)
+    ["show", ..] -> InvalidArguments("usage: eyg packet show <name>")
+    ["procure", name] -> PacketProcure(name:)
     ["procure", ..] ->
       InvalidArguments("procure needs a name: " <> procure_usage)
     ["init", name, ..flags] ->

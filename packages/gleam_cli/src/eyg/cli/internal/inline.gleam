@@ -339,7 +339,7 @@ fn resolve_package(
           halt(
             "there is no record for @"
             <> package
-            <> "; land the cultivar with `eyg add` or reference the module by CID",
+            <> "; land the packet with `eyg add` or reference the module by CID",
           )
         Some(record) -> resolve_content(record.module, meta, sources)
       }

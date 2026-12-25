@@ -1,8 +1,8 @@
 // pantry_wordcount: count words and report their frequencies.
 //
 // The app imports the pantry prelude through the package manager -
-// `@pantry` is a cultivar reference, resolved from the local record
-// registry after `eyg cultivar resolve pantry --directory <origin>
+// `@pantry` is a packet reference, resolved from the local record
+// registry after `eyg packet resolve pantry --directory <origin>
 // --fingerprint <fp>` (see README.md). The core in `words.eyg` only
 // ever sees the pantry as a value, so the same functions are tested
 // against a relative import in `entry.eyg`.

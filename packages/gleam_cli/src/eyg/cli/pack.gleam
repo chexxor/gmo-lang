@@ -101,8 +101,12 @@ fn pack(
       })
   })
   use #(module, dependencies, sources) <- system.try(
-    result.map_error(loaded, fn(reference) {
-      "unknown reference: " <> ir.reference_to_string(reference)
+    result.map_error(loaded, fn(error) {
+      case error {
+        share.UnknownReference(reference) ->
+          "unknown reference: " <> ir.reference_to_string(reference)
+        share.FreeName(name) -> "free name: " <> name
+      }
     }),
   )
   let #(root, _) = module
@@ -236,15 +240,17 @@ fn elaborate_entry(
       use decoded <- system.then(opt_in.read_table(table, cwd))
       case decoded {
         Error(message) -> system.Done(Error(message))
-        Ok(#(classes, instances)) -> {
+        Ok(#(classes, instances, table_cid)) -> {
           use pass <- system.then(opt_in.elaborate_tree(
             classes,
             instances,
             config,
             tree,
+            table_cid,
+            cwd,
           ))
           case pass {
-            Ok(#(rewritten, _)) -> system.Done(Ok(rewritten))
+            Ok(#(rewritten, _, _)) -> system.Done(Ok(rewritten))
             Error(failures) -> {
               use Nil <- system.then(
                 list.map(failures, opt_in.failure_lines)

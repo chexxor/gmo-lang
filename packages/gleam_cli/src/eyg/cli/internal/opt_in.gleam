@@ -19,17 +19,22 @@ import eyg/analysis/type_/binding/debug
 import eyg/analysis/type_/binding/error
 import eyg/cli/internal/class_table
 import eyg/cli/internal/config
+import eyg/cli/internal/project_lock
 import eyg/hub/cache
 import eyg/ir/tree as ir
 import eyg/parser/location
+import gleam/bit_array
 import gleam/dict.{type Dict}
 import gleam/int
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, None, Some}
+import gleam/result
 import gleam/string
 import loam/execute
+import loam/lock
 import loam/platform/computer
 import loam/source as source_io
+import loam/store
 import loam/system
 import multiformats/cid/v1
 import touch_grass/interface
@@ -62,15 +67,17 @@ pub fn with_classes(
       use decoded <- system.then(read_table(table, cwd))
       case decoded {
         Error(message) -> system.Done(Error(message))
-        Ok(#(classes, instances)) -> {
+        Ok(#(classes, instances, table_cid)) -> {
           use pass <- system.then(elaborate_tree(
             classes,
             instances,
             config,
             tree,
+            table_cid,
+            cwd,
           ))
           case pass {
-            Ok(#(rewritten, _)) -> then(rewritten)
+            Ok(#(rewritten, _, _)) -> then(rewritten)
             Error(failures) -> {
               use Nil <- system.then(
                 list.map(failures, fn(failure) { failure_lines(failure) })
@@ -90,31 +97,48 @@ pub fn with_classes(
 /// Read the class table the caller named: the classes it declares and the canonical
 /// instances it points at. A table the command cannot read is a plain string error, the
 /// same words `elaborate` prints for a bad table.
+/// The decoded table plus the CID of the exact bytes it was read from: the
+/// `--classes` override is a build input, and a lockfile or attestation
+/// records this CID beside the pins it resolved (§5.3).
 pub fn read_table(
   table: source.Input,
   cwd: String,
 ) -> system.Effect(
-  Result(#(List(canonical.Class), List(elaborate.External)), String),
+  Result(#(List(canonical.Class), List(elaborate.External), v1.Cid), String),
 ) {
   use table <- system.try(source.normalize_input(cwd, table))
   use table_code <- system.then(source_io.read_input(table))
   use table_code <- system.try(table_code)
   use classes <- system.try(class_table.decode_table(table_code))
   use instances <- system.try(class_table.decode_instances(table_code))
-  system.Done(Ok(#(classes, instances)))
+  use table_cid <- system.then(
+    store.cid_of_bytes(bit_array.from_string(table_code)),
+  )
+  use table_cid <- system.try(table_cid)
+  system.Done(Ok(#(classes, instances, table_cid)))
 }
 
 /// Elaborate with the table already decoded, looking up the type of every published
 /// instance the table names. The result is the rewritten program and the dictionary
 /// chosen for each hole, or the reasons the program could not be rewritten.
+/// The table CID travels with the result so a caller can record the
+/// `--classes` override as a build input (§5.3). Elaboration itself is
+/// offline: names (`@packet:version`) are pinned at `add`/lock time, and
+/// the pass resolves only what the local store already carries — a miss is
+/// a named failure, never a hub fetch. A named entry is pinned through the
+/// lockfile beside the entry (`eyg lock` resolved it); the pass types only
+/// `Content`/`Pinned` externals by CID, so a pinned entry is rewritten to
+/// its resolved CID here, before the pass runs.
 pub fn elaborate_tree(
   classes: List(canonical.Class),
   instances: List(elaborate.External),
   config: config.Config,
   tree: ir.Node(source.Location),
+  table_cid: v1.Cid,
+  cwd: String,
 ) -> system.Effect(
   Result(
-    #(ir.Node(source.Location), List(elaborate.Selection)),
+    #(ir.Node(source.Location), List(elaborate.Selection), v1.Cid),
     List(elaborate.Failure(source.Location)),
   ),
 ) {
@@ -124,13 +148,59 @@ pub fn elaborate_tree(
     execute.State(
       config.client.origin,
       cache.empty(),
-      store: None,
+      // The local store is a fetch mechanism, not discovery: `lookup_reference`
+      // consults it before the hub, so a published instance already landed
+      // locally resolves offline. The store is opened here, once, for the
+      // whole pass.
+      store: Some(store.open(config.dirs)),
       records: None,
-      offline: False,
+      offline: True,
       lock: None,
     )
+  use locked <- system.then(project_lock.load(tree, cwd))
+  let locked = case locked {
+    Ok(maybe) -> maybe
+    // A malformed lockfile beside the entry is a refusal at `eyg lock` /
+    // `eyg check` time; here it simply means no named entry is pinned, so
+    // the pass reports it as missing rather than fetching.
+    Error(_) -> None
+  }
+  let #(instances, state) = pin_named_instances(instances, locked, state)
   use references <- system.then(instance_types(instances, state, dict.new()))
-  system.Done(elaborate.elaborate(tree, classes, context, references, instances))
+  system.Done(
+    result.map(
+      elaborate.elaborate(tree, classes, context, references, instances),
+      fn(pair) { #(pair.0, pair.1, table_cid) },
+    ),
+  )
+}
+
+/// Rewrite every `Version` external the lockfile pins to the `Content` CID
+/// it resolved. An unpinned named entry stays named, and the pass reports
+/// it as a missing reference — elaboration never fetches to pin it.
+fn pin_named_instances(
+  instances: List(elaborate.External),
+  locked: Option(lock.Lockfile),
+  state: execute.State,
+) -> #(List(elaborate.External), execute.State) {
+  let #(state, pinned) =
+    list.map_fold(instances, state, fn(state, instance) {
+      case instance.reference, locked {
+        ir.Version(package, version), Some(lockfile) ->
+          case lock.get_version(lockfile, package, version) {
+            Some(cid) -> #(
+              state,
+              elaborate.External(
+                name: instance.name,
+                reference: ir.Content(cid),
+              ),
+            )
+            None -> #(state, instance)
+          }
+        _, _ -> #(state, instance)
+      }
+    })
+  #(pinned, state)
 }
 
 /// The types of the published instances, in the form the pass and inference both read:
@@ -162,8 +232,11 @@ fn instance_types(
               instance_types(rest, state, found)
             }
           }
-        // The decoder only produces content references, so this branch is the pass'
-        // API reached from another caller, not a table the command wrote.
+        // A named (`@packet:version`) entry is pinned to a `Content` CID at
+        // `add`/lock time, before elaboration; the pass types only `Content`
+        // and `Pinned` externals by CID, and this pass runs offline, so an
+        // entry still named here is left out and the pass reports it as a
+        // missing reference — never a hub fetch at elaborate time.
         _ -> instance_types(rest, state, found)
       }
   }

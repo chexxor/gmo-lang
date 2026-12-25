@@ -1,25 +1,25 @@
 ---
-name: eyg cultivar show
-description: render a local cultivar record chain
+name: eyg packet show
+description: render a local packet record chain
 group: Tooling
 order: 287
 ---
 
-# `eyg cultivar show`
+# `eyg packet show`
 
 `show` renders the local record chain and re-verifies every link and signature against the local store. This page exists because a record you cannot inspect is a record you cannot trust.
 
 ## Usage
 
 ```text
-  cultivar show <name>   render the local record chain, re-verifying every
+  packet show <name>   render the local record chain, re-verifying every
                         link and every signature against the local store
 ```
 
 ## Example
 
 ```sh
-eyg cultivar show demo
+eyg packet show demo
 ```
 
 ## See also

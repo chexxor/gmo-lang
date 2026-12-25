@@ -47,8 +47,12 @@ pub fn root_cid(input: source.Input) -> system.Effect(Result(v1.Cid, String)) {
   }
   use loaded <- system.then(share.load(dir, path, parsed, cache.empty()))
   use #(module, _dependencies) <- system.try(
-    result.map_error(loaded, fn(reference) {
-      "unknown reference: " <> ir.reference_to_string(reference)
+    result.map_error(loaded, fn(error) {
+      case error {
+        share.UnknownReference(reference) ->
+          "unknown reference: " <> ir.reference_to_string(reference)
+        share.FreeName(name) -> "free name: " <> name
+      }
     }),
   )
   let #(root, _block) = module

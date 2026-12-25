@@ -1,17 +1,17 @@
 ---
 name: packages
-description: How an EYG program finds a module by name - reference forms, the lookup ladder, moving modules between machines with bundle and add, sourcing a name from a directory with cultivar procure, pinning resolutions with a lockfile, and what is decided but not yet wired (directories, qualified names, interface accepts).
+description: How an EYG program finds a module by name - reference forms, the lookup ladder, moving modules between machines with bundle and add, sourcing a name from a directory with packet procure, pinning resolutions with a lockfile, and what is decided but not yet wired (directories, qualified names, interface accepts).
 group: Tooling
 order: 275
 ---
 
-# Cultivars and names
+# Packets and names
 
 This page exists because a program that imports another module by path breaks the moment the file
 moves: the path no longer resolves. EYG gives a module two durable identities - a **name** a human
 chooses and a **CID** its bytes hash to - and this page covers the whole journey: what a reference
 is, how a name resolves, how to move a module to another machine (`bundle`, `add`), how to source
-a name from a directory (`cultivar procure`), and how to pin
+a name from a directory (`packet procure`), and how to pin
 what a resolution means (`lock`).
 
 ## References
@@ -22,7 +22,7 @@ A reference names the module that another module imports. The grammar lives in t
 | Reference | Meaning |
 | --- | --- |
 | `#baguqeera…` | A content reference: the module whose bytes hash to this CID. |
-| `@hello` | A cultivar (package) reference: the latest resolution of the name `hello`. |
+| `@hello` | A packet reference: the latest resolution of the name `hello`. |
 | `@hello:3` | Exactly version `3` of the name `hello`. |
 | `@hello:3:baguqeera…` | Version `3` of `hello`, pinned to one module CID. |
 | `import "./dep.eyg"` | A relative path, resolved from the importing file's directory. |
@@ -40,7 +40,7 @@ this order:
    that name.
 2. **The record registry.** A name `eyg add` landed resolves locally: the record names one module
    CID and the block store serves it. No hub round trip.
-3. **The hub.** A name nothing local knows resolves by pulling the cultivar's latest release from
+3. **The hub.** A name nothing local knows resolves by pulling the packet's latest release from
    `$EYG_ORIGIN`.
 
 A `#<cid>` content reference skips the name tiers: the **block store** answers first - every block
@@ -98,8 +98,8 @@ update.
 
 ### What the add reports
 
-After the record lands, `add` prints what the cultivar requires of a host - never granted. The
-report splits the cultivar's `!`-names by the reachable contract: the names the contract declares
+After the record lands, `add` prints what the packet requires of a host - never granted. The
+report splits the packet's `!`-names by the reachable contract: the names the contract declares
 are covered, the rest need a host grant. It names the contract's address - the CID the contract
 file's bytes hash to - or says that no contract is reachable and the checker's default table is
 the premise. The name list is a proof, derived by walking the bundle's blocks: derived, not
@@ -117,7 +117,7 @@ issuer policy and max age decide, and an unconfigured issuer is reported, never 
 
 ### `--contract` - name the premise
 
-The report checks the cultivar against a contract: the file that declares the builtin set, shaped
+The report checks the packet against a contract: the file that declares the builtin set, shaped
 like `spec/builtins.json` (the [ffi guide](/guides/ffi-overview) describes what a contract
 carries). `--contract` names it:
 
@@ -135,9 +135,9 @@ carry is a refusal that names the address, never a silent fall-through to a diff
 because a check against an unnamed premise is the hole the contract's address closes. Blocks land
 only with `eyg add`, so the CID form names a contract that arrived with a bundle.
 
-## Using the cultivar
+## Using the packet
 
-After the add, an app imports the cultivar by name:
+After the add, an app imports the packet by name:
 
 ```eyg
 @hello
@@ -149,15 +149,15 @@ Saved as `app/main.eyg`, that is a complete program:
 eyg eval app/main.eyg
 ```
 
-It prints the cultivar's value. The import inside the cultivar resolves from the same store the
+It prints the packet's value. The import inside the packet resolves from the same store the
 bundle landed in, so the closure travels with the bundle.
 
-To call the cultivar's functions, bind the exports with a destructuring `let` - the same form the
+To call the packet's functions, bind the exports with a destructuring `let` - the same form the
 syntax guide teaches for records - and apply them: `let {rent_payment, split} = @currency`, then
 `rent_payment(salary, 30)`.
 
-What the binding carries is the cultivar's own answer: a cultivar exports whatever its top-level
-expression returns, so a record of functions binds by field, and the cultivar's source is the API
+What the binding carries is the packet's own answer: a packet exports whatever its top-level
+expression returns, so a record of functions binds by field, and the packet's source is the API
 surface until a doc names the exports. `uat/projects/rent-budget/main.eyg` is the worked example:
 it imports `@currency`, computes a rent payment and a percentage-bucket split, and evaluates.
 
@@ -187,7 +187,7 @@ eyg lock --verify app/main.eyg
 ```
 
 In a git repository the lockfile can carry a merge driver, so two branches that each added a
-cultivar union instead of conflicting. Mark the file in `.gitattributes`:
+packet union instead of conflicting. Mark the file in `.gitattributes`:
 
 ```
 eyg.lock merge=eyg-lock
@@ -228,16 +228,16 @@ hermetic: the file is a JSON map of CID to module block, and nothing else suppli
 Run the same `check --offline` on two machines that landed the same bundle and both print the same
 type - the resolution is the bytes, not the connection.
 
-## `eyg cultivar resolve` - first contact with a stranger's cultivar
+## `eyg packet resolve` - first contact with a stranger's packet
 
 The commands above move content that already lives on your machine: a bundle handed over in chat,
 a lockfile that pins what a resolution meant. `resolve` is the first-contact ceremony. A stranger
 was told three things - a **name**, a **directory origin** (the site where the publisher's pointer
 and record live), and the publisher's **key fingerprint** (or the key itself) - and the ceremony
-turns those three things into a verified, pinned, usable cultivar.
+turns those three things into a verified, pinned, usable packet.
 
 ```sh
-eyg cultivar resolve hello --directory https://directory.test --fingerprint <keyid>
+eyg packet resolve hello --directory https://directory.test --fingerprint <keyid>
 ```
 
 The fingerprint is the hex SHA-256 of the publisher's public key, and the publisher tells it to you
@@ -279,7 +279,7 @@ also lands: the record-registry entry - the verified record joins the
 name-keyed registry under trust `Keyed`, so `@hello` in a program resolves
 offline after the ceremony (`eyg eval @hello` answers from the registry; the
 ladder still reads `module`, never `trust`). What does not land: a lockfile
-entry - an app that imports the cultivar by name still lands a bundle with
+entry - an app that imports the packet by name still lands a bundle with
 `eyg add` (see Directories below for the full picture).
 
 ## Origins
@@ -300,20 +300,20 @@ A record landed by `eyg add` carries trust `unkeyed`: what add verified is the c
 author. The ladder's tiers are the trust order - a lockfile pin outranks a record, a record
 outranks the hub - and an unkeyed add never overwrites a record, so changing a name's resolution
 is a deliberate act, never a re-run of `add`. The signed-record tier is built and wired into
-`eyg cultivar resolve` (first contact above) and `eyg upgrade` (re-resolving a pinned name); the
+`eyg packet resolve` (first contact above) and `eyg upgrade` (re-resolving a pinned name); the
 record's job on the plain `@name` ladder is still to make a name resolve without the hub. See
 Directories below, and the trust limits in the model page ("Trust limits").
 
-## Directories: built; wired into `eyg cultivar resolve` and `eyg upgrade`, not into `@name`
+## Directories: built; wired into `eyg packet resolve` and `eyg upgrade`, not into `@name`
 
 The ladder at the top of this page is the CLI's resolution of `@name` today:
 `eyg run @hello` goes lockfile, record registry, hub. The signed-record machinery
 built alongside it is on a different path: the directory ladder (DNS TXT, well-known
 files, the HTTPS/git track, gateway carriage, domain binding, the witness tier)
-is wired into `eyg cultivar resolve` (first contact with a stranger's cultivar,
+is wired into `eyg packet resolve` (first contact with a stranger's packet,
 above), into `eyg upgrade`, which re-resolves a pinned name through the trust
 ceremony, and into `eyg trust`, which pins the key a name's records must be
-signed by. The witness sidecar mechanism rides `eyg cultivar init|publish`.
+signed by. The witness sidecar mechanism rides `eyg packet init|publish`.
 What is not wired: `@name` references - they still ride the lockfile ->
 record registry -> hub ladder above.
 
@@ -349,7 +349,7 @@ so `@alice/hello` does not parse - this section is the decision, not the syntax.
 and were measured (the charset extension costs nothing on sources without `@`, 2.5-4% on
 reference-heavy parse wall time); the merge rides with the record schema, which must widen from
 bare names to qualified identifiers before the surface can. Under the pick, `@standard.x` becomes
-one name rather than a field selection on a cultivar, and keywords are names after `@` - the
+one name rather than a field selection on a packet, and keywords are names after `@` - the
 consequences are recorded in the M1.5 report.
 
 ### Interface accepts and the upgrade rule (version B)
@@ -387,7 +387,7 @@ this page will carry the check when it exists.
 
 `examples/pantry_wordcount/` is a complete app built only on the `pantry`
 prelude, resolved through the package manager exactly as this page
-describes: serve its `repository/` directory, run `eyg cultivar resolve
+describes: serve its `repository/` directory, run `eyg packet resolve
 pantry` with the fingerprint from the repository, then `eyg script
 main.eyg` prints `the pantry counts the pantry: 5 words`. Its
 `entry.eyg` tests are wired into the repository `entry.eyg`, so the

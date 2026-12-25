@@ -61,7 +61,7 @@ pub fn candidates_complete_top_level_commands_test() {
 }
 
 pub fn candidates_complete_subcommands_test() {
-  assert completions.candidates(["cultivar", "i"]) == ["init"]
+  assert completions.candidates(["packet", "i"]) == ["init"]
   assert completions.candidates(["signatory", "l"]) == ["list"]
 }
 

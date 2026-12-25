@@ -1,0 +1,18 @@
+{
+  "spec": "eyg/pkg/1",
+  "roots": ["__ROOT_CID__"],
+  "release": "__RELEASE_CID__",
+  "blocks": [
+    {
+      "cid": "__ROOT_CID__",
+      "dependencies": []
+    }
+  ],
+  "attachments": [
+    {
+      "for": "__ROOT_CID__",
+      "tag": "eyg/classes/1",
+      "cid": "__ATTACHMENT_CID__"
+    }
+  ]
+}

@@ -49,8 +49,12 @@ pub fn upload(
   }
   use bundle <- system.then(load(dir, path, source, cache.empty()))
   let bundle =
-    result.map_error(bundle, fn(reference) {
-      "unknown reference: " <> ir.reference_to_string(reference)
+    result.map_error(bundle, fn(error) {
+      case error {
+        UnknownReference(reference) ->
+          "unknown reference: " <> ir.reference_to_string(reference)
+        FreeName(name) -> "free name: " <> name
+      }
     })
   use bundle <- system.try(bundle)
   client.share_bundle(bundle, config.client)
@@ -69,6 +73,16 @@ fn hash_sha256(bytes) {
 }
 
 // continuation based below
+
+/// Why a load halted: an import the closure cannot resolve locally, or a
+/// free name in a module — a variable with no `let`/lambda binding it. A free
+/// name is always a typo, so the publish gate is to reject it, fail-closed and
+/// offline: `share`, `pack` and `cid` all load through here, and none of them
+/// elaborates or consults the hub to decide.
+pub type LoadError {
+  UnknownReference(ir.Reference)
+  FreeName(String)
+}
 
 pub fn load(directory, path, source, cache) {
   do_load(directory, source, cache, [path], dict.new(), [], [])(fn(out) {
@@ -100,6 +114,21 @@ pub fn never(_: Never) -> a {
 }
 
 fn do_load(
+  directory: String,
+  source: ir.Node(source.Location),
+  cache: cache.Cache(c),
+  visited: List(String),
+  loaded: dict.Dict(String, v1.Cid),
+  acc: List(#(v1.Cid, BitArray)),
+  sources: List(#(v1.Cid, String)),
+) -> K(system.Effect(_), _) {
+  case ir.free_variables(source, []) {
+    [] -> do_load_checked(directory, source, cache, visited, loaded, acc, sources)
+    [name, ..] -> halt(FreeName(name))
+  }
+}
+
+fn do_load_checked(
   directory: String,
   source: ir.Node(source.Location),
   cache: cache.Cache(c),
@@ -161,15 +190,15 @@ fn do_load(
                                 #(ir.Reference(ir.Content(cid)), meta),
                               ))
                             }
-                            Error(_) -> halt(ir.Relative(path))
+                            Error(_) -> halt(UnknownReference(ir.Relative(path)))
                           }
-                        Error(_) -> halt(ir.Relative(path))
+                        Error(_) -> halt(UnknownReference(ir.Relative(path)))
                       }
                     }
-                    Error(_) -> halt(ir.Relative(path))
+                    Error(_) -> halt(UnknownReference(ir.Relative(path)))
                   }
               }
-            Error(_) -> halt(ir.Relative(location:))
+            Error(_) -> halt(UnknownReference(ir.Relative(location:)))
           }
         }
         _ -> return(#(#(loaded, acc, sources), #(exp, meta)))
@@ -191,7 +220,7 @@ fn do_load(
 fn pin_k(
   source: ir.Node(a),
   cache: cache.Cache(_),
-  halt: fn(ir.Reference) -> K(t, _),
+  halt: fn(LoadError) -> K(t, _),
 ) -> K(t, #(List(#(a, ir.Release)), #(ir.Expression(a), a))) {
   ir.pin(source, fn(package, version) {
     case version {
@@ -200,14 +229,14 @@ fn pin_k(
           Ok(module) ->
             ir.Release(package:, version:, module:)
             |> continuation.return()
-          Error(Nil) -> halt(ir.Version(package:, version:))
+          Error(Nil) -> halt(UnknownReference(ir.Version(package:, version:)))
         }
       None -> {
         case cache.package(cache, package) {
           Ok(cache.Entry(version:, module:, ..)) ->
             ir.Release(package:, version:, module:)
             |> continuation.return()
-          Error(Nil) -> halt(ir.Package(package))
+          Error(Nil) -> halt(UnknownReference(ir.Package(package)))
         }
       }
     }

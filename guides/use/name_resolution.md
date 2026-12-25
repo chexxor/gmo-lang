@@ -1,6 +1,6 @@
 ---
 name: Name resolution
-description: How an EYG cultivar (package) name is registered and resolved - the vocabulary (records, directories, gateways, pins, witnesses), the three name tiers, the directory ladder, the trust rules, and the fediverse lineage of the design.
+description: How an EYG packet name is registered and resolved - the vocabulary (records, directories, gateways, pins, witnesses), the three name tiers, the directory ladder, the trust rules, and the fediverse lineage of the design.
 group: Tooling
 order: 276
 ---
@@ -37,7 +37,7 @@ one job; section 4 says where each came from.
   ledgers: an auditable entry, signed, chained to the entry before it. A
   name's history is the chain of records, and anyone holding an old record can
   check every claim in it. The CLI's commands for the record tier are
-  `eyg cultivar init|publish|show` - the command speaks the user's noun, the
+  `eyg packet init|publish|show` - the command speaks the user's noun, the
   artifact keeps the spec's.
 - **Directory** - a place where names are listed and served: a DNS TXT record,
   a well-known file, a repository path. A name is a free-floating label: it has
@@ -93,14 +93,14 @@ not parse yet - decided, not yet syntax (section 8).
 
 ## 3. Registering a name: the publisher ceremony
 
-**Wired.** The command surface is `eyg cultivar`: the command speaks the user's
-noun - the cultivar (package) you are registering - while the artifact keeps the record
-format spec's noun, a record. `eyg cultivar init <name>` makes genesis;
-`eyg cultivar publish <name>` extends it (the sequence number bumps, the
+**Wired.** The command surface is `eyg packet`: the command speaks the user's
+noun - the packet you are registering - while the artifact keeps the record
+format spec's noun, a record. `eyg packet init <name>` makes genesis;
+`eyg packet publish <name>` extends it (the sequence number bumps, the
 release map appends):
 
 ```
-eyg cultivar init math --key alice --release 1.0.0=<cid> \
+eyg packet init math --key alice --release 1.0.0=<cid> \
   [--latest <token>] [--directory <origin>] [--token-env <VAR>] \
   [--gateway <origin> ...] [--domain <domain>] [--witness <ots-file>]
 ```
@@ -295,7 +295,7 @@ do not collide.
 
 **Wired as a mechanism; the calendar client is not built.** The idea's lineage
 is did:webvh's witnesses (section 4): evidence outside the trust set, never a
-name authority. `--witness <file>` on `eyg cultivar init`/`publish` attaches an
+name authority. `--witness <file>` on `eyg packet init`/`publish` attaches an
 OpenTimestamps-style proof beside the record:
 
 - the proof file is read **before anything is signed**, so a bad edit does not
@@ -374,7 +374,7 @@ deferral without a trigger is not parked, it is lost.
   record-level gate (an online lookup of a new CID hard-fails at or past it;
   local and team directories omit it). **Trigger:** the first organisation that
   needs machine-detectable freeze - that is when the expiry field and an
-  online check earn their wiring, not before. Retiring a cultivar for good is
+  online check earn their wiring, not before. Retiring a packet for good is
   **deaccession** (`guides/use/key_custody.md` defines the term); the freeze is
   today's practice.
 - **The DNS track is a hint, never an authority.** DNS carries the pointer -
@@ -389,7 +389,7 @@ deferral without a trigger is not parked, it is lost.
 - **Display discipline: directory, name, fingerprint, age.** A tool that reports
   trust must show what it trusted - the directory origin, the name, the key id
   (the fingerprint) - and the record's age: its sequence number, and its
-  issued time, which the record carries. `eyg cultivar resolve` prints today:
+  issued time, which the record carries. `eyg packet resolve` prints today:
   the name, the source it resolved from, the record CID and its sequence, the
   key id, and the module CID; the issued time rides in the record, and a
   re-resolve through `eyg upgrade` is how a consumer checks freshness.

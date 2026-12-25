@@ -437,6 +437,7 @@ fn consult_releases(
                           cid: release.cid,
                           record: entry.record,
                           iface: Some(iface),
+                          table: None,
                         ),
                         lines: report_for(
                           name,

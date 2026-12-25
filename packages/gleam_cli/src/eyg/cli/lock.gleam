@@ -29,7 +29,9 @@
 ////   no deletions and no updates, so the base is read - a lockfile that does
 ////   not parse is a broken merge state - and not consulted.
 
+import eyg/analysis/class_/elaborate
 import eyg/cli/internal/config
+import eyg/cli/internal/opt_in
 import eyg/cli/report
 import eyg/hub/cache
 import eyg/interpreter/simple_debug
@@ -72,42 +74,146 @@ pub fn execute(
   case resolved {
     Error(failures) -> system.Done(Error(string.join(failures, "\n")))
     Ok(entries) -> {
-      use coherence <- system.then(closure_coherence(entries, pinned, config))
-      case coherence {
-        Error(refusals) -> system.Done(Error(string.join(refusals, "\n")))
-        Ok(Nil) -> {
-          let locked =
-            lock.Lockfile(
-              entries: dict.from_list(
-                list.map(entries, fn(entry) { #(entry.name, entry) }),
-              ),
-            )
-          let path = lock_path(input, cwd)
-          use created <- system.then(
-            system.create_directory(filepath.directory_name(path)),
-          )
-          use Nil <- system.try(created)
-          use written <- system.then(system.write_file(
-            path,
-            lock.encode(locked) <> "\n",
-          ))
-          use Nil <- system.try(written)
-          use Nil <- system.then(system.stdout(
-            "Locked "
-            <> int.to_string(list.length(entries))
-            <> " cultivar"
-            <> plural(entries)
-            <> " in "
-            <> path,
-          ))
-          system.Done(Ok(0))
-        }
+      // §5.3: named instance entries in the `--classes` table are resolved
+      // here, at lock time, to the CIDs the elaborator will read from the
+      // lockfile. A named entry that does not resolve is a failure like any
+      // other: nothing is written.
+      use named <- system.then(resolve_named_instances(entries, config, cwd))
+      case named {
+        Error(failures) -> system.Done(Error(string.join(failures, "\n")))
+        Ok(entries) ->
+          resolve_named_instances_done(entries, pinned, config, input, cwd)
       }
     }
   }
 }
 
-/// `eyg lock --verify <src>`: re-resolve and diff against the lockfile.
+fn resolve_named_instances_done(
+  entries: List(lock.Entry),
+  pinned: List(#(String, v1.Cid)),
+  config: config.Config,
+  input: source.Input,
+  cwd: String,
+) -> system.Effect(Result(Int, String)) {
+  use coherence <- system.then(closure_coherence(entries, pinned, config))
+  case coherence {
+    Error(refusals) -> system.Done(Error(string.join(refusals, "\n")))
+    Ok(Nil) -> {
+      let locked =
+        lock.Lockfile(
+          entries: dict.from_list(
+            list.map(entries, fn(entry) { #(entry.name, entry) }),
+          ),
+        )
+      let path = lock_path(input, cwd)
+      use created <- system.then(
+        system.create_directory(filepath.directory_name(path)),
+      )
+      use Nil <- system.try(created)
+      use written <- system.then(system.write_file(
+        path,
+        lock.encode(locked) <> "\n",
+      ))
+      use Nil <- system.try(written)
+      use Nil <- system.then(system.stdout(
+        "Locked "
+        <> int.to_string(list.length(entries))
+        <> " packet"
+        <> plural(entries)
+        <> " in "
+        <> path,
+      ))
+      system.Done(Ok(0))
+    }
+  }
+}
+
+/// Resolve the `Version` instance entries of the `--classes` table, if one
+/// was given, to pinned entries keyed `packet:version`, recording the table
+/// CID on each. Content entries are already CIDs and need no pin.
+fn resolve_named_instances(
+  entries: List(lock.Entry),
+  config: config.Config,
+  cwd: String,
+) -> system.Effect(Result(List(lock.Entry), List(String))) {
+  case config.opt_in.classes {
+    None -> system.Done(Ok(entries))
+    Some(table) -> {
+      use decoded <- system.then(opt_in.read_table(table, cwd))
+      case decoded {
+        Error(message) -> system.Done(Error([message]))
+        Ok(#(_classes, instances, table_cid)) ->
+          resolve_named_loop(instances, config, table_cid, entries, [])
+      }
+    }
+  }
+}
+
+fn resolve_named_loop(
+  instances: List(elaborate.External),
+  config: config.Config,
+  table_cid: v1.Cid,
+  entries: List(lock.Entry),
+  failures: List(String),
+) -> system.Effect(Result(List(lock.Entry), List(String))) {
+  case instances {
+    [] ->
+      case failures {
+        [] -> system.Done(Ok(list.reverse(entries)))
+        _ -> system.Done(Error(list.reverse(failures)))
+      }
+    [first, ..rest] ->
+      case first.reference {
+        ir.Version(package, version) -> {
+          let state =
+            execute.State(
+              config.client.origin,
+              cache.empty(),
+              store: None,
+              records: None,
+              offline: False,
+              lock: None,
+            )
+          use #(result, _) <- system.then(execute.resolve_version_cid(
+            package,
+            version,
+            state,
+          ))
+          case result {
+            Ok(cid) ->
+              resolve_named_loop(
+                rest,
+                config,
+                table_cid,
+                [
+                  lock.Entry(
+                    name: package <> ":" <> int.to_string(version),
+                    cid: cid,
+                    record: "hub",
+                    iface: None,
+                    table: Some(table_cid),
+                  ),
+                  ..entries
+                ],
+                failures,
+              )
+            Error(reason) ->
+              resolve_named_loop(rest, config, table_cid, entries, [
+                "the instance @"
+                  <> package
+                  <> ":"
+                  <> int.to_string(version)
+                  <> " could not be resolved: "
+                  <> simple_debug.describe(reason),
+                ..failures
+              ])
+          }
+        }
+        _ -> resolve_named_loop(rest, config, table_cid, entries, failures)
+      }
+  }
+}
+
 pub fn verify(
   input: source.Input,
   config: config.Config,
@@ -545,6 +651,7 @@ fn resolve_loop(
                 cid: record.module,
                 record: "local",
                 iface: None,
+                table: None,
               ),
               ..entries
             ],
@@ -573,14 +680,20 @@ fn resolve_loop(
                 registry,
                 config,
                 [
-                  lock.Entry(name: name, cid: cid, record: "hub", iface: None),
+                  lock.Entry(
+                    name: name,
+                    cid: cid,
+                    record: "hub",
+                    iface: None,
+                    table: None,
+                  ),
                   ..entries
                 ],
                 failures,
               )
             Error(reason) ->
               resolve_loop(rest, registry, config, entries, [
-                "the cultivar @"
+                "the packet @"
                   <> name
                   <> " could not be resolved: "
                   <> simple_debug.describe(reason),

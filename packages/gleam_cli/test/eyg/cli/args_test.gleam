@@ -252,8 +252,8 @@ pub fn format_json_for_every_command_test() {
   assert format_json_accepted(["--format", "json", "share", "-c", "1"])
   assert format_json_accepted(["--format", "json", "fetch", "bafy"])
   assert format_json_accepted(["--format", "json", "publish", "pkg", "f.eyg"])
-  assert format_json_accepted(["--format", "json", "cultivar", "init", "n"])
-  assert format_json_accepted(["--format", "json", "cultivar", "show", "n"])
+  assert format_json_accepted(["--format", "json", "packet", "init", "n"])
+  assert format_json_accepted(["--format", "json", "packet", "show", "n"])
   assert format_json_accepted(["--format", "json", "signatory", "list"])
   assert format_json_accepted(["--format", "json", "overlay", "-c", "1"])
   assert format_json_accepted(["eval", "--format", "json", "-c", "1"])
@@ -481,8 +481,8 @@ pub fn help_for_renders_from_records_test() {
   assert string.contains(run, "run --policy <m> <src>")
   assert string.contains(run, "eyg run -c 'perform StandardOut(\"hello\")'")
   assert string.contains(run, "docs: guides/use/cli.md")
-  let assert Some(init) = args.help_for("cultivar init")
-  assert string.contains(init, "cultivar init <name>")
+  let assert Some(init) = args.help_for("packet init")
+  assert string.contains(init, "packet init <name>")
   assert args.help_for("bogus") == None
 }
 

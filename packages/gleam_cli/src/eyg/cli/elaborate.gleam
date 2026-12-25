@@ -58,12 +58,14 @@ pub fn execute(
   use table <- system.then(opt_in.read_table(table, cwd))
   case table {
     Error(message) -> Error(message) |> system.Done()
-    Ok(#(classes, instances)) -> {
+    Ok(#(classes, instances, table_cid)) -> {
       use pass <- system.then(opt_in.elaborate_tree(
         classes,
         instances,
         config,
         tree,
+        table_cid,
+        cwd,
       ))
       case pass {
         Error(failures) -> {
@@ -87,7 +89,7 @@ pub fn execute(
             }
           }
         }
-        Ok(#(rewritten, selections)) -> {
+        Ok(#(rewritten, selections, _table_cid)) -> {
           use Nil <- system.then(
             list.map(selections, opt_in.selection_line)
             |> list.map(system.stdout)

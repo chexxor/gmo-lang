@@ -304,10 +304,59 @@ pub fn a_table_of_classes_names_no_instances_test() {
   should.equal(instances, [])
 }
 
+/// A named instance entry (`@packet:version`) decodes to a `Version`
+/// reference: resolution to a CID is `add`/lock time, not decode time, and
+/// the raw `content` CID form stays as the escape hatch.
+pub fn an_instance_can_be_named_by_packet_and_version_test() {
+  let assert Ok(instances) =
+    class_table.decode_instances(
+      "[{\"name\": \"monoid_int\", \"package\": \"monoid\", \"version\": 3}]",
+    )
+  should.equal(instances, [
+    elaborate.External("monoid_int", ir.Version("monoid", 3)),
+  ])
+}
+
+pub fn an_instance_named_both_ways_is_rejected_test() {
+  let assert Error(message) =
+    class_table.decode_instances(
+      "[{\"name\": \"monoid_int\", \"package\": \"monoid\", \"version\": 3, \"content\": \""
+      <> an_id_string()
+      <> "\"}]",
+    )
+  assert string.contains(message, "by both `content` and `package`")
+}
+
+pub fn an_instance_package_without_version_is_rejected_test() {
+  let assert Error(message) =
+    class_table.decode_instances(
+      "[{\"name\": \"monoid_int\", \"package\": \"monoid\"}]",
+    )
+  assert string.contains(message, "needs a `version` with its `package`")
+}
+
+pub fn an_instance_version_without_package_is_rejected_test() {
+  let assert Error(message) =
+    class_table.decode_instances("[{\"name\": \"monoid_int\", \"version\": 3}]")
+  assert string.contains(message, "needs a `package` with its `version`")
+}
+
+pub fn an_instance_without_content_or_name_is_rejected_test() {
+  let assert Error(message) =
+    class_table.decode_instances("[{\"name\": \"monoid_int\"}]")
+  assert string.contains(
+    message,
+    "needs a `content` or a `package` and `version`",
+  )
+}
+
 pub fn an_instance_without_a_content_id_is_rejected_test() {
   let assert Error(message) =
     class_table.decode_instances("[{\"name\": \"monoid_int\"}]")
-  assert string.contains(message, "entry 0 needs a `content`")
+  assert string.contains(
+    message,
+    "needs a `content` or a `package` and `version`",
+  )
 }
 
 pub fn a_content_id_that_is_not_one_is_rejected_test() {

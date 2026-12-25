@@ -1148,6 +1148,25 @@ pub fn a_published_entry_does_not_hide_a_local_one_test() {
   )
 }
 
+/// Specificity crosses origins: a published exact entry hides an in-scope
+/// blanket one. In-scope wins only on the same name (see
+/// `a_published_entry_does_not_hide_a_local_one_test`); an exact name beats
+/// a blanket name wherever the two sit.
+pub fn a_published_exact_entry_hides_an_in_scope_blanket_test() {
+  let source =
+    "let monoid_any = {empty: 0, append: (a, b) -> { !int_add(a, b) }}\n"
+    <> call
+  let outcome =
+    elaborate_published(
+      source,
+      [monoid_class()],
+      dict.insert(dict.new(), an_id(), published_monoid()),
+      [e.External("monoid_int", ir.Content(an_id()))],
+    )
+  should.equal(selections(outcome), ["monoid monoid_int int"])
+  should.equal(ir.list_references(assert_ok(outcome)), [ir.Content(an_id())])
+}
+
 /// A blanket entry can be published too: it is chosen when no exact entry is visible,
 /// and is checked against the class row like any other candidate.
 pub fn a_published_blanket_entry_fills_a_hole_test() {
@@ -1261,4 +1280,67 @@ pub fn an_unresolved_published_entry_is_reported_test() {
     only,
     "NotAMember appendable appendable_int missing reference ./appendable.eyg",
   )
+}
+
+/// Q1 explicit form: one imported polymorphic function, dictionary passed
+/// explicitly, used at `int` and at `string` in the same importer. The
+/// library exports a record; the importer destructures `total` out of
+/// the import and calls it twice. Both calls must check: the imported
+/// scheme must be re-instantiated per application.
+pub fn imported_dictionary_function_serves_int_and_string_test() {
+  let assert Ok(library) =
+    parser.all_from_string("{total: (d, x, y) -> { d.add(x, y) }}")
+  let library_type =
+    j.poly_type(j.check_with_references(j.pure(), dict.new(), library))
+  let importer =
+    "let {total} = import \"./lib.eyg\"\n"
+    <> "let add_int = {add: (a, b) -> { !int_add(a, b) }}\n"
+    <> "let add_string = {add: (a, b) -> { a }}\n"
+    <> "let first = total(add_int, 1, 2)\n"
+    <> "total(add_string, \"a\", \"b\")"
+  let assert Ok(tree) = parser.all_from_string(importer)
+  let analysis =
+    j.check_with_ref_table(
+      j.pure(),
+      j.RefTable(
+        by_cid: dict.new(),
+        by_reference: dict.insert(dict.new(), "./lib.eyg", library_type),
+      ),
+      tree,
+    )
+  should.equal(j.all_errors(analysis), [])
+}
+
+/// Q1 sugared form: the same two heads through the elaboration pass,
+/// with the dictionary written as a bare class hole. Each head must
+/// select its own instance.
+pub fn a_bare_class_hole_serves_int_and_string_test() {
+  let add_class =
+    canonical.Class(
+      label: "add",
+      parameter: 1,
+      dictionary: t.Record(canonical.open_rows(
+        [
+          #(
+            "add",
+            t.Fun(
+              t.Var(#(True, 1)),
+              t.Empty,
+              t.Fun(t.Var(#(True, 1)), t.Empty, t.Var(#(True, 1))),
+            ),
+          ),
+        ],
+        2,
+      )),
+    )
+  let source =
+    "let add_int = {add: (a, b) -> { !int_add(a, b) }}\n"
+    <> "let add_string = {add: (a, b) -> { a }}\n"
+    <> "let total = (d, x, y) -> { d.add(x, y) }\n"
+    <> "let first = total(add, 1, 2)\n"
+    <> "total(add, \"a\", \"b\")"
+  should.equal(selections(elaborate_with(source, [add_class])), [
+    "add add_int int",
+    "add add_string string",
+  ])
 }

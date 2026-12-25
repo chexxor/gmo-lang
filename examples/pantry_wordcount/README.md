@@ -10,8 +10,8 @@ core (word count and per-word frequencies), `main.eyg` is the app, and
 let pantry = @pantry
 ```
 
-`@pantry` is a cultivar reference: it resolves from the local record
-registry after a first-contact `eyg cultivar resolve`, never from the
+`@pantry` is a packet reference: it resolves from the local record
+registry after a first-contact `eyg packet resolve`, never from the
 hub. The pantry module was published to the repository in
 `repository/` - the decentralized repository solution: a directory
 serving the signed name record, the pointer, the publisher's public key
@@ -26,7 +26,7 @@ cd examples/pantry_wordcount/repository
 python3 -m http.server 8871 &
 
 cd ../../packages/gleam_cli
-HOME=$(mktemp -d) gleam run -- cultivar resolve pantry \
+HOME=$(mktemp -d) gleam run -- packet resolve pantry \
   --directory http://127.0.0.1:8871 \
   --fingerprint 733202989495C2FCD9B56ABD29AB321DC507ED4E68A6D20F4DF7DC4CC6D33CF0
 
@@ -48,7 +48,7 @@ Rebuild the CLI from this branch, then, in a publisher profile:
 gleam run -- signatory initial pantry-dev
 gleam run -- bundle --entry ../../eyg_packages/pantry/index.eyg \
   --out pantry.eygpkg            # prints the module CID
-gleam run -- cultivar init pantry --key pantry-dev \
+gleam run -- packet init pantry --key pantry-dev \
   --release 1.0.0=<module CID>   # prints the record CID and the
                                   # placement instructions
 ```
@@ -58,12 +58,12 @@ pointer `{"rec": "<record CID>", "key": "<keyid>"}` at
 `repository/_eyg/pantry`, the module block at
 `repository/.well-known/eyg/modules/<module CID>`, and the public key
 hex at `repository/.well-known/eyg/keys/<keyid>`. A later release uses
-`eyg cultivar publish` instead of `init`.
+`eyg packet publish` instead of `init`.
 
 ## Tests
 
 `eyg script examples/pantry_wordcount/entry.eyg` (also part of the
 root `entry.eyg`). The tests bind the pantry with a relative import
-of the same source the cultivar carries, because the stock `eyg`
+of the same source the packet carries, because the stock `eyg`
 binary does not ship `@pantry`; the `@pantry` binding itself is
 exercised by running `main.eyg` after a resolve, as above.

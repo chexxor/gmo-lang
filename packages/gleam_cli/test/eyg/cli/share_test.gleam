@@ -35,6 +35,46 @@ pub fn share_unknown_package_reference_fails_test() {
   assert "unknown reference: @unknown" == reason
 }
 
+pub fn share_rejects_a_free_name_test() {
+  // A variable with no binding is always a typo: the publish gate is
+  // fail-closed and offline, so no hub server is stood up for this.
+  let sandbox = sandbox.sandbox()
+  let input = source.Code("typo")
+  let assert #(sandbox.Returned(output), sandbox) =
+    share.execute(input, helpers.config)
+    |> sandbox.run(sandbox)
+  let assert Error(reason) = output
+  assert "free name: typo" == reason
+  assert sandbox.network_state == Nil
+}
+
+pub fn share_rejects_a_free_name_in_a_dependency_test() {
+  let files = [
+    #("/main.eyg", "import \"/lib/foo.eyg\""),
+    #("/lib/foo.eyg", "undeclared"),
+  ]
+  let sandbox =
+    sandbox.sandbox()
+    |> sandbox.with_files(files)
+  let input = source.File("/main.eyg")
+  let assert #(sandbox.Returned(output), _sandbox) =
+    share.execute(input, helpers.config)
+    |> sandbox.run(sandbox)
+  let assert Error(reason) = output
+  assert "free name: undeclared" == reason
+}
+
+pub fn share_accepts_a_bound_name_test() {
+  let sandbox =
+    sandbox.sandbox()
+    |> helpers.share_server()
+  let input = source.Code("let x = 1\nx")
+  let assert #(sandbox.Returned(output), _sandbox) =
+    share.execute(input, helpers.config)
+    |> sandbox.run(sandbox)
+  assert Ok(0) == output
+}
+
 pub fn share_unknown_version_reference_fails_test() {
   let sandbox =
     sandbox.sandbox()

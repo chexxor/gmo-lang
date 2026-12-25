@@ -145,7 +145,7 @@ const DOCS = {
   share: "./packages.md",
   fetch: "./packages.md",
   publish: "./packages.md",
-  cultivar: "./packages.md",
+  packet: "./packages.md",
   signatory: "./managing_signatories.md",
 };
 

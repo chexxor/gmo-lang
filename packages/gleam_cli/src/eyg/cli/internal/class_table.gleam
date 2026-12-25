@@ -209,14 +209,56 @@ fn decode_entry(data: Data, at: Int) -> Result(Entry, String) {
   }
 }
 
-/// An instance entry: the name the naming convention asks for, and the content id of
-/// the module whose entry value is the dictionary.
+/// An instance entry: the name the naming convention asks for, and the
+/// published module whose entry value is the dictionary. The module is named
+/// either by content id (`content`) — the raw escape hatch — or by packet
+/// name and version (`package` and `version`, i.e. `@packet:version`). A
+/// named entry is *not* resolved here: resolution to a CID happens at
+/// `add`/lock time, and the elaborator runs offline from what was pinned.
+/// Naming both forms, or one half of the named form, is refused.
 fn instance(
   object: Dict(String, Data),
   at: Int,
 ) -> Result(elaborate.External, String) {
   use name <- result.try(string_field(object, "name", at))
   use name <- result.try(label_must_be_a_label(name, at))
+  case
+    dict.has_key(object, "content"),
+    dict.has_key(object, "package"),
+    dict.has_key(object, "version")
+  {
+    True, False, False -> by_content(object, at, name)
+    False, True, True -> by_name(object, at, name)
+    True, True, _ ->
+      Error(
+        "class "
+        <> entry_at(at)
+        <> " names an instance by both `content` and `package`: name it one way",
+      )
+    False, True, False ->
+      Error("class " <> entry_at(at) <> " needs a `version` with its `package`")
+    False, False, True ->
+      Error("class " <> entry_at(at) <> " needs a `package` with its `version`")
+    False, False, False ->
+      Error(
+        "class "
+        <> entry_at(at)
+        <> " needs a `content` or a `package` and `version`",
+      )
+    True, _, _ ->
+      Error(
+        "class "
+        <> entry_at(at)
+        <> " names an instance by both `content` and `package`: name it one way",
+      )
+  }
+}
+
+fn by_content(
+  object: Dict(String, Data),
+  at: Int,
+  name: String,
+) -> Result(elaborate.External, String) {
   use content <- result.try(string_field(object, "content", at))
   case v1.from_string(content) {
     Ok(#(cid, _rest)) ->
@@ -229,6 +271,16 @@ fn instance(
         <> content,
       )
   }
+}
+
+fn by_name(
+  object: Dict(String, Data),
+  at: Int,
+  name: String,
+) -> Result(elaborate.External, String) {
+  use package <- result.try(string_field(object, "package", at))
+  use version <- result.try(numeric_field(object, "version", at))
+  Ok(elaborate.External(name: name, reference: ir.Version(package, version)))
 }
 
 // JSON parsed into an untyped shape, so the errors below can say what was found

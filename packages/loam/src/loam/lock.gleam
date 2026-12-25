@@ -28,6 +28,7 @@
 
 import gleam/dict.{type Dict}
 import gleam/dynamic/decode
+import gleam/int
 import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -39,8 +40,20 @@ pub const spec = "eyg/lock/1"
 /// One pinned name. `record` is the provenance string: `"local"` or `"hub"`.
 /// `iface` is the optional interface-block CID the pin's program was
 /// elaborated against - the identity `eyg upgrade` filters releases by.
+/// `table` is the optional CID of the `--classes` table that named a
+/// `@packet:version` instance entry this pin resolves (§5.3): the pin records
+/// the requested name (as `packet:version`), the resolved CID, and the
+/// override table CID as one build input. Like `iface` it is an additive
+/// extension under `eyg/lock/1`: a reader that knows nothing of `table` parses
+/// a lockfile carrying it, ignoring the field.
 pub type Entry {
-  Entry(name: String, cid: v1.Cid, record: String, iface: Option(v1.Cid))
+  Entry(
+    name: String,
+    cid: v1.Cid,
+    record: String,
+    iface: Option(v1.Cid),
+    table: Option(v1.Cid),
+  )
 }
 
 pub type Lockfile {
@@ -78,9 +91,11 @@ fn validate_entries(raw: List(RawEntry)) -> Result(Lockfile, String) {
         parse_cid(entry.cid)
       {
         None, Ok(record), Ok(cid) ->
-          case iface_of(entry.iface) {
-            Ok(iface) -> Ok(Entry(entry.name, cid, record, iface: iface))
-            Error(reason) -> Error(reason)
+          case iface_of(entry.iface), table_cid_of(entry.table) {
+            Ok(iface), Ok(table) ->
+              Ok(Entry(entry.name, cid, record, iface: iface, table:))
+            Error(reason), _ -> Error(reason)
+            _, Error(reason) -> Error(reason)
           }
         Some(reason), _, _ -> Error(reason)
         _, Error(reason), _ -> Error(reason)
@@ -165,6 +180,30 @@ pub fn get(lock: Lockfile, name: String) -> Option(v1.Cid) {
   }
 }
 
+/// The CID a named instance entry (`@packet:version`) was pinned to at
+/// `add`/lock time, or `None` when no such pin exists. The elaborate pass
+/// resolves a named entry only through this pin — never through the hub.
+pub fn get_version(
+  lock: Lockfile,
+  package: String,
+  version: Int,
+) -> Option(v1.Cid) {
+  get(lock, package <> ":" <> int.to_string(version))
+}
+
+/// The class-table CID a named-instance pin was recorded under, or `None`
+/// for ordinary pins and for pins written before `table` existed.
+pub fn table_of(
+  lock: Lockfile,
+  package: String,
+  version: Int,
+) -> Option(v1.Cid) {
+  case dict.get(lock.entries, package <> ":" <> int.to_string(version)) {
+    Ok(entry) -> entry.table
+    Error(Nil) -> None
+  }
+}
+
 /// Encode: the spec tag, then the entries sorted by name. Sorted output is
 /// what makes the merge driver's union deterministic.
 pub fn encode(lock: Lockfile) -> String {
@@ -178,11 +217,15 @@ pub fn encode(lock: Lockfile) -> String {
         Some(iface) -> [#("iface", json.string(v1.to_string(iface)))]
         None -> []
       }
+      let table_field = case entry.table {
+        Some(table) -> [#("table", json.string(v1.to_string(table)))]
+        None -> []
+      }
       json.object([
         #("name", json.string(entry.name)),
         #("cid", json.string(v1.to_string(entry.cid))),
         #("record", json.string(entry.record)),
-        ..iface_field
+        ..list.append(iface_field, table_field)
       ])
     })
   json.to_string(
@@ -242,7 +285,25 @@ fn conflict_tail(rest: List(String)) -> String {
 }
 
 type RawEntry {
-  RawEntry(name: String, cid: String, record: String, iface: String)
+  RawEntry(
+    name: String,
+    cid: String,
+    record: String,
+    iface: String,
+    table: String,
+  )
+}
+
+/// The optional `table` field: same additive-extension rule as `iface`.
+fn table_cid_of(text: String) -> Result(Option(v1.Cid), String) {
+  case text {
+    "" -> Ok(None)
+    _ ->
+      case parse_cid(text) {
+        Ok(cid) -> Ok(Some(cid))
+        Error(reason) -> Error(reason)
+      }
+  }
 }
 
 fn file_decoder() {
@@ -258,5 +319,6 @@ fn entry_decoder() {
   // The optional `iface` field: an additive extension under eyg/lock/1, so
   // a lockfile written by `eyg upgrade` still parses for a v1 reader.
   use iface <- decode.optional_field("iface", "", decode.string)
-  decode.success(RawEntry(name:, cid:, record:, iface:))
+  use table <- decode.optional_field("table", "", decode.string)
+  decode.success(RawEntry(name:, cid:, record:, iface:, table:))
 }

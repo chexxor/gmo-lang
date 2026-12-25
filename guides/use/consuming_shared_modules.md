@@ -19,14 +19,14 @@ what you cannot.
 | `Content` | `#baguqe...` (a CID) | yes - immutable |
 | `Package` | `@standard` | no - resolves to the latest release in the local cache |
 | `Version` | `@standard:3` | yes for that release, resolved at evaluation time |
-| `Pinned` | `@standard:3:#baguqe...` | yes - cultivar, version and CID together |
+| `Pinned` | `@standard:3:#baguqe...` | yes - packet, version and CID together |
 | `Relative` | `import "./lib/http.eyg"` | no - workspace-local; rewritten to `Content` when published |
 
 See [`guides/use/workspace_modules.md`](/guides/workspace-modules) and the References section of
 [`guides/learn/syntax.md`](/guides/eyg-syntax-guide).
 
-A `Package` reference names a **cultivar (package)** - EYG's word for the named, published
-unit other systems call a package. Every page that uses the term says `cultivar (package)`
+A `Package` reference names a **packet** - EYG's word for the named, published
+unit other systems call a package. Every page that uses the term says `packet`
 at its first use; the full mapping from the approachable words to the precise concepts is
 in [`guides/use/comparing_package_systems.md`](/guides/comparing-the-package-system-to-familiar-package-systems).
 
@@ -74,7 +74,7 @@ Those four gaps are written up as proposals in
 There is also no install step on the hub's own terms: `run`, `check` and `compile` write
 nothing to disk. They resolve
 references from an empty cache in the process that runs them, so the same module is fetched again
-on the next invocation. The deliberate exception is `eyg cultivar procure <name>`: it resolves
+on the next invocation. The deliberate exception is `eyg packet procure <name>`: it resolves
 a name from the directory and lands the module in the local block store, verified, so later
 runs resolve offline from the store. `origin-resolution` proposes a content-addressed local store and a
 `GET /modules/<cid>/releases` lookup, which is what an editor or language server would read.
@@ -85,7 +85,7 @@ There is no hub-side documentation, so the practice is:
 
 1. `eyg fetch <cid>` to see the IR, and read the module's own labels - record field names and
    builtin names are the closest thing to a signature.
-2. Find the repository by the cultivar name. For modules from this repository, that is
+2. Find the repository by the packet name. For modules from this repository, that is
    `eyg_packages/<name>/`; each package has a README and tests.
 3. Treat anything on the repository as **mutable**. It is not covered by the CID, and it can
    change after you install.
@@ -97,7 +97,7 @@ The hub does not accept republishing a module under the same address
 
 1. Start from the CID you are using, so you know exactly which code you are changing.
 2. Edit the source in your own checkout, and test it with [aok](/guides/writing-tests-with-aok).
-3. Publish a new release under a cultivar you own (`eyg publish <cultivar> <file>`; see
+3. Publish a new release under a packet you own (`eyg publish <packet> <file>`; see
    [`guides/use/managing_signatories.md`](/guides/managing-signatories) for the identity side).
 4. Say what you changed, and against which CID. That is a `fixes: #baguq...` statement in the
    pull request description - the closest thing to a structured link that exists today. Once

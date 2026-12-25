@@ -144,28 +144,28 @@ pub fn command_guide_examples_test() {
             ),
             list.append(
               check_guide(
-                "../../guides/use/commands/cultivar-init.md",
-                cultivar_init_page_cases(),
+                "../../guides/use/commands/packet-init.md",
+                packet_init_page_cases(),
               ),
               list.append(
                 check_guide(
-                  "../../guides/use/commands/cultivar-publish.md",
-                  cultivar_publish_page_cases(),
+                  "../../guides/use/commands/packet-publish.md",
+                  packet_publish_page_cases(),
                 ),
                 list.append(
                   check_guide(
-                    "../../guides/use/commands/cultivar-show.md",
-                    cultivar_show_page_cases(),
+                    "../../guides/use/commands/packet-show.md",
+                    packet_show_page_cases(),
                   ),
                   list.append(
                     check_guide(
-                      "../../guides/use/commands/cultivar-procure.md",
-                      cultivar_procure_page_cases(),
+                      "../../guides/use/commands/packet-procure.md",
+                      packet_procure_page_cases(),
                     ),
                     list.append(
                       check_guide(
-                        "../../guides/use/commands/cultivar-resolve.md",
-                        cultivar_resolve_page_cases(),
+                        "../../guides/use/commands/packet-resolve.md",
+                        packet_resolve_page_cases(),
                       ),
                       list.append(
                         check_guide(
@@ -571,10 +571,10 @@ fn signatory_list_page_cases() -> List(Case) {
   ]
 }
 
-fn cultivar_init_page_cases() -> List(Case) {
+fn packet_init_page_cases() -> List(Case) {
   [
     Case(
-      key: "eyg cultivar init demo",
+      key: "eyg packet init demo",
       skip: None,
       kind: RecordInit,
       file: False,
@@ -586,10 +586,10 @@ fn cultivar_init_page_cases() -> List(Case) {
   ]
 }
 
-fn cultivar_publish_page_cases() -> List(Case) {
+fn packet_publish_page_cases() -> List(Case) {
   [
     Case(
-      key: "eyg cultivar publish demo",
+      key: "eyg packet publish demo",
       skip: None,
       kind: RecordPublish,
       file: False,
@@ -601,10 +601,10 @@ fn cultivar_publish_page_cases() -> List(Case) {
   ]
 }
 
-fn cultivar_show_page_cases() -> List(Case) {
+fn packet_show_page_cases() -> List(Case) {
   [
     Case(
-      key: "eyg cultivar show demo",
+      key: "eyg packet show demo",
       skip: None,
       kind: RecordShow,
       file: False,
@@ -616,10 +616,10 @@ fn cultivar_show_page_cases() -> List(Case) {
   ]
 }
 
-fn cultivar_procure_page_cases() -> List(Case) {
+fn packet_procure_page_cases() -> List(Case) {
   [
     Case(
-      key: "eyg cultivar procure demo",
+      key: "eyg packet procure demo",
       skip: None,
       kind: Procure,
       file: False,
@@ -631,10 +631,10 @@ fn cultivar_procure_page_cases() -> List(Case) {
   ]
 }
 
-fn cultivar_resolve_page_cases() -> List(Case) {
+fn packet_resolve_page_cases() -> List(Case) {
   [
     Case(
-      key: "eyg cultivar resolve demo",
+      key: "eyg packet resolve demo",
       skip: None,
       kind: Resolve,
       file: False,

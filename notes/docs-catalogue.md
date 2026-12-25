@@ -29,7 +29,7 @@ must copy signatures from it, not from memory.
 
 Documented (mentioned in guides/): run, eval, script, check, compile,
 parse, elaborate, share, cid, fetch, diff, show, bundle, add, lock,
-upgrade, publish, signatory, overlay, help, version, cultivar, trust.
+upgrade, publish, signatory, overlay, help, version, packet, trust.
 No dedicated page (only passing mentions, if any): `shell`, `tui`,
 `attest`, `blame`, `gc`, `rebuild`.
 

@@ -1,4 +1,4 @@
-//// `eyg cultivar procure <name>`: the user-facing sourcing command.
+//// `eyg packet procure <name>`: the user-facing sourcing command.
 ////
 //// Resolve a name from the directory and land it: the local record tier
 //// first, the hub after. The module's block is fetched from the client's
@@ -64,7 +64,7 @@ fn procure(
         Ok(cid) -> landed(name, cid, "the hub", config)
         Error(reason) ->
           system.Done(Error(
-            "the cultivar @"
+            "the packet @"
             <> name
             <> " could not be resolved: "
             <> simple_debug.describe(reason),

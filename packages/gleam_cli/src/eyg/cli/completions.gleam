@@ -119,7 +119,7 @@ fn pwsh_script() -> String {
 
 /// Candidates for `eyg __complete <completed words...> <partial>`.
 ///
-/// No completed words: top-level command names. After `cultivar` or
+/// No completed words: top-level command names. After `packet` or
 /// `signatory`: their subcommand names, then that subcommand's flags when
 /// the partial starts with `-`. After any other command: its flags, and
 /// only when the partial starts with `-`; file positions return nothing and
@@ -130,7 +130,7 @@ pub fn candidates(words: List(String)) -> List(String) {
     [partial] -> filter_prefix(top_level_names(), partial)
     [first, partial] ->
       case first {
-        "cultivar" | "signatory" ->
+        "packet" | "signatory" ->
           filter_prefix(subcommand_names(first), partial)
         _ ->
           case string.starts_with(partial, "-") {

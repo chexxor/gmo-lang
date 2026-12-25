@@ -35,7 +35,7 @@ Three facts carry the whole model:
 
 The sharing ladder has two rungs plus a carrier: `eyg publish` puts CID
 + IR text on the hub (a legacy name tier that refuses unsound modules
-with `422 "unsound"`); `eyg cultivar` writes the signed record at your
+with `422 "unsound"`); `eyg packet` writes the signed record at your
 directories; `eyg bundle` / `eyg add` move a module plus its import closure
 across any channel - the bundle track in `uat/reports/bundle-track.md`
 ran a whole transfer against a dead origin, no network at all.
@@ -172,23 +172,23 @@ verify against the territory, which keeps "it points, you check" intact.
 Still a lean, not a decision; the cost note stands.
 
 **Round 4 - the connected system (2026-12-17, operator direction).**
-The operator likes **cultivar** (for "package") and **garden map** (for
+The operator likes **packet** (for "package") and **garden map** (for
 "anchor") and wants terminology that connects them - one system, not two
 garden words. The connected set, collision-checked the same way:
 
-- **cultivar** - the user-facing named unit (replaces "package"). The
+- **packet** - the user-facing named unit (replaces "package"). The
   ICNCP etymology: a named variety maintained by propagation, its name
   part of its identity. Expert word - a general gardener says "variety".
 - **garden map** - the lookup tier (replaces "anchor"). Shows each named
-  cultivar's current claim; a map is verified against the territory.
+  packet's current claim; a map is verified against the territory.
 - **planting** - the user-facing face of a **record** (the spec keeps
-  "record"): a signed, sequenced statement - which cultivar, which
+  "record"): a signed, sequenced statement - which packet, which
   planting number, propagated from the previous planting, which
   specimens it yields at each version. Free (the tree's only "planting"
   is this page).
 - **specimen** - the user-facing face of a **module**: the bytes,
   verified by their own content (the CID) "whoever served it". Free.
-- **bare-root** - the shape of a **bundle**: cuttings of a cultivar,
+- **bare-root** - the shape of a **bundle**: cuttings of a packet,
   wrapped, crossing any channel with no soil and no network. Free
   ("dispatch" has a TUI echo; "dispatch" stays out).
 - **provenance** - no rename needed: already EYG vocabulary with exactly
@@ -197,9 +197,9 @@ garden words. The connected set, collision-checked the same way:
 - **pin** - survives untouched: its shipped etymology is already "map
   pinning".
 
-The story in one paragraph: you claim a **cultivar**; each **planting**
-is a signed entry in its chain, and the chain is the cultivar's
-**provenance**; the **garden map** shows each named cultivar's current
+The story in one paragraph: you claim a **packet**; each **planting**
+is a signed entry in its chain, and the chain is the packet's
+**provenance**; the **garden map** shows each named packet's current
 planting and never decides; **specimens** verify by their own content;
 a **bundle** is a **bare-root** dispatch; you **pin** the map.
 
@@ -224,7 +224,7 @@ accurate terms? Collision-checked; verdict below.
   provenance) ~ the record; **isotype** (the duplicate that verifies a
   name when the original is lost) ~ the witness tier; **pedigree** ~ the
   record chain. All free in the tree.
-  - Cost: specialist vocabulary - deeper jargon than "cultivar". The
+  - Cost: specialist vocabulary - deeper jargon than "packet". The
     vocabulary-page discipline ("each earns its place by doing one job")
     cuts against words a reader cannot parse.
   - Misdescription trap: in botany a name is anchored to a physical
@@ -239,9 +239,9 @@ accurate terms? Collision-checked; verdict below.
     removed.
   - **manifest** is taken (39 hits - EYG's own manifest concept); a bill
     of lading is paperwork, and a bundle carries bytes.
-- Verdict: no wholesale switch. Keep the garden skeleton (cultivar,
+- Verdict: no wholesale switch. Keep the garden skeleton (packet,
   garden map, planting, bare-root, pin) as the comprehensible layer;
-  adopt **pedigree** surgically - the cultivar's pedigree is its record
+  adopt **pedigree** surgically - the packet's pedigree is its record
   chain - free and precise glue; consider **accession** if the record's
   user-facing face should read ledger-like rather than "planting".
   Note the **isotype ~ witness tier** analogy for the concept; keep the
@@ -252,7 +252,7 @@ to the shipped terms:
 
 | current term | role | best option | where it comes from | status |
 | --- | --- | --- | --- | --- |
-| package | the named unit | **cultivar** | garden - ICNCP: a named variety maintained by propagation; the record chain is its lineage | operator lean |
+| package | the named unit | **packet** | garden - ICNCP: a named variety maintained by propagation; the record chain is its lineage | operator lean |
 | anchor | lookup tier; holds the current claim; never decides | **garden map** | address book - shows where named things live; a map is verified against the territory | operator lean |
 | record | the signed, sequenced claim | **planting** (event) or **accession** (ledger) | garden / botany precision | spec keeps "record"; user-facing face open |
 | record chain | the lineage of claims | **pedigree** | botany - generation-by-generation lineage | proposed glue |
@@ -266,7 +266,7 @@ to the shipped terms:
 Theme winners, one line each: name-and-location -> signpost / beacon /
 trellis / stake (superseded by the garden-map lean); index / encyclopaedia
 / address book -> herbarium / garden plan (garden map won); package
-alternatives -> cultivar / plot (cultivar won, precision over coherence);
+alternatives -> packet / plot (packet won, precision over coherence);
 precision check -> pedigree adopted, accession considered, isotype
 footnote; rejected: seed lot (implies authority), manifest (taken),
 protologue / holotype (jargon).
@@ -284,7 +284,7 @@ job); all collision-free:
   traditional, community-preserved ones - "legacy" made warm.
 - **succession** ~ the record chain: plantings in sequence over time.
 - **sport** (bud sport) ~ a fork: a mutation that becomes a named
-cultivar of its own.
+packet of its own.
 - **sowing / mother plant** ~ genesis: the first record is the sowing.
 - **companion planting** ~ dependencies (weak, noted). **clone** is
   viticulturally precise but carries the software connotation - noted,
@@ -343,7 +343,7 @@ Free verbs worth adopting, by operation:
   **plot** (plot the name on the map); legal/archival variants **enrol**,
   **accession**, **indent** (the torn-deed ceremony - verification by
   matching edges).
-- publish a version: **propagate** - the cultivar's core verb; free.
+- publish a version: **propagate** - the packet's core verb; free.
 - install: **transplant** (operator-liked), bed in, pot.
 - bundle / ship: dig, harvest (lift is taken).
 - verify / mismatch / refuse: the idioms **true to type** (verified
@@ -376,8 +376,8 @@ brainstorm that follows this list.)
 
 | garden term | replaces | where it lands |
 | --- | --- | --- |
-| sow | genesis act | `eyg cultivar init` - the sowing is the first record |
-| cultivar | package | the named unit; `eyg cultivar` family |
+| sow | genesis act | `eyg packet init` - the sowing is the first record |
+| packet | package | the named unit; `eyg packet` family |
 | succession | record-chain ordering | the seq ordering of a name's records |
 | pedigree | record-chain lineage | the previous-record CID link |
 | consumer | consumer/subscriber split | settle on ONE (guides say consumer, UAT says subscriber) |
@@ -385,7 +385,7 @@ brainstorm that follows this list.)
 | directory | anchor | the lookup tier - operator pick (plain, public-infrastructure framing) |
 | bank | store/witness preservation | verb: bank a verified copy |
 | verified copies | store blocks / witness records | the preserved, CID-checked artifacts |
-| deaccession | (gap - no shipped term) | retiring a cultivar; closest today: "the name is frozen" |
+| deaccession | (gap - no shipped term) | retiring a packet; closest today: "the name is frozen" |
 
 **Round 8 - direction shifts (2026-12-17, under review, not final).**
 
@@ -422,7 +422,7 @@ Under this principle:
   established domain - use "key rotation", "verification method", or
   plain "the name"); planting / field book (needs the farming frame first).
 - **Validated** (package management is the loose domain, or the word is
-  plain): cultivar, directory, chain, procure, succession, pedigree,
+  plain): packet, directory, chain, procure, succession, pedigree,
   deaccession, sow.
 - **Boundary cases to watch**: bank (seed bank is garden, but "store" /
   "witness" are established-ish) and sow (near "genesis") - both sit
@@ -441,12 +441,12 @@ guide-level entry point.
 collision-checked the same way on 2026-12-17 - all zero except "patch",
 which is out: 14 hits plus the software-patch echo):
 
-- **cultivar** - the technically precise horticultural term: a named
+- **packet** - the technically precise horticultural term: a named
   variety maintained by propagation, its name part of its identity. An
   EYG record chain is literally a propagation lineage - each record a
   signed taking from the previous - so this carries the deepest etymology
   of any candidate. Caveat: jargon, and clumsy in a command
-  ("eyg cultivar init").
+  ("eyg packet init").
 - **plot** - a named parcel of land; pairs directly with garden map,
   whose plots are exactly what a map would show. Registering a name reads
   as claiming a plot; the record chain reads as the plot's planting
@@ -456,7 +456,7 @@ which is out: 14 hits plus the software-patch echo):
   land wrong.
 - **crop** - what is grown and harvested; simple, food-and-garden.
   Caveat: a crop is a yield in time, not a standing lineage.
-- **variety** - plain-language cultivar. Caveat: generic, carries no
+- **variety** - plain-language packet. Caveat: generic, carries no
   lineage meaning.
 - **scion** - a graft cutting attached to a rootstock; obscure, but the
   graft image (a named cutting fixed to a base) is apt.
@@ -488,13 +488,13 @@ via questionnaire. Settled decisions:
 - **Scope**: the full user-facing surface - CLI command and flag renames,
   help text, the six end-user guides, and the CLI tests. `spec/ns_format.md`
   is held for separate sign-off and is not part of this pass.
-- **Command structure**: `cultivar procure <name>` is the user-facing
+- **Command structure**: `packet procure <name>` is the user-facing
   sourcing command - resolve a name from the directory and land it.
   `add <file>` stays as the low-level file command. `trust` and `bundle`
   stay top-level.
-- **Descriptor**: "cultivar (package)" annotated inline at first use and
+- **Descriptor**: "packet" annotated inline at first use and
   in key help lines, so newcomers always see the conceptual mapping.
-- **CLI shape**: the `package` command group becomes `cultivar`
+- **CLI shape**: the `package` command group becomes `packet`
   (init / publish / show / resolve, plus procure); `--anchor` becomes
   `--directory`.
 - `chain` and `record` stay as shipped.
@@ -505,16 +505,16 @@ changes.
 
 | # | Change | Where | Sample line |
 | --- | --- | --- | --- |
-| 1 | `package` group dispatch becomes `cultivar` | `packages/gleam_cli/src/eyg/cli/args.gleam` | `["cultivar", ..rest] -> record_args(rest)` |
-| 2 | new `cultivar procure <name>` subcommand; `add` stays top-level | `packages/gleam_cli/src/eyg/cli/args.gleam` | `["cultivar", "procure", name, ..] -> procure_args(name, rest)` |
-| 3 | usage/help strings renamed `package` -> `cultivar`, descriptor at first use | `record.gleam`, `add.gleam`, `resolve.gleam`, `args.gleam` | `"usage: eyg cultivar resolve <name> --directory <origin> ..."` |
+| 1 | `package` group dispatch becomes `packet` | `packages/gleam_cli/src/eyg/cli/args.gleam` | `["packet", ..rest] -> record_args(rest)` |
+| 2 | new `packet procure <name>` subcommand; `add` stays top-level | `packages/gleam_cli/src/eyg/cli/args.gleam` | `["packet", "procure", name, ..] -> procure_args(name, rest)` |
+| 3 | usage/help strings renamed `package` -> `packet`, descriptor at first use | `record.gleam`, `add.gleam`, `resolve.gleam`, `args.gleam` | `"usage: eyg packet resolve <name> --directory <origin> ..."` |
 | 4 | `--anchor` flag becomes `--directory` | `args.gleam` (flag parsing + help), `resolve.gleam`, `record.gleam` | `["--directory", directory, ..rest] -> resolve_flags_go(rest, ResolveFlags(..flags, anchor: Some(directory)))` |
-| 5 | six guides: anchor -> directory, package -> cultivar, descriptor at first use | `guides/use/name_resolution.md`, `running_name_services.md`, `publishing_modules.md`, `packages.md`, `key_custody.md`, `consuming_shared_modules.md` | `A cultivar (package) is a named, propagated unit ...` |
-| 6 | guide tests follow the renamed commands | `packages/gleam_cli/test/eyg/cli/package_cli_guide_test.gleam`, `command_guide_test.gleam` | `assert args == Cultivar(...)` |
-| 7 | CLI tests follow the renamed commands and flags | `add_test`, `args_test`, `attest_test`, `blame_test`, `bundle_test`, `diff_show_test`, `ffi_test`, `library_team_test`, `lock_wiring_test`, `package_cli_guide_test` | `assert parse(["cultivar", "init", "hello"]) == Ok(...)` |
+| 5 | six guides: anchor -> directory, package -> packet, descriptor at first use | `guides/use/name_resolution.md`, `running_name_services.md`, `publishing_modules.md`, `packages.md`, `key_custody.md`, `consuming_shared_modules.md` | `A packet is a named, propagated unit ...` |
+| 6 | guide tests follow the renamed commands | `packages/gleam_cli/test/eyg/cli/package_cli_guide_test.gleam`, `command_guide_test.gleam` | `assert args == Packet(...)` |
+| 7 | CLI tests follow the renamed commands and flags | `add_test`, `args_test`, `attest_test`, `blame_test`, `bundle_test`, `diff_show_test`, `ffi_test`, `library_team_test`, `lock_wiring_test`, `package_cli_guide_test` | `assert parse(["packet", "init", "hello"]) == Ok(...)` |
 | 8 | ~~spec `ns_format.md` vocabulary~~ | `spec/ns_format.md` | HELD - separate sign-off, not part of this pass |
-| 9 | the deaccession term added (a cultivar retired from the directory) | `guides/use/key_custody.md` + the guides that discuss retirement | `Retiring a cultivar is deaccession: ...` |
-| 10 | consumer-vs-subscriber standardized (guides lean consumer; UAT transcripts use subscriber) | the six guides | `The consumer of a cultivar ...` |
+| 9 | the deaccession term added (a packet retired from the directory) | `guides/use/key_custody.md` + the guides that discuss retirement | `Retiring a packet is deaccession: ...` |
+| 10 | consumer-vs-subscriber standardized (guides lean consumer; UAT transcripts use subscriber) | the six guides | `The consumer of a packet ...` |
 
 ## 7. Sources
 
