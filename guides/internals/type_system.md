@@ -1,6 +1,6 @@
 ---
 name: EYG type system reference
-description: The type taxonomy, inference, type variables, mismatch semantics and effect typing - what the checker knows and what it reports.
+description: The type taxonomy, how checking works, inference, type variables, mismatch semantics and effect typing - what the checker knows and what it reports.
 group: Semantics
 order: 605
 ---
@@ -84,6 +84,51 @@ Inference itself is constraint-based and level-indexed
 the current level are what generalization lifts. Implementers building a
 checker should read [Implementing
 EYG](/guides/implementing-eyg).
+
+## How checking works
+
+Checking is inference, run on the IR, not on text: the parser
+produces `ir.Node` values and the checker walks those
+(`guides/internals/compilation_pipeline.md`, stage 5). It lives
+in `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/`
+— `contextual.gleam` for the traversal and `unify.gleam` for
+unification. Three properties shape everything else on this page:
+
+- **Contextual and level-indexed.** A variable created while
+  checking a sub-expression belongs to the *level* of that
+  sub-expression. Variables older than the current level are
+  what generalisation lifts when a `let` finishes — that is
+  why `id` above can be used at both `Integer` and `String`, and
+  why a variable cannot be unified after it has been generalised.
+- **It asks for types, it does not fetch them.** Inference
+  returns a `Step` that may ask for a reference's type
+  (`infer.Lookup`); `packages/gleam_cli/src/eyg/cli/check.gleam`
+  answers by reading the file, fetching from the hub, and
+  recursing into the dependency with its own directory and a
+  cycle guard. A program is therefore checked dependency-first,
+  and a broken dependency reports before the program that imports
+  it does.
+- **One kind.** The type language has a single kind: there are
+  no type constructors, no type-level applications and no kind
+  checking. That is why a class dictionary's parameter can be
+  pinned to a value type but never to a `Type -> Type`
+  constructor — see [class dictionaries](../internals/class_dictionaries.md).
+
+Effect types are not declared in the language; they come from
+the harness. The checker is seeded with the runtime's effect
+signatures (`infer.pure() |> infer.with_effects(interface.types(computer.effects()))`),
+so `eyg check` accepts exactly the effects the runtime declares
+— the `ReadFile` example under Effect typing is one of those
+signatures, and an undeclared `Log` is a check-time error, not
+just a run-time one.
+
+When `--classes` is given, inference runs twice: the first pass
+pins the type at each class hole, the elaboration pass rewrites
+the hole to the chosen dictionary, and the second pass infers
+the rewritten program and accepts the rewrite only if it
+type-checks with no errors at all. Checking a program with
+class holes is therefore checking two programs — the one you
+wrote and the one the pass produced.
 
 ## Type mismatches
 
