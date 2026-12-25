@@ -1,6 +1,7 @@
 import gleeunit
 import gleeunit/should
 import spike/kind_gen
+import spike/kind_vars
 import spike/kinds
 import spike/least_depth
 import spike/order
@@ -37,6 +38,46 @@ pub fn fuel_reports_exhaustion_not_termination_test() {
   |> should.equal(Error(termination.OutOfFuel))
 }
 
+pub fn fuel_report_show_it_names_bound_and_constraint_test() {
+  let functors = [termination.Identity("Show_it")]
+  termination.resolve_fuel_report(
+    termination.List(termination.Int),
+    functors,
+    3,
+  )
+  |> should.equal(
+    Error(termination.Exhausted(
+      fuel: 3,
+      target: termination.List(termination.Int),
+    )),
+  )
+}
+
+pub fn fuel_report_show_it_exhausts_at_default_bound_test() {
+  let functors = [termination.Identity("Show_it")]
+  termination.resolve_fuel_report(
+    termination.List(termination.Int),
+    functors,
+    termination.default_fuel,
+  )
+  |> should.equal(
+    Error(termination.Exhausted(
+      fuel: termination.default_fuel,
+      target: termination.List(termination.Int),
+    )),
+  )
+}
+
+pub fn fuel_report_accepts_stripping_functor_test() {
+  let functors = [termination.StripList("Show_list")]
+  termination.resolve_fuel_report(
+    termination.List(termination.List(termination.Int)),
+    functors,
+    termination.default_fuel,
+  )
+  |> should.equal(Ok(["Show_list", "Show_list", "base_int"]))
+}
+
 pub fn fuel_accepts_list_list_test() {
   let functors = [termination.StripList("Show_list")]
   termination.resolve_fuel(
@@ -57,6 +98,22 @@ pub fn left_to_right_resolves_sqrt_double_test() {
 pub fn left_to_right_rejects_double_sqrt_test() {
   order.resolve_left_to_right(order.double_sqrt())
   |> should.equal(Error(order.Ambiguous("double")))
+}
+
+pub fn fallback_cost_is_one_extra_traversal_and_retry_test() {
+  // sqrt(double x): outer resolves first in both
+  // strategies — 2 attempts each, no fallback paid.
+  order.resolve_left_to_right_counted(order.sqrt_double())
+  |> should.equal(#(Ok("float"), 2))
+  order.resolve_breadth_first_counted(order.sqrt_double())
+  |> should.equal(#(Ok("float"), 2))
+  // double(sqrt x): left-to-right gives up after 1
+  // attempt; the fallback pays one argument traversal
+  // plus one outer retry (3 attempts total) and succeeds.
+  order.resolve_left_to_right_counted(order.double_sqrt())
+  |> should.equal(#(Error(order.Ambiguous("double")), 1))
+  order.resolve_breadth_first_counted(order.double_sqrt())
+  |> should.equal(#(Ok("float"), 3))
 }
 
 pub fn breadth_first_resolves_double_sqrt_test() {
@@ -134,6 +191,89 @@ pub fn least_depth_tie_is_ambiguous_test() {
   ]
   least_depth.resolve("ShowInt", givens, 3)
   |> should.equal(Error(least_depth.Ambiguous("ShowInt")))
+}
+
+// --- K3: kind variables × generalisation -----------------
+
+pub fn kind_var_generalises_with_its_type_var_test() {
+  let result =
+    kind_vars.generalise(
+      kinds.list_of(kinds.Var("a")),
+      [kind_vars.TypeVar(name: "a", level: 2, kind: kind_vars.KVar("k"))],
+      [kind_vars.KindVar(name: "k", level: 2)],
+      1,
+    )
+  case result {
+    Ok(scheme) -> {
+      scheme.quantified_types |> should.equal([#("a", kind_vars.KVar("k"))])
+      scheme.quantified_kinds |> should.equal(["k"])
+    }
+    Error(_) -> should.fail()
+  }
+}
+
+pub fn captured_kind_var_blocks_generalisation_test() {
+  let result =
+    kind_vars.generalise(
+      kinds.list_of(kinds.Var("a")),
+      [kind_vars.TypeVar(name: "a", level: 2, kind: kind_vars.KVar("k"))],
+      [kind_vars.KindVar(name: "k", level: 1)],
+      1,
+    )
+  result |> should.equal(Error(kind_vars.CapturedKindVar("k")))
+}
+
+pub fn captured_kind_var_inside_arrow_blocks_generalisation_test() {
+  let result =
+    kind_vars.generalise(
+      kinds.Var("f"),
+      [
+        kind_vars.TypeVar(
+          name: "f",
+          level: 2,
+          kind: kind_vars.Arrow(kind_vars.KVar("k"), kind_vars.Star),
+        ),
+      ],
+      [kind_vars.KindVar(name: "k", level: 1)],
+      1,
+    )
+  result |> should.equal(Error(kind_vars.CapturedKindVar("k")))
+}
+
+pub fn captured_type_var_stays_free_with_kind_var_test() {
+  let result =
+    kind_vars.generalise(
+      kinds.Var("a"),
+      [kind_vars.TypeVar(name: "a", level: 1, kind: kind_vars.KVar("k"))],
+      [kind_vars.KindVar(name: "k", level: 2)],
+      1,
+    )
+  case result {
+    Ok(scheme) -> {
+      scheme.quantified_types |> should.equal([])
+      scheme.free_types |> should.equal([#("a", kind_vars.KVar("k"))])
+      scheme.quantified_kinds |> should.equal(["k"])
+    }
+    Error(_) -> should.fail()
+  }
+}
+
+pub fn instantiate_maps_kind_var_consistently_test() {
+  let result =
+    kind_vars.generalise(
+      kinds.Var("a"),
+      [kind_vars.TypeVar(name: "a", level: 2, kind: kind_vars.KVar("k"))],
+      [kind_vars.KindVar(name: "k", level: 2)],
+      1,
+    )
+  case result {
+    Ok(scheme) -> {
+      let #(body, _, kind_mapping, _) = kind_vars.instantiate(scheme, 0)
+      body |> should.equal(kinds.Var("a$0"))
+      kind_mapping |> should.equal([#("k", "k$1")])
+    }
+    Error(_) -> should.fail()
+  }
 }
 
 // --- K2: kinding × level-indexed generalisation ----------

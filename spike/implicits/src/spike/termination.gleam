@@ -26,6 +26,19 @@ pub type ResolveError {
   OutOfFuel
 }
 
+/// Phase-1 default fuel bound (see
+/// `notes/implicits-phase1-plan.md` §3). User-overridable
+/// at the call site; exhaustion must name this bound.
+pub const default_fuel = 32
+
+/// User-visible fuel report: exhaustion names the bound
+/// and the unresolved constraint instead of a bare
+/// `OutOfFuel`.
+pub type FuelError {
+  Exhausted(fuel: Int, target: Ty)
+  NoCandidateFor(Ty)
+}
+
 pub fn ty_size(ty: Ty) -> Int {
   case ty {
     Int -> 1
@@ -145,6 +158,60 @@ pub fn resolve_fuel(
         }
       }
     }
+  }
+}
+
+/// Resolve with a fuel bound, reporting exhaustion as
+/// `Exhausted(bound, target)` so the diagnostic can name
+/// both the user-visible bound and the constraint that
+/// could not be resolved. `bound` is threaded unchanged
+/// through the recursion; only `remaining` decreases.
+pub fn resolve_fuel_report(
+  target: Ty,
+  functors: List(Functor),
+  fuel: Int,
+) -> Result(List(String), FuelError) {
+  go_report(target, functors, fuel, fuel)
+}
+
+fn go_report(
+  target: Ty,
+  functors: List(Functor),
+  remaining: Int,
+  bound: Int,
+) -> Result(List(String), FuelError) {
+  case remaining <= 0 {
+    True -> Error(Exhausted(fuel: bound, target:))
+    False ->
+      case target {
+        Int -> Ok(["base_int"])
+        List(_) -> {
+          let candidates =
+            list.filter_map(functors, fn(functor) {
+              case strip(functor, target) {
+                Ok(residual) -> Ok(#(functor, residual))
+                Error(_) -> Error(Nil)
+              }
+            })
+          case candidates {
+            [] -> Error(NoCandidateFor(target))
+            _ -> {
+              let results =
+                list.filter_map(candidates, fn(pair) {
+                  let #(functor, residual) = pair
+                  case go_report(residual, functors, remaining - 1, bound) {
+                    Ok(rest) -> Ok([functor_name(functor), ..rest])
+                    Error(_) -> Error(Nil)
+                  }
+                })
+              case results {
+                [] -> Error(Exhausted(fuel: bound, target:))
+                [first, ..] -> Ok(first)
+              }
+            }
+          }
+        }
+      }
   }
 }
 

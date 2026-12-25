@@ -102,6 +102,109 @@ pub fn resolve_breadth_first(expr: Expr) -> Result(String, OrderError) {
   }
 }
 
+/// Attempt-counting variants, to document the cost of the
+/// arguments-first fallback pinned in
+/// `notes/implicits-phase1-plan.md` §1: an attempt is one
+/// `resolve_outer` call. The fallback costs exactly one
+/// extra argument traversal plus one outer retry per
+/// ambiguous call — bounded, not a full breadth-first
+/// search over candidate combinations.
+pub fn resolve_left_to_right_counted(
+  expr: Expr,
+) -> #(Result(String, OrderError), Int) {
+  go_ltr(expr, None, 0)
+}
+
+fn go_ltr(
+  expr: Expr,
+  known: Option(String),
+  attempts: Int,
+) -> #(Result(String, OrderError), Int) {
+  case expr {
+    Var(_) ->
+      case known {
+        Some(t) -> #(Ok(t), attempts)
+        None -> #(Error(Ambiguous("variable x")), attempts)
+      }
+    Call(name, args) ->
+      case resolve_outer(name, known) {
+        Ok(result_type) -> {
+          let #(results, attempts) =
+            list_fold(args, #([], attempts), fn(acc, arg) {
+              let #(results, attempts) = acc
+              let #(result, attempts) = go_ltr(arg, Some(result_type), attempts)
+              case result {
+                Ok(_) -> #([result, ..results], attempts)
+                Error(_) -> #([result, ..results], attempts)
+              }
+            })
+          let _ = results
+          #(Ok(result_type), attempts + 1)
+        }
+        Error(e) -> #(Error(e), attempts + 1)
+      }
+  }
+}
+
+pub fn resolve_breadth_first_counted(
+  expr: Expr,
+) -> #(Result(String, OrderError), Int) {
+  go_bf(expr, None, 0)
+}
+
+fn go_bf(
+  expr: Expr,
+  known: Option(String),
+  attempts: Int,
+) -> #(Result(String, OrderError), Int) {
+  case expr {
+    Var(_) ->
+      case known {
+        Some(t) -> #(Ok(t), attempts)
+        None -> #(Error(Ambiguous("variable x")), attempts)
+      }
+    Call(name, args) ->
+      case resolve_outer(name, known) {
+        Ok(result_type) -> {
+          let attempts = attempts + 1
+          let #(results, attempts) =
+            list_fold(args, #([], attempts), fn(acc, arg) {
+              let #(results, attempts) = acc
+              let #(result, attempts) = go_bf(arg, Some(result_type), attempts)
+              #([result, ..results], attempts)
+            })
+          let _ = results
+          #(Ok(result_type), attempts)
+        }
+        Error(_) -> {
+          // Arguments-first fallback: one extra traversal
+          // of the direct arguments, then one retry.
+          case args {
+            [arg, ..] -> {
+              let #(inner, attempts) = go_bf(arg, None, attempts + 1)
+              case inner {
+                Ok(inner_type) ->
+                  case resolve_outer(name, Some(inner_type)) {
+                    Ok(result_type) -> #(Ok(result_type), attempts + 1)
+                    Error(e) -> #(Error(e), attempts + 1)
+                  }
+                Error(e) -> #(Error(e), attempts)
+              }
+            }
+            [] -> #(Error(Ambiguous(name)), attempts + 1)
+          }
+        }
+      }
+  }
+}
+
+fn list_fold(a: List(t), acc: u, f: fn(u, t) -> u) -> u {
+  case a {
+    [] -> acc
+    [x, ..rest] -> list_fold(rest, f(acc, x), f)
+  }
+}
+
 fn go_breadth(expr: Expr, known: Option(String)) -> Result(String, OrderError) {
   case expr {
     Var(_) ->
