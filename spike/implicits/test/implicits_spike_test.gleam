@@ -1,0 +1,143 @@
+import gleeunit
+import gleeunit/should
+import spike/kinds
+import spike/least_depth
+import spike/order
+import spike/scope
+import spike/termination
+
+pub fn main() {
+  gleeunit.main()
+}
+
+// --- M3: termination -------------------------------------------
+
+pub fn strictly_smaller_accepts_list_list_test() {
+  let functors = [termination.StripList("Show_list")]
+  termination.resolve_strictly_smaller(
+    termination.List(termination.List(termination.Int)),
+    functors,
+  )
+  |> should.equal(Ok(["Show_list", "Show_list", "base_int"]))
+}
+
+pub fn strictly_smaller_rejects_show_it_test() {
+  let functors = [termination.Identity("Show_it")]
+  termination.resolve_strictly_smaller(
+    termination.List(termination.Int),
+    functors,
+  )
+  |> should.equal(Error(termination.Termination))
+}
+
+pub fn fuel_reports_exhaustion_not_termination_test() {
+  let functors = [termination.Identity("Show_it")]
+  termination.resolve_fuel(termination.List(termination.Int), functors, 3)
+  |> should.equal(Error(termination.OutOfFuel))
+}
+
+pub fn fuel_accepts_list_list_test() {
+  let functors = [termination.StripList("Show_list")]
+  termination.resolve_fuel(
+    termination.List(termination.List(termination.Int)),
+    functors,
+    10,
+  )
+  |> should.equal(Ok(["Show_list", "Show_list", "base_int"]))
+}
+
+// --- M2: resolution order --------------------------------------
+
+pub fn left_to_right_resolves_sqrt_double_test() {
+  order.resolve_left_to_right(order.sqrt_double())
+  |> should.equal(Ok("float"))
+}
+
+pub fn left_to_right_rejects_double_sqrt_test() {
+  order.resolve_left_to_right(order.double_sqrt())
+  |> should.equal(Error(order.Ambiguous("double")))
+}
+
+pub fn breadth_first_resolves_double_sqrt_test() {
+  order.resolve_breadth_first(order.double_sqrt())
+  |> should.equal(Ok("float"))
+}
+
+// --- M4/M6: scope precedence -----------------------------------
+
+pub fn local_shadows_table_and_published_test() {
+  let entries = [
+    scope.Entry(scope.Published, "show_int"),
+    scope.Entry(scope.Table, "show_int"),
+    scope.Entry(scope.Local, "show_int"),
+  ]
+  scope.resolve(entries, "show_int")
+  |> should.equal(Ok(scope.Entry(scope.Local, "show_int")))
+}
+
+pub fn two_published_same_head_is_ambiguous_test() {
+  let entries = [
+    scope.Entry(scope.Published, "show_int"),
+    scope.Entry(scope.Published, "show_int"),
+  ]
+  scope.resolve(entries, "show_int")
+  |> should.equal(Error(scope.Ambiguous("show_int")))
+}
+
+pub fn missing_head_is_missing_test() {
+  scope.resolve([], "show_int")
+  |> should.equal(Error(scope.Missing("show_int")))
+}
+
+// --- F1: kinds --------------------------------------------------
+
+pub fn kind_of_list_of_integer_test() {
+  kinds.kind_of(kinds.list_of(kinds.int()), [])
+  |> should.equal(Ok(kinds.Star))
+}
+
+pub fn kind_of_nested_list_test() {
+  kinds.kind_of(kinds.list_of(kinds.list_of(kinds.int())), [])
+  |> should.equal(Ok(kinds.Star))
+}
+
+pub fn kind_of_bad_application_is_error_test() {
+  kinds.kind_of(kinds.App(kinds.int(), kinds.int()), [])
+  |> should.equal(Error("type application: constructor is not a type operator"))
+}
+
+pub fn kind_of_lam_binds_variable_test() {
+  let ty = kinds.Lam("a", kinds.Star, kinds.list_of(kinds.Var("a")))
+  kinds.kind_of(ty, [])
+  |> should.equal(Ok(kinds.Arrow(kinds.Star, kinds.Star)))
+}
+
+// --- F5/F4: least-depth coherence and fuel ----------------------
+
+fn show_givens() -> List(least_depth.Given) {
+  [
+    least_depth.Given("show_int", "ShowInt", []),
+    least_depth.Given("show_list", "ShowList", ["ShowInt"]),
+  ]
+}
+
+pub fn least_depth_unique_minimal_test() {
+  least_depth.resolve("ShowList", show_givens(), 3)
+  |> should.equal(Ok(["show_list", "show_int"]))
+}
+
+pub fn least_depth_tie_is_ambiguous_test() {
+  let givens = [
+    least_depth.Given("show_int_a", "ShowInt", []),
+    least_depth.Given("show_int_b", "ShowInt", []),
+  ]
+  least_depth.resolve("ShowInt", givens, 3)
+  |> should.equal(Error(least_depth.Ambiguous("ShowInt")))
+}
+
+pub fn fuel_exhaustion_is_distinct_from_no_derivation_test() {
+  least_depth.resolve("ShowList", show_givens(), 1)
+  |> should.equal(Error(least_depth.FuelExhausted("ShowList")))
+  least_depth.resolve("ShowFloat", show_givens(), 3)
+  |> should.equal(Error(least_depth.NoDerivation("ShowFloat")))
+}

@@ -265,7 +265,56 @@ only to mark the boundary.
    (imported instances). Both are language decisions, not
    implementation details — escalate before starting.
 
-## Open questions
+## Second pass (2026-12-25)
+
+Spikes in `spike/implicits/` (17 tests pass:
+`gleam test --target javascript --runtime bun`); inventory in
+`notes/implicits-open-questions-inventory.md`. Status per open question:
+
+- **Termination — decided, spike-backed.** Strictly-smaller is
+  the primary rule (paper §2.2.2, same-functor comparison only):
+  `spike/termination.gleam` accepts `Show_list(Show_list(Show_int))`
+  and rejects `Show_it` as `Termination`. A fuel bound is kept
+  only as a backstop, and its exhaustion is a *distinct* diagnostic
+  (`OutOfFuel`), never silently treated as a termination rejection
+  or a no-candidate report. This matches the Lean mirror, where
+  fuel exhaustion is the `stuck` constructor and fuel monotonicity
+  is proved (`formal/lean/Theorems.lean`).
+- **Resolution order — decided, spike-backed.** Pin the paper's
+  rule: resolve at the nearest enclosing generalisation point
+  (`let` in `levels_j`), left-to-right within one expression.
+  `spike/order.gleam` shows left-to-right resolves `sqrt(double x)`
+  and rejects `double(sqrt x)` as `Ambiguous`, while a breadth-first
+  variant accepts both — the asymmetry is an ordering choice, not
+  a type fact. Breadth-first is deferred; trigger: user reports of
+  `double(sqrt x)`-style rejections in practice. Note the class pass
+  today resolves only after a whole-program first pass
+  (`elaborate.gleam`); phase 1 must resolve before generalisation,
+  which is a real change to that two-pass shape.
+- **Compositionality / scope — decided for phase 1, spike-backed.**
+  Scope is lexical `let implicit` + class table + published
+  `External`s (the existing `references` mechanism). `spike/scope.gleam`
+  pins precedence local > table > published and `Ambiguous` for
+  two published entries under one name (already `Failure.Ambiguous`).
+  `open implicit` is deferred; trigger: modules/packages with an
+  exported implicit set (phase 3).
+- **Where class declarations live — recommendation, operator call.**
+  Phase 1 stays table-driven: the table is already the published
+  form (`opt_in.elaborate_tree` pins it by CID/lockfile). Source-level
+  class declarations are deferred; trigger: phase 1 lands and a class
+  needs inheritance or associated types the table row cannot express.
+  This is a language decision — flagged for the operator, not decided
+  here.
+- **Effects in instances — recommendation, operator call.** Analysis:
+  `elaborate`'s second inference pass re-checks the rewritten program
+  and effect rows come from `unify.gleam#rewrite_effect`, so a direct
+  dictionary field that `perform`s is checkable today. Recommendation:
+  allow impure *direct* instances; require pure *functor-shaped*
+  candidates (the paper's §3.3.2 alias-coherence argument). Language/
+  security decision — flagged for the operator, deferred until the
+  phase 1 design review.
+
+## Open questions (original, 2026-12-25 first pass)
 
 - Where do class declarations live: JSON table (today), source
   syntax, or both with the table as the published form? The

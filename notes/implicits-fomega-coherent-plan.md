@@ -277,7 +277,49 @@ replace the modular-implicits search wholesale; if it is not,
 modular implicits remain the endpoint and this note is the
 record of why.
 
-## Open questions
+## Second pass (2026-12-25)
+
+Spikes in `spike/implicits/` (17 tests pass:
+`gleam test --target javascript --runtime bun`); inventory in
+`notes/implicits-open-questions-inventory.md`. Status per open question:
+
+- **Least-depth coherence — spike-backed.** `spike/least_depth.gleam`
+  implements the `⊩ ↝` search with depth = 1 + max sub-derivation
+  depth: `ShowList` resolves uniquely via `show_list`/`show_int`,
+  two `ShowInt` givens at depth 1 are `Ambiguous`, and a deeper
+  chain resolves when the bound allows. The judgment is
+  implementable as bounded breadth-first search; coherence still
+  transfers only if elaboration (omitted by the paper) preserves
+  it.
+- **Fuel bound — decided, spike-backed.** The bound is user-visible
+  and its exhaustion is a distinct diagnostic: `spike/least_depth.gleam`
+  reports `FuelExhausted` for a depth-2 derivation under bound 1,
+  `NoDerivation` when no derivation exists at any depth. The Lean
+  mirror already models this (`stuck`, fuel monotonicity). The
+  default bound value is an operator decision.
+- **Kinds — spike-backed feasibility.** `spike/kinds.gleam` kinds
+  `*` and `κ → κ` over type operators with `Lam` binding:
+  `List(Integer) : *`, nested applications, bad application an
+  error. The first-order judgment is tractable in Gleam; the hard
+  part remains interaction with level-indexed inference, not the
+  judgment itself. Source type binders are deferred until modular
+  phase 1 lands and constructor classes (`Monad`) are actually
+  wanted; kinds stay table-driven in the meantime. Language
+  decision — flagged for the operator.
+- **Effect rows × context functions — recommendation.** Givens are
+  values; handler provision stays `handle`. Effect rows already
+  propagate through explicit application (`unify.gleam#rewrite_effect`)
+  and the second inference pass, so value-givens need no new
+  machinery. A handler-as-given is rejected unless the operator
+  explicitly proposes it.
+- **Retire the class pass — decided sequencing.** The class pass
+  (hole naming, `elaborate.gleam`) and the `⊩ ↝` judgment are
+  different algorithms with different triggers (anywhere vs
+  ascription-only), so F-omega phase 1–2 keeps the class pass as
+  the table-driven front end. Retirement only when the ascription
+  trigger covers all class uses; trigger: phase 2 search measured.
+
+## Open questions (original, 2026-12-25 first pass)
 
 - Does EYG want type binders written in source at all? If
   kinds stay table-driven (like `--classes`), the surface
