@@ -19,6 +19,64 @@ allowed for direct instances (Random generators, Now relative
 rendering) and rejected for functor-shaped candidates;
 termination is by fuel, user-visible.
 
+## Revised take: dictionary-first (2026-12-25 specialist review)
+
+A type-theory review of the `add` example reframed the
+problem. Recorded here so the spikes below test the
+right thing; where it conflicts with §1, §1 is flagged
+as under review, not silently superseded.
+
+- **Explicit dictionary arguments do the specialising,
+  for free.** A dictionary is a record of functions;
+  `add(d, x, y)` infers `{op: a -> a -> a} -> a -> a -> a`,
+  and applying it to `add_int : {op: Int -> Int -> Int}`
+  unifies `a := Int` before argument checking. That is
+  ordinary row unification plus `let`-generalisation —
+  no resolution mechanism, no new inference machinery.
+  The convention is: dictionary first, instances named
+  `op_type` (`add_int`, `add_float`).
+- **Open-row check — the one inference change worth
+  making.** Records are rows (`RowExtend(..., Empty)`),
+  but rows are currently closed. Letting a function
+  expecting `{op: a -> a -> a}` accept `{op: …, zero: 0}`
+  (width polymorphism, not subtyping) buys dictionary
+  composition. Whether unification already does this is
+  **unverified** — the dictionary-insertion spike must
+  test it before any toolchain change.
+- **Dictionary algebra is code, not syntax.** No record
+  extension/spread exists; deriving a dictionary is an
+  ordinary generalised function (`monoid_for_ord`), and
+  combinators (`pair`, `wrapped_as_string`, `on_first`)
+  are how composite instances are built. Document each
+  constructor's expected shape.
+- **Boundary policy.** A dictionary is a record of
+  functions; a host boundary can only decode schema'd
+  data. Do not pass dictionaries into effects as payloads;
+  let the host supply the *operation* as an effect whose
+  handler is the host builtin, keeping the dictionary in
+  EYG. An untyped-side dictionary is shape-validated once,
+  at the boundary; later uses are unchecked.
+- **Literal-rewrite vs resolution — under review.** The
+  specialist's claim: `add(1, 2)` should be a parser
+  rewrite keyed on *literal types only* (observable before
+  inference) — no search, no overlap, no coherence
+  obligation, and anything not syntactically determinable
+  stays an error telling the user to write the dictionary
+  explicitly. General type-directed resolution is
+  explicitly rejected: structural rows overlap everywhere
+  (`{a: t}` and `..rest`), making coherence unprovable.
+  This conflicts with the §1 resolution-order pin; the
+  dictionary-insertion spike must show whether literal
+  rewrite + explicit dictionaries cover the cases §1
+  was built for, before §1 is retired or kept.
+- **Expressibility boundary.** Multi-parameter classes
+  (`Convert a b`, `Monoid a`) are record dictionaries;
+  quantified methods (`Functor`'s `∀b`, rank-2 fields)
+  are not, and mostly need not be: `map(list, f)` is
+  plain polymorphism since `List` is built-in. This
+  reinforces the third-pass verdict — no ascriptions
+  needed for phase 1.
+
 ## 1. Resolution order vs inference — pinned rule
 
 **Rule: resolve at the nearest generalisation point; within a

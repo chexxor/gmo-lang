@@ -1,12 +1,17 @@
+import gleam/int
 import gleeunit
 import gleeunit/should
+import spike/dict_insert
+import spike/hygiene
 import spike/kind_gen
 import spike/kind_vars
 import spike/kinds
 import spike/least_depth
 import spike/order
+import spike/prelude
 import spike/scope
 import spike/termination
+import spike/typed_macro
 
 pub fn main() {
   gleeunit.main()
@@ -191,6 +196,272 @@ pub fn least_depth_tie_is_ambiguous_test() {
   ]
   least_depth.resolve("ShowInt", givens, 3)
   |> should.equal(Error(least_depth.Ambiguous("ShowInt")))
+}
+
+// --- DI1: dictionary insertion from context ----------------
+
+pub fn explicit_dictionary_specialises_via_field_type_test() {
+  dict_insert.add_int_with(dict_insert.add_int(), 1, 2)
+  |> should.equal(3)
+  dict_insert.add_float_with(dict_insert.add_float(), 1.5, 2.5)
+  |> should.equal(4.0)
+}
+
+pub fn insertion_finds_local_instance_by_head_test() {
+  dict_insert.insert(dict_insert.standard_context(), "int")
+  |> should.equal(Ok("add_int"))
+  dict_insert.insert(dict_insert.standard_context(), "float")
+  |> should.equal(Ok("add_float"))
+}
+
+pub fn insertion_falls_back_to_imported_package_test() {
+  dict_insert.insert(dict_insert.standard_context(), "string")
+  |> should.equal(Error(dict_insert.NoInstanceForHead("string")))
+  dict_insert.insert(dict_insert.with_imported_string(), "string")
+  |> should.equal(Ok("add_string"))
+}
+
+pub fn effect_carrying_instance_propagates_its_log_test() {
+  dict_insert.traced_add(dict_insert.trace_int(), 1, 2)
+  |> should.equal(#(3, "added 1 + 2"))
+}
+
+pub fn pair_dictionary_composes_two_instances_test() {
+  let d = dict_insert.pair(dict_insert.add_int(), dict_insert.add_float())
+  dict_insert.pair_add_int(d, 1, 2) |> should.equal(3)
+  dict_insert.pair_add_float(d, 1.5, 2.5) |> should.equal(4.0)
+}
+
+pub fn wider_dictionary_narrows_to_generic_shape_test() {
+  dict_insert.add_int_with(dict_insert.narrow(dict_insert.with_zero()), 1, 2)
+  |> should.equal(3)
+}
+
+// --- H1: hygienic macros (sets of scopes) -----------------
+
+pub fn introduced_binding_does_not_capture_user_tmp_test() {
+  // User `tmp` bound with scope [1]; the macro-introduced
+  // `tmp` carries scope [10]. A reference with scope [1, 10]
+  // (inside the macro) must bind the introduced one; a
+  // reference with only [1] must bind the user's.
+  let bindings = [
+    hygiene.Binding(
+      name: "tmp",
+      scopes: [10],
+      span: hygiene.Span(start: 0, end: 0),
+    ),
+    hygiene.Binding(
+      name: "tmp",
+      scopes: [1],
+      span: hygiene.Span(start: 0, end: 0),
+    ),
+  ]
+  let inside =
+    hygiene.Var(
+      name: "tmp",
+      scopes: [1, 10],
+      span: hygiene.Span(start: 0, end: 0),
+      origin: "user",
+    )
+  hygiene.resolve(inside, bindings)
+  |> should.equal(
+    Ok(hygiene.Binding(
+      name: "tmp",
+      scopes: [10],
+      span: hygiene.Span(start: 0, end: 0),
+    )),
+  )
+  let outside =
+    hygiene.Var(
+      name: "tmp",
+      scopes: [1],
+      span: hygiene.Span(start: 0, end: 0),
+      origin: "user",
+    )
+  hygiene.resolve(outside, bindings)
+  |> should.equal(
+    Ok(hygiene.Binding(
+      name: "tmp",
+      scopes: [1],
+      span: hygiene.Span(start: 0, end: 0),
+    )),
+  )
+}
+
+pub fn macro_introduced_binding_is_not_visible_outside_test() {
+  let bindings = [
+    hygiene.Binding(
+      name: "tmp",
+      scopes: [10],
+      span: hygiene.Span(start: 0, end: 0),
+    ),
+  ]
+  let user_ref =
+    hygiene.Var(
+      name: "tmp",
+      scopes: [1],
+      span: hygiene.Span(start: 0, end: 0),
+      origin: "user",
+    )
+  hygiene.resolve(user_ref, bindings)
+  |> should.equal(Error("unbound variable: tmp"))
+}
+
+pub fn canonicalisation_erases_scope_tokens_test() {
+  let a =
+    hygiene.Let(
+      name: "tmp",
+      scopes: [10],
+      value: hygiene.Var(
+        name: "x",
+        scopes: [1],
+        span: hygiene.Span(start: 0, end: 0),
+        origin: "user",
+      ),
+      body: hygiene.Var(
+        name: "tmp",
+        scopes: [1, 10],
+        span: hygiene.Span(start: 0, end: 0),
+        origin: "macro",
+      ),
+      span: hygiene.Span(start: 0, end: 0),
+    )
+  let b =
+    hygiene.Let(
+      name: "tmp",
+      scopes: [99],
+      value: hygiene.Var(
+        name: "x",
+        scopes: [7],
+        span: hygiene.Span(start: 0, end: 0),
+        origin: "user",
+      ),
+      body: hygiene.Var(
+        name: "tmp",
+        scopes: [7, 99],
+        span: hygiene.Span(start: 0, end: 0),
+        origin: "macro",
+      ),
+      span: hygiene.Span(start: 0, end: 0),
+    )
+  hygiene.canonicalise(a) |> should.equal(hygiene.canonicalise(b))
+}
+
+pub fn expand_add_preserves_argument_scopes_test() {
+  let pattern =
+    hygiene.App(
+      hygiene.App(
+        hygiene.Var(
+          name: "add",
+          scopes: [],
+          span: hygiene.Span(start: 0, end: 0),
+          origin: "user",
+        ),
+        hygiene.Var(
+          name: "x",
+          scopes: [5],
+          span: hygiene.Span(start: 0, end: 0),
+          origin: "user",
+        ),
+      ),
+      hygiene.Var(
+        name: "y",
+        scopes: [5],
+        span: hygiene.Span(start: 0, end: 0),
+        origin: "user",
+      ),
+    )
+  case hygiene.expand_add(pattern) {
+    Ok(expanded) ->
+      hygiene.canonicalise(expanded)
+      |> should.equal("app(app(var:op,var:x),var:y)")
+    Error(_) -> should.fail()
+  }
+}
+
+// --- T1: typed macros — expand first, then analyse ----------
+
+pub fn expand_then_analyse_add_literals_test() {
+  let span = hygiene.Span(start: 10, end: 20)
+  typed_macro.expand_then_analyse(
+    typed_macro.add_macro,
+    typed_macro.Form("add", [typed_macro.IntLit(1), typed_macro.IntLit(2)]),
+    span,
+  )
+  |> should.equal(Ok(3))
+}
+
+pub fn expansion_rejects_non_add_form_test() {
+  typed_macro.add_macro(typed_macro.Form("sub", [typed_macro.IntLit(1)]))
+  |> should.equal(Error("not an add invocation"))
+}
+
+pub fn analysis_rejects_unknown_variable_with_span_test() {
+  let span = hygiene.Span(start: 10, end: 20)
+  typed_macro.expand_then_analyse(
+    typed_macro.add_macro,
+    typed_macro.Form("add", [typed_macro.VarLit("x"), typed_macro.IntLit(2)]),
+    span,
+  )
+  |> should.equal(Error("unknown variable at span 10-20"))
+}
+
+pub fn macro_is_a_plain_function_value_test() {
+  // A macro is a value: it can be bound, passed, and
+  // called like any function — no special syntax.
+  let my_add: typed_macro.Macro = typed_macro.add_macro
+  typed_macro.analyse(
+    typed_macro.CoreAdd(typed_macro.CoreInt(1), typed_macro.CoreInt(2)),
+    hygiene.Span(start: 0, end: 0),
+  )
+  |> should.equal(Ok(3))
+  my_add(
+    typed_macro.Form("add", [typed_macro.IntLit(40), typed_macro.IntLit(2)]),
+  )
+  |> should.equal(
+    Ok(typed_macro.CoreAdd(typed_macro.CoreInt(40), typed_macro.CoreInt(2))),
+  )
+}
+
+// --- P1: PureScript Prelude classes as records --------------
+
+pub fn eq_int_dictionary_test() {
+  prelude.eq_with(prelude.eq_int(), 1, 1) |> should.equal(True)
+  prelude.eq_with(prelude.eq_int(), 1, 2) |> should.equal(False)
+}
+
+pub fn ord_int_dictionary_test() {
+  prelude.compare_with(prelude.ord_int(), 1, 2) |> should.equal(prelude.LT)
+  prelude.compare_with(prelude.ord_int(), 2, 2) |> should.equal(prelude.EQ)
+  prelude.compare_with(prelude.ord_int(), 3, 2) |> should.equal(prelude.GT)
+}
+
+pub fn monoid_from_semigroup_and_empty_test() {
+  let m = prelude.monoid_from_semigroup(prelude.semigroup_int(), 0)
+  prelude.empty_of(m) |> should.equal(0)
+  prelude.append_with(m, 1, 2) |> should.equal(3)
+}
+
+pub fn show_and_convert_dictionaries_test() {
+  prelude.show_with(prelude.show_int(), 42) |> should.equal("42")
+  prelude.convert_with(prelude.convert_int_float(), 3) |> should.equal(3.0)
+}
+
+pub fn functor_per_ab_dictionary_test() {
+  let d = prelude.functor_list_int_float()
+  prelude.map_with(d, fn(n) { int.to_float(n) }, [1, 2, 3])
+  |> should.equal([1.0, 2.0, 3.0])
+}
+
+pub fn map_list_needs_no_dictionary_test() {
+  prelude.map_list(fn(n) { n * 2 }, [1, 2, 3]) |> should.equal([2, 4, 6])
+}
+
+pub fn monad_per_ab_dictionary_test() {
+  let d = prelude.monad_list_int_float()
+  prelude.pure_with(d, 1.0) |> should.equal([1.0])
+  prelude.bind_with(d, [1, 2], fn(n) { [int.to_float(n), int.to_float(n * 10)] })
+  |> should.equal([1.0, 10.0, 2.0, 20.0])
 }
 
 // --- K3: kind variables × generalisation -----------------
