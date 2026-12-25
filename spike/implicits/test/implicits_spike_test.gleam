@@ -1,5 +1,6 @@
 import gleeunit
 import gleeunit/should
+import spike/kind_gen
 import spike/kinds
 import spike/least_depth
 import spike/order
@@ -133,6 +134,92 @@ pub fn least_depth_tie_is_ambiguous_test() {
   ]
   least_depth.resolve("ShowInt", givens, 3)
   |> should.equal(Error(least_depth.Ambiguous("ShowInt")))
+}
+
+// --- K2: kinding × level-indexed generalisation ----------
+
+pub fn deeper_var_generalises_and_keeps_kind_test() {
+  let scheme =
+    kind_gen.generalise(
+      kinds.list_of(kinds.Var("a")),
+      [kind_gen.VarInfo(name: "a", level: 2, kind: kinds.Star)],
+      1,
+    )
+  scheme.quantified
+  |> should.equal([#("a", kinds.Star)])
+  scheme.free |> should.equal([])
+}
+
+pub fn outer_var_is_captured_not_generalised_test() {
+  let scheme =
+    kind_gen.generalise(
+      kinds.list_of(kinds.Var("a")),
+      [kind_gen.VarInfo(name: "a", level: 1, kind: kinds.Star)],
+      1,
+    )
+  scheme.quantified |> should.equal([])
+  scheme.free |> should.equal([#("a", kinds.Star)])
+}
+
+pub fn instantiate_preserves_operator_kind_test() {
+  let scheme =
+    kind_gen.generalise(
+      kinds.App(kinds.Var("f"), kinds.int()),
+      [
+        kind_gen.VarInfo(
+          name: "f",
+          level: 2,
+          kind: kinds.Arrow(kinds.Star, kinds.Star),
+        ),
+      ],
+      1,
+    )
+  let #(body, env, _) = kind_gen.instantiate(scheme, 1, 0)
+  kinds.kind_of(body, env) |> should.equal(Ok(kinds.Star))
+}
+
+pub fn star_var_used_as_operator_is_rejected_by_kind_test() {
+  let scheme =
+    kind_gen.generalise(
+      kinds.App(kinds.Var("a"), kinds.int()),
+      [kind_gen.VarInfo(name: "a", level: 2, kind: kinds.Star)],
+      1,
+    )
+  let #(body, env, _) = kind_gen.instantiate(scheme, 1, 0)
+  kinds.kind_of(body, env)
+  |> should.equal(Error("type application: constructor is not a type operator"))
+}
+
+pub fn instantiate_gives_distinct_fresh_vars_test() {
+  let scheme =
+    kind_gen.generalise(
+      kinds.list_of(kinds.Var("a")),
+      [kind_gen.VarInfo(name: "a", level: 2, kind: kinds.Star)],
+      1,
+    )
+  let #(first, first_env, next) = kind_gen.instantiate(scheme, 1, 0)
+  let #(second, second_env, _) = kind_gen.instantiate(scheme, 1, next)
+  should.not_equal(first, second)
+  kinds.kind_of(first, first_env) |> should.equal(Ok(kinds.Star))
+  kinds.kind_of(second, second_env) |> should.equal(Ok(kinds.Star))
+}
+
+pub fn operator_kind_rejects_wrong_argument_kind_test() {
+  let scheme =
+    kind_gen.generalise(
+      kinds.App(kinds.Var("f"), kinds.Con("List")),
+      [
+        kind_gen.VarInfo(
+          name: "f",
+          level: 2,
+          kind: kinds.Arrow(kinds.Star, kinds.Star),
+        ),
+      ],
+      1,
+    )
+  let #(body, env, _) = kind_gen.instantiate(scheme, 1, 0)
+  kinds.kind_of(body, env)
+  |> should.equal(Error("type application: argument kind mismatch"))
 }
 
 pub fn fuel_exhaustion_is_distinct_from_no_derivation_test() {

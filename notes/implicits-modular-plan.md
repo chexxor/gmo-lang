@@ -358,11 +358,79 @@ by `extern_ascription.gleam` against a closed name set).
   a stored `type_`. Written type binders would additionally
   need parser and ascription-encoding changes.
 
+## Decisions (operator, 2026-12-25)
+
+- **Class declarations live in source syntax.** The JSON table
+  is an interim/published encoding only; source declarations
+  are authoritative and the table is derived/generated from
+  them once the syntax lands. Supersedes the "table as the
+  published form" recommendation above.
+- **Effects in instances: use-case-gated, not blanket
+  allowed or rejected.** An effect-performing dictionary field
+  is permitted only where a realistic, practical use-case a
+  human would want is found and recorded (see the use-case
+  hunt task). Until such a case is evidenced, treat
+  non-pure instances as not-yet-allowed rather than
+  silently carrying their effect rows through.
+- **Termination uses fuel, and the bound is user-visible.**
+  Resolution carries an explicit fuel bound; when it is
+  exhausted the diagnostic names the bound and the
+  unresolved constraint instead of reporting a bare
+  "could not resolve". Fuel is for now; strictly-smaller
+  constraints remain the completeness-preserving alternative
+  if fuel proves too lossy in practice.
+
+## Effects-in-instances: use-case verdict (2026-12-25)
+
+**Found — effects in instances are allowed for direct
+instances, gated on the cases below.** Two realistic,
+practical use-cases a human would want, both unworkable
+without threading state through every call site:
+
+- **Random generators.** A `gen(a)` class whose field
+  `gen: () -> a` performs `Random` to produce sample
+  values (property-test data, dice, ids). Making it pure
+  would force every use site to thread a seed or a
+  generator state — exactly what the class exists to hide.
+- **Relative rendering.** A `show`/`render(a)` instance
+  for timestamps that performs `Now` to render "3 days
+  ago" instead of a raw epoch. Threading "now" through
+  every call site is the same defect in milder form.
+
+A third, weaker candidate (`default` instances reading a
+config file via `ReadFile`) is plausible but not needed
+for the gate. Gate as decided: direct instances may carry
+effect rows, checked by the second inference pass; 
+functor-shaped (higher-kinded) candidates stay pure,
+per the paper's §3.3.2 alias-coherence argument.
+
+## Kinding × generalisation spike verdict (2026-12-25)
+
+`spike/implicits/src/spike/kind_gen.gleam` (6 new tests,
+23 total passing) models `binding.gen`/`instantiate`
+with each type variable carrying both a level and a
+kind. Result: **kinds can stay table-driven and
+inferred — no ascriptions needed for this layer.**
+`gen` preserves kinds for both generalised and captured
+variables; `instantiate` gives fresh variables the same
+kinds; `kind_of` then accepts operator applications
+and rejects `*`-kinded variables used as operators and
+wrong-kind arguments. The level test (`l > level`) never
+consults the kind, so the two mechanisms compose
+without interference — *for closed kinds* (`*` and
+`κ → κ` only). The flagged risk only materialises
+with kind variables, whose kinds can depend on
+variables that do not generalise. Ascriptions remain
+necessary only for kind variables, higher-rank
+annotations, and user control over kinds — not for
+phase 1.
+
 ## Open questions (original, 2026-12-25 first pass)
 
 - Where do class declarations live: JSON table (today), source
   syntax, or both with the table as the published form? The
   paper's module types are in-language; EYG's table is not.
+  *Resolved 2026-12-25: source syntax — see Decisions above.*
 - Resolution order vs inference (§5.1): the paper delays
   resolution to the nearest generalisation point. EYG's
   `levels_j` inference generalises at `let`; pin the rule and
@@ -372,6 +440,7 @@ by `extern_ascription.gleam` against a closed name set).
   bound (the Lean mirror's `stuck` constructor already models
   fuel). Fuel is easier to implement and honest; strictly-smaller
   is more complete. Pick one and test the `Show_it` case.
+  *Resolved 2026-12-25: fuel, user-visible — see Decisions above.*
 - Compositionality across packages: the class pass rewrites only
   the entry program. Implicit instances from imported modules
   need a rule for which module's candidate wins; until then,
@@ -381,6 +450,8 @@ by `extern_ascription.gleam` against a closed name set).
   EYG effect rows make this checkable at elaboration time —
   decide whether non-pure instances are rejected or allowed
   with the row carried through.
+  *Resolved 2026-12-25: use-case-gated, gate passed for
+direct instances — see Decisions and use-case verdict above.*
 - Is `let implicit` enough, or is `open implicit` needed once
   modules exist? EYG has no modules; revisit only with phase 3.
 
