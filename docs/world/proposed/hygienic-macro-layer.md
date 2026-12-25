@@ -2,9 +2,9 @@
 id: hygienic-macro-layer
 type: adr
 owner: delegate
-status: draft
+status: suspect
 verified_at: 2026-12-25
-verify: "grep -q 'sets of scopes' docs/world/proposed/hygienic-macro-layer.md && grep -q 'canonicalised' docs/world/proposed/hygienic-macro-layer.md && grep -q 'single expansion phase' docs/world/proposed/hygienic-macro-layer.md && grep -q 'expansion as an effect' docs/world/proposed/hygienic-macro-layer.md && grep -q 'no phase tower' docs/world/proposed/hygienic-macro-layer.md && grep -q 'no enforestation' docs/world/proposed/hygienic-macro-layer.md && grep -q 'Clinger' docs/world/proposed/hygienic-macro-layer.md"
+verify: "grep -q 'sets of scopes' docs/world/proposed/hygienic-macro-layer.md && grep -q 'canonicalised' docs/world/proposed/hygienic-macro-layer.md && grep -q 'single expansion phase' docs/world/proposed/hygienic-macro-layer.md && grep -q 'expansion as an effect' docs/world/proposed/hygienic-macro-layer.md && grep -q 'no phase tower' docs/world/proposed/hygienic-macro-layer.md && grep -q 'no enforestation' docs/world/proposed/hygienic-macro-layer.md && grep -q 'Clinger' docs/world/proposed/hygienic-macro-layer.md && grep -q 'parse.*expand.*class-dictionary pass.*infer.check' docs/world/proposed/hygienic-macro-layer.md && grep -q 'scope sets never reach IR metadata' docs/world/proposed/hygienic-macro-layer.md && grep -q -- '--macros' docs/world/proposed/hygienic-macro-layer.md"
 confidence: medium
 sources: [notes/implicits-phase1-plan.md, notes/implicits-modular-plan.md, spike/implicits/README.md, guides/internals/class_dictionaries.md, docs/world/proposed/record-merge.md]
 supersedes: null
@@ -106,21 +106,38 @@ them as macros over a small core, Turnstile-style.
 - Type-directed macros first — needs a second analysis
   pass; wait for the dictionary style to prove itself.
 
-## Open questions
+## Pinned pipeline and resolutions (2026-12-25)
 
-- Does a macro definition pinned by CID need a
-  capability declaration in the published packet?
-- How do macro-introduced bindings interact with the
-  class-dictionary pass (which runs on the entry program
-  only, after parsing)? Expansion order vs hole rewriting
-  must be pinned before implementation.
-- Editor impact assessed 2026-12-25: see
-  `notes/grout-macro-dictionary-impact.md`. Expansion
-  must run downstream of parsing, never inside grout's
-  projection pipeline; scope sets never reach grout or
-  the LSP.
+Pipeline, pinned: parse → expand (single phase) →
+class-dictionary pass → `infer.check`. Expansion runs
+downstream of parsing, never inside grout's projection
+pipeline; scope sets never reach IR metadata, grout, or
+the LSP — they are canonicalised or erased before
+hashing. `--macros` gates expansion, default off,
+mirroring `--classes` (`opt_in.with_classes` takes an
+already-parsed tree, so the two compose in that order).
+
+All 12 open questions are resolved in
+`notes/implicits-phase1-plan.md` (Resolutions, 2026-12-25):
+open-row acceptance (accepted by reading `rewrite_row`,
+proof test pending); literal-rewrite over general
+resolution; JSON-table declarations by convention;
+entry-only compositionality; the class pass is not
+retired; fuel 32, visible, with a separate expansion
+fuel; the flag is the capability gate and no new effect
+is added (guest-macro capability schema deferred until
+the first guest macro is published); the LSP expands
+before `infer.check`; macro bindings are ordinary
+bindings after expansion and macros create no holes;
+cooperating macros deferred until a macro must inspect
+another's expansion; imported macros resolve by CID
+through the instance path, inheriting the LSP `Lookup`
+boundary. Editor impact: `notes/grout-macro-dictionary-impact.md`;
+the projection re-emits the sugared surface form
+(operator decision 2026-12-25).
 
 ## Verification performed
 
 - 2026-12-25: `grep -q 'sets of scopes' ... && grep -q 'canonicalised' ... && grep -q 'single expansion phase' ... && grep -q 'expansion as an effect' ... && grep -q 'no phase tower' ... && grep -q 'no enforestation' ... && grep -q 'Clinger' docs/world/proposed/hygienic-macro-layer.md` — exit 0.
 - 2026-12-25: `node pi-simple-world-model/bin/world_lint.mjs` — exit 0 (after front-matter fix).
+- 2026-12-25: resolutions written into `notes/implicits-phase1-plan.md` and this page; `world_lint` and `world_verify` for `hygienic-macro-layer` re-run (see session record).

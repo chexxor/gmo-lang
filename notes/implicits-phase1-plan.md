@@ -239,6 +239,104 @@ the LSP protocol core unchanged; the hard parts are
 span/origin threading through expansion and the LSP's
 pure-context `Lookup` boundary.
 
+## Resolutions — all 12 open questions (2026-12-25)
+
+Written at the start of goal `my3797o5-7aqdja`, from code read
+2026-12-25 (`unify.gleam`, `opt_in.gleam`, `dict_insert.gleam`,
+the inventory in `notes/implicits-open-questions-inventory.md`).
+Each resolution is a decision, or a decision plus a named trigger
+for revisiting it. The macro roadmap mirrors these in
+`docs/world/proposed/hygienic-macro-layer.md`.
+
+1. **Open-row acceptance — accepted, pending proof test.**
+   `unify.gleam#rewrite_row` (lines 138–203) searches the actual
+   row for the required label, preserving the other fields in
+   the rebuilt row, and binds the expected row's unbound tail
+   variable to the remainder. A function expecting
+   `{op: a -> a -> a}` therefore accepts `{op, zero}` by
+   ordinary unification — width polymorphism, not subtyping.
+   Proof obligation: `open-row-verification` adds a
+   `packages/` test; until it passes this stays "accepted by
+   reading, unproven".
+2. **Literal-rewrite vs resolution — literal-rewrite wins
+   for `--macros`.** Insertion keys on literal types only
+   (observable before inference): no search, no overlap, no
+   coherence obligation. General type-directed resolution
+   is retired for phase 1. §1's resolution-order pin is
+   retained only for the existing `--classes` pass.
+   Trigger to revisit: a real program whose dictionary
+   choice is not syntactically determinable and the user
+   cannot write the dictionary explicitly.
+3. **Source-syntax declarations vs convention — convention
+   for now.** The JSON class table stays the source of truth;
+   instances are named by convention (`op_type`, e.g.
+   `add_int`). No source-syntax class declaration.
+   Trigger: a published package needs a class the table
+   cannot express.
+4. **Compositionality across packages — entry-only.**
+   The pass rewrites only the entry program; precedence is
+   local > table > published, with `Failure.Ambiguous` on
+   two published entries under one name. No cross-package
+   candidate composition. Trigger: a published packet
+   needs its own class pass.
+5. **Class-pass retirement — not retired.** The `--classes`
+   pass and `--macros` insertion coexist: insertion handles
+   literal-keyed cases, the class pass handles the rest.
+   Trigger to retire: literal insertion demonstrably covers
+   every real case in the UAT corpus.
+6. **Fuel exhaustion in real programs — 32, visible, and
+   separate for expansion.** Resolution fuel stays 32
+   (§3). Macro expansion gets its own fuel of 32 steps
+   with its own diagnostic naming the bound and the macro
+   being expanded; exhaustion is never reported as a type
+   error. Trigger to revisit: fuel exhaustion in a real
+   program, at which point `termination.resolve_strictly_smaller`
+   is the baseline.
+7. **Macro capability declaration — flag is the gate, no
+   new effect.** `--macros` (default off, mirroring
+   `--classes`) is the capability gate for expansion;
+   macro definitions are pinned by CID like instances.
+   No effect is added for expansion: it is a host pass
+   over parsed IR, not a guest-visible effect. A
+   capability-declaration schema for guest-authored
+   macros is deferred. Trigger: the first guest-authored
+   macro is published to the hub — the schema decision
+   is an operator call at that point, before publishing.
+8. **LSP expansion point — expand before `infer.check`.**
+   The LSP runs parse → expand → class pass → `infer.check`,
+   the same pipeline as `eyg check`, so diagnostics carry
+   the invocation span. Expansion errors are diagnostics,
+   not parse-level errors. Grout never runs expansion:
+   its document stays raw, unexpanded IR.
+9. **Macro-introduced bindings vs holes — expansion first,
+   no holes from macros.** Pipeline pinned: parse → expand
+   (single phase) → class-dictionary pass → `infer.check`.
+   Bindings a macro introduces are ordinary bindings once
+   expanded; macros never create class holes — the class
+   pass fills its holes in the already-expanded tree.
+   This order is what `opt_in.with_classes` (which takes
+   an already-parsed tree) composes with.
+10. **Scope-set leakage invariant — scope sets never reach
+    IR metadata or hashes.** Scope tokens are internal
+    uniquifiers, canonicalised or erased before hashing
+    and before the expanded tree is stored. Proof
+    obligation: a test that the same source expands to
+    byte-identical IR regardless of expansion order.
+11. **Cooperating macros — deferred, procedural only when
+    needed.** `syntax-rules`-shaped macros first;
+    procedural macros and `local-expand` with a stop list
+    only when a macro must inspect another macro's
+    expansion. Trigger: the first such macro in a spike
+    or example.
+12. **Imported macro definitions — CID-pinned, same path
+    as instances.** Imported macros resolve through the
+    same store/lock machinery as published instances
+    (`opt_in.elaborate_tree`'s `instance_types` path).
+    The LSP's pure-context `Lookup` boundary applies to
+    macro-bearing imports exactly as to other imports
+    until the context resolves them. Trigger: the first
+    macro-bearing import in UAT.
+
 ## Housekeeping (flagged, not decided here)
 
 - `spike/implicits/manifest.toml` is untracked (generated

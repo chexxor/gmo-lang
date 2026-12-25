@@ -188,6 +188,10 @@ either feature in the toolchain.
 - Should the projection re-emit sugared `add(1, 2)`
   from the desugared IR, or always show the desugared
   form? (Affects round-trip tests either way.)
+  *Decided 2026-12-25 (operator): re-emit the sugared
+  surface form. The projection must recognise the
+  desugared pattern and re-emit it, as it already does
+  for infix uses.*
 - Does the LSP run expansion before `infer.check`, or
   report expansion errors as parse-level diagnostics?
   The first gives better diagnostics; the second
