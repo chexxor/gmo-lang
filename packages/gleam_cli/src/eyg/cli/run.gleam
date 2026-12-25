@@ -33,13 +33,15 @@ pub fn execute(
     source.parse_diagnostic_with(code, input, cwd, opt_in.blocks(config.opt_in)),
     format,
   )
-  opt_in.with_classes(node, cwd, config, fn(program) {
-    // Registering is what makes a granted name callable in the reference runtime.
-    // A module the host did not register breaks the same way an undeclared builtin
-    // does, so the declaration is read before the program runs, not on first call.
-    use declared <- system.then(contract.declare(config))
-    use _ok <- system.try(declared)
-    run_module(program, config, format, cwd)
+  opt_in.with_macros(node, config, fn(node) {
+    opt_in.with_classes(node, cwd, config, fn(program) {
+      // Registering is what makes a granted name callable in the reference runtime.
+      // A module the host did not register breaks the same way an undeclared builtin
+      // does, so the declaration is read before the program runs, not on first call.
+      use declared <- system.then(contract.declare(config))
+      use _ok <- system.try(declared)
+      run_module(program, config, format, cwd)
+    })
   })
 }
 

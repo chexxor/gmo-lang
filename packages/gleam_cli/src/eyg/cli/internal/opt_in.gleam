@@ -14,6 +14,7 @@
 import eyg/analysis/class_/canonical
 import eyg/analysis/class_/elaborate
 import eyg/analysis/inference/levels_j/contextual as infer
+import eyg/analysis/macro_/expand
 import eyg/analysis/type_/binding
 import eyg/analysis/type_/binding/debug
 import eyg/analysis/type_/binding/error
@@ -43,6 +44,37 @@ import touch_grass/source
 /// The lexer accepts `"""` string blocks only under the flag.
 pub fn blocks(opt_in: config.OptIn) -> Bool {
   opt_in.classes != None
+}
+
+/// The macro-expansion phase, as the commands compose it: the program
+/// arrives already parsed, and the rest of the command runs on the
+/// expanded tree when `--macros` was given, on the tree as it stands
+/// when it was not. Expansion runs upstream of `with_classes`: a
+/// macro-introduced binding is an ordinary binding by the time the
+/// class pass sees the tree. A pass that cannot expand prints its
+/// failures and the command exits 1 without running anything: a
+/// half-expanded program is not a program.
+pub fn with_macros(
+  tree: ir.Node(source.Location),
+  config: config.Config,
+  then: fn(ir.Node(source.Location)) -> system.Effect(Result(Int, String)),
+) -> system.Effect(Result(Int, String)) {
+  case config.opt_in.macros {
+    False -> then(tree)
+    True ->
+      case expand.expand(tree, True) {
+        Ok(expanded) -> then(expanded)
+        Error(failures) -> {
+          use Nil <- system.then(
+            list.map(failures, fn(failure) {
+              system.stdout("error: " <> failure.reason <> "\n")
+            })
+            |> system.each(),
+          )
+          system.Done(Error(""))
+        }
+      }
+  }
 }
 
 /// The class pass, as the commands compose it: the program arrives already parsed -

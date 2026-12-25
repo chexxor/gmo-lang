@@ -9,7 +9,7 @@ import touch_grass/source
 // channel should encode a failure. The assertions here name the command; the
 // flag tests at the bottom pin `--format`.
 fn command(arguments: List(String)) -> args.Args {
-  let #(parsed, _format) = args.parse(arguments)
+  let #(parsed, _format, _macros) = args.parse(arguments)
   parsed
 }
 
@@ -165,22 +165,22 @@ pub fn overlay_without_file_shows_usage_test() {
 /// Text is the default, so nothing about the existing commands changes.
 pub fn format_defaults_to_text_test() {
   assert args.parse(["check", "-c", "1"])
-    == #(args.Check(source.Code("1"), None), report.Text)
+    == #(args.Check(source.Code("1"), None), report.Text, False)
 }
 
 pub fn format_json_after_the_command_test() {
   assert args.parse(["check", "--format", "json", "-c", "1"])
-    == #(args.Check(source.Code("1"), None), report.Json)
+    == #(args.Check(source.Code("1"), None), report.Json, False)
 }
 
 pub fn format_json_before_the_command_test() {
   assert args.parse(["--format", "json", "eval", "-c", "1"])
-    == #(args.Eval(source.Code("1"), None, None), report.Json)
+    == #(args.Eval(source.Code("1"), None, None), report.Json, False)
 }
 
 pub fn format_text_is_the_default_spelled_out_test() {
   assert args.parse(["eval", "--format", "text", "-c", "1"])
-    == #(args.Eval(source.Code("1"), None, None), report.Text)
+    == #(args.Eval(source.Code("1"), None, None), report.Text, False)
 }
 
 /// A format the tool does not have is refused, and the usage message that

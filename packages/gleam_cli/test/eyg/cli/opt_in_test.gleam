@@ -43,7 +43,7 @@ fn opted_in(table: String) -> config.Config {
 }
 
 fn command(arguments: List(String)) -> args.Args {
-  let #(parsed, _format) = args.parse(arguments)
+  let #(parsed, _format, _macros) = args.parse(arguments)
   parsed
 }
 
@@ -62,6 +62,18 @@ pub fn the_classes_flag_names_a_table_test() {
     answers: [],
     classes: Some(source.Stdin),
   ) = command(["run", "--classes", "-", "-c", "1"])
+}
+
+pub fn the_macros_flag_is_a_bare_flag_test() {
+  // `--macros` takes no value and can sit anywhere, before
+  // or after the command; the parsed command is unchanged.
+  let assert #(parsed, _format, True) =
+    args.parse(["--macros", "check", "-c", "1"])
+  assert parsed == args.Check(source.Code("1"), None)
+  let assert #(parsed, _format, True) =
+    args.parse(["check", "-c", "1", "--macros"])
+  assert parsed == args.Check(source.Code("1"), None)
+  let assert #(_, _format, False) = args.parse(["check", "-c", "1"])
 }
 
 pub fn the_flag_can_sit_before_the_program_test() {

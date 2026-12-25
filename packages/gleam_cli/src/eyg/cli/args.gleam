@@ -218,20 +218,50 @@ fn class_table_input(table: String) -> source.Input {
 /// program being run: `--format` belongs first or straight after the command word,
 /// and anywhere else it is refused rather than handed to a script that never asked
 /// for it.
-pub fn parse(arguments: List(String)) -> #(Args, Format) {
+/// Pull every `--macros` out of the words, anywhere on the
+/// line, like `--classes`. It is a bare flag: no value, and a
+/// duplicate is harmless. `True` when the flag was given.
+fn take_macros(args: List(String)) -> #(List(String), Bool) {
+  case args {
+    [] -> #([], False)
+    ["--macros", ..rest] ->
+      case take_macros(rest) {
+        #(kept, _) -> #(kept, True)
+      }
+    [first, ..rest] ->
+      case take_macros(rest) {
+        #(kept, macros) -> #([first, ..kept], macros)
+      }
+  }
+}
+
+pub fn parse(arguments: List(String)) -> #(Args, Format, Bool) {
   case arguments {
     ["--classes", "--help"] | ["--classes", "-h"] | ["help", "--classes"] -> #(
       HelpCommand(name: "--classes"),
       Text,
+      False,
+    )
+    ["--macros", "--help"] | ["--macros", "-h"] | ["help", "--macros"] -> #(
+      HelpCommand(name: "--macros"),
+      Text,
+      False,
     )
     _ ->
       case take_classes(arguments) {
         Ok(#(rest, classes)) ->
-          case take_format(rest) {
-            Ok(#(format, words)) -> #(command(words, classes), format)
-            Error(message) -> #(InvalidArguments(message), Text)
+          case take_macros(rest) {
+            #(rest, macros) ->
+              case take_format(rest) {
+                Ok(#(format, words)) -> #(
+                  command(words, classes),
+                  format,
+                  macros,
+                )
+                Error(message) -> #(InvalidArguments(message), Text, macros)
+              }
           }
-        Error(message) -> #(InvalidArguments(message), Text)
+        Error(message) -> #(InvalidArguments(message), Text, False)
       }
   }
 }

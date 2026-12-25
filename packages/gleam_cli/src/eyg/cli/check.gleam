@@ -60,53 +60,55 @@ fn check_with_lock(
   locked: Option(lock.Lockfile),
   code: String,
 ) -> system.Effect(Result(Int, String)) {
-  opt_in.with_classes(node, cwd, config, fn(program) {
-    // The two halves of the surface, both declared data: which labels the program
-    // may perform, and which primitives it may name. See ADR-003.
-    use grant <- system.then(contract.declare(config))
-    use #(grant, _foreign) <- system.try(grant)
-    let context =
-      infer.pure()
-      |> infer.with_effects(interface.types(computer.effects()))
-      |> infer.with_declarations(extern_declarations(code))
-      |> infer.with_builtins(grant)
-    let state =
-      execute.State(
-        config.client.origin,
-        cache.empty(),
-        store: Some(store.open(config.dirs)),
-        records: Some(records.open(config.dirs)),
-        offline: False,
-        lock: locked,
-      )
-    use #(_poly, type_, errors, _) <- system.then(check_from(
-      program,
-      cwd,
-      context,
-      state,
-    ))
+  opt_in.with_macros(node, config, fn(node) {
+    opt_in.with_classes(node, cwd, config, fn(program) {
+      // The two halves of the surface, both declared data: which labels the program
+      // may perform, and which primitives it may name. See ADR-003.
+      use grant <- system.then(contract.declare(config))
+      use #(grant, _foreign) <- system.try(grant)
+      let context =
+        infer.pure()
+        |> infer.with_effects(interface.types(computer.effects()))
+        |> infer.with_declarations(extern_declarations(code))
+        |> infer.with_builtins(grant)
+      let state =
+        execute.State(
+          config.client.origin,
+          cache.empty(),
+          store: Some(store.open(config.dirs)),
+          records: Some(records.open(config.dirs)),
+          offline: False,
+          lock: locked,
+        )
+      use #(_poly, type_, errors, _) <- system.then(check_from(
+        program,
+        cwd,
+        context,
+        state,
+      ))
 
-    case errors {
-      [] -> {
-        let type_ = debug.render_type(type_)
-        use Nil <- system.then(system.stdout(type_))
-        system.Done(Ok(0))
+      case errors {
+        [] -> {
+          let type_ = debug.render_type(type_)
+          use Nil <- system.then(system.stdout(type_))
+          system.Done(Ok(0))
+        }
+        _ -> {
+          // The whole batch through the one renderer, in one write, on the
+          // diagnostic channel. stdout keeps the type a successful check reports.
+          // A Content(cid) site read from IR JSON gets a caret when the
+          // store holds its source and source map; absent them the
+          // diagnostic is the un-enriched one, byte for byte.
+          use enriched <- system.then(diagnostics.from_analysis_enriched(
+            errors,
+            cwd,
+            store.open(config.dirs),
+          ))
+          use Nil <- report.write(report.diagnostics(enriched), format)
+          system.Done(Ok(1))
+        }
       }
-      _ -> {
-        // The whole batch through the one renderer, in one write, on the
-        // diagnostic channel. stdout keeps the type a successful check reports.
-        // A Content(cid) site read from IR JSON gets a caret when the
-        // store holds its source and source map; absent them the
-        // diagnostic is the un-enriched one, byte for byte.
-        use enriched <- system.then(diagnostics.from_analysis_enriched(
-          errors,
-          cwd,
-          store.open(config.dirs),
-        ))
-        use Nil <- report.write(report.diagnostics(enriched), format)
-        system.Done(Ok(1))
-      }
-    }
+    })
   })
 }
 

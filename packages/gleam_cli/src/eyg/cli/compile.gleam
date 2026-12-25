@@ -40,32 +40,34 @@ pub fn execute(
     source.parse_diagnostic_with(code, input, cwd, opt_in.blocks(config.opt_in)),
     format,
   )
-  opt_in.with_classes(node, cwd, config, fn(program) {
-    let refused =
-      diagnostics.from_capability(capability.unsupported(program), cwd)
-    use Nil <- report.halt_on(refused, format)
-    // The same declaration the checker used. The backend needs it too: a granted
-    // name is only meaningful in the emitted JavaScript if the emitted JavaScript
-    // says where the function comes from.
-    use grant <- system.then(contract.declare(config))
-    use #(_grant, foreign) <- system.try(grant)
-    let emitted =
-      list.map(foreign, fn(function) {
-        js.Foreign(
-          name: function.name,
-          export: function.export,
-          module: function.module,
-          arity: function.arity,
-        )
-      })
-    use Nil <- system.then(
-      system.stdout(compiler.to_js_with(
-        program,
-        dict.new(),
-        js.basic(),
-        emitted,
-      )),
-    )
-    system.Done(Ok(0))
+  opt_in.with_macros(node, config, fn(node) {
+    opt_in.with_classes(node, cwd, config, fn(program) {
+      let refused =
+        diagnostics.from_capability(capability.unsupported(program), cwd)
+      use Nil <- report.halt_on(refused, format)
+      // The same declaration the checker used. The backend needs it too: a granted
+      // name is only meaningful in the emitted JavaScript if the emitted JavaScript
+      // says where the function comes from.
+      use grant <- system.then(contract.declare(config))
+      use #(_grant, foreign) <- system.try(grant)
+      let emitted =
+        list.map(foreign, fn(function) {
+          js.Foreign(
+            name: function.name,
+            export: function.export,
+            module: function.module,
+            arity: function.arity,
+          )
+        })
+      use Nil <- system.then(
+        system.stdout(compiler.to_js_with(
+          program,
+          dict.new(),
+          js.basic(),
+          emitted,
+        )),
+      )
+      system.Done(Ok(0))
+    })
   })
 }

@@ -19,6 +19,11 @@ import touch_grass/source
 pub type OptIn {
   OptIn(
     classes: Option(source.Input),
+    // `--macros` turns on the single expansion phase (parse →
+    // expand → class-dictionary pass → infer.check). Off by
+    // default, mirroring `--classes`: no flag means the parsed
+    // tree flows on untouched.
+    macros: Bool,
     contract: Option(String),
     ffi: List(String),
     certificates: List(String),
@@ -26,7 +31,7 @@ pub type OptIn {
 }
 
 pub const off: OptIn =
-  OptIn(classes: None, contract: None, ffi: [], certificates: [])
+  OptIn(classes: None, macros: False, contract: None, ffi: [], certificates: [])
 
 pub type Config {
   Config(
@@ -55,6 +60,18 @@ pub fn load() -> system.Effect(Result(Config, Nil)) {
   )
 }
 
+/// A copy of the config with the macro-expansion flag set, as
+/// the command line asked for it. `False` is the default and
+/// leaves expansion off.
+pub fn with_macros(config: Config, macros: Bool) -> Config {
+  Config(
+    client: config.client,
+    dirs: config.dirs,
+    styled: config.styled,
+    opt_in: OptIn(..config.opt_in, macros: macros),
+  )
+}
+
 /// A copy of the config with the dialect only, the boundary left undeclared.
 pub fn with_classes(config: Config, classes: Option(source.Input)) -> Config {
   with_dialect(config, classes, None, [], [])
@@ -74,6 +91,7 @@ pub fn with_dialect(
     styled: config.styled,
     opt_in: OptIn(
       classes: classes,
+      macros: False,
       contract: contract,
       ffi: ffi,
       certificates: certificates,

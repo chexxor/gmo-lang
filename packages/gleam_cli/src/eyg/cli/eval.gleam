@@ -49,40 +49,42 @@ fn evaluated(
   cwd: String,
   locked: Option(lock.Lockfile),
 ) -> system.Effect(Result(Int, String)) {
-  opt_in.with_classes(node, cwd, config, fn(program) {
-    // The declared boundary is read before the program runs: a name the host never
-    // registered is not callable, exactly as a name the contract never granted is
-    // not typeable.
-    use declared <- system.then(contract.declare(config))
-    use _ok <- system.try(declared)
+  opt_in.with_macros(node, config, fn(node) {
+    opt_in.with_classes(node, cwd, config, fn(program) {
+      // The declared boundary is read before the program runs: a name the host never
+      // registered is not callable, exactly as a name the contract never granted is
+      // not typeable.
+      use declared <- system.then(contract.declare(config))
+      use _ok <- system.try(declared)
 
-    let state =
-      execute.State(
-        config.client.origin,
-        cache.empty(),
-        store: Some(store.open(config.dirs)),
-        records: Some(records.open(config.dirs)),
-        offline: False,
-        lock: locked,
-      )
-    use #(result, _) <- system.then(execute.pure_loop(
-      expression.execute(program, []),
-      state,
-    ))
-    case result {
-      Ok(value) -> {
-        use Nil <- system.map(system.stdout(simple_debug.inspect(value)))
-        Ok(0)
-      }
-      // A runtime failure is a diagnostic, so it goes to standard error here
-      // rather than as a value the CLI entry happens to print.
-      Error(#(reason, location, _env, k)) -> {
-        use Nil <- report.write(
-          report.diagnostics([execute.diagnose(reason, location, k, cwd)]),
-          format,
+      let state =
+        execute.State(
+          config.client.origin,
+          cache.empty(),
+          store: Some(store.open(config.dirs)),
+          records: Some(records.open(config.dirs)),
+          offline: False,
+          lock: locked,
         )
-        system.Done(Ok(1))
+      use #(result, _) <- system.then(execute.pure_loop(
+        expression.execute(program, []),
+        state,
+      ))
+      case result {
+        Ok(value) -> {
+          use Nil <- system.map(system.stdout(simple_debug.inspect(value)))
+          Ok(0)
+        }
+        // A runtime failure is a diagnostic, so it goes to standard error here
+        // rather than as a value the CLI entry happens to print.
+        Error(#(reason, location, _env, k)) -> {
+          use Nil <- report.write(
+            report.diagnostics([execute.diagnose(reason, location, k, cwd)]),
+            format,
+          )
+          system.Done(Ok(1))
+        }
       }
-    }
+    })
   })
 }

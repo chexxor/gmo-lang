@@ -51,6 +51,7 @@ fn with_ffi(modules: List(String)) -> config.Config {
     ..helpers.config,
     opt_in: config.OptIn(
       classes: None,
+      macros: False,
       contract: None,
       ffi: modules,
       certificates: [],
@@ -63,6 +64,7 @@ fn with_certificate(certificates: List(String)) -> config.Config {
     ..helpers.config,
     opt_in: config.OptIn(
       classes: None,
+      macros: False,
       contract: None,
       ffi: [],
       certificates: certificates,
@@ -75,6 +77,7 @@ fn with_contract(path: String) -> config.Config {
     ..helpers.config,
     opt_in: config.OptIn(
       classes: None,
+      macros: False,
       contract: Some(path),
       ffi: [],
       certificates: [],

@@ -47,16 +47,19 @@ pub fn start(arguments: List(String)) -> promise.Promise(Nil) {
       // A malformed declaration flag is refused before a command is read, so
       // there is no `--format` to honour yet: the refusal still goes through the
       // one diagnostic channel, in the default encoding.
-      run(#(args.InvalidArguments(message), report.Text), args.undeclared)
+      run(
+        #(args.InvalidArguments(message), report.Text, False),
+        args.undeclared,
+      )
   }
 }
 
 fn run(
-  parsed: #(args.Args, report.Format),
+  parsed: #(args.Args, report.Format, Bool),
   declared: args.Declared,
 ) -> promise.Promise(Nil) {
-  let #(parsed, format) = parsed
-  use result <- promise.await(execute(parsed, format, declared))
+  let #(parsed, format, macros) = parsed
+  use result <- promise.await(execute(parsed, format, declared, macros))
   case result {
     Ok(n) -> system.exit(n)
     // Words from a command that has no position to name: the same channel as
@@ -73,6 +76,7 @@ fn execute(
   parsed: args.Args,
   format: report.Format,
   declared: args.Declared,
+  macros: Bool,
 ) -> promise.Promise(Result(Int, String)) {
   case parsed {
     args.Help -> help() |> system.run()
@@ -83,7 +87,7 @@ fn execute(
     args.InvalidArguments(message) ->
       system.Done(Error(message)) |> system.run()
 
-    _ -> with_config(parsed, format, declared)
+    _ -> with_config(parsed, format, declared, macros)
   }
 }
 
@@ -146,6 +150,7 @@ fn with_config(
   parsed: args.Args,
   format: report.Format,
   declared: args.Declared,
+  macros: Bool,
 ) -> promise.Promise(Result(Int, String)) {
   use config <- promise.await(config.load() |> system.run())
   use config <- promisex.try_sync(
@@ -153,14 +158,17 @@ fn with_config(
   )
   // The dialect is the flag the command line can turn on, and the declared boundary is
   // the one the host names. Both are stamped on the config the commands read.
+  // `--macros` rides with them: expansion runs upstream of the
+  // class-dictionary pass in every command that parses a program.
   let config =
-    config.with_dialect(
-      config,
+    config
+    |> config.with_dialect(
       args.classes(parsed),
       declared.contract,
       declared.ffi,
       declared.certificates,
     )
+    |> config.with_macros(macros)
   case parsed {
     args.Help
     | args.HelpCommand(_)

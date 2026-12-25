@@ -51,44 +51,46 @@ fn script_with_lock(
   cwd: String,
   locked: Option(lock.Lockfile),
 ) -> system.Effect(Result(Int, String)) {
-  opt_in.with_classes(node, cwd, config, fn(source) {
-    let state =
-      execute.State(
-        config.client.origin,
-        cache.empty(),
-        store: Some(store.open(config.dirs)),
-        records: Some(records.open(config.dirs)),
-        offline: False,
-        lock: locked,
-      )
-    // The synthetic `.script(arguments)` wrapper carries the user source's
-    // location so any error here is rendered against the actual source.
-    let user_meta = source.1
-    let source = cli_arguments.wrap_call(source, arguments, user_meta)
-
-    use #(result, _) <- system.then(execute.block(source, [], state))
-    case result {
-      Ok(#(Some(exit_code), _)) ->
-        case cast.as_integer(exit_code) {
-          Ok(exit_code) -> system.Done(Ok(exit_code))
-          Error(reason) -> {
-            use Nil <- report.write(
-              report.diagnostics([
-                execute.diagnose(reason, user_meta, state.Empty, cwd),
-              ]),
-              format,
-            )
-            system.Done(Ok(1))
-          }
-        }
-      Ok(#(None, _)) -> system.Done(Ok(0))
-      Error(#(reason, location, _, k)) -> {
-        use Nil <- report.write(
-          report.diagnostics([execute.diagnose(reason, location, k, cwd)]),
-          format,
+  opt_in.with_macros(node, config, fn(node) {
+    opt_in.with_classes(node, cwd, config, fn(source) {
+      let state =
+        execute.State(
+          config.client.origin,
+          cache.empty(),
+          store: Some(store.open(config.dirs)),
+          records: Some(records.open(config.dirs)),
+          offline: False,
+          lock: locked,
         )
-        system.Done(Ok(1))
+      // The synthetic `.script(arguments)` wrapper carries the user source's
+      // location so any error here is rendered against the actual source.
+      let user_meta = source.1
+      let source = cli_arguments.wrap_call(source, arguments, user_meta)
+
+      use #(result, _) <- system.then(execute.block(source, [], state))
+      case result {
+        Ok(#(Some(exit_code), _)) ->
+          case cast.as_integer(exit_code) {
+            Ok(exit_code) -> system.Done(Ok(exit_code))
+            Error(reason) -> {
+              use Nil <- report.write(
+                report.diagnostics([
+                  execute.diagnose(reason, user_meta, state.Empty, cwd),
+                ]),
+                format,
+              )
+              system.Done(Ok(1))
+            }
+          }
+        Ok(#(None, _)) -> system.Done(Ok(0))
+        Error(#(reason, location, _, k)) -> {
+          use Nil <- report.write(
+            report.diagnostics([execute.diagnose(reason, location, k, cwd)]),
+            format,
+          )
+          system.Done(Ok(1))
+        }
       }
-    }
+    })
   })
 }
