@@ -314,6 +314,50 @@ Spikes in `spike/implicits/` (17 tests pass:
   security decision — flagged for the operator, deferred until the
   phase 1 design review.
 
+## Third pass: kinds without ascriptions (2026-12-25)
+
+Follow-up analysis of how much syntax and type inference a kind
+system needs, and how far the effort gets with no user-written
+type ascriptions (EYG's ascriptions today are the minimal
+`name | (ascription)` grammar after `extern`, parsed from text
+by `extern_ascription.gleam` against a closed name set).
+
+- **Kinds are mostly an inference-layer change.** A kinded type
+  representation (`*`, `κ → κ`, type operators, type
+  application, type lambdas), a `Γ ⊢ τ : κ` pass before term
+  inference, and kind-aware unification/generalisation in
+  `levels_j`. The kinding judgment itself is tractable
+  (`spike/kinds.gleam`); the risk is its interaction with
+  level-indexed generalisation, which is where a future spike
+  should measure. IR, interpreter and backends are untouched
+  if elaboration threads givens through ordinary
+  `Apply`/`Lambda`.
+- **Without ascriptions, phase 1 is unaffected.** Kinds of
+  constructors (`List : * → *`) live in the `--classes` table
+  and are inferred during unification, the way effect rows
+  already are. Higher-kinded instances are functor-shaped
+  dictionary values; resolution is by record shape and
+  constraint stripping, not by matching written `∀[α:κ]`.
+  Multi-parameter and associated types stay record-encoded.
+  Call-site omission is the resolution trigger; no `::` needed.
+- **What ascriptions uniquely buy** (deferred, operator call):
+  type variables and higher-rank annotations, the F-ω
+  ascription trigger, and named kind-mismatch diagnostics.
+  Without them, some first-class polymorphic programs need
+  `let`-lifting workarounds and ambiguous resolutions surface
+  as unification failures.
+- **Packets import cleanly for inferred kinds.** Imports are
+  inlined IR (`inline.gleam#resolve`); inference runs over the
+  whole inlined tree, so kinds are re-derived at the import
+  site, never serialized. The trouble is confined to the
+  CID-keyed `binding.Poly` dictionary for published externals
+  and class instances: `t.Type(var)` carries no kind
+  annotations, and `instance_types` only answers `Content`/
+  `Pinned` references. Either enrich `Poly` with kinds or
+  re-infer from the fetched source module instead of trusting
+  a stored `type_`. Written type binders would additionally
+  need parser and ascription-encoding changes.
+
 ## Open questions (original, 2026-12-25 first pass)
 
 - Where do class declarations live: JSON table (today), source

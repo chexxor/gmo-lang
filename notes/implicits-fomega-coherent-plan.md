@@ -319,6 +319,48 @@ Spikes in `spike/implicits/` (17 tests pass:
   the table-driven front end. Retirement only when the ascription
   trigger covers all class uses; trigger: phase 2 search measured.
 
+## Third pass: kinds without ascriptions, and packets (2026-12-25)
+
+Follow-up analysis of the cost of a kind system and its
+interaction with packet imports. Baseline: ascriptions today
+are the minimal `name | (ascription)` grammar after `extern`,
+parsed from text by `extern_ascription.gleam` against a closed
+name set; `levels_j` infers one-kinded `Mono` types by
+unification only.
+
+- **The kind system is an inference-layer change, not a
+  syntax change.** Kinded types (`*`, `κ → κ`, type operators,
+  type application, type lambdas), a `Γ ⊢ τ : κ` pass before
+  term inference, β-reduction and `Γ ⊢ τ ≡ τ'` for the
+  `m-beta`/`f-beta` rules, and kind-aware unification and
+  generalisation. The first-order kinding judgment is
+  tractable (`spike/kinds.gleam`); the risk is kinding
+  interacting with level-indexed generalisation. IR,
+  interpreter and backends are untouched if elaboration
+  threads resolved givens through ordinary `Apply`/`Lambda`.
+- **Without ascriptions, F-ω collapses to call-site
+  resolution.** Ascription `e :: τ` is the only trigger in the
+  paper's system; without written types there is no trigger,
+  no `∀[α:κ]` binder, and no higher-rank annotation — the
+  system becomes modular implicits with a kind layer. Ascriptions
+  are therefore not needed for higher-kinded *instances*
+  (kinds inferred, constructors table-driven, resolution by
+  constraint stripping), only for higher-rank polymorphism,
+  user control over kinds, and named diagnostics.
+- **Packets: inferred kinds import cleanly; CID-keyed types
+  are the trouble spot.** Imports are inlined IR
+  (`inline.gleam#resolve`) and inference runs over the whole
+  inlined tree, so kinds are re-derived at the import site and
+  never serialized. The exception is the CID-keyed
+  `binding.Poly` dictionary built by `instance_types` for
+  published externals and class instances: `t.Type(var)`
+  carries no kind annotations, and only `Content`/`Pinned`
+  references are answered. A higher-kinded export through
+  that path needs either kinds added to `Poly` or re-inference
+  from the fetched source module instead of trusting a stored
+  `type_`. Written type binders would additionally need parser
+  and ascription-encoding changes in packet IR.
+
 ## Open questions (original, 2026-12-25 first pass)
 
 - Does EYG want type binders written in source at all? If
