@@ -405,7 +405,13 @@ fn focus_style(base: style.Style, focused: Bool, active: Bool) -> style.Style {
 
 fn syntax_style(token_type: frame.TokenType) -> style.Style {
   case token_type {
-    frame.Plain | frame.Punctuation -> style.default_style()
+    frame.Plain -> style.default_style()
+
+    // Commas and other separators are punctuation, not plain text:
+    // give them their own colour so they read as structure.
+    frame.Punctuation ->
+      style.default_style()
+      |> style.with_fg(style.Indexed(8))
 
     frame.Comment ->
       style.default_style()

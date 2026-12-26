@@ -128,10 +128,12 @@ pub fn highlighting_covers_token_classes_test() {
   let #(state, _) =
     state.init([], h.execute_state())
     |> h.with_code(
-      "let greeting = \"hello\" let n = 42 let x = todo let bad = {}.nope",
+      "let greeting = \"hello\" let n = 42 let x = todo let bad = {}.nope let pair = !int_add(2, 3)",
     )
     |> state.update(state.Input(backend.KeyPress(" ")))
-  let buffer = view.render(state, screen())
+  // A taller screen than `screen()`: the HUD fills the bottom rows, so
+  // the code line only reaches the snapshot on a screen tall enough.
+  let buffer = view.render(state, geometry.rect_new(0, 0, 100, 24))
   buffer_coloured_text(buffer)
   |> birdie.snap("highlighting_covers_token_classes_test")
 }

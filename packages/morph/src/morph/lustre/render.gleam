@@ -85,7 +85,7 @@ pub fn do_field(f, i, rev) {
 
 pub fn do_destructured(fields, rev) {
   fields
-  |> list.intersperse([frame.span(frame.Plain, None, ", ")])
+  |> list.intersperse([frame.span(frame.Punctuation, None, ", ")])
   |> list.flatten
   |> list.append([frame.span(frame.Plain, exp_key(rev), "}")])
   |> list.append([frame.span(frame.Plain, exp_key(rev), "{")], _)
@@ -98,7 +98,7 @@ pub fn patterns(ps, rev) {
 
 pub fn join_patterns(ps) {
   ps
-  |> list.intersperse([frame.span(frame.Plain, None, ", ")])
+  |> list.intersperse([frame.span(frame.Punctuation, None, ", ")])
   |> list.flatten
   |> list.append([frame.span(frame.Plain, None, ")")])
   |> list.append([frame.span(frame.Plain, None, "(")], _)
@@ -122,12 +122,12 @@ fn render_args_rev(last, rest) {
     Ok(spanss) ->
       list.fold(spanss, last, fn(tail, spans) {
         tail
-        |> frame.prepend_spans([frame.span(frame.Plain, None, ", ")], _)
+        |> frame.prepend_spans([frame.span(frame.Punctuation, None, ", ")], _)
         |> frame.prepend_spans(spans, _)
       })
     Error(Nil) -> {
       list.reverse([last, ..rest])
-      |> list.map(frame.append_spans(_, [frame.span(frame.Plain, None, ",")]))
+      |> list.map(frame.append_spans(_, [frame.span(frame.Punctuation, None, ",")]))
       |> frame.Multiline([], _, [])
     }
   }
@@ -348,7 +348,7 @@ pub fn render_list(items, tail, rev) {
         // ),
         list.flatten([
           [frame.span(frame.Plain, exp_key(rev), "[")],
-          list.intersperse(spans, [frame.span(frame.Plain, exp_key(rev), ", ")])
+          list.intersperse(spans, [frame.span(frame.Punctuation, exp_key(rev), ", ")])
             |> list.flatten
             |> collection_punctuation(rev),
           [frame.span(frame.Plain, exp_key(rev), "]")],
@@ -384,7 +384,7 @@ pub fn render_record(fields, original, rev) {
       frame.Inline(
         list.flatten([
           [frame.span(frame.Plain, exp_key(rev), "{")],
-          list.intersperse(spans, [frame.span(frame.Plain, exp_key(rev), ", ")])
+          list.intersperse(spans, [frame.span(frame.Punctuation, exp_key(rev), ", ")])
             |> list.flatten
             |> collection_punctuation(rev),
           [frame.span(frame.Plain, exp_key(rev), "}")],
