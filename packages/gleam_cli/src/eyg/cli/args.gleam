@@ -82,6 +82,22 @@ pub type Args {
     force: Bool,
   )
   PacketProcure(name: String)
+  Blame(name: String)
+  Gc(sweep: Bool)
+  TrustAdd(
+    name: String,
+    public_key: String,
+    from: String,
+    force: Bool,
+    anchor_kind: Option(String),
+  )
+  TrustList
+  ConfigGet(key: String)
+  ConfigSet(key: String, value: String)
+  ConfigUnset(key: String)
+  ConfigList
+  TrustExport(file: String)
+  TrustImport(file: String, force: Bool)
   Overlay(input: source.Input)
   InvalidArguments(message: String)
   Help
@@ -271,6 +287,7 @@ const commands = [
   "shell", "tui", "run", "eval", "script", "check", "compile", "parse",
   "elaborate", "share", "bundle", "add", "fetch", "publish", "signatory",
   "overlay", "help", "version", "packet", "completions",
+  "blame", "gc", "trust", "config",
 ]
 
 const flag_usage =
@@ -470,6 +487,19 @@ fn command_rest(args: List(String), classes: Option(source.Input)) -> Args {
     ["completions"] -> InvalidArguments("usage: eyg completions script [SHELL]")
     ["__complete", ..words] -> Complete(words)
     ["packet", ..rest] -> record_args(rest)
+    // The old name is a redirect, not a mystery: `package` is now `packet`,
+    // and the fall-through to a script run would name a file that does not
+    // exist.
+    ["package", ..] ->
+      InvalidArguments(
+        "`eyg package` is now `eyg packet`: a packet is the package - "
+        <> "init, publish, show, resolve, procure; see `eyg --help`",
+      )
+    ["blame", name] -> Blame(name:)
+    ["blame", ..] -> InvalidArguments("usage: eyg blame <name>")
+    ["gc", ..rest] -> gc_args(rest)
+    ["config", ..rest] -> config_args(rest)
+    ["trust", ..rest] -> trust_args(rest)
     ["signatory", "initial", name] -> SignatoryInitial(name:)
     ["signatory", "list"] -> SignatoryList
     ["signatory", "show", alias] -> SignatoryShow(alias:)
@@ -979,6 +1009,71 @@ pub const help_subcommands: List(Command) = [
     generated: True,
   ),
   Command(
+    name: "blame",
+    summary: "attribute a name's supersession chain",
+    lines: [
+      "  blame <name>           attribute a name's supersession chain: every record",
+      "                        that superseded the last, each naming its signer -",
+      "                        authorship metadata is a hint, not a signature; blocks",
+      "                        carry no authorship",
+    ],
+    doc: None,
+    examples: ["eyg blame demo"],
+    why: "`blame` answers who superseded a packet record and when, from the chain itself. This page exists because authorship metadata is a hint, not a signature, and the chain is the only evidence.",
+    generated: True,
+  ),
+  Command(
+    name: "gc",
+    summary: "collect the block store",
+    lines: [
+      "  gc [--sweep]           collect the block store: mark from the lockfile, the",
+      "                        record registry, the release CIDs name-records pin and",
+      "                        kept attestations; dry-run (report only) unless --sweep",
+    ],
+    doc: None,
+    examples: ["eyg gc", "eyg gc --sweep"],
+    why: "`gc` reclaims block-store space without losing anything a lockfile, record, or attestation still reaches. This page exists because the dry-run default is the safety contract.",
+    generated: True,
+  ),
+  Command(
+    name: "trust",
+    summary: "pin the key a name's records must be signed by",
+    lines: [
+      "  trust <name> <pubkey>  pin the key a name's records must be signed by -",
+      "                        the known_hosts of the record tier: <pubkey> is PEM",
+      "                        or the hex of the raw ed25519 public key bytes,
+      "                        --from <origin> is the directory the key was seen at",
+      "                        and the one re-resolved through, --directory <kind>",
+      "                        records the directory kind (dns-txt, well-known, git)",
+      "                        the locator belongs to; a name with no pin never",
+      "                        resolves, and an existing pin refuses unless --force",
+      "                        overwrites it",
+      "  trust list             list the trusted keys",
+      "  trust --export <file>  write the whole pin set as one JSON document",
+      "  trust --import <file>  land a pin set; a name already pinned refuses the",
+      "                        import whole unless --force overwrites it",
+    ],
+    doc: Some("guides/use/managing_signatories.md"),
+    examples: ["eyg trust list"],
+    why: "`trust` is the known_hosts of the record tier: a name with no pin never resolves, so pinning is the moment trust is actually granted. This page exists because that refusal is the security contract.",
+    generated: True,
+  ),
+  Command(
+    name: "config",
+    summary: "read and write saved config values",
+    lines: [
+      "  config get <key>       print a saved config value (origin, origins)",
+      "  config set <key> <v>  save a value in ~/.config/eyg/config.toml (or",
+      "                        $EYG_CONFIG); trust values are never persisted",
+      "  config unset <key>     remove a saved config value",
+      "  config list            list every saved config value",
+    ],
+    doc: None,
+    examples: ["eyg config list"],
+    why: "`config` persists the origin and origins that `config.load` reads above the built-in defaults, so a mirror choice survives between runs. This page exists because trust values are never persisted and the file must stay readable.",
+    generated: True,
+  ),
+  Command(
     name: "signatory initial",
     summary: "create a signatory principal",
     lines: ["  signatory initial <n>  create a signatory principal called <n>"],
@@ -1481,5 +1576,325 @@ fn repeated(flag: String, seen: Option(a)) -> Result(Nil, String) {
   case seen {
     Some(_) -> Error("a second " <> flag <> "; " <> flag <> " is given once")
     None -> Ok(Nil)
+  }
+}
+
+fn gc_args(rest: List(String)) -> Args {
+  case rest {
+    [] -> Gc(sweep: False)
+    ["--sweep"] -> Gc(sweep: True)
+    _ -> InvalidArguments("usage: eyg gc [--sweep]")
+  }
+}
+
+fn record_args(rest: List(String)) -> Args {
+  case rest {
+    ["show", name] -> RecordShow(name:)
+    ["show", ..] -> InvalidArguments("usage: eyg cultivar show <name>")
+    ["procure", name] -> CultivarProcure(name:)
+    ["procure", ..] ->
+      InvalidArguments("procure needs a name: " <> procure_usage)
+    ["init", name, ..flags] ->
+      case record_flags(flags) {
+        Error(message) -> InvalidArguments(message)
+        Ok(flags) ->
+          RecordInit(
+            name:,
+            keys: flags.keys,
+            threshold: flags.threshold,
+            next: flags.next,
+            rotate: flags.rotate,
+            anchor: flags.anchor,
+            token_env: flags.token_env,
+            releases: flags.releases,
+            latest: flags.latest,
+            gateways: flags.gateways,
+            domain: flags.domain,
+            witness: flags.witness,
+          )
+      }
+    ["publish", name, ..flags] ->
+      case record_flags(flags) {
+        Error(message) -> InvalidArguments(message)
+        Ok(flags) ->
+          RecordPublish(
+            name:,
+            keys: flags.keys,
+            threshold: flags.threshold,
+            next: flags.next,
+            rotate: flags.rotate,
+            anchor: flags.anchor,
+            token_env: flags.token_env,
+            releases: flags.releases,
+            latest: flags.latest,
+            gateways: flags.gateways,
+            domain: flags.domain,
+            witness: flags.witness,
+          )
+      }
+    ["resolve", name, ..flags] ->
+      case resolve_flags(flags) {
+        Error(message) -> InvalidArguments(message)
+        Ok(flags) ->
+          PackageResolve(
+            name: name,
+            anchor: flags.anchor,
+            fingerprint: flags.fingerprint,
+            key: flags.key,
+            force: flags.force,
+          )
+      }
+    ["resolve"] -> InvalidArguments("resolve needs a name: " <> resolve_usage)
+    ["init"] | ["publish"] ->
+      InvalidArguments("the record ceremony needs a name: " <> record_usage)
+    _ -> InvalidArguments(record_usage)
+  }
+}
+
+fn record_flags(words: List(String)) -> Result(RecordFlags, String) {
+  record_flags_go(
+    words,
+    RecordFlags([], None, None, None, None, None, [], None, [], None, None),
+  )
+}
+
+fn record_flags_go(
+  words: List(String),
+  flags: RecordFlags,
+) -> Result(RecordFlags, String) {
+  case words {
+    [] -> Ok(flags)
+    ["--key"] -> Error("--key needs a signatory alias: --key <alias>")
+    ["--key", alias, ..rest] ->
+      record_flags_go(
+        rest,
+        RecordFlags(..flags, keys: list.append(flags.keys, [alias])),
+      )
+    ["--threshold"] -> Error("--threshold needs a number: --threshold <n>")
+    ["--threshold", value, ..rest] ->
+      case int.parse(value) {
+        Error(_) -> Error("--threshold needs a number: --threshold <n>")
+        Ok(n) ->
+          case repeated("--threshold", flags.threshold) {
+            Error(message) -> Error(message)
+            Ok(Nil) ->
+              record_flags_go(rest, RecordFlags(..flags, threshold: Some(n)))
+          }
+      }
+    ["--next"] -> Error("--next needs a successor key id: --next <keyid>")
+    ["--next", keyid, ..rest] ->
+      case repeated("--next", flags.next) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, next: Some(keyid)))
+      }
+    ["--rotate"] -> Error("--rotate needs a signatory alias: --rotate <alias>")
+    ["--rotate", alias, ..rest] ->
+      case repeated("--rotate", flags.rotate) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, rotate: Some(alias)))
+      }
+    ["--directory"] ->
+      Error("--directory needs an origin: --directory <origin>")
+    ["--directory", directory, ..rest] ->
+      case repeated("--directory", flags.anchor) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, anchor: Some(directory)))
+      }
+    ["--token-env"] ->
+      Error("--token-env needs a variable name: --token-env <VAR>")
+    ["--token-env", name, ..rest] ->
+      case repeated("--token-env", flags.token_env) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, token_env: Some(name)))
+      }
+    ["--release"] ->
+      Error("a release is `token=<cid>`: --release <token>=<cid>")
+    ["--release", pair, ..rest] ->
+      case string.split_once(pair, "=") {
+        Error(Nil) ->
+          Error("a release is `token=<cid>`; `" <> pair <> "` has no `=`")
+        Ok(#(token, cid)) ->
+          case token, cid {
+            "", _ -> Error("a release needs a token before its `=`")
+            _, "" -> Error("the release `" <> token <> "` has no CID")
+            _, _ ->
+              record_flags_go(
+                rest,
+                RecordFlags(
+                  ..flags,
+                  releases: list.append(flags.releases, [#(token, cid)]),
+                ),
+              )
+          }
+      }
+    ["--latest"] -> Error("--latest needs a token: --latest <token>")
+    ["--latest", token, ..rest] ->
+      case repeated("--latest", flags.latest) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, latest: Some(token)))
+      }
+    // The carriage ladder (ns/2): repeatable, and validated at publish time
+    // - every entry must be an https origin that answers a probe fetch.
+    ["--gateway"] -> Error("--gateway needs an origin: --gateway <origin>")
+    ["--gateway", url, ..rest] ->
+      record_flags_go(
+        rest,
+        RecordFlags(..flags, gateways: list.append(flags.gateways, [url])),
+      )
+    // The domain field (ns/2): given once, validated at publish time - a
+    // DNS hostname in shape (ns.domain_problem), normalised before signing.
+    // The bidirectional proof's enforcement is gated on the M1.5 merge;
+    // the field itself ships now (spec/ns_format.md, ns/2 `domain`).
+    ["--domain"] -> Error("--domain needs a domain: --domain <domain>")
+    ["--domain", domain, ..rest] ->
+      case repeated("--domain", flags.domain) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, domain: Some(domain)))
+      }
+    // The head-witness sidecar (T18): a `.ots` proof file attached to the
+    // record this ceremony signs. Given once; the file is read before
+    // anything is signed (a bad edit does not land) and attached after the
+    // record lands. No calendar submission happens here: the submission
+    // wire format is unverified and the first real submission is
+    // operator-gated (witness.gleam's module header).
+    ["--witness"] -> Error("--witness needs a file: --witness <ots-file>")
+    ["--witness", path, ..rest] ->
+      case repeated("--witness", flags.witness) {
+        Error(message) -> Error(message)
+        Ok(Nil) ->
+          record_flags_go(rest, RecordFlags(..flags, witness: Some(path)))
+      }
+    [other, ..] ->
+      Error("`" <> other <> "` is not a record flag; " <> record_usage)
+  }
+}
+
+fn repeated(flag: String, seen: Option(a)) -> Result(Nil, String) {
+  case seen {
+    Some(_) -> Error("a second " <> flag <> "; " <> flag <> " is given once")
+    None -> Ok(Nil)
+  }
+}
+
+const trust_usage =
+  "usage: eyg trust <name> <pubkey> --from <origin> [--directory <dns-txt|well-known|git>] [--force] | eyg trust list | eyg trust --export <file> | eyg trust --import <file> [--force]"
+
+type TrustFlags {
+  TrustFlags(
+    name: Option(String),
+    public_key: Option(String),
+    from: Option(String),
+    force: Bool,
+    anchor_kind: Option(String),
+  )
+}
+
+fn trust_args(rest: List(String)) -> Args {
+  case rest {
+    [] -> InvalidArguments(trust_usage)
+    ["list"] -> TrustList
+    ["--export", file] -> TrustExport(file:)
+    ["--export"] ->
+      InvalidArguments("`--export` needs a file: `eyg trust --export <file>`")
+    ["--import", file, ..flags] ->
+      case trust_import_flags(flags) {
+        Error(message) -> InvalidArguments(message)
+        Ok(force) -> TrustImport(file:, force:)
+      }
+    ["--import"] ->
+      InvalidArguments("`--import` needs a file: `eyg trust --import <file>`")
+    _ -> trust_add(rest)
+  }
+}
+
+pub const config_usage =
+  "usage: eyg config get <key> | eyg config set <key> <value> | eyg config unset <key> | eyg config list"
+
+fn config_args(rest: List(String)) -> Args {
+  case rest {
+    ["get", key] -> ConfigGet(key:)
+    ["get"] ->
+      InvalidArguments("`eyg config get` needs a key: " <> config_usage)
+    ["set", key, value] -> ConfigSet(key:, value:)
+    ["set", _] ->
+      InvalidArguments(
+        "`eyg config set` needs a key and a value: " <> config_usage,
+      )
+    ["set"] ->
+      InvalidArguments(
+        "`eyg config set` needs a key and a value: " <> config_usage,
+      )
+    ["unset", key] -> ConfigUnset(key:)
+    ["unset"] ->
+      InvalidArguments("`eyg config unset` needs a key: " <> config_usage)
+    ["list"] -> ConfigList
+    _ -> InvalidArguments(config_usage)
+  }
+}
+
+fn trust_import_flags(words: List(String)) -> Result(Bool, String) {
+  case words {
+    [] -> Ok(False)
+    ["--force"] -> Ok(True)
+    [other, ..] ->
+      Error("`" <> other <> "` is not a trust flag; " <> trust_usage)
+  }
+}
+
+fn trust_add(words: List(String)) -> Args {
+  trust_add_go(words, TrustFlags(None, None, None, False, None))
+}
+
+fn trust_add_go(words: List(String), flags: TrustFlags) -> Args {
+  case words {
+    [] ->
+      case flags.name, flags.public_key, flags.from {
+        Some(name), Some(public_key), Some(from) ->
+          TrustAdd(
+            name:,
+            public_key:,
+            from:,
+            force: flags.force,
+            anchor_kind: flags.anchor_kind,
+          )
+        _, _, _ ->
+          InvalidArguments(
+            "the trust ceremony needs a name, a public key, and --from <origin>: "
+            <> trust_usage,
+          )
+      }
+    ["--from"] -> InvalidArguments("--from needs a locator: --from <origin>")
+    ["--from", locator, ..rest] ->
+      case repeated("--from", flags.from) {
+        Error(message) -> InvalidArguments(message)
+        Ok(Nil) -> trust_add_go(rest, TrustFlags(..flags, from: Some(locator)))
+      }
+    ["--directory"] ->
+      InvalidArguments(
+        "--directory needs a kind: --directory <dns-txt|well-known|git>",
+      )
+    ["--directory", kind, ..rest] ->
+      case repeated("--directory", flags.anchor_kind) {
+        Error(message) -> InvalidArguments(message)
+        Ok(Nil) ->
+          trust_add_go(rest, TrustFlags(..flags, anchor_kind: Some(kind)))
+      }
+    ["--force", ..rest] -> trust_add_go(rest, TrustFlags(..flags, force: True))
+    [word, ..rest] ->
+      case flags.name {
+        None -> trust_add_go(rest, TrustFlags(..flags, name: Some(word)))
+        Some(_) ->
+          case flags.public_key {
+            None ->
+              trust_add_go(rest, TrustFlags(..flags, public_key: Some(word)))
+            Some(_) -> InvalidArguments("too many arguments: " <> trust_usage)
+          }
+      }
   }
 }

@@ -10,7 +10,7 @@ permissions:
 env:
   POSTGRES_PASSWORD: banana-penguin-truck
   SECRET_KEY_BASE: word-button-noodle
-  EYG_CLI_VERSION: gleam_cli-v0.0.4
+  EYG_CLI_VERSION: gleam_cli-v0.1.1
   HEXPM_READ_API_KEY: ${{ secrets.HEXPM_READ_API_KEY }}
 
 jobs:

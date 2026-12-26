@@ -1,7 +1,10 @@
 import eyg/cli/internal/client
+import eyg/cli/internal/file_config
 import eyg/cli/internal/terminal
-import gleam/option.{type Option, None}
+import gleam/list
+import gleam/option.{type Option, None, Some}
 import gleam/result
+import gleam/string
 import loam/os
 import loam/system
 import ogre/origin
@@ -44,16 +47,40 @@ pub type Config {
   )
 }
 
-pub fn load() -> system.Effect(Result(Config, Nil)) {
+/// The tool's configuration, from the environment above the config file
+/// above the built-in defaults. Explicit CLI flags are parsed in
+/// `args.gleam` and bypass this loader entirely, so they always win.
+///
+/// `EYG_ORIGIN` is the hub: the origin writes go to and reads try first.
+/// `EYG_ORIGINS` is a semicolon-separated list of fallbacks, tried in order
+/// when the primary does not serve a CID. Neither ships a default list of
+/// gateways: the hub below is this project's own, and a mirror is a choice
+/// the operator makes. The same two settings may be saved in the config
+/// file (`eyg config set origin ...`) under the keys `origin` and
+/// `origins`; the environment wins over the file.
+///
+/// An origin that is not an origin is a failure, not a silent fallback: a
+/// typo that quietly meant the default hub is the failure mode this rule is
+/// about. A malformed config file is the same kind of failure.
+pub fn load() -> system.Effect(Result(Config, String)) {
+  use file_values <- system.then(file_config.load())
+  use file_values <- system.try(file_values)
   use configured_origin <- system.then(system.env("EYG_ORIGIN"))
-  let origin =
-    configured_origin
-    |> option.to_result(Nil)
-    |> result.try(origin.from_string)
-    |> result.unwrap(origin.https("eyg.run"))
+  use configured_mirrors <- system.then(system.env("EYG_ORIGINS"))
+  use origin <- system.try(parse_origin(
+    configured_origin,
+    file_config.lookup(file_values, file_config.origin_key),
+  ))
+  use mirrors <- system.try(parse_mirrors(
+    configured_mirrors,
+    file_config.lookup(file_values, file_config.origins_key),
+  ))
   use dirs <- system.then(os.directories())
-  use dirs <- system.try(dirs)
-  let client = client.Client(origin:, mirrors: [])
+  use dirs <- system.try(
+    dirs
+    |> result.map_error(fn(_) { "the platform directories could not be read" }),
+  )
+  let client = client.Client(origin:, mirrors:)
   // TODO move interactive check to system
   system.Done(
     Ok(Config(client:, dirs:, styled: terminal.styled(), opt_in: off)),
@@ -97,4 +124,42 @@ pub fn with_dialect(
       certificates: certificates,
     ),
   )
+}
+
+fn parse_origin(configured: Option(String), from_file: Option(String)) {
+  case configured {
+    Some(text) ->
+      case origin.from_string(text) {
+        Ok(parsed) -> Ok(parsed)
+        Error(_) -> Error("EYG_ORIGIN '" <> text <> "' is not an origin")
+      }
+    None ->
+      case from_file {
+        Some(text) ->
+          case origin.from_string(text) {
+            Ok(parsed) -> Ok(parsed)
+            Error(_) ->
+              Error("config file origin '" <> text <> "' is not an origin")
+          }
+        None -> Ok(origin.https("eyg.run"))
+      }
+  }
+}
+
+fn parse_mirrors(configured: Option(String), from_file: Option(String)) {
+  let effective = case configured {
+    Some(text) if text != "" -> Some(text)
+    _ -> from_file
+  }
+  case effective {
+    None -> Ok([])
+    Some("") -> Ok([])
+    Some(text) ->
+      list.try_map(string.split(text, ";"), fn(entry) {
+        case origin.from_string(entry) {
+          Ok(parsed) -> Ok(parsed)
+          Error(_) -> Error("origins entry '" <> entry <> "' is not an origin")
+        }
+      })
+  }
 }

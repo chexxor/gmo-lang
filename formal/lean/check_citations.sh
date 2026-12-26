@@ -176,16 +176,16 @@ if [ -n "$badcorpus" ]; then
 fi
 
 # Which commands can reach the class pass, and whether the prose still says so. The pass is
-# reached through `opt_in.with_classes` / `opt_in.elaborate_tree`, so the set of commands that
-# can run it is whatever calls those functions - it is not a sentence someone remembers. A page that still says "only
+# reached through `opt_in.program`, so the set of commands that can run it is whatever calls
+# that function - it is not a sentence someone remembers. A page that still says "only
 # elaborate runs the pass" describes a branch that no longer exists, and that is precisely the
 # kind of sentence that invites a wrong reading of what the proof covers. Both directions are
 # checked: every command the source wires is named in the guide, and the stale claim is
 # refused wherever it appears.
-reach=$(grep -rl 'opt_in\.with_classes\|opt_in\.elaborate_tree' packages/gleam_cli/src/eyg/cli | sed 's#.*/##; s#\.gleam$##' | sort)
+reach=$(grep -rlE 'opt_in\.(with_classes|elaborate_tree)' packages/gleam_cli/src/eyg/cli | sed 's#.*/##; s#\.gleam$##' | sort)
 badreach=$(mktemp)
 for c in $reach; do
-  grep -q "eyg $c" guides/internals/class_dictionaries.md || echo "guides/internals/class_dictionaries.md never names eyg $c, which calls opt_in.program" >> "$badreach"
+  grep -q "eyg $c" guides/internals/class_dictionaries.md || echo "guides/internals/class_dictionaries.md never names eyg $c, which calls opt_in.with_classes or opt_in.elaborate_tree" >> "$badreach"
 done
 for f in README.md guides/learn/syntax.md guides/internals/class_dictionaries.md guides/internals/understanding_the_formal_proof.md; do
   grep -q -- '--classes' "$f" || echo "$f does not name the --classes flag that gates the pass" >> "$badreach"
