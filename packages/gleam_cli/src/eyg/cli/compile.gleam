@@ -40,7 +40,7 @@ pub fn execute(
     source.parse_diagnostic_with(code, input, cwd, opt_in.blocks(config.opt_in)),
     format,
   )
-  opt_in.with_macros(node, config, fn(node) {
+  opt_in.with_macros(node, cwd, config, fn(node) {
     opt_in.with_classes(node, cwd, config, fn(program) {
       let refused =
         diagnostics.from_capability(capability.unsupported(program), cwd)

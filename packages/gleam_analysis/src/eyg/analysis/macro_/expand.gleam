@@ -1,300 +1,233 @@
-//// Hygienic macro expansion over parsed IR — the single
-//// expansion phase pinned in
-//// `notes/implicits-phase1-plan.md` (Resolutions #9) and
-//// `notes/macros-flag-design.md`.
+//// Transformer-macro collection over parsed IR — the
+//// `notes/transformer-macros-plan.md` §2.1 half of the
+//// `--macros` pipeline. The declarative `{macro: {...}}`
+//// form was removed in M5; transformers are the only macro
+//// form left.
 ////
-//// Pipeline: parse → expand → class-dictionary pass →
-//// `infer.check`. Expansion is pure: no IO, no effects,
-//// no new IR node. A macro invocation is an ordinary
-//// application-shaped form, so parsing never needs the
-//// expander.
+//// Pipeline: parse → collect transformers → expand →
+//// class-dictionary pass → `infer.check`. Collection is
+//// pure: no IO, no effects, no new IR node. A transformer
+//// is an ordinary top-level `let` binding whose value is a
+//// record with a `transformer` field holding a lambda over
+//// syntax-as-data encodings, one per invocation argument:
 ////
-//// Hygiene here is name-level and scope-set backed:
-//// walking the tree carries a stack of binders, each
-//// tagged with an internal scope token. A macro name
-//// (`merge`, `True`, `False`) that a user binder in
-//// scope shadows is left alone — the user's binding
-//// wins, exactly as a reference with a scope set that
-//// does not include the macro scope would resolve.
-//// Introduced nodes keep the invocation's meta (span
-//// and origin), so a diagnostic blames the source the
-//// user wrote. Scope tokens live only in the internal
-//// binder stack: they never appear in the returned tree,
-//// so expansion is deterministic and canonical — the
-//// same source expands to the same tree regardless of
-//// how many binders were seen on the way.
+////   let merge = {transformer: (a, b) -> { Ok(...) }, effects: []}
 ////
-//// Fuel bounds macro rewrites (32). Exhaustion is a
+//// `effects: []` is required: transformer bodies run at
+//// expansion time, so a non-empty declaration and any
+//// `Perform`/`Handle` in the body are rejected here (§3.1).
+//// Transformers are collected from the top-level `let`
+//// spine, removed from the tree before inference, and
+//// supplied by the caller for imported (CID-pinned)
+//// modules. `True`/`False` sugar remains built-in; its
+//// migration is a separate follow-up.
+////
+//// Fuel bounds macro expansions (32). Exhaustion is a
 //// distinct failure from any type error, naming the
-//// bound and the macro being expanded.
+//// bound and the invocation chain — see
+//// `eyg/cli/internal/macro_expand.gleam`.
 ////
 
 import eyg/ir/tree as ir
-import gleam/int
+import gleam/option.{type Option, None, Some}
 
-/// The expansion fuel bound: macro rewrites per program.
+/// The expansion fuel bound: macro expansions per program.
 pub const fuel: Int = 32
 
 pub type Failure(m) {
   Failure(at: m, reason: String)
 }
 
-type State {
-  State(fuel: Int, next_scope: Int, binders: List(#(String, Int)))
+/// A transformer definition: a top-level `let` whose value is
+/// a record with a `transformer` field holding a lambda and an
+/// `effects: []` field (Tier 1, `notes/transformer-macros-plan.md` §2.1).
+/// `body` is the lambda node as written; `at` is the meta of
+/// the let value.
+pub type Transformer(m) {
+  Transformer(name: String, body: ir.Node(m), at: m)
 }
 
-/// Expand `tree` when `enabled`; when disabled the tree is
-/// returned untouched — the flag-off contract.
-pub fn expand(
+/// Collect the top-level `let` bindings whose value is a
+/// `{transformer: …, effects: []}` record, returning the
+/// transformers and the tree with those bindings removed.
+/// Well-formed transformers are stripped in both flag
+/// modes; a malformed transformer record fails when
+/// `enabled` and passes through untouched when disabled.
+/// Transformers are returned in source order; the last
+/// definition of a label wins for invocation matching.
+pub fn collect_transformers(
   tree: ir.Node(m),
   enabled: Bool,
-) -> Result(ir.Node(m), List(Failure(m))) {
-  case enabled {
-    False -> Ok(tree)
-    True ->
-      expand_node(tree, State(fuel: fuel, next_scope: 0, binders: []))
-      |> result_map_first
-      |> result_to_list
-  }
+) -> Result(#(List(Transformer(m)), ir.Node(m)), Failure(m)) {
+  collect_transformers_spine(tree, [], enabled)
 }
 
-fn result_map_first(
-  result: Result(#(ir.Node(m), State), Failure(m)),
-) -> Result(ir.Node(m), Failure(m)) {
-  case result {
-    Ok(#(tree, _)) -> Ok(tree)
-    Error(failure) -> Error(failure)
-  }
-}
-
-fn result_to_list(
-  result: Result(ir.Node(m), Failure(m)),
-) -> Result(ir.Node(m), List(Failure(m))) {
-  case result {
-    Ok(tree) -> Ok(tree)
-    Error(failure) -> Error([failure])
-  }
-}
-
-fn expand_node(
+fn collect_transformers_spine(
   node: ir.Node(m),
-  state: State,
-) -> Result(#(ir.Node(m), State), Failure(m)) {
+  acc: List(Transformer(m)),
+  enabled: Bool,
+) -> Result(#(List(Transformer(m)), ir.Node(m)), Failure(m)) {
   case node {
-    #(ir.Lambda(label, body), meta) -> {
-      let state = State(..state, next_scope: state.next_scope + 1)
-      let state =
-        State(..state, binders: [
-          #(label, state.next_scope - 1),
-          ..state.binders
-        ])
-      use #(body, state) <- result_then(expand_node(body, state))
-      Ok(#(#(ir.Lambda(label, body), meta), state))
-    }
-    #(ir.Let(label, definition, body), meta) -> {
-      use #(definition, state) <- result_then(expand_node(definition, state))
-      let state = State(..state, next_scope: state.next_scope + 1)
-      let state =
-        State(..state, binders: [
-          #(label, state.next_scope - 1),
-          ..state.binders
-        ])
-      use #(body, state) <- result_then(expand_node(body, state))
-      Ok(#(#(ir.Let(label, definition, body), meta), state))
-    }
-    #(ir.Apply(func, argument), meta) ->
-      expand_apply(func, argument, meta, state)
-    #(ir.Variable(name), meta) -> {
-      case bound(state, name) {
-        True -> Ok(#(node, state))
-        False ->
-          case name {
-            "True" -> rewrite(state, #(ir.Variable("true"), meta), "True")
-            "False" -> rewrite(state, #(ir.Variable("false"), meta), "False")
-            _ -> Ok(#(node, state))
+    #(ir.Let(label, definition, body), _meta) ->
+      case decode_transformer(label, definition) {
+        Error(failure) ->
+          case enabled {
+            True -> Error(failure)
+            False -> Ok(#(acc, node))
+          }
+        Ok(None) ->
+          case collect_transformers_spine(body, acc, enabled) {
+            Ok(#(found, stripped)) ->
+              Ok(#(found, #(ir.Let(label, definition, stripped), node.1)))
+            Error(failure) -> Error(failure)
+          }
+        Ok(Some(transformer)) ->
+          collect_transformers_spine(
+            body,
+            list_append(acc, [transformer]),
+            enabled,
+          )
+      }
+    _ -> Ok(#(acc, node))
+  }
+}
+
+/// Decode one `let` value as a transformer definition, or
+/// `None` when the value is not a record carrying a
+/// `transformer` field.
+fn decode_transformer(
+  label: String,
+  value: ir.Node(m),
+) -> Result(Option(Transformer(m)), Failure(m)) {
+  case decode_record(value) {
+    Error(_) -> Ok(None)
+    Ok(fields) ->
+      case lookup(fields, "transformer") {
+        None -> Ok(None)
+        Some(lambda_node) ->
+          case lambda_node {
+            #(ir.Lambda(_, _), _) ->
+              case contains_effect(lambda_node) {
+                True ->
+                  Error(Failure(
+                    at: lambda_node.1,
+                    reason: "transformer `"
+                      <> label
+                      <> "` body performs an effect; transformer bodies run at expansion time and must be effect-free",
+                  ))
+                False ->
+                  case lookup(fields, "effects") {
+                    None ->
+                      Error(Failure(
+                        at: value.1,
+                        reason: "transformer `"
+                          <> label
+                          <> "` is missing its `effects` field",
+                      ))
+                    Some(effects) ->
+                      case is_empty_list(effects) {
+                        True ->
+                          Ok(
+                            Some(Transformer(
+                              name: label,
+                              body: lambda_node,
+                              at: value.1,
+                            )),
+                          )
+                        False ->
+                          Error(Failure(
+                            at: effects.1,
+                            reason: "transformer `"
+                              <> label
+                              <> "` declares effects; only effects: [] is supported",
+                          ))
+                      }
+                  }
+              }
+            _ ->
+              Error(Failure(
+                at: lambda_node.1,
+                reason: "transformer `" <> label <> "` should be a lambda",
+              ))
           }
       }
-    }
-    _ -> Ok(#(node, state))
   }
 }
 
-fn expand_apply(
-  func: ir.Node(m),
-  argument: ir.Node(m),
-  meta: m,
-  state: State,
-) -> Result(#(ir.Node(m), State), Failure(m)) {
-  // A two-argument `merge(a, b)` whose head is not a user
-  // binding becomes `merge_records(a, b)`; a two-argument
-  // `add(x, y)` whose head is not a user binding is
-  // dictionary-inserted when both arguments are literals
-  // of the same kind. Anything else is left for
-  // inference to report, after expanding the parts.
-  case func {
-    #(ir.Apply(head, first), _) ->
-      case head {
-        #(ir.Variable("merge"), head_meta) ->
-          case bound(state, "merge") {
-            False ->
-              expand_merge(first, argument, func_meta(func), head_meta, state)
-            True -> expand_children(func, argument, meta, state)
-          }
-        #(ir.Variable("add"), head_meta) ->
-          // Unlike `merge`, a user binding named `add` does not
-          // shadow insertion: insertion is for the user's own
-          // dictionary-first `add`, and the literal-keyed
-          // rewrite is what makes `add(1, 2)` usable. A user
-          // who wants a plain two-argument `add` runs without
-          // the flag (or names the function something else).
-          expand_add(first, argument, func_meta(func), head_meta, meta, state)
-        _ -> expand_children(func, argument, meta, state)
-      }
-    _ -> expand_children(func, argument, meta, state)
-  }
-}
-
-/// Dictionary insertion, keyed on literal types only:
-/// `add(1, 2)` becomes `add(add_int, 1, 2)` and
-/// `add("a", "b")` becomes `add(add_string, "a", "b")`.
-/// The instance names are the prelude convention; the
-/// program must bind them. Anything not syntactically
-/// determinable — a variable argument, mixed literal
-/// kinds — is an explicit error naming the shape that
-/// was expected, never a guess and never a search.
-fn expand_add(
-  first: ir.Node(m),
-  second: ir.Node(m),
-  func_meta: m,
-  head_meta: m,
-  meta: m,
-  state: State,
-) -> Result(#(ir.Node(m), State), Failure(m)) {
-  use #(first, state) <- result_then(expand_node(first, state))
-  use #(second, state) <- result_then(expand_node(second, state))
-  case literal_kind(first), literal_kind(second) {
-    Ok(kind), Ok(same) if kind == same -> {
-      use #(dictionary, state) <- result_then(rewrite(
-        state,
-        #(ir.Variable(instance_for(kind)), head_meta),
-        "add",
-      ))
-      Ok(#(
-        #(
-          ir.Apply(
-            #(
-              ir.Apply(
-                #(
-                  ir.Apply(#(ir.Variable("add"), head_meta), dictionary),
-                  func_meta,
-                ),
-                first,
-              ),
-              func_meta,
-            ),
-            second,
-          ),
-          meta,
-        ),
-        state,
-      ))
-    }
-    _, _ ->
-      Error(Failure(
-        at: meta,
-        reason: "add(x, y) is only rewritten when both arguments are literals of the same kind (Integer or String); write add(add_int, x, y) or add(add_string, x, y) explicitly",
-      ))
-  }
-}
-
-fn literal_kind(node: ir.Node(m)) -> Result(String, Nil) {
+/// Whether a transformer body contains a `Perform` or
+/// `Handle` node anywhere: §3.1 bans effects in code the
+/// host evaluates at expansion time, while a returned tree
+/// may carry them (see `syntax_encoding`).
+fn contains_effect(node: ir.Node(m)) -> Bool {
   case node {
-    #(ir.Integer(_), _) -> Ok("Integer")
-    #(ir.String(_), _) -> Ok("String")
-    _ -> Error(Nil)
+    #(ir.Perform(_), _) | #(ir.Handle(_), _) -> True
+    #(ir.Lambda(_, body), _) -> contains_effect(body)
+    #(ir.Apply(func, argument), _) ->
+      contains_effect(func) || contains_effect(argument)
+    #(ir.Let(_, definition, body), _) ->
+      contains_effect(definition) || contains_effect(body)
+    _ -> False
   }
 }
 
-fn instance_for(kind: String) -> String {
-  case kind {
-    "Integer" -> "add_int"
-    _ -> "add_string"
+fn is_empty_list(node: ir.Node(m)) -> Bool {
+  case node {
+    #(ir.Tail, _) -> True
+    _ -> False
   }
 }
 
-fn expand_children(
-  func: ir.Node(m),
-  argument: ir.Node(m),
-  meta: m,
-  state: State,
-) -> Result(#(ir.Node(m), State), Failure(m)) {
-  use #(func, state) <- result_then(expand_node(func, state))
-  use #(argument, state) <- result_then(expand_node(argument, state))
-  Ok(#(#(ir.Apply(func, argument), meta), state))
-}
-
-fn expand_merge(
-  first: ir.Node(m),
-  second: ir.Node(m),
-  func_meta: m,
-  head_meta: m,
-  state: State,
-) -> Result(#(ir.Node(m), State), Failure(m)) {
-  use #(rewritten, state) <- result_then(rewrite(
-    state,
-    #(ir.Variable("merge_records"), head_meta),
-    "merge",
-  ))
-  use #(first, state) <- result_then(expand_node(first, state))
-  use #(second, state) <- result_then(expand_node(second, state))
-  Ok(#(
-    #(ir.Apply(#(ir.Apply(rewritten, first), func_meta), second), func_meta),
-    state,
-  ))
-}
-
-/// Spend one unit of fuel to install a rewritten node.
-/// The rewritten node carries the invocation's meta, so
-/// its span and origin are the source the user wrote.
-fn rewrite(
-  state: State,
+/// Decode a record literal: an `Apply(Apply(Extend(label),
+/// value), rest)` chain on an `Empty` base, as the parser
+/// desugars `{label: value, ...}`.
+fn decode_record(
   node: ir.Node(m),
+) -> Result(List(#(String, ir.Node(m))), Failure(m)) {
+  case node {
+    #(ir.Empty, _) -> Ok([])
+    #(ir.Apply(func, rest), _) ->
+      case func {
+        #(ir.Apply(#(ir.Extend(label), _), value), _) -> {
+          use rest_fields <- result_then(decode_record(rest))
+          Ok(list_prepend_value(#(label, value), rest_fields))
+        }
+        _ -> Error(Failure(at: node.1, reason: "not a record literal"))
+      }
+    _ -> Error(Failure(at: node.1, reason: "not a record literal"))
+  }
+}
+
+fn lookup(
+  fields: List(#(String, ir.Node(m))),
   name: String,
-) -> Result(#(ir.Node(m), State), Failure(m)) {
-  case state.fuel > 0 {
-    False ->
-      Error(Failure(
-        at: node.1,
-        reason: "macro expansion fuel exhausted ("
-          <> int.to_string(fuel)
-          <> "): macro "
-          <> name
-          <> " exceeded the expansion bound",
-      ))
-    True -> Ok(#(node, State(..state, fuel: state.fuel - 1)))
+) -> Option(ir.Node(m)) {
+  case fields {
+    [] -> None
+    [#(field, value), ..rest] ->
+      case field == name {
+        True -> Some(value)
+        False -> lookup(rest, name)
+      }
   }
-}
-
-/// Is `name` bound by a user binder in scope? A user
-/// binding shadows the macro of the same name.
-fn bound(state: State, name: String) -> Bool {
-  case state.binders {
-    [] -> False
-    [#(binder, _), ..rest] ->
-      binder == name || bound(State(..state, binders: rest), name)
-  }
-}
-
-fn func_meta(node: ir.Node(m)) -> m {
-  node.1
 }
 
 fn result_then(
-  result: Result(#(ir.Node(m), State), Failure(m)),
-  f: fn(#(ir.Node(m), State)) -> Result(#(ir.Node(m), State), Failure(m)),
-) -> Result(#(ir.Node(m), State), Failure(m)) {
+  result: Result(a, Failure(m)),
+  f: fn(a) -> Result(b, Failure(m)),
+) -> Result(b, Failure(m)) {
   case result {
-    Ok(pair) -> f(pair)
+    Ok(value) -> f(value)
     Error(failure) -> Error(failure)
+  }
+}
+
+fn list_prepend_value(a: a, list: List(a)) -> List(a) {
+  [a, ..list]
+}
+
+fn list_append(a: List(a), b: List(a)) -> List(a) {
+  case a {
+    [] -> b
+    [first, ..rest] -> list_prepend_value(first, list_append(rest, b))
   }
 }

@@ -1,6 +1,6 @@
 ---
 name: macros
-description: The --macros flag — hygienic expansion, dictionary insertion, and surface sugar, all off by default.
+description: The --macros flag — transformer macros over syntax-as-data, built up step by step, off by default.
 date: 2026-12-25
 ---
 
@@ -15,7 +15,11 @@ rewrites of the program than as new language machinery.
 `--macros` turns on a single expansion phase between
 parsing and checking that performs exactly those rewrites.
 The flag is off by default: without it, a program means
-exactly what it always meant.
+exactly what it always meant. This guide builds
+transformers up one idea at a time: first a transformer
+that changes nothing, then one that renames a call, then
+one that decides between rewrites by looking at the code
+it is handed.
 
 ## Turning it on
 
@@ -29,50 +33,221 @@ class-dictionary pass and type checking. If expansion
 fails, the command exits 1 and runs nothing — a
 half-expanded program is not a program.
 
-## Dictionary insertion
+## What a transformer is
 
-Dictionaries are records of functions, taken as the first
-argument. With `--macros`, a call to `add` whose two
-arguments are literals of the same kind is rewritten
-before checking:
+A transformer is an ordinary top-level `let` whose value
+is a record with a `transformer` field holding a lambda
+and an `effects: []` field:
+
+- The lambda receives **one syntax encoding per
+  invocation argument** — not the whole call. A call
+  `f(a, b)` hands the transformer two encodings, one for
+  `a` and one for `b`. The head name is what matched the
+  transformer; the lambda never sees it.
+- The lambda returns `Ok(encoding)` to replace the call
+  with the decoded tree, or `Error("message")` to fail
+  expansion with that message, naming the transformer.
+- `effects: []` is required, and the body may not
+  `perform` anything. Transformer bodies run at expansion
+  time, in the host, before your program runs.
+
+The expander collects the definitions before rewriting
+calls and removes them from the tree before
+`infer.check`, so a program still only *runs* the core
+functions the returned trees name.
+
+## Step 1: the identity transformer
+
+The smallest transformer returns its argument encoding
+unchanged. Nothing is rewritten, yet every part of the
+machinery is already visible: the record shape, the
+one-encoding-per-argument lambda, the `Ok(...)` return,
+and the stripping of the definition from the tree.
 
 ```eyg
+let id = {transformer: (a) -> { Ok(a) }, effects: []}
+
+id(42)   // expands to 42 — the encoding of `42`, decoded back
+```
+
+`id(42)` evaluates to `42` with `--macros`. Without the
+flag the definition is stripped and `id` is unbound, so
+the same program fails with "variable undefined: id" —
+the flag controls expansion, and flag-off never sees the
+transformer at all.
+
+## Step 2: rename the head
+
+A transformer can build a new encoding instead of
+returning one it was given. The encoding of a call is a
+record with a `tag` of `"apply"` and two fields: `func`
+(the encoding of the function position) and `arg` (the
+encoding of one argument). Calls nest: `f(x, y)` is an
+`apply` whose `func` is itself an `apply` of `f` and `x`,
+with `arg` `y`. A transformer that renames the head
+reassembles exactly that nesting, swapping only the
+`var` encoding at the bottom and passing both argument
+encodings through untouched:
+
+```eyg
+let merge = {transformer: (a, b) -> { Ok({tag: "apply", func: {tag: "apply", func: {tag: "var", name: "merge_records"}, arg: a}, arg: b}) }, effects: []}
+let merge_records = (a, b) -> { {x: b.x, y: b.y, z: b.z} }
+
+merge({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})   // expands to merge_records({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})
+```
+
+That evaluates to `{x: 10, y: 20, z: 30}`. Read the
+returned record inside out: the innermost `{tag: "var",
+name: "merge_records"}` is the new head; the outer two
+`apply` layers are the two arguments, `a` and `b`, in
+the order they arrived. Every field you do not write
+yourself is a field you must invent — there is no
+template, no pattern syntax, and no way to leave a field
+"as written" except by passing the argument encoding
+through, as `a` and `b` are here.
+
+## Step 3: decide on the encoding
+
+An encoding is a record, so a transformer decides by
+reading it. Every encoding carries a `tag` string:
+`"int"` and `"str"` for literals, `"apply"` and `"var"`
+for calls and names, `"lambda"` for functions, and so
+on. The idiom is field access plus `match !equal(...)`:
+compare a field against the spelling you expect, take
+the `True(_)` arm for the match, and fall through to
+the catch-all arm for everything else.
+
+The `add` transformer uses that to insert a dictionary:
+`int`/`int` inserts `add_int`, `str`/`str` inserts
+`add_string`, and anything else is an `Error` telling
+you to write the dictionary explicitly — a decision, not
+a guess.
+
+```eyg
+let add = {transformer: (a, b) -> {
+  match !equal(a.tag, "int") {
+    True(_) -> {
+      match !equal(b.tag, "int") {
+        True(_) -> { Ok({tag: "apply", func: {tag: "apply", func: {tag: "apply", func: {tag: "var", name: "add"}, arg: {tag: "var", name: "add_int"}}, arg: a}, arg: b}) }
+        | (other) -> { Error("add expects two integers or two strings") }
+      }
+    }
+    | (other) -> {
+      match !equal(a.tag, "str") {
+        True(_) -> {
+          match !equal(b.tag, "str") {
+            True(_) -> { Ok({tag: "apply", func: {tag: "apply", func: {tag: "apply", func: {tag: "var", name: "add"}, arg: {tag: "var", name: "add_string"}}, arg: a}, arg: b}) }
+            | (other) -> { Error("add expects two integers or two strings") }
+          }
+        }
+        | (other) -> { Error("add expects two integers or two strings") }
+      }
+    }
+  }
+}, effects: []}
 let add_int = {op: (x, y) -> { !int_add(x, y) }}
+let add_string = {op: (x, y) -> { !string_append(x, y) }}
 let add = (d, x, y) -> { d.op(x, y) }
 
 add(1, 2)   // expands to add(add_int, 1, 2) — 3
 ```
 
-`Integer` literals insert `add_int`; `String` literals
-insert `add_string`. The instance must be bound in the
-program — insertion rewrites the call, it does not
-provide the dictionary. The rewrite is keyed on literal
-types only, which are observable before inference, so
-there is no search and no ambiguity. Anything not
-syntactically determinable — a variable argument, mixed
-literal kinds — is an error telling you to write the
-dictionary explicitly. Without the flag, `add(1, 2)` is
-an ordinary call and returns a partial application.
+The returned tree for integers is three nested `apply`
+layers: `add`, then `add_int`, then the original `a` and
+`b`. The instance must be bound in the program — insertion
+rewrites the call, it does not provide the dictionary.
+Without the flag, `add(1, 2)` is an ordinary call and
+returns a partial application.
 
-## Record merge and boolean sugar
+## Helpers
 
-`merge(a, b)` expands to `merge_records(a, b)`; define
-`merge_records` as an ordinary function. `True` and
-`False` expand to `true` and `false`. Both are pure
-rewrites: no new syntax, no new IR node, and the checker
-only ever sees the expanded form.
+A transformer may call ordinary functions defined
+*above* it — the body is checked and evaluated in an
+environment of the preceding top-level lets only, so a
+helper defined below the transformer is out of scope for
+both check and evaluation, and fails by name. Helpers
+run with an empty effect set: a `perform`-ing helper is
+denied when the transformer calls it, not when the
+program runs. A helper that only manipulates encodings
+is the natural place to factor a decision shared by
+several transformers:
 
-## Hygiene
+```eyg
+let pick_dict = (a) -> {
+  match !equal(a.tag, "int") {
+    True(_) -> { {tag: "var", name: "add_int"} }
+    | (other) -> { {tag: "var", name: "add_string"} }
+  }
+}
+let add = {transformer: (a, b) -> { Ok({tag: "apply", func: {tag: "apply", func: {tag: "apply", func: {tag: "var", name: "add"}, arg: pick_dict(a)}, arg: a}, arg: b}) }, effects: []}
+let add_int = {op: (x, y) -> { !int_add(x, y) }}
+let add_string = {op: (x, y) -> { !string_append(x, y) }}
+let add = (d, x, y) -> { d.op(x, y) }
 
-Macro names are hygienic: binding `merge`, `True`, or
-`False` yourself shadows the macro of that name. The
-exception is `add` — insertion is for your dictionary-
-first `add`, so binding the name does not shadow it; a
-plain two-argument `add` runs without the flag or under
-another name. Introduced names carry the invocation's
-span, so diagnostics point at the code you wrote, and
-expansion is deterministic: the same source always
-expands to the same program.
+add(1, 2)   // expands to add(add_int, 1, 2) — 3
+```
+
+`pick_dict` returns an encoding, not a value: the
+transformer splices it into the returned tree as the
+dictionary argument. Keep helpers pure and encoding-only
+and the boundary stays invisible.
+
+## Semantics and toolbox
+
+- **When the body runs.** Before anything else: every
+  transformer body is type-checked first (§2.6), then
+  the body is evaluated once per invocation, on the
+  encoded arguments, then the result is decoded and the
+  expanded tree is walked again — so a transformer may
+  return a call to another transformer. More than 32
+  expansions in one program fails with a fuel-exhausted
+  error naming the bound and the invocation chain.
+- **What the body may see.** Preceding top-level lets
+  (imported transformers first), builtins, and its own
+  parameters. Top-level lets that invoke transformers
+  are expanded before evaluation, so a transformer may
+  read a preceding binding whose value is itself an
+  expansion. A transformer defined below an invocation
+  is a named failure, not a forward reference.
+- **What it returns.** `Ok(encoding)` or `Error("...")`.
+  The decoder validates the exact field set of every
+  encoding, so a missing, extra, or wrong-typed field
+  fails naming the transformer. `bind`, `fresh`, and
+  `mark` spellings are Tier 2 and rejected; binders are
+  plain `{name: ...}` records. A returned binder label
+  must already occur as a binder label in the invocation
+  arguments — a transformer cannot introduce a fresh
+  binder.
+- **References in returned trees.** A returned
+  `Reference` is accepted only if it occurs, by structural
+  equality, in the expanded argument subtree or in the
+  transformer's own definition term. An unpinned
+  `@package` / `@package:version` reference is refused
+  by name.
+- **Effects.** Bodies may not `perform`, and a
+  non-empty `effects` declaration is rejected. Returned
+  trees *can* contain `Perform`/`Handle` — they flow
+  into the normal pipeline and run as ordinary code.
+  One evaluation of a transformer body is bounded by a
+  10,000-step budget.
+- **Hygiene.** Binding a name yourself shadows the
+  transformer of that name: a value binder wins and the
+  call is left alone. Introduced names carry the
+  invocation's span, so diagnostics point at the code you
+  wrote, and expansion is deterministic — the same
+  source always expands to the same program.
+- **Imports.** Transformers from a published package are
+  imported by a top-level reference let and resolve
+  CID-pinned from the local store, offline. An
+  unpinned `@package:version` import is refused by name
+  and never fetched or executed. An imported transformer
+  captures only earlier imports and builtins, so one
+  that calls a helper from its home module fails its
+  body check by name — import the helper as its own
+  entry if it must be shared.
+- **`True`/`False`.** These expand to `true` and `false`
+  as built-in sugar, not as transformers. The rest of
+  this guide is about transformers you write yourself.
 
 ## Pitfalls
 
@@ -87,42 +262,34 @@ expands to the same program.
   is an error under `--macros`, not a guess. Write the
   dictionary explicitly for variables.
 - **Expansion is syntactic.** `merge` on non-records is
-  not rejected by the macro; it fails as an ordinary type
-  error at the `merge(...)` call.
-- **Fuel.** More than 32 macro rewrites in one program
-  fails with a fuel-exhausted error naming the bound and
-  the macro — never as a type error.
-- **No new operators.** Macro invocations are ordinary
-  applications, so macros cannot define infix operators
-  and parsing never needs the expander.
+  not rejected by the transformer; it fails as an
+  ordinary type error at the `merge(...)` call.
+- **No new operators.** Transformer invocations are
+  ordinary applications, so transformers cannot define
+  infix operators and parsing never needs the expander.
 
-## Where the macros live
+## Where the transformers live
 
-There is no macro-definition syntax in EYG programs yet.
-The macros shipped so far are phase-1 built-ins — a
-bootstrap set of fixed rewrites, not the end state.
-Userland (guest-authored, CID-pinned) macros are the
-intended end state; the capability schema for them is
-deferred until the first guest-authored macro is
-published. Until then, the macros are built into the
-toolchain, in
-`packages/gleam_analysis/src/eyg/analysis/macro_/expand.gleam`:
-`expand_add` performs dictionary insertion and
-`expand_merge` renames `merge` to `merge_records`, with
-`True`/`False` rewritten to `true`/`false`. A program
-only ever defines the *core* functions those rewrites
-target (`add`, `add_int`, `merge_records`) — see the
-inline comments in the examples below, which spell out
-the before/after form of each rewrite. The built-in
-form is what phase 1 could ship without inventing a
-macro-definition syntax or a macro table format: the
-three rewrites are fixed, and `--macros` itself is the
-capability gate.
+Transformers live in your programs, not in the
+toolchain. A transformer is an ordinary top-level `let`
+whose value is a `{transformer: ..., effects: []}`
+record holding a lambda over the argument encodings.
+The expander collects these definitions before rewriting
+calls and removes them from the tree before
+`infer.check` — see the inline comments in the examples,
+which spell out the before/after form of each rewrite.
+Definitions imported from a published package resolve
+CID-pinned through the same lockfile/store path as
+published instances, offline; a miss is a named failure,
+never a fetch at expansion time. `--macros` itself is
+the capability gate: with the flag off, a transformer
+definition is stripped and the program means what it
+always meant.
 
 ## Further reading
 
-- `examples/macros/` — the two examples above, runnable
-  with and without the flag.
+- `examples/macros/` — the four examples above,
+  runnable with and without the flag.
 - `notes/macros-flag-design.md` — flag shape and pipeline.
 - `spike/implicits/docs/` — spike docpages for record
   merge and dictionary insertion.

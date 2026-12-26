@@ -1,33 +1,37 @@
-// Record merge behind --macros.
+// Record merge behind --macros, as a transformer.
 //
-// There is NO macro definition in this file. This is a
-// phase-1 built-in: the macro is hard-coded in the
-// toolchain, in `eyg/analysis/macro_/expand.gleam`
-// (`expand_merge`), run as a single expansion phase after
-// parsing and before the class-dictionary pass and
-// `infer.check`. Userland (guest-authored, CID-pinned)
-// macros are the intended end state — see
-// `notes/macros-flag-design.md` and
-// `docs/world/proposed/hygienic-macro-layer.md` — but no
-// macro-definition syntax or import resolution exists yet.
-// This file only defines the *core* the macro targets:
+// A transformer is an ordinary top-level `let` whose value
+// is a `{transformer: ..., effects: []}` record holding a
+// lambda over syntax-as-data encodings — one encoding per
+// invocation argument. The expander collects it before
+// rewriting calls, evaluates the lambda on the argument
+// encodings, and decodes the returned `Ok(...)` encoding
+// back into a tree. There is no hard-coded `merge` rewrite
+// in the toolchain.
+//
+//   merge: called as `merge(a, b)`, the transformer
+//          returns the same call with the head renamed
+//          from `merge` to `merge_records`, leaving both
+//          argument encodings untouched.
+//
+// This file also defines the *core* the transformer
+// targets:
 //
 //   merge_records  an ordinary function over two records
 //                  of the same shape. It takes every field
 //                  from the second record `b`, so the
 //                  second record wins on shared labels.
 //
-// The macro does exactly one rewrite — it renames the call
-// head, leaving both argument records untouched:
+// The transformer does exactly one rewrite — it renames
+// the call head:
 //
 //   merge(a, b)  expands to  merge_records(a, b)
 //
 // So `merge({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})`
 // evaluates as `merge_records` on those two records and
 // yields `{x: 10, y: 20, z: 30}`. If you bind a name
-// `merge` yourself, your binding shadows the macro and
-// the call is left alone (unlike `add`, whose insertion
-// exists for your dictionary-first `add`).
+// `merge` to a value yourself, your binding shadows the
+// transformer and the call is left alone.
 //
 // Inspect the rewrite (JSON IR, the head becomes
 // `"l":"merge_records"` only with the flag):
@@ -40,5 +44,6 @@
 //
 //   eyg --macros eval examples/macros/merge_macros.eyg
 //   eyg eval examples/macros/merge_macros.eyg
+let merge = {transformer: (a, b) -> { Ok({tag: "apply", func: {tag: "apply", func: {tag: "var", name: "merge_records"}, arg: a}, arg: b}) }, effects: []}
 let merge_records = (a, b) -> { {x: b.x, y: b.y, z: b.z} }
 merge({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})

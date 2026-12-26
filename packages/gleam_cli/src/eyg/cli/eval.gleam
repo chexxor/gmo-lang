@@ -49,7 +49,7 @@ fn evaluated(
   cwd: String,
   locked: Option(lock.Lockfile),
 ) -> system.Effect(Result(Int, String)) {
-  opt_in.with_macros(node, config, fn(node) {
+  opt_in.with_macros(node, cwd, config, fn(node) {
     opt_in.with_classes(node, cwd, config, fn(program) {
       // The declared boundary is read before the program runs: a name the host never
       // registered is not callable, exactly as a name the contract never granted is

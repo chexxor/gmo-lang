@@ -33,7 +33,7 @@ pub fn execute(
     source.parse_diagnostic_with(code, input, cwd, opt_in.blocks(config.opt_in)),
     format,
   )
-  opt_in.with_macros(node, config, fn(node) {
+  opt_in.with_macros(node, cwd, config, fn(node) {
     opt_in.with_classes(node, cwd, config, fn(program) {
       // Registering is what makes a granted name callable in the reference runtime.
       // A module the host did not register breaks the same way an undeclared builtin

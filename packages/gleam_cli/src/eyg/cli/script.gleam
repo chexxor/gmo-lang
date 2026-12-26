@@ -51,7 +51,7 @@ fn script_with_lock(
   cwd: String,
   locked: Option(lock.Lockfile),
 ) -> system.Effect(Result(Int, String)) {
-  opt_in.with_macros(node, config, fn(node) {
+  opt_in.with_macros(node, cwd, config, fn(node) {
     opt_in.with_classes(node, cwd, config, fn(source) {
       let state =
         execute.State(

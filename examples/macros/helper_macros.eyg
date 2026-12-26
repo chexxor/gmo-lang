@@ -1,0 +1,34 @@
+// A transformer with a helper behind --macros (the
+// "Helpers" section of guides/use/macros.md).
+//
+// A transformer may call ordinary functions defined
+// above it: the body is checked and evaluated in an
+// environment of the preceding top-level lets only. The
+// helper here, `pick_dict`, maps an argument encoding to
+// the dictionary-name encoding for its tag — it returns
+// syntax, not a value, and the transformer splices the
+// encoding into the returned tree as the dictionary
+// argument of `add`.
+//
+//   add(1, 2)  expands to  add(add_int, 1, 2)
+//
+// which then runs as `add_int.op(1, 2)`, i.e. `!int_add`.
+// A helper defined below the transformer is out of scope
+// for both check and evaluation, and fails by name.
+//
+// Without --macros the transformer definition is
+// stripped and `add(1, 2)` is a partial application.
+//
+//   eyg --macros eval examples/macros/helper_macros.eyg   // 3
+//   eyg eval examples/macros/helper_macros.eyg           // fn(y) { ... }
+let pick_dict = (a) -> {
+  match !equal(a.tag, "int") {
+    True(_) -> { {tag: "var", name: "add_int"} }
+    | (other) -> { {tag: "var", name: "add_string"} }
+  }
+}
+let add = {transformer: (a, b) -> { Ok({tag: "apply", func: {tag: "apply", func: {tag: "apply", func: {tag: "var", name: "add"}, arg: pick_dict(a)}, arg: a}, arg: b}) }, effects: []}
+let add_int = {op: (x, y) -> { !int_add(x, y) }}
+let add_string = {op: (x, y) -> { !string_append(x, y) }}
+let add = (d, x, y) -> { d.op(x, y) }
+add(1, 2)

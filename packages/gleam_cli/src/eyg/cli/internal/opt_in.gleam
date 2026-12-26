@@ -20,13 +20,16 @@ import eyg/analysis/type_/binding/debug
 import eyg/analysis/type_/binding/error
 import eyg/cli/internal/class_table
 import eyg/cli/internal/config
+import eyg/cli/internal/macro_expand
 import eyg/cli/internal/project_lock
 import eyg/hub/cache
+import eyg/ir/dag_json
 import eyg/ir/tree as ir
 import eyg/parser/location
 import gleam/bit_array
 import gleam/dict.{type Dict}
 import gleam/int
+import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
@@ -56,24 +59,223 @@ pub fn blocks(opt_in: config.OptIn) -> Bool {
 /// half-expanded program is not a program.
 pub fn with_macros(
   tree: ir.Node(source.Location),
+  cwd: String,
   config: config.Config,
   then: fn(ir.Node(source.Location)) -> system.Effect(Result(Int, String)),
 ) -> system.Effect(Result(Int, String)) {
   case config.opt_in.macros {
-    False -> then(tree)
-    True ->
-      case expand.expand(tree, True) {
-        Ok(expanded) -> then(expanded)
-        Error(failures) -> {
-          use Nil <- system.then(
-            list.map(failures, fn(failure) {
-              system.stdout("error: " <> failure.reason <> "\n")
-            })
-            |> system.each(),
-          )
-          system.Done(Error(""))
-        }
+    // A `{macro: {...}}` definition is never runnable
+    // code: left in the tree, its pattern and template
+    // variables would be type-checked as ordinary
+    // unbound names. Strip well-formed definitions
+    // before inference in both modes; the flag controls
+    // expansion of calls, not definition removal. A
+    // malformed definition passes through untouched when
+    // the flag is off — flag-off means the old behaviour.
+    False ->
+      case expand.collect_transformers(tree, False) {
+        Ok(#(_, stripped)) -> then(stripped)
+        Error(_) -> then(tree)
       }
+    True -> {
+      use transformers <- system.then(resolve_imported_transformers(
+        tree,
+        cwd,
+        config,
+      ))
+      case transformers {
+        Error(reasons) -> print_expansion_failures(reasons, then, tree)
+        Ok(transformers) ->
+          case macro_expand.expand_transformers(tree, transformers) {
+            Ok(expanded) -> then(expanded)
+            Error(failures) ->
+              print_expansion_failures(
+                list.map(failures, fn(failure) { failure.reason }),
+                then,
+                tree,
+              )
+          }
+      }
+    }
+  }
+}
+
+fn print_expansion_failures(
+  reasons: List(String),
+  _then: fn(ir.Node(source.Location)) -> system.Effect(Result(Int, String)),
+  _tree: ir.Node(source.Location),
+) -> system.Effect(Result(Int, String)) {
+  use Nil <- system.then(
+    list.map(reasons, fn(reason) { system.stdout("error: " <> reason <> "\n") })
+    |> system.each(),
+  )
+  system.Done(Error(""))
+}
+
+/// The top-level `let` bindings whose value is a published
+/// reference: candidate imported transformers.
+fn macro_imports(node: ir.Node(source.Location)) -> List(elaborate.External) {
+  case node {
+    #(ir.Let(label, #(ir.Reference(reference), _), body), _) ->
+      list_prepend(
+        elaborate.External(name: label, reference:),
+        macro_imports(body),
+      )
+    _ -> []
+  }
+}
+
+/// Resolve imported transformers CID-pinned, offline,
+/// named entries are
+/// pinned through the lockfile, only `Content`/`Pinned`
+/// references are read, and a miss is a named failure,
+/// never a hub fetch. Store blocks decode with a `Content`
+/// meta so transformer bodies carry the origin they came
+/// from, and are collected with the flag on.
+fn resolve_imported_transformers(
+  tree: ir.Node(source.Location),
+  cwd: String,
+  config: config.Config,
+) -> system.Effect(
+  Result(List(expand.Transformer(source.Location)), List(String)),
+) {
+  let imports = macro_imports(tree)
+  case imports {
+    [] -> system.Done(Ok([]))
+    _ -> {
+      let block_store = store.open(config.dirs)
+      use locked <- system.then(project_lock.load(tree, cwd))
+      let locked = case locked {
+        Ok(maybe) -> maybe
+        Error(_) -> None
+      }
+      let state =
+        execute.State(
+          config.client.origin,
+          cache.empty(),
+          store: Some(block_store),
+          records: None,
+          offline: True,
+          lock: None,
+        )
+      let #(pinned, _state) = pin_named_instances(imports, locked, state)
+      resolve_imported_transformers_from(pinned, block_store, [])
+    }
+  }
+}
+
+fn resolve_imported_transformers_from(
+  externals: List(elaborate.External),
+  block_store: store.Store,
+  acc: List(expand.Transformer(source.Location)),
+) -> system.Effect(
+  Result(List(expand.Transformer(source.Location)), List(String)),
+) {
+  case externals {
+    [] -> system.Done(Ok(acc))
+    [first, ..rest] ->
+      case first.reference {
+        ir.Content(cid) -> {
+          use transformers <- system.then(fetch_macro_transformers(
+            cid,
+            block_store,
+            first.name,
+          ))
+          case transformers {
+            Ok(transformers) ->
+              resolve_imported_transformers_from(
+                rest,
+                block_store,
+                list_append(acc, transformers),
+              )
+            Error(reasons) -> system.Done(Error(reasons))
+          }
+        }
+        ir.Pinned(release) -> {
+          use transformers <- system.then(fetch_macro_transformers(
+            release.module,
+            block_store,
+            first.name,
+          ))
+          case transformers {
+            Ok(transformers) ->
+              resolve_imported_transformers_from(
+                rest,
+                block_store,
+                list_append(acc, transformers),
+              )
+            Error(reasons) -> system.Done(Error(reasons))
+          }
+        }
+        // A named import (`@package` or `@package:version`) the
+        // lockfile did not pin is a transformer import the host
+        // cannot verify: refuse it by name rather than fetching
+        // or executing it. A `Relative` import stays an ordinary
+        // module import and is skipped (§3.2).
+        ir.Package(_) | ir.Version(..) ->
+          system.Done(
+            Error([
+              "macro import "
+              <> first.name
+              <> " is not pinned; run eyg add or eyg lock first",
+            ]),
+          )
+        _ -> resolve_imported_transformers_from(rest, block_store, acc)
+      }
+  }
+}
+
+fn fetch_macro_transformers(
+  cid: v1.Cid,
+  block_store: store.Store,
+  name: String,
+) -> system.Effect(
+  Result(List(expand.Transformer(source.Location)), List(String)),
+) {
+  use contents <- system.then(store.get(block_store, cid))
+  case contents {
+    store.Missing ->
+      system.Done(
+        Error([
+          "macro import "
+          <> name
+          <> " is not in the local store; run eyg add first",
+        ]),
+      )
+    store.Corrupt(reason) -> system.Done(Error([reason]))
+    store.Found(bytes) ->
+      case
+        json.parse_bits(
+          bytes,
+          dag_json.decoder(source.Location(
+            origin: source.Content(cid),
+            source: source.Json,
+          )),
+        )
+      {
+        Error(_) ->
+          system.Done(
+            Error([
+              "macro import " <> name <> " is not a term in the codec grammar",
+            ]),
+          )
+        Ok(node) ->
+          case expand.collect_transformers(node, True) {
+            Ok(#(transformers, _)) -> system.Done(Ok(transformers))
+            Error(failure) -> system.Done(Error([failure.reason]))
+          }
+      }
+  }
+}
+
+fn list_prepend(a: a, list: List(a)) -> List(a) {
+  [a, ..list]
+}
+
+fn list_append(a: List(a), b: List(a)) -> List(a) {
+  case a {
+    [] -> b
+    [first, ..rest] -> list_prepend(first, list_append(rest, b))
   }
 }
 

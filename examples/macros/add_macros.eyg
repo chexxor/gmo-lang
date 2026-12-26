@@ -1,42 +1,75 @@
-// Dictionary insertion behind --macros.
+// Dictionary insertion behind --macros, as a transformer.
 //
-// There is NO macro definition in this file. This is a
-// phase-1 built-in: the macro is hard-coded in the
-// toolchain, in `eyg/analysis/macro_/expand.gleam`
-// (`expand_add`), run as a single expansion phase after
-// parsing and before the class-dictionary pass and
-// `infer.check`. This file only defines the *core* the
-// macro targets:
+// A transformer is an ordinary top-level `let` whose value
+// is a `{transformer: ..., effects: []}` record holding a
+// lambda over syntax-as-data encodings — one encoding per
+// invocation argument. The expander collects it before
+// rewriting calls, evaluates the lambda on the argument
+// encodings, and decodes the returned `Ok(...)` encoding
+// back into a tree. There is no hard-coded `add` rewrite
+// in the toolchain.
 //
-//   add_int   the dictionary: a record whose `op` field is
-//             the Int addition operation.
-//   add       the generic function, dictionary first:
-//             `add(d, x, y)` applies `d.op` to x and y.
+//   add: called as `add(a, b)`, the transformer inspects
+//        `a.tag` and `b.tag` — "int"/"int" inserts
+//        `add_int`, "str"/"str" inserts `add_string` —
+//        and anything else returns `Error(...)`, telling
+//        you to write the dictionary explicitly.
+//
+// This file also defines the *core* the transformer
+// targets:
+//
+//   add_int     the integer dictionary: a record whose
+//               `op` field is the Int addition operation.
+//   add_string  the string dictionary, same shape.
+//   add         the generic function, dictionary first:
+//               `add(d, x, y)` applies `d.op` to x and y.
 //
 // With --macros, the expander sees the two-argument call
-// `add(1, 2)`, recognises both arguments as Integer
-// literals (observable before inference — no search, no
-// guessing), and inserts the dictionary name for that
-// literal kind, Integer -> `add_int`:
+// `add(1, 2)`, encodes both arguments, and the
+// transformer inserts the dictionary name for that
+// literal kind:
 //
 //   add(1, 2)  expands to  add(add_int, 1, 2)
 //
 // which then runs as `add_int.op(1, 2)`, i.e. `!int_add`.
-// String literals insert `add_string` the same way.
-// Variable or mixed-kind arguments are an explicit error
-// telling you to write the dictionary explicitly.
+// Variable or mixed-kind arguments are an explicit
+// expansion error, not a guess.
 //
 // Inspect the rewrite (JSON IR, `"l":"add_int"` appears
 // only with the flag):
 //   eyg --macros parse examples/macros/add_macros.eyg
 //   eyg parse examples/macros/add_macros.eyg
 //
-// Without --macros the program is unchanged: `add` takes
-// three arguments, so `add(1, 2)` is a partial application
-// and the program evaluates to `fn(y) { ... }`.
+// Without --macros the program is unchanged: the
+// transformer definition is stripped and `add` takes
+// three arguments, so `add(1, 2)` is a partial
+// application and the program evaluates to
+// `fn(y) { ... }`.
 //
 //   eyg --macros eval examples/macros/add_macros.eyg   // 3
 //   eyg eval examples/macros/add_macros.eyg           // fn(y) { ... }
+let add = {transformer: (a, b) -> {
+  match !equal(a.tag, "int") {
+    True(_) -> {
+      match !equal(b.tag, "int") {
+        True(_) -> { Ok({tag: "apply", func: {tag: "apply", func: {tag: "apply", func: {tag: "var", name: "add"}, arg: {tag: "var", name: "add_int"}}, arg: a}, arg: b}) }
+        | (other) -> { Error("add expects two integers or two strings") }
+      }
+    }
+    | (other) -> {
+      match !equal(a.tag, "str") {
+        True(_) -> {
+          match !equal(b.tag, "str") {
+            True(_) -> { Ok({tag: "apply", func: {tag: "apply", func: {tag: "apply", func: {tag: "var", name: "add"}, arg: {tag: "var", name: "add_string"}}, arg: a}, arg: b}) }
+            | (other) -> { Error("add expects two integers or two strings") }
+          }
+        }
+        | (other) -> { Error("add expects two integers or two strings") }
+      }
+    }
+  }
+}, effects: []}
 let add_int = {op: (x, y) -> { !int_add(x, y) }}
+let add_string = {op: (x, y) -> { !string_append(x, y) }}
 let add = (d, x, y) -> { d.op(x, y) }
 add(1, 2)

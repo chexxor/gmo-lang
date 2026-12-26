@@ -60,7 +60,7 @@ fn check_with_lock(
   locked: Option(lock.Lockfile),
   code: String,
 ) -> system.Effect(Result(Int, String)) {
-  opt_in.with_macros(node, config, fn(node) {
+  opt_in.with_macros(node, cwd, config, fn(node) {
     opt_in.with_classes(node, cwd, config, fn(program) {
       // The two halves of the surface, both declared data: which labels the program
       // may perform, and which primitives it may name. See ADR-003.
