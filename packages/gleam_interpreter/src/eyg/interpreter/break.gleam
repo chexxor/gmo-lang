@@ -17,4 +17,7 @@ pub type Reason(m, c) {
   // For example an integer outside the safe-integer range on JavaScript.
   // This halts the run with a resumable state.
   Unrepresentable(builtin: String, args: List(v.Value(m, c)))
+  /// A budgeted entry point (`expression.execute_with_budget` and
+  /// friends) ran out of steps. `limit` is the budget that was set.
+  StepBudgetExhausted(limit: Int)
 }
