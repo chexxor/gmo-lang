@@ -20,7 +20,7 @@ for the quantity-directed operations. Nothing is implemented;
 this page digests an expert's design sketch and records what it
 would dissolve, what it would cost, and how it relates to
 `record-reflection.md`. The current plan in that page (Phases 0–5,
-closed-row `record_merge`) stands until this one is decided.
+closed-row `record_merge`) stands until this one is decided. `row-polymorphism.md` digests a tiered alternative that keeps distinct labels and buys absence with a negative constraint instead of duplicates.
 
 ## Why
 

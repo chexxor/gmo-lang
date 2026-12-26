@@ -14,7 +14,7 @@ superseded_by: null
 # record-reflection
 
 Proposal: give EYG a record-reflection builtin family — enumerate, read, and rebuild records by label at run time — so
-shape-dependent code can be written against records whose field sets are not fixed by a literal. Two critic rounds digested. **Related proposal:** [scoped-labels.md](scoped-labels.md) digests an alternative design (Leijen scoped labels, rows as a kind, a `RowList` witness) that would dissolve several of the costs recorded below; it is filed separately and leaves the Phases 0-5 plan in this page standing until a decision is made; the operator's 2026-12-26 goal of avoiding new builtins conflicts with the builtin family this page proposes, so Phases 1-3 as written are on hold pending that decision.
+shape-dependent code can be written against records whose field sets are not fixed by a literal. Two critic rounds digested. **Related proposal:** [scoped-labels.md](scoped-labels.md) digests an alternative design (Leijen scoped labels, rows as a kind, a `RowList` witness) that would dissolve several of the costs recorded below; it is filed separately and leaves the Phases 0-5 plan in this page standing until a decision is made; the operator's 2026-12-26 goal of avoiding new builtins conflicts with the builtin family this page proposes, so Phases 1-3 as written are on hold pending that decision. `row-polymorphism.md` digests a tiered alternative (row variables, spread, defaults) that would deliver the structural subset without builtins.
 
 **Decisions recorded (round 1, 2026-12-26):** do not decide between an erased `Dynamic` type and a merge builtin. Do
 `record_fields` plus `record_merge`, refuse `Dynamic` for now. Both pay the row-typing cost; only the dynamic one pays the
