@@ -465,10 +465,19 @@ pub fn every_command_answers_help_test() {
   assert list.all(
     list.map(args.help_subcommands, fn(command) { command.name }),
     fn(name) {
-      let assert [parent, sub] = string.split(name, " ")
-      command([parent, sub, "--help"]) == args.HelpCommand(name)
-      && command([parent, sub, "-h"]) == args.HelpCommand(name)
-      && command(["help", parent, sub]) == args.HelpCommand(name)
+      // Most subcommands are `parent sub`; a few top-level commands
+      // (blame, gc, trust, config) live here too and take help as one word.
+      case string.split(name, " ") {
+        [parent, sub] ->
+          command([parent, sub, "--help"]) == args.HelpCommand(name)
+          && command([parent, sub, "-h"]) == args.HelpCommand(name)
+          && command(["help", parent, sub]) == args.HelpCommand(name)
+        [single] ->
+          command([single, "--help"]) == args.HelpCommand(name)
+          && command([single, "-h"]) == args.HelpCommand(name)
+          && command(["help", single]) == args.HelpCommand(name)
+        _ -> False
+      }
     },
   )
 }

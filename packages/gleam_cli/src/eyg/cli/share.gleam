@@ -123,7 +123,8 @@ fn do_load(
   sources: List(#(v1.Cid, String)),
 ) -> K(system.Effect(_), _) {
   case ir.free_variables(source, []) {
-    [] -> do_load_checked(directory, source, cache, visited, loaded, acc, sources)
+    [] ->
+      do_load_checked(directory, source, cache, visited, loaded, acc, sources)
     [name, ..] -> halt(FreeName(name))
   }
 }
@@ -190,7 +191,8 @@ fn do_load_checked(
                                 #(ir.Reference(ir.Content(cid)), meta),
                               ))
                             }
-                            Error(_) -> halt(UnknownReference(ir.Relative(path)))
+                            Error(_) ->
+                              halt(UnknownReference(ir.Relative(path)))
                           }
                         Error(_) -> halt(UnknownReference(ir.Relative(path)))
                       }

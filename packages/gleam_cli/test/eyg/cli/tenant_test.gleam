@@ -278,7 +278,14 @@ pub fn section8_19_one_function_two_heads_test() {
     <> "let title = combine(monoid, \"sum: \", \"total\")\nn"
   let assert Ok(tree) = source_io.parse(program, source_io.Inline)
   let assert #(sandbox.Returned(Ok(#(_rewritten, selections, _table_cid))), _) =
-    opt_in.elaborate_tree(classes, instances, test_config(), tree, table_cid, "")
+    opt_in.elaborate_tree(
+      classes,
+      instances,
+      test_config(),
+      tree,
+      table_cid,
+      "",
+    )
     |> sandbox.run(sandbox)
   assert list.map(selections, fn(selection) {
       #(selection.class, selection.head)

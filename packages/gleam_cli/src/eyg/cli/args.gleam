@@ -286,8 +286,8 @@ pub fn parse(arguments: List(String)) -> #(Args, Format, Bool) {
 const commands = [
   "shell", "tui", "run", "eval", "script", "check", "compile", "parse",
   "elaborate", "share", "bundle", "add", "fetch", "publish", "signatory",
-  "overlay", "help", "version", "packet", "completions",
-  "blame", "gc", "trust", "config",
+  "overlay", "help", "version", "packet", "completions", "blame", "gc", "trust",
+  "config",
 ]
 
 const flag_usage =
@@ -1041,7 +1041,7 @@ pub const help_subcommands: List(Command) = [
     lines: [
       "  trust <name> <pubkey>  pin the key a name's records must be signed by -",
       "                        the known_hosts of the record tier: <pubkey> is PEM",
-      "                        or the hex of the raw ed25519 public key bytes,
+      "                        or the hex of the raw ed25519 public key bytes,",
       "                        --from <origin> is the directory the key was seen at",
       "                        and the one re-resolved through, --directory <kind>",
       "                        records the directory kind (dns-txt, well-known, git)",
@@ -1584,201 +1584,6 @@ fn gc_args(rest: List(String)) -> Args {
     [] -> Gc(sweep: False)
     ["--sweep"] -> Gc(sweep: True)
     _ -> InvalidArguments("usage: eyg gc [--sweep]")
-  }
-}
-
-fn record_args(rest: List(String)) -> Args {
-  case rest {
-    ["show", name] -> RecordShow(name:)
-    ["show", ..] -> InvalidArguments("usage: eyg cultivar show <name>")
-    ["procure", name] -> CultivarProcure(name:)
-    ["procure", ..] ->
-      InvalidArguments("procure needs a name: " <> procure_usage)
-    ["init", name, ..flags] ->
-      case record_flags(flags) {
-        Error(message) -> InvalidArguments(message)
-        Ok(flags) ->
-          RecordInit(
-            name:,
-            keys: flags.keys,
-            threshold: flags.threshold,
-            next: flags.next,
-            rotate: flags.rotate,
-            anchor: flags.anchor,
-            token_env: flags.token_env,
-            releases: flags.releases,
-            latest: flags.latest,
-            gateways: flags.gateways,
-            domain: flags.domain,
-            witness: flags.witness,
-          )
-      }
-    ["publish", name, ..flags] ->
-      case record_flags(flags) {
-        Error(message) -> InvalidArguments(message)
-        Ok(flags) ->
-          RecordPublish(
-            name:,
-            keys: flags.keys,
-            threshold: flags.threshold,
-            next: flags.next,
-            rotate: flags.rotate,
-            anchor: flags.anchor,
-            token_env: flags.token_env,
-            releases: flags.releases,
-            latest: flags.latest,
-            gateways: flags.gateways,
-            domain: flags.domain,
-            witness: flags.witness,
-          )
-      }
-    ["resolve", name, ..flags] ->
-      case resolve_flags(flags) {
-        Error(message) -> InvalidArguments(message)
-        Ok(flags) ->
-          PackageResolve(
-            name: name,
-            anchor: flags.anchor,
-            fingerprint: flags.fingerprint,
-            key: flags.key,
-            force: flags.force,
-          )
-      }
-    ["resolve"] -> InvalidArguments("resolve needs a name: " <> resolve_usage)
-    ["init"] | ["publish"] ->
-      InvalidArguments("the record ceremony needs a name: " <> record_usage)
-    _ -> InvalidArguments(record_usage)
-  }
-}
-
-fn record_flags(words: List(String)) -> Result(RecordFlags, String) {
-  record_flags_go(
-    words,
-    RecordFlags([], None, None, None, None, None, [], None, [], None, None),
-  )
-}
-
-fn record_flags_go(
-  words: List(String),
-  flags: RecordFlags,
-) -> Result(RecordFlags, String) {
-  case words {
-    [] -> Ok(flags)
-    ["--key"] -> Error("--key needs a signatory alias: --key <alias>")
-    ["--key", alias, ..rest] ->
-      record_flags_go(
-        rest,
-        RecordFlags(..flags, keys: list.append(flags.keys, [alias])),
-      )
-    ["--threshold"] -> Error("--threshold needs a number: --threshold <n>")
-    ["--threshold", value, ..rest] ->
-      case int.parse(value) {
-        Error(_) -> Error("--threshold needs a number: --threshold <n>")
-        Ok(n) ->
-          case repeated("--threshold", flags.threshold) {
-            Error(message) -> Error(message)
-            Ok(Nil) ->
-              record_flags_go(rest, RecordFlags(..flags, threshold: Some(n)))
-          }
-      }
-    ["--next"] -> Error("--next needs a successor key id: --next <keyid>")
-    ["--next", keyid, ..rest] ->
-      case repeated("--next", flags.next) {
-        Error(message) -> Error(message)
-        Ok(Nil) ->
-          record_flags_go(rest, RecordFlags(..flags, next: Some(keyid)))
-      }
-    ["--rotate"] -> Error("--rotate needs a signatory alias: --rotate <alias>")
-    ["--rotate", alias, ..rest] ->
-      case repeated("--rotate", flags.rotate) {
-        Error(message) -> Error(message)
-        Ok(Nil) ->
-          record_flags_go(rest, RecordFlags(..flags, rotate: Some(alias)))
-      }
-    ["--directory"] ->
-      Error("--directory needs an origin: --directory <origin>")
-    ["--directory", directory, ..rest] ->
-      case repeated("--directory", flags.anchor) {
-        Error(message) -> Error(message)
-        Ok(Nil) ->
-          record_flags_go(rest, RecordFlags(..flags, anchor: Some(directory)))
-      }
-    ["--token-env"] ->
-      Error("--token-env needs a variable name: --token-env <VAR>")
-    ["--token-env", name, ..rest] ->
-      case repeated("--token-env", flags.token_env) {
-        Error(message) -> Error(message)
-        Ok(Nil) ->
-          record_flags_go(rest, RecordFlags(..flags, token_env: Some(name)))
-      }
-    ["--release"] ->
-      Error("a release is `token=<cid>`: --release <token>=<cid>")
-    ["--release", pair, ..rest] ->
-      case string.split_once(pair, "=") {
-        Error(Nil) ->
-          Error("a release is `token=<cid>`; `" <> pair <> "` has no `=`")
-        Ok(#(token, cid)) ->
-          case token, cid {
-            "", _ -> Error("a release needs a token before its `=`")
-            _, "" -> Error("the release `" <> token <> "` has no CID")
-            _, _ ->
-              record_flags_go(
-                rest,
-                RecordFlags(
-                  ..flags,
-                  releases: list.append(flags.releases, [#(token, cid)]),
-                ),
-              )
-          }
-      }
-    ["--latest"] -> Error("--latest needs a token: --latest <token>")
-    ["--latest", token, ..rest] ->
-      case repeated("--latest", flags.latest) {
-        Error(message) -> Error(message)
-        Ok(Nil) ->
-          record_flags_go(rest, RecordFlags(..flags, latest: Some(token)))
-      }
-    // The carriage ladder (ns/2): repeatable, and validated at publish time
-    // - every entry must be an https origin that answers a probe fetch.
-    ["--gateway"] -> Error("--gateway needs an origin: --gateway <origin>")
-    ["--gateway", url, ..rest] ->
-      record_flags_go(
-        rest,
-        RecordFlags(..flags, gateways: list.append(flags.gateways, [url])),
-      )
-    // The domain field (ns/2): given once, validated at publish time - a
-    // DNS hostname in shape (ns.domain_problem), normalised before signing.
-    // The bidirectional proof's enforcement is gated on the M1.5 merge;
-    // the field itself ships now (spec/ns_format.md, ns/2 `domain`).
-    ["--domain"] -> Error("--domain needs a domain: --domain <domain>")
-    ["--domain", domain, ..rest] ->
-      case repeated("--domain", flags.domain) {
-        Error(message) -> Error(message)
-        Ok(Nil) ->
-          record_flags_go(rest, RecordFlags(..flags, domain: Some(domain)))
-      }
-    // The head-witness sidecar (T18): a `.ots` proof file attached to the
-    // record this ceremony signs. Given once; the file is read before
-    // anything is signed (a bad edit does not land) and attached after the
-    // record lands. No calendar submission happens here: the submission
-    // wire format is unverified and the first real submission is
-    // operator-gated (witness.gleam's module header).
-    ["--witness"] -> Error("--witness needs a file: --witness <ots-file>")
-    ["--witness", path, ..rest] ->
-      case repeated("--witness", flags.witness) {
-        Error(message) -> Error(message)
-        Ok(Nil) ->
-          record_flags_go(rest, RecordFlags(..flags, witness: Some(path)))
-      }
-    [other, ..] ->
-      Error("`" <> other <> "` is not a record flag; " <> record_usage)
-  }
-}
-
-fn repeated(flag: String, seen: Option(a)) -> Result(Nil, String) {
-  case seen {
-    Some(_) -> Error("a second " <> flag <> "; " <> flag <> " is given once")
-    None -> Ok(Nil)
   }
 }
 
