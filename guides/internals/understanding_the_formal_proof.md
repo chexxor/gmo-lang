@@ -91,7 +91,7 @@ The pass is called from exactly one place in the whole source tree:
 
 ```
 grep -rn 'elaborate\.elaborate' --include='*.gleam' packages/*/src | grep -v '/build/'
-# packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:133:  system.Done(elaborate.elaborate(tree, classes, context, references, instances))
+# packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:406:      elaborate.elaborate(tree, classes, context, references, instances),
 ```
 
 which is `opt_in.elaborate_tree`, the one function every command that runs the pass calls.
@@ -1566,14 +1566,13 @@ ir/tree.gleam#Expression constructors, live 21
 ir/tree.gleam#Reference constructors, live vs Lean Ref 5 vs 5 (Cid stands as Nat: obligation 2)
 type_/binding/error.gleam#Reason constructors, live vs Lean Reason 17 vs 6 (obligation 1)
 class_/elaborate.gleam#Failure constructors, live vs Lean Failure 8 vs 9 (stuck is mirror-only: obligation 3)
-packages/gleam_ir (files, lines)           8 1767
+packages/gleam_ir (files, lines)           9 1860
   of those, mirrored by this file          1
-packages/gleam_parser (files, lines)       9 2794
+packages/gleam_parser (files, lines)       10 2910
   of those, mirrored by this file          3 (no surface-syntax theorem: the gap claim docs/world/proposed/surface-ir-bridge.md)
-packages/gleam_analysis (files, lines)     11 4143
+packages/gleam_analysis (files, lines)     13 5170
   of those, mirrored by this file          6
-inference/levels_j/contextual.gleam, report side and do_infer first slice mirrored, not whole (obligation 9) 14 of 78 definitions cited here, 1338 lines
-inference/levels_j/contextual.gleam, report side and do_infer first slice mirrored, not whole (obligation 9) 14 of 78 definitions cited here, 1338 lines
+inference/levels_j/contextual.gleam, report side and do_infer first slice mirrored, not whole (obligation 9) 14 of 79 definitions cited here, 1380 lines
 unifier probes in corpus/unify/            23
   distinct unify.gleam functions pinned by a probe 5 of 6 unify definitions cited in the mirror
   distinct unifier arms exercised          23
@@ -1818,14 +1817,14 @@ grep -n 'pub type Expression' packages/gleam_ir/src/eyg/ir/tree.gleam          #
 
 # the coverage boundary the gate prints ("The coverage boundary, printed by the gate")
 sh formal/lean/check.sh | sed -n '/blob sha current/,/obligation 9/p'   # the whole block quoted above
-git ls-files 'packages/gleam_ir/src/*.gleam' | xargs wc -l | tail -1      # 1126 total, 6 files
-git ls-files 'packages/gleam_parser/src/*.gleam' | xargs wc -l | tail -1  # 1674 total, 7 files
-git ls-files 'packages/gleam_analysis/src/*.gleam' | xargs wc -l | tail -1 # 2824 total, 8 files
-wc -l < packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam   # 889, obligation 9
-grep -cE '^  [A-Z][A-Za-z0-9_]*([({].*)?$' packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam  # 16 constructors of error.Reason (the file has one pub type), vs 6 mirrored
+git ls-files 'packages/gleam_ir/src/*.gleam' | xargs wc -l | tail -1      # 1860 total, 9 files
+git ls-files 'packages/gleam_parser/src/*.gleam' | xargs wc -l | tail -1  # 2910 total, 10 files
+git ls-files 'packages/gleam_analysis/src/*.gleam' | xargs wc -l | tail -1 # 5170 total, 13 files
+wc -l < packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam   # 1380, obligation 9
+grep -cE '^  [A-Z][A-Za-z0-9_]*([({].*)?$' packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam  # 17 constructors of error.Reason (the file has one pub type), vs 6 mirrored
 grep -c '^  | ' formal/lean/Theorems.lean                                  # 345 Lean constructor clauses, all inductives
 git hash-object packages/gleam_ir/src/eyg/ir/tree.gleam                    # 1fb9a7ad… — the sha the mirror must cite
-grep -rn 'elaborate\.elaborate' --include='*.gleam' packages/*/src | grep -v '/build/'   # one hit, cli/internal/opt_in.gleam:133
+grep -rn 'elaborate\.elaborate' --include='*.gleam' packages/*/src | grep -v '/build/'   # one hit, cli/internal/opt_in.gleam:406
 ```
 
 Two figures on this page cannot be re-derived by grep. The axiom distribution in

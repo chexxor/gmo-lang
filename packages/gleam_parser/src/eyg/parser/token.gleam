@@ -7,6 +7,10 @@ pub type Token {
   Uppername(String)
   Integer(String)
   String(String)
+  // A `b"..."` binary literal. The payload is the decoded text
+  // between the delimiters, exactly as `String` carries it; the
+  // parser turns it into an `ir.Binary` node.
+  Binary(String)
   // A `"""` block. `raw` is the text between the delimiters as written; the
   // layout and escape rules are applied by eyg/parser/block. `size` is the
   // byte length of the whole literal, so the parser can give the node a span.
@@ -78,6 +82,7 @@ pub fn to_string(token) {
     Uppername(raw) -> raw
     Integer(raw) -> raw
     String(raw) -> "\"" <> raw <> "\""
+    Binary(raw) -> "b\"" <> raw <> "\""
     StringBlock(raw, _) -> "\"\"\"" <> raw <> "\"\"\""
     Let -> "let"
     Match -> "match"

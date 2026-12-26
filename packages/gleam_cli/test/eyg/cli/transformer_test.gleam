@@ -41,17 +41,19 @@ fn run_macros(program: String) {
 /// anything else is an `Error` telling the user to write
 /// the dictionary explicitly.
 const add_transformer: String =
-  "let add = {transformer: (a, b) -> {\n"
+  "let var = (name) -> { Var(name) }\n"
+  <> "let call = (head, args) -> { !list_fold(args, head, (arg, acc) -> { Apply({func: acc, arg: arg}) }) }\n"
+  <> "let add = {transformer: (a, b) -> {\n"
   <> "  match a {\n"
   <> "    Int(_) -> {\n"
   <> "      match b {\n"
-  <> "        Int(_) -> { Ok(Apply({func: Apply({func: Apply({func: Var(\"add\"), arg: Var(\"add_int\")}), arg: a}), arg: b})) }\n"
+  <> "        Int(_) -> { Ok(call(var(\"add\"), [var(\"add_int\"), a, b])) }\n"
   <> "        | (other) -> { Error(\"add expects two integers or two strings\") }\n"
   <> "      }\n"
   <> "    }\n"
   <> "    Str(_) -> {\n"
   <> "      match b {\n"
-  <> "        Str(_) -> { Ok(Apply({func: Apply({func: Apply({func: Var(\"add\"), arg: Var(\"add_string\")}), arg: a}), arg: b})) }\n"
+  <> "        Str(_) -> { Ok(call(var(\"add\"), [var(\"add_string\"), a, b])) }\n"
   <> "        | (other) -> { Error(\"add expects two integers or two strings\") }\n"
   <> "      }\n"
   <> "    }\n"
@@ -90,7 +92,9 @@ pub fn add_non_literal_arguments_are_an_expansion_error_test() {
 
 pub fn merge_renames_the_head_test() {
   let program =
-    "let merge = {transformer: (a, b) -> { Ok(Apply({func: Apply({func: Var(\"merge_records\"), arg: a}), arg: b})) }, effects: []}\n"
+    "let var = (name) -> { Var(name) }\n"
+    <> "let call = (head, args) -> { !list_fold(args, head, (arg, acc) -> { Apply({func: acc, arg: arg}) }) }\n"
+    <> "let merge = {transformer: (a, b) -> { Ok(call(var(\"merge_records\"), [a, b])) }, effects: []}\n"
     <> "let merge_records = (a, b) -> { {x: b.x, y: b.y, z: b.z} }\n"
     <> "merge({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})"
   let assert #(sandbox.Returned(Ok(0)), run) = eval_macros(program)
@@ -104,7 +108,9 @@ pub fn a_transformer_after_an_ordinary_let_is_collected_test() {
   // binding is never seen.
   let program =
     "let one = 1\n"
-    <> "let merge = {transformer: (a, b) -> { Ok(Apply({func: Apply({func: Var(\"merge_records\"), arg: a}), arg: b})) }, effects: []}\n"
+    <> "let var = (name) -> { Var(name) }\n"
+    <> "let call = (head, args) -> { !list_fold(args, head, (arg, acc) -> { Apply({func: acc, arg: arg}) }) }\n"
+    <> "let merge = {transformer: (a, b) -> { Ok(call(var(\"merge_records\"), [a, b])) }, effects: []}\n"
     <> "let merge_records = (a, b) -> { {x: b.x, y: b.y, z: b.z} }\n"
     <> "merge({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})"
   let assert #(sandbox.Returned(Ok(0)), run) = eval_macros(program)

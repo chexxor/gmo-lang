@@ -2,6 +2,7 @@ import eyg/ir/integer
 import eyg/ir/tree as ir
 import eyg/parser/block
 import eyg/parser/token as t
+import gleam/bit_array
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -420,6 +421,10 @@ pub fn expression(tokens, ops: List(Infix), min_prec: Int) {
       }
     }
     t.String(value) -> Ok(#(#(ir.String(value), span), rest))
+    // A `b"..."` literal is the same decoded text as a string,
+    // carried as a binary instead.
+    t.Binary(value) ->
+      Ok(#(#(ir.Binary(bit_array.from_string(value)), span), rest))
     // A `"""` block is the same IR node as an ordinary string: the layout and
     // escape rules run here and produce one plain value.
     t.StringBlock(raw, _) -> {

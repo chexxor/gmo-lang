@@ -3,7 +3,7 @@ id: runbook.check-a-change
 type: runbook
 owner: delegate
 status: current
-verified_at: 2026-12-24
+verified_at: 2026-12-26
 verify: "test -f pi-simple-world-model/bin/world_verify.mjs && test -f install.sh"
 confidence: high
 sources: [pi-simple-world-model/README.md, CONTRIBUTING.md, guides/learn/install_from_source.md]

@@ -144,6 +144,8 @@ fn entries() -> List(Entry) {
     Entry("let x = 42", Runs("0")),
     // Strings.
     Entry("let a = \"hello, world\"", Runs("\"she said \\\"hi\\\"\"")),
+    // Binaries.
+    Entry("b\"hi\"", Runs("Binary(2 bytes): aGk=")),
     // Multi-line strings, flag off: the `"""` block is not lexed, and the
     // leftover quotes are the error the guide documents.
     Entry(

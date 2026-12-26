@@ -3048,7 +3048,7 @@ theorem rewrite_double (e : Expr) (picks : List (Nat × Selection)) :
 
 
 
-/-! ### `inference/levels_j/contextual.gleam` (blob 4965dbfe344d3f86ef819d15b8d7bb40730c938e) - the report side of inference
+/-! ### `inference/levels_j/contextual.gleam` (blob 00e6f3fa6dc647d8870607c667b7b887d7963831) - the report side of inference
 
 `class_/elaborate.gleam#elaborate` never looks inside inference. It calls
 `j.check_with_references` twice and reads what each run reports: the flattened
@@ -3582,7 +3582,7 @@ theorem rewrite_other_unchanged (n : Nat) (picks : List (Nat × Selection)) (pos
     rewrite (Expr.other n) picks pos = (Expr.other n, pos + 1) := by
   simp [rewrite, replaceNode]
 
-/-- `inference/levels_j/contextual.gleam` (blob 4965dbfe344d3f86ef819d15b8d7bb40730c938e) - `do_infer`, first slice
+/-- `inference/levels_j/contextual.gleam` (blob 00e6f3fa6dc647d8870607c667b7b887d7963831) - `do_infer`, first slice
 
 A first structural mirror of `do_infer` (contextual.gleam:714), reusing the
 `Ty`/`Store`/`mono`/`bindingInstantiate`/`unifyWithBindingsF` mirrors above.
@@ -3605,7 +3605,7 @@ structure InferOut : Type where
   outcome : Option Reason
 deriving Repr, DecidableEq
 
--- Mirrors `type_/binding.gleam#gen` (blob 4965dbfe344d3f86ef819d15b8d7bb40730c938e
+-- Mirrors `type_/binding.gleam#gen` (blob 00e6f3fa6dc647d8870607c667b7b887d7963831
 -- via contextual's store; binding.gleam blob 98d9737600511314a069eda363a46943b431ea95):
 -- quantify a name exactly when its binding is `Unbound` at a level above
 -- `lvl`. Fuelled for the `Bound` chase, like `resolveF`.
@@ -3659,7 +3659,7 @@ def openF : Ty -> Nat -> Store -> Ty × Store
   | t, _, s => (t, s)
 
 -- Mirrors `inference/levels_j/contextual.gleam#do_infer` (blob
--- 4965dbfe344d3f86ef819d15b8d7bb40730c938e), first slice.
+-- 00e6f3fa6dc647d8870607c667b7b887d7963831), first slice.
 def doInfer : Expr -> List (String × Poly) -> Mono -> Nat -> Store -> Nat -> InferOut
   | Expr.var x, env, eff, lvl, s, _ =>
     match findFirst env (fun e => e.1 == x) with
@@ -3735,10 +3735,10 @@ theorem doInfer_other_outcome_none (n : Nat) (env : List (String × Poly))
 /-! ### `gleam_interpreter/src/eyg/interpreter/value.gleam` (blob 7e743e1214119e253add990c689b9ed825220bce) -/
 /-! ### `gleam_interpreter/src/eyg/interpreter/state.gleam` (blob 3188c9a4ac1e66eaf1317b11c0223e36b4163267) -/
 /-! ### `gleam_interpreter/src/eyg/interpreter/evaluation.gleam` (blob 2f4f3c2be4d2fc489caf4abec4b3553abe7986cc) -/
-/-! ### `gleam_interpreter/src/eyg/interpreter/expression.gleam` (blob 4c575228829139e4f08a50ab84c3f1db11d5aa90) -/
+/-! ### `gleam_interpreter/src/eyg/interpreter/expression.gleam` (blob 6b66d2ac173f50a6d3690f92d90f98c92e81a518) -/
 /-- `gleam_interpreter/src/eyg/interpreter/{value,state,evaluation,expression}.gleam`
 (blobs 7e743e1214119e253add990c689b9ed825220bce, 3188c9a4ac1e66eaf1317b11c0223e36b4163267,
-2f4f3c2be4d2fc489caf4abec4b3553abe7986cc, 4c575228829139e4f08a50ab84c3f1db11d5aa90) - big-step
+2f4f3c2be4d2fc489caf4abec4b3553abe7986cc, 6b66d2ac173f50a6d3690f92d90f98c92e81a518) - big-step
 fragment of the CEK machine, first slice. `Val` mirrors `value.gleam#Value`
 (integer/string/closure/partial only); `evalF` mirrors `state.eval`/`state.call`
 for `lambda`, `var`, `let_`, `apply` of a closure, and `other` literals as
@@ -4426,9 +4426,9 @@ theorem elab_preservation_inferE_firstPass {fuel : Nat} {classes : List Class}
       (inferE out [] Ty.empty 0 [] uf).out.outcome = none :=
   elab_preservation_inferE h
 
-/-! ### `token.gleam` (blob eadaa2e41dbdb46758652e06dbdbf35c941395da) -/
+/-! ### `token.gleam` (blob 324189197b1bdbe6599d48031ec839af0010ef9b) -/
 /-- Minimal token mirror of `eyg/parser/token.gleam` (blob
-    eadaa2e41dbdb46758652e06dbdbf35c941395da), restricted to the fragment
+    324189197b1bdbe6599d48031ec839af0010ef9b), restricted to the fragment
     the parser bridge covers: names, integers, strings, `let`, `=`, `->`
     and the four brackets. Spans are erased (the IR mirror erases
     `Expression(m)` metadata the same way, obligation 8), and
@@ -4469,10 +4469,10 @@ def isLowerC : Char -> Bool
   | 'y' | 'z' => true
   | _ => false
 
-/-! ### `lexer.gleam` (blob 046cb5ce11f8109c5286c2be7b4e43284cb88b00) -/
+/-! ### `lexer.gleam` (blob ba553593cfa7a350081096de277ca8a1a11eb829) -/
 /-- Collect a maximal run of characters satisfying `p`, returning the run
     and the rest. Mirrors the `integer`/`name` accumulation loops of
-    `eyg/parser/lexer.gleam` (blob 046cb5ce11f8109c5286c2be7b4e43284cb88b00). -/
+    `eyg/parser/lexer.gleam` (blob ba553593cfa7a350081096de277ca8a1a11eb829). -/
 def lexRun (p : Char -> Bool) : List Char -> String -> List Char -> String × List Char × List Char
   | [], acc, chars => (acc, chars, [])
   | c :: cs, acc, chars =>
@@ -4483,7 +4483,7 @@ def lexRun (p : Char -> Bool) : List Char -> String -> List Char -> String × Li
     `token.drop_whitespace` does), punctuation becomes its token, digit
     and lowercase runs become `integer`/`name` tokens, and any other
     character yields `none` - the `Reason.InvalidCharacter` diagnostic of
-    `eyg/parser/parser.gleam` (blob 740fc672fd07f1e962877569b6283879bbc521ac),
+    `eyg/parser/parser.gleam` (blob 2dfe2bb0872256a0c58e6ae97db918fc6c8c3c5a),
     never a crash. String literals are not lexed here (the `string` loop
     and escapes are a further slice). -/
 def lexCharsF : Nat -> List Char -> Option (List Tok)
@@ -4521,9 +4521,9 @@ theorem lexChars_invalid : lexCharsF 10 "+".toList = none := rfl
 theorem lexChars_let : lexCharsF 10 "let".toList = some [Tok.letTok] := rfl
 theorem lexChars_arrow : lexCharsF 10 "->".toList = some [Tok.arrow] := rfl
 
-/-! ### `packages/gleam_parser/src/eyg/parser/parser.gleam` (blob 740fc672fd07f1e962877569b6283879bbc521ac) -/
+/-! ### `packages/gleam_parser/src/eyg/parser/parser.gleam` (blob 2dfe2bb0872256a0c58e6ae97db918fc6c8c3c5a) -/
 -- Fuelled parser for the fragment, mirroring `eyg/parser/parser.gleam#expression`
--- (blob 740fc672fd07f1e962877569b6283879bbc521ac) for the forms above:
+-- (blob 2dfe2bb0872256a0c58e6ae97db918fc6c8c3c5a) for the forms above:
 -- `Name` → `Variable`, `Integer` → the integer leaf (`other 1`, as in
 -- `doInfer_integer_ty`), `String` → the string leaf (`other 2`),
 -- `let x = value body` → `Let`, `(x) -> { body }` → `Lambda`, and

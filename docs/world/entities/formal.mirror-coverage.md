@@ -3,8 +3,8 @@ id: formal.mirror-coverage
 type: entity
 owner: delegate
 status: suspect
-verified_at: 2026-12-23
-verify: 'C=$(sh formal/lean/census.sh) && [ "$(printf "%s\n" "$C" | grep -c "blob sha current:")" = 14 ] && [ "$(printf "%s\n" "$C" | grep -c "mirrored Gleam files, each blob sha equal to git hash-object 14")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "ir/tree.gleam#Expression constructors, live 21")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "packages/gleam_parser \(files, lines\) +9 2794")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "of those, mirrored by this file +3 \(no surface-syntax theorem")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "contextual.gleam, report side and do_infer first slice mirrored, not whole \(obligation 9\) 14 of 78 definitions cited here, 1338 lines")" = 1 ] && [ "$(printf "%s\n" "$C" | sed -n "/^  blob sha current:/,/^inference\/levels_j/p" | grep -c .)" = 28 ]'
+verified_at: 2026-12-26
+verify: 'C=$(sh formal/lean/census.sh) && [ "$(printf "%s\n" "$C" | grep -c "blob sha current:")" = 14 ] && [ "$(printf "%s\n" "$C" | grep -c "mirrored Gleam files, each blob sha equal to git hash-object 14")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "ir/tree.gleam#Expression constructors, live 21")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "packages/gleam_parser \(files, lines\) +10 2910")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "of those, mirrored by this file +3 \(no surface-syntax theorem")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "contextual.gleam, report side and do_infer first slice mirrored, not whole \(obligation 9\) 14 of 79 definitions cited here, 1380 lines")" = 1 ] && [ "$(printf "%s\n" "$C" | sed -n "/^  blob sha current:/,/^inference\/levels_j/p" | grep -c .)" = 28 ]'
 confidence: high
 sources: [formal/lean/census.sh, formal/lean/check.sh, formal/lean/check_citations.sh, formal/lean/Theorems.lean, packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam, guides/internals/understanding_the_formal_proof.md, formal/README.md]
 supersedes: null
@@ -16,28 +16,35 @@ superseded_by: null
 Two facts about `formal/lean/Theorems.lean` that are not about its proofs: whether its citations
 describe the code that is here, and how much of the repository it does **not** model. Both are
 printed by `sh formal/lean/census.sh` on every run, and `sh formal/lean/check.sh` calls that script,
-so a run of the formal gate cannot skip them. Measured 2026-12-02 on `modula`.
+so a run of the formal gate cannot skip them. Measured 2026-12-26.
 
 ## The citations are current, and that is machine-checked
 
 Each `/-! ### \`path\` (blob <sha>) -/` section header in the Lean file names one mirrored Gleam
-file — seven of them. `census.sh` resolves each name against the tracked source tree (`git ls-files`,
+file — fourteen of them. `census.sh` resolves each name against the tracked source tree (`git ls-files`,
 so the `build/` copies of the same sources are not candidates; a name matching more than one path
 fails outright), and requires the cited sha to equal `git hash-object` of that file as it sits on
-disk. Every sha mentioned anywhere in the file must be one of those seven. Current set:
+disk. Every sha mentioned anywhere in the file must be one of those fourteen. Current set:
 
 | mirrored file | blob sha |
 | --- | --- |
-| `packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam` | `a33ffc62fd6e04d0492053e934cc389136e38d1e` |
-| `packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam` | `1b9545d1cd4a42711c610c3006972cb277646635` |
+| `packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam` | `3cf2f0315c7f78c54ad541e6f556916d9e37955a` |
+| `packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam` | `64684cdde713f38b7a572dac4d87c8d7e7885b36` |
 | `packages/gleam_analysis/src/eyg/analysis/type_/binding.gleam` | `98d9737600511314a069eda363a46943b431ea95` |
 | `packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam` | `3c7ad97b8a98471e4c0af23e80fb9b15f34dc813` |
-| `packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam` | `e586c5e7a6d278bd79c15dd4af7d063f8655d36d` |
+| `packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam` | `14af67a93c6867d1ae035c9c475c96ac655ba149` |
 | `packages/gleam_ir/src/eyg/ir/tree.gleam` | `1fb9a7ad351101cd613d82cf5b2af9ebdf5b3dc5` |
-| `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` | `f7e02780c8e0873686af20acfce0a7fcdab5fb70` |
+| `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` | `00e6f3fa6dc647d8870607c667b7b887d7963831` |
+| `packages/gleam_interpreter/src/eyg/interpreter/value.gleam` | `7e743e1214119e253add990c689b9ed825220bce` |
+| `packages/gleam_interpreter/src/eyg/interpreter/state.gleam` | `3188c9a4ac1e66eaf1317b11c0223e36b4163267` |
+| `packages/gleam_interpreter/src/eyg/interpreter/evaluation.gleam` | `2f4f3c2be4d2fc489caf4abec4b3553abe7986cc` |
+| `packages/gleam_interpreter/src/eyg/interpreter/expression.gleam` | `6b66d2ac173f50a6d3690f92d90f98c92e81a518` |
+| `packages/gleam_parser/src/eyg/parser/token.gleam` | `324189197b1bdbe6599d48031ec839af0010ef9b` |
+| `packages/gleam_parser/src/eyg/parser/lexer.gleam` | `ba553593cfa7a350081096de277ca8a1a11eb829` |
+| `packages/gleam_parser/src/eyg/parser/parser.gleam` | `2dfe2bb0872256a0c58e6ae97db918fc6c8c3c5a` |
 
 Reproduced 2026-11-26: changing one character of the `class_/elaborate.gleam` sha made the gate print
-`FAIL cited blob a33ffc62fd6e04d0492053e934cc389136e38d1f is not the current hash of packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam (it is a33ffc62fd6e04d0492053e934cc389136e38d1e): the mirror describes a stale reading of the Gleam code`
+`FAIL cited blob 3cf2f0315c7f78c54ad541e6f556916d9e37955f is not the current hash of packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam (it is 3cf2f0315c7f78c54ad541e6f556916d9e37955a): the mirror describes a stale reading of the Gleam code`
 and exit 1; restored, green. Because the comparison is with the working tree, an uncommitted edit to a
 mirrored Gleam file fails here too.
 
@@ -51,12 +58,12 @@ cited faithfulness obligation, see [formal.lean-proof](formal.lean-proof.md).
 | --- | --- | --- | --- |
 | `ir/tree.gleam#Expression` constructors | 21 | `Expr` has 6, one of them the `other` catch-all | obligation 8 |
 | `ir/tree.gleam#Reference` constructors | 5 | `Ref` has 5, but a `Cid` stands as a `Nat` | obligation 2 |
-| `type_/binding/error.gleam#Reason` constructors | 16 | `Reason` has 6 | obligation 1 |
+| `type_/binding/error.gleam#Reason` constructors | 17 | `Reason` has 6 | obligation 1 |
 | `class_/elaborate.gleam#Failure` constructors | 8 | `Failure` has 9 — `stuck` is mirror-only | obligation 3 |
-| `packages/gleam_ir` src files / lines | 6 / 1126 | 1 (`tree.gleam`) | obligations 2 and 8 |
-| `packages/gleam_parser` src files / lines | 9 / 2794 | 3 | [surface-ir-bridge](../proposed/surface-ir-bridge.md) |
-| `packages/gleam_analysis` src files / lines | 8 / 2824 | 6 | — |
-| `inference/levels_j/contextual.gleam` | 1338 lines, 78 definitions | 14 definitions cited as mirrored | obligation 9 |
+| `packages/gleam_ir` src files / lines | 9 / 1860 | 1 (`tree.gleam`) | obligations 2 and 8 |
+| `packages/gleam_parser` src files / lines | 10 / 2910 | 3 | [surface-ir-bridge](../proposed/surface-ir-bridge.md) |
+| `packages/gleam_analysis` src files / lines | 13 / 5170 | 6 | — |
+| `inference/levels_j/contextual.gleam` | 1380 lines, 79 definitions | 14 definitions cited as mirrored | obligation 9 |
 
 So: "the IR is mirrored" means `tree.gleam` and nothing else in `packages/gleam_ir` — the JSON
 encoding (`dag_json.gleam`, 228 lines), the content-addressed container (`car.gleam`, 162), the
@@ -65,10 +72,10 @@ The published form of the IR — what `spec/ir_suite.json` pins with its 21 case
 identifiers — is therefore outside the proved layer, and obligation 2 is the price: nothing here can
 say anything about how a content identifier is computed or printed.
 
-"The pass is mirrored" says nothing about syntax beyond a fragment: 2794 lines of parser, 3 files mirrored (token/lexer/parser, fragment forms only). The base inference
-pass is split, not absent: `census.sh` counts 14 of its 78 definitions as cited by the mirror — the
+"The pass is mirrored" says nothing about syntax beyond a fragment: 2910 lines of parser, 3 files mirrored (token/lexer/parser, fragment forms only). The base inference
+pass is split, not absent: `census.sh` counts 14 of its 79 definitions as cited by the mirror — the
 context record, the analysis record, reason resolution, the report builder, the expected-type check
-and the reference loop — and the remaining 42, headed by `do_infer`, are the code that writes the node
+and the reference loop — and the remaining 65, headed by `do_infer`, are the code that writes the node
 annotations. The grant field of the context record (`builtins`) is one of the un-cited half: it is
 handed to `do_infer` and the report side never reads it, so the mirror erases it. Those annotations are still data the theorems are handed, which is why every progress or
 preservation statement in the Lean file is conditional on them.
@@ -79,8 +86,8 @@ preservation statement in the Lean file is conditional on them.
 on a non-zero exit; `sh formal/lean/check_citations.sh` compares the block quoted in
 `guides/internals/understanding_the_formal_proof.md` and `formal/README.md` against the live output in both
 directions, so a number that changes in the code and not in the docs fails the
-[formal.proof-guide](formal.proof-guide.md) claim. The 21 lines it compares (7 sha lines, 14 census
-lines) matched verbatim at this revision, re-run 2026-12-02.
+[formal.proof-guide](formal.proof-guide.md) claim. The 28 lines it compares (14 sha lines, 14 census
+lines) matched verbatim at this revision, re-run 2026-12-26.
 
 ## Not this
 

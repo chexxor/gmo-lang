@@ -275,4 +275,4 @@ jobs:
           bin="$RUNNER_TEMP/world-model/pi-simple-world-model/bin"
           node "$bin/world_lint.mjs" --root "$PWD"
           node "$bin/world_map.mjs" --check --root "$PWD"
-          node "$bin/world_verify.mjs" --all --dry-run --root "$PWD"
+          node "$bin/world_verify.mjs" --all --root "$PWD"

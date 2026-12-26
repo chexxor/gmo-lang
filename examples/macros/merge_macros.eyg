@@ -44,16 +44,15 @@
 //
 //   eyg --macros eval examples/macros/merge_macros.eyg
 //   eyg eval examples/macros/merge_macros.eyg
+// `var` / `call` are the `eyg_packages/syntax` helpers,
+// copied above the transformer: a transformer body only
+// sees preceding top-level lets.
+let var = (name) -> { Var(name) }
+let call = (head, args) -> {
+  !list_fold(args, head, (arg, acc) -> { Apply({func: acc, arg: arg}) })
+}
 let merge = {transformer: (a, b) -> {
-  Ok(
-    Apply({
-      func: Apply({
-        func: Var("merge_records"),
-        arg: a
-      }),
-      arg: b
-    })
-  )
+  Ok(call(var("merge_records"), [a, b]))
 }, effects: []}
 let merge_records = (a, b) -> { {x: b.x, y: b.y, z: b.z} }
 merge({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})

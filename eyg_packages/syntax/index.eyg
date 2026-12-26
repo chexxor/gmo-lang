@@ -1,0 +1,192 @@
+// Syntax helpers for transformer authors.
+//
+// Transformer bodies receive and return syntax-as-data
+// encodings (see `notes/syntax-type-design.md`): multi-field
+// nodes carry a named-field record payload, single-field
+// nodes carry the leaf directly, leaves carry the empty
+// record. These helpers build and dispatch on those shapes
+// so authors stop hand-writing nested `Apply` chains.
+//
+// A transformer body only sees preceding top-level lets, so
+// this package cannot be `import`ed into a transformer body:
+// copy the helpers you need above the transformer, exactly
+// as `notes/syntax-type-design.md` prescribes. The package
+// itself is the single source those copies are checked
+// against by its tests.
+
+let var = (name) -> { Var(name) }
+let int = (value) -> { Int(value) }
+let str = (value) -> { Str(value) }
+let binary = (value) -> { Binary(value) }
+
+let binder = (name) -> { {name: name} }
+
+let apply = (func, arg) -> { Apply({func: func, arg: arg}) }
+
+let call = (head, args) -> {
+  !list_fold(args, head, (arg, acc) -> { Apply({func: acc, arg: arg}) })
+}
+
+let lambda = (name, body) -> {
+  Lambda({binder: {name: name}, body: body})
+}
+
+let let_in = (name, value, body) -> {
+  Let({binder: {name: name}, value: value, body: body})
+}
+
+let tail = (_) -> { Tail({}) }
+let cons = (_) -> { Cons({}) }
+let vacant = (_) -> { Vacant({}) }
+let empty = (_) -> { Empty({}) }
+let no_cases = (_) -> { NoCases({}) }
+
+let select = (name) -> { Select(name) }
+let extend = (name) -> { Extend(name) }
+let overwrite = (name) -> { Overwrite(name) }
+let tag = (name) -> { Tag(name) }
+let case = (name) -> { Case(name) }
+let effect = (label) -> { Perform(label) }
+let handler = (label) -> { Handle(label) }
+let builtin = (identifier) -> { Builtin(identifier) }
+let reference = (reference) -> { Reference(reference) }
+
+let is_int = (value) -> {
+  match value {
+    Int(_) -> { True({}) }
+    | (_) -> { False({}) }
+  }
+}
+
+let is_str = (value) -> {
+  match value {
+    Str(_) -> { True({}) }
+    | (_) -> { False({}) }
+  }
+}
+
+let is_binary = (value) -> {
+  match value {
+    Binary(_) -> { True({}) }
+    | (_) -> { False({}) }
+  }
+}
+
+let is_literal = (value) -> {
+  match value {
+    Int(_) -> { True({}) }
+    Str(_) -> { True({}) }
+    Binary(_) -> { True({}) }
+    | (_) -> { False({}) }
+  }
+}
+
+let is_var = (value) -> {
+  match value {
+    Var(_) -> { True({}) }
+    | (_) -> { False({}) }
+  }
+}
+
+let is_apply = (value) -> {
+  match value {
+    Apply(_) -> { True({}) }
+    | (_) -> { False({}) }
+  }
+}
+
+let is_lambda = (value) -> {
+  match value {
+    Lambda(_) -> { True({}) }
+    | (_) -> { False({}) }
+  }
+}
+
+let is_let = (value) -> {
+  match value {
+    Let(_) -> { True({}) }
+    | (_) -> { False({}) }
+  }
+}
+
+let is_effect = (value) -> {
+  match value {
+    Perform(_) -> { True({}) }
+    | (_) -> { False({}) }
+  }
+}
+
+let is_handler = (value) -> {
+  match value {
+    Handle(_) -> { True({}) }
+    | (_) -> { False({}) }
+  }
+}
+
+let apply_parts = (value) -> {
+  match value {
+    Apply({func: func, arg: arg}) -> { Some({func: func, arg: arg}) }
+    | (_) -> { None({}) }
+  }
+}
+
+let var_name = (value) -> {
+  match value {
+    Var(name) -> { Some(name) }
+    | (_) -> { None({}) }
+  }
+}
+
+let int_value = (value) -> {
+  match value {
+    Int(number) -> { Some(number) }
+    | (_) -> { None({}) }
+  }
+}
+
+let str_value = (value) -> {
+  match value {
+    Str(text) -> { Some(text) }
+    | (_) -> { None({}) }
+  }
+}
+
+{
+  var,
+  int,
+  str,
+  binary,
+  binder,
+  apply,
+  call,
+  lambda,
+  let_in,
+  tail,
+  cons,
+  vacant,
+  empty,
+  no_cases,
+  select,
+  extend,
+  overwrite,
+  tag,
+  case,
+  effect,
+  handler,
+  builtin,
+  reference,
+  is_int,
+  is_str,
+  is_binary,
+  is_literal,
+  is_var,
+  is_apply,
+  is_lambda,
+  is_let,
+  is_effect,
+  is_handler,
+  apply_parts,
+  var_name,
+  int_value,
+  str_value
+}

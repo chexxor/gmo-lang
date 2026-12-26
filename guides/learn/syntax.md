@@ -61,6 +61,15 @@ let b = "line one\nline two"
 "she said \"hi\""
 ```
 
+### Binaries
+
+A `b"..."` literal carries the same decoded text as a string, as a
+`Binary` value instead. The escape sequences are the same as for strings.
+
+```eyg
+b"hi"
+```
+
 ### Multi-line strings
 
 A `"""` block is a string written across lines. The line break after the opening

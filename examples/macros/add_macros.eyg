@@ -49,43 +49,24 @@
 //
 //   eyg --macros eval examples/macros/add_macros.eyg   // 3
 //   eyg eval examples/macros/add_macros.eyg           // fn(y) { ... }
+// `var` / `call` are the `eyg_packages/syntax` helpers,
+// copied above the transformer: a transformer body only
+// sees preceding top-level lets.
+let var = (name) -> { Var(name) }
+let call = (head, args) -> {
+  !list_fold(args, head, (arg, acc) -> { Apply({func: acc, arg: arg}) })
+}
 let add = {transformer: (a, b) -> {
   match a {
     Int(_) -> {
       match b {
-        Int(_) -> {
-          Ok(
-            Apply({
-              func: Apply({
-                func: Apply({
-                  func: Var("add"),
-                  arg: Var("add_int")
-                }),
-                arg: a
-              }),
-              arg: b
-            })
-          )
-        }
+        Int(_) -> { Ok(call(var("add"), [var("add_int"), a, b])) }
         | (other) -> { Error("add expects two integers or two strings") }
       }
     }
     Str(_) -> {
       match b {
-        Str(_) -> {
-          Ok(
-            Apply({
-              func: Apply({
-                func: Apply({
-                  func: Var("add"),
-                  arg: Var("add_string")
-                }),
-                arg: a
-              }),
-              arg: b
-            })
-          )
-        }
+        Str(_) -> { Ok(call(var("add"), [var("add_string"), a, b])) }
         | (other) -> { Error("add expects two integers or two strings") }
       }
     }

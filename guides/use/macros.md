@@ -204,25 +204,21 @@ is the natural place to factor a decision shared by
 several transformers:
 
 ```eyg
+// `var` / `call` are the `eyg_packages/syntax` helpers,
+// copied above the transformer: a transformer body only
+// sees preceding top-level lets.
+let var = (name) -> { Var(name) }
+let call = (head, args) -> {
+  !list_fold(args, head, (arg, acc) -> { Apply({func: acc, arg: arg}) })
+}
 let pick_dict = (a) -> {
   match a {
-    Int(_) -> { Var("add_int") }
-    | (other) -> { Var("add_string") }
+    Int(_) -> { var("add_int") }
+    | (other) -> { var("add_string") }
   }
 }
 let add = {transformer: (a, b) -> {
-  Ok(
-    Apply({
-      func: Apply({
-        func: Apply({
-          func: Var("add"),
-          arg: pick_dict(a)
-        }),
-        arg: a
-      }),
-      arg: b
-    })
-  )
+  Ok(call(var("add"), [pick_dict(a), a, b]))
 }, effects: []}
 let add_int = {op: (x, y) -> { !int_add(x, y) }}
 let add_string = {op: (x, y) -> { !string_append(x, y) }}

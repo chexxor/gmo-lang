@@ -64,7 +64,10 @@ fn pop(raw, start, blocks) {
     <<"#", rest:bits>> -> done(t.Hash, 1, rest)
     <<"@", rest:bits>> -> done(t.At, 1, rest)
 
-    <<"\"", rest:bits>> -> string(<<>>, 1, rest, start)
+    <<"b\"", rest:bits>> ->
+      string(fn(text) { t.Binary(text) }, <<>>, 2, rest, start)
+    <<"\"", rest:bits>> ->
+      string(fn(text) { t.String(text) }, <<>>, 1, rest, start)
 
     <<"1", rest:bits>> -> integer(<<"1">>, rest, done)
     <<"2", rest:bits>> -> integer(<<"2">>, rest, done)
@@ -187,22 +190,52 @@ fn whitespace(buffer, rest, done) {
   }
 }
 
-fn string(buffer, length, rest, start) {
+fn string(make, buffer, length, rest, start) {
   let done = done(at: start)
   case rest {
-    <<"\"", rest:bits>> -> done(t.String(to_string(buffer)), length + 1, rest)
+    <<"\"", rest:bits>> -> done(make(to_string(buffer)), length + 1, rest)
     <<"\\", rest:bits>> ->
       case rest {
         <<"\"", rest:bits>> ->
-          string(bit_array.append(buffer, <<"\"">>), length + 2, rest, start)
+          string(
+            make,
+            bit_array.append(buffer, <<"\"">>),
+            length + 2,
+            rest,
+            start,
+          )
         <<"\\", rest:bits>> ->
-          string(bit_array.append(buffer, <<"\\">>), length + 2, rest, start)
+          string(
+            make,
+            bit_array.append(buffer, <<"\\">>),
+            length + 2,
+            rest,
+            start,
+          )
         <<"t", rest:bits>> ->
-          string(bit_array.append(buffer, <<"\t">>), length + 2, rest, start)
+          string(
+            make,
+            bit_array.append(buffer, <<"\t">>),
+            length + 2,
+            rest,
+            start,
+          )
         <<"r", rest:bits>> ->
-          string(bit_array.append(buffer, <<"\r">>), length + 2, rest, start)
+          string(
+            make,
+            bit_array.append(buffer, <<"\r">>),
+            length + 2,
+            rest,
+            start,
+          )
         <<"n", rest:bits>> ->
-          string(bit_array.append(buffer, <<"\n">>), length + 2, rest, start)
+          string(
+            make,
+            bit_array.append(buffer, <<"\n">>),
+            length + 2,
+            rest,
+            start,
+          )
         <<>> ->
           done(
             t.UnterminatedString(to_string(bit_array.append(buffer, <<"\\">>))),
@@ -233,7 +266,7 @@ fn string(buffer, length, rest, start) {
     _ -> {
       let next_byte = bytes_take_first(rest)
       let rest = bytes_drop_first(rest)
-      string(bit_array.append(buffer, next_byte), length + 1, rest, start)
+      string(make, bit_array.append(buffer, next_byte), length + 1, rest, start)
     }
   }
 }

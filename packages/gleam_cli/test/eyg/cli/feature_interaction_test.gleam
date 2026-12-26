@@ -42,12 +42,15 @@ pub fn literals_dispatch_on_constructor_test() {
     "let t = {transformer: (a) -> { match a {\n"
     <> "  Int(_) -> { Ok(Int(42)) }\n"
     <> "  Str(_) -> { Ok(Str(\"picked\")) }\n"
+    <> "  Binary(_) -> { Ok(Str(\"binary picked\")) }\n"
     <> "  | (other) -> { Error(\"literal expected\") }\n"
     <> "} }, effects: []}\n"
     <> "t(1)"
   assert printed_ok(program) == "42"
   assert printed_ok(program |> string.replace("t(1)", "t(\"x\")"))
     == "\"picked\""
+  assert printed_ok(program |> string.replace("t(1)", "t(b\"hi\")"))
+    == "\"binary picked\""
 }
 
 pub fn variable_returned_by_a_transformer_test() {
@@ -138,6 +141,22 @@ pub fn perform_and_handle_pass_through_expansion_test() {
   let assert #(sandbox.Returned(Error("")), run) = eval_macros(handle)
   let assert [report] = run.stdout
   assert string.contains(report, "transformer `t`: handle seen")
+}
+
+pub fn a_transformer_returned_handle_is_executed_test() {
+  // The transformer returns a `Handle("Log")` applied to a
+  // handler and to its first argument; the expanded tree then
+  // runs through the normal interpreter, so `perform Log` is
+  // handled by the handler and resumed with its value.
+  // Root cause of the earlier `unhandled effect` failure: the
+  // body of a handle is called as a function with `unit()`
+  // (`state.deep`), so it must be a function — passing a bare
+  // `perform` expression makes the interpreter call the
+  // performed value, not the handler.
+  let program =
+    "let t = {transformer: (a, h) -> { Ok(Apply({func: Apply({func: Handle(\"Log\"), arg: h}), arg: a})) }, effects: []}\n"
+    <> "t((_) -> { perform Log(\"hi\") }, (v, resume) -> { resume(v) })"
+  assert printed_ok(program) == "\"hi\""
 }
 
 pub fn true_and_false_expand_around_transformers_test() {

@@ -1,0 +1,104 @@
+let {assert} = @aok
+let syntax = import "./index.eyg"
+
+[
+  {name: "syntax.var builds a Var leaf",
+   test: (_) -> { assert.equal(syntax.var("x"), Var("x")) }},
+  {name: "syntax.int and syntax.str build literal leaves",
+   test: (_) -> {
+     let _ = assert.equal(syntax.int(42), Int(42))
+     assert.equal(syntax.str("hi"), Str("hi"))
+   }},
+  {name: "syntax.binary wraps a binary value",
+   test: (_) -> {
+     assert.equal(syntax.binary(!string_to_binary("hi")), Binary(!string_to_binary("hi")))
+   }},
+  {name: "syntax.binder builds a plain name record",
+   test: (_) -> { assert.equal(syntax.binder("x"), {name: "x"}) }},
+  {name: "syntax.apply nests one Apply",
+   test: (_) -> {
+     assert.equal(syntax.apply(syntax.var("f"), syntax.int(1)),
+       Apply({func: Var("f"), arg: Int(1)}))
+   }},
+  {name: "syntax.call folds arguments left to right",
+   test: (_) -> {
+     assert.equal(syntax.call(syntax.var("f"), [syntax.int(1), syntax.int(2)]),
+       Apply({func: Apply({func: Var("f"), arg: Int(1)}), arg: Int(2)}))
+   }},
+  {name: "syntax.call with no arguments returns the head",
+   test: (_) -> { assert.equal(syntax.call(syntax.var("f"), []), Var("f")) }},
+  {name: "syntax.lambda and syntax.let_in carry binders and payloads",
+   test: (_) -> {
+     let _ = assert.equal(syntax.lambda("x", syntax.var("x")),
+       Lambda({binder: {name: "x"}, body: Var("x")}))
+     assert.equal(syntax.let_in("x", syntax.int(1), syntax.var("x")),
+       Let({binder: {name: "x"}, value: Int(1), body: Var("x")}))
+   }},
+  {name: "syntax leaves carry the empty record",
+   test: (_) -> {
+     let _ = assert.equal(syntax.tail({}), Tail({}))
+     let _ = assert.equal(syntax.cons({}), Cons({}))
+     let _ = assert.equal(syntax.vacant({}), Vacant({}))
+     let _ = assert.equal(syntax.empty({}), Empty({}))
+     assert.equal(syntax.no_cases({}), NoCases({}))
+   }},
+  {name: "syntax single-field constructors carry the leaf directly",
+   test: (_) -> {
+     let _ = assert.equal(syntax.select("x"), Select("x"))
+     let _ = assert.equal(syntax.extend("x"), Extend("x"))
+     let _ = assert.equal(syntax.overwrite("x"), Overwrite("x"))
+     let _ = assert.equal(syntax.tag("Some"), Tag("Some"))
+     let _ = assert.equal(syntax.case("Some"), Case("Some"))
+     let _ = assert.equal(syntax.effect("StandardOut"), Perform("StandardOut"))
+     let _ = assert.equal(syntax.handler("Abort"), Handle("Abort"))
+     let _ = assert.equal(syntax.builtin("int_add"), Builtin("int_add"))
+     assert.equal(syntax.reference("@pkg:1"), Reference("@pkg:1"))
+   }},
+  {name: "syntax.is_int, is_str and is_binary dispatch on the constructor",
+   test: (_) -> {
+     let _ = assert.true(syntax.is_int(Int(1)))
+     let _ = assert.false(syntax.is_int(Str("1")))
+     let _ = assert.true(syntax.is_str(Str("a")))
+     let _ = assert.false(syntax.is_str(Int(1)))
+     let _ = assert.true(syntax.is_binary(Binary(!string_to_binary("a"))))
+     assert.false(syntax.is_binary(Int(1)))
+   }},
+  {name: "syntax.is_literal covers Int, Str and Binary only",
+   test: (_) -> {
+     let _ = assert.true(syntax.is_literal(Int(1)))
+     let _ = assert.true(syntax.is_literal(Str("a")))
+     let _ = assert.true(syntax.is_literal(Binary(!string_to_binary("a"))))
+     assert.false(syntax.is_literal(Var("x")))
+   }},
+  {name: "syntax structural dispatch helpers",
+   test: (_) -> {
+     let _ = assert.true(syntax.is_var(Var("x")))
+     let _ = assert.false(syntax.is_var(Int(1)))
+     let _ = assert.true(syntax.is_apply(syntax.apply(Var("f"), Int(1))))
+     let _ = assert.false(syntax.is_apply(Int(1)))
+     let _ = assert.true(syntax.is_lambda(Lambda({binder: {name: "x"}, body: Var("x")})))
+     let _ = assert.true(syntax.is_let(Let({binder: {name: "x"}, value: Int(1), body: Var("x")})))
+     let _ = assert.true(syntax.is_effect(Perform("Log")))
+     assert.true(syntax.is_handler(Handle("Abort")))
+   }},
+  {name: "syntax.apply_parts returns Some for Apply and None otherwise",
+   test: (_) -> {
+     let _ = assert.equal(syntax.apply_parts(syntax.apply(Var("f"), Int(1))),
+       Some({func: Var("f"), arg: Int(1)}))
+     assert.equal(syntax.apply_parts(Int(1)), None({}))
+   }},
+  {name: "syntax leaf accessors return Some only for their constructor",
+   test: (_) -> {
+     let _ = assert.equal(syntax.var_name(Var("x")), Some("x"))
+     let _ = assert.equal(syntax.var_name(Int(1)), None({}))
+     let _ = assert.equal(syntax.int_value(Int(7)), Some(7))
+     let _ = assert.equal(syntax.int_value(Str("7")), None({}))
+     assert.equal(syntax.str_value(Str("hi")), Some("hi"))
+   }},
+  {name: "syntax.call builds the add dictionary call used by the add transformer",
+   test: (_) -> {
+     assert.equal(
+       syntax.call(syntax.var("add"), [syntax.var("add_int"), syntax.int(1), syntax.int(2)]),
+       Apply({func: Apply({func: Apply({func: Var("add"), arg: Var("add_int")}), arg: Int(1)}), arg: Int(2)}))
+   }}
+]

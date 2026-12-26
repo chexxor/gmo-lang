@@ -304,14 +304,14 @@ audit block aligned with theorem order (misaligned lines) 0
   blob sha current: packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam 14af67a93c6867d1ae035c9c475c96ac655ba149
   blob sha current: packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam 3c7ad97b8a98471e4c0af23e80fb9b15f34dc813
   blob sha current: packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam 3cf2f0315c7f78c54ad541e6f556916d9e37955a
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam 4965dbfe344d3f86ef819d15b8d7bb40730c938e
+  blob sha current: packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam 00e6f3fa6dc647d8870607c667b7b887d7963831
   blob sha current: packages/gleam_interpreter/src/eyg/interpreter/value.gleam 7e743e1214119e253add990c689b9ed825220bce
   blob sha current: packages/gleam_interpreter/src/eyg/interpreter/state.gleam 3188c9a4ac1e66eaf1317b11c0223e36b4163267
   blob sha current: packages/gleam_interpreter/src/eyg/interpreter/evaluation.gleam 2f4f3c2be4d2fc489caf4abec4b3553abe7986cc
-  blob sha current: packages/gleam_interpreter/src/eyg/interpreter/expression.gleam 4c575228829139e4f08a50ab84c3f1db11d5aa90
-  blob sha current: packages/gleam_parser/src/eyg/parser/token.gleam eadaa2e41dbdb46758652e06dbdbf35c941395da
-  blob sha current: packages/gleam_parser/src/eyg/parser/lexer.gleam 046cb5ce11f8109c5286c2be7b4e43284cb88b00
-  blob sha current: packages/gleam_parser/src/eyg/parser/parser.gleam 740fc672fd07f1e962877569b6283879bbc521ac
+  blob sha current: packages/gleam_interpreter/src/eyg/interpreter/expression.gleam 6b66d2ac173f50a6d3690f92d90f98c92e81a518
+  blob sha current: packages/gleam_parser/src/eyg/parser/token.gleam 324189197b1bdbe6599d48031ec839af0010ef9b
+  blob sha current: packages/gleam_parser/src/eyg/parser/lexer.gleam ba553593cfa7a350081096de277ca8a1a11eb829
+  blob sha current: packages/gleam_parser/src/eyg/parser/parser.gleam 2dfe2bb0872256a0c58e6ae97db918fc6c8c3c5a
 mirrored Gleam files, each blob sha equal to git hash-object 14
 distinct blob shas cited in the file       14
 ir/tree.gleam#Expression constructors, live 21
@@ -319,14 +319,13 @@ ir/tree.gleam#Expression constructors, live 21
 ir/tree.gleam#Reference constructors, live vs Lean Ref 5 vs 5 (Cid stands as Nat: obligation 2)
 type_/binding/error.gleam#Reason constructors, live vs Lean Reason 17 vs 6 (obligation 1)
 class_/elaborate.gleam#Failure constructors, live vs Lean Failure 8 vs 9 (stuck is mirror-only: obligation 3)
-packages/gleam_ir (files, lines)           8 1767
+packages/gleam_ir (files, lines)           9 1860
   of those, mirrored by this file          1
-packages/gleam_parser (files, lines)       9 2794
+packages/gleam_parser (files, lines)       10 2910
   of those, mirrored by this file          3 (no surface-syntax theorem: the gap claim docs/world/proposed/surface-ir-bridge.md)
-packages/gleam_analysis (files, lines)     11 4143
+packages/gleam_analysis (files, lines)     13 5170
   of those, mirrored by this file          6
-inference/levels_j/contextual.gleam, report side and do_infer first slice mirrored, not whole (obligation 9) 14 of 78 definitions cited here, 1338 lines
-inference/levels_j/contextual.gleam, report side and do_infer first slice mirrored, not whole (obligation 9) 14 of 78 definitions cited here, 1338 lines
+inference/levels_j/contextual.gleam, report side and do_infer first slice mirrored, not whole (obligation 9) 14 of 79 definitions cited here, 1380 lines
 unifier probes in corpus/unify/            23
   distinct unify.gleam functions pinned by a probe 5 of 6 unify definitions cited in the mirror
   distinct unifier arms exercised          23
@@ -338,7 +337,7 @@ obligation 5 polarity: Mono and Poly are Ty; success is Sum.inl, never Sum.inr (
 obligation 6 divergence: panic branches named, diverging mirrored functions described 3 panics, 4 of 4 defaults written out
 obligation 7 Ints: no Int in the mirror; the only order applied to a level is int.min 0 Int, 3 int.min mirrored by min
 obligation 8 Expr: named constructors plus one inert catch-all 6 - 1 named, 1 other, 21 live
-obligation 9 inference: report side and do_infer first slice mirrored, not whole, progress/preservation over derivations 14 of 78 definitions, 2 theorems
+obligation 9 inference: report side and do_infer first slice mirrored, not whole, progress/preservation over derivations 14 of 79 definitions, 2 theorems
 obligation 10 shadowing: the mirror reads the binding's level; probes that separate the two readings 6
 obligation 11 the flatten walk is a checked condition, not an assertion 2 theorems
 OK obligations: 11 header obligations, 11 discharged, 4 by a tighter mirror type, 4 by a named theorem, 3 by a structural gate
