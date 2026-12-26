@@ -34,6 +34,18 @@ object makes the family fall out of one small algebra. Whether that
 trade (value representation, a second kind, a witness layer) is
 worth it is the decision this page exists to record.
 
+## Constraint — no new builtins (operator, 2026-12-26)
+
+The design goal is to avoid new builtins: no new `!name` entries in `spec/builtins.json`
+(32 today, none `record_*`). Merge, get, set and fields must be *structural* (selection,
+extension, concat, restriction), not `!record_*` calls — the `record-reflection.md` builtin
+family is the fallback this design would replace. Two consequences the sketch does not yet satisfy:
+- **The witness eliminator.** `row_fold` (Ingredient 3) reads like a
+  primitive; it must be library code over a first-class witness or
+  an elaborator-generated IR recursion, not a `!name`. Whether that
+  is possible gates increment 2 with the second/third-caller bar.
+- **Payload-aware traversal stays out.** `record_fold`, `record_map`, `record_to_pairs` need `Dynamic`, a dictionary, or dependency.
+
 ## The object being designed
 
 The ad hoc builtins in `record-reflection.md` are partial views of
