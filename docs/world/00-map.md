@@ -106,6 +106,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 | scoped-labels | Proposal: re-found EYG records on **scoped labels** (Leijen, *Extensible records with scoped labels*, TFP 2005) instead ... | delegate | 2026-12-26 |
 | surface-envelope | **Claim:** the effect surface - which effects a program may perform and under which policy fields - can be declared in ... | delegate | 2026-12-26 |
 | surface-ir-bridge | **Claim, not proved:** no theorem in `formal/lean/Theorems.lean` connects EYG source text to the IR, and no theorem in ... | delegate | 2026-12-26 |
+| unordered-records | Proposal: do **not** add a second kind of record (an "unordered record"). | delegate | 2026-12-26 |
 | codemode-effect-surface | ## Why A session that asks "which effects can I perform here?" currently derives the answer from three places: the ... | delegate | 2026-12-26 |
 | adding-a-backend | A backend reads `Node(Expression, meta)` and produces something that runs. | human | 2026-12-26 |
 | adding-an-ir-node | A new node is not a syntax change. | human | 2026-12-26 |
@@ -113,7 +114,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 
 ## Where to look for a claim
 
-- entities: 29 · invariants: 10 · decisions: 37 · runbooks: 4 · traps: 13
+- entities: 29 · invariants: 10 · decisions: 38 · runbooks: 4 · traps: 13
 - suspect right now: ADR-007-one-report-two-encodings, agent.tooling, cli.effect-surface, cli.ffi-declaration, formal.audit-register, formal.lean-proof, formal.mirror-coverage, formal.proof-guide, guide.ffi-overview, overlay.policy-gate, doc-why-convention, hygienic-macro-layer, surface-ir-bridge
 - re-check everything: `npm run world` · gate: `npm run world:lint` · regenerate this index: `npm run world:map`
 <!-- END GENERATED -->

@@ -180,7 +180,7 @@ names visible to the type checker, erased from the runtime".
   `record_fields`) without builtins, and Tier 3 covers the
   defaults-plus-override case that plan motivates. That plan's
   Phases 1–3 (builtin family) remain on hold under the
-  no-new-builtins goal.
+  no-new-builtins goal. `unordered-records.md` argues against a second record kind and that step 1 (canonical type identity) is already largely true in unification.
 
 ## Verification performed
 

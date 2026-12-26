@@ -20,7 +20,7 @@ for the quantity-directed operations. Nothing is implemented;
 this page digests an expert's design sketch and records what it
 would dissolve, what it would cost, and how it relates to
 `record-reflection.md`. The current plan in that page (Phases 0–5,
-closed-row `record_merge`) stands until this one is decided. `row-polymorphism.md` digests a tiered alternative that keeps distinct labels and buys absence with a negative constraint instead of duplicates.
+closed-row `record_merge`) stands until this one is decided. `row-polymorphism.md` digests a tiered alternative that keeps distinct labels and buys absence with a negative constraint instead of duplicates. `unordered-records.md` argues against a second record kind altogether: canonicalise type identity and add a merge operator instead.
 
 ## Why
 
@@ -37,7 +37,7 @@ worth it is the decision this page exists to record.
 ## Constraint — no new builtins (operator, 2026-12-26)
 
 The design goal is to avoid new builtins: no new `!name` entries in `spec/builtins.json`
-(32 today, none `record_*`). Merge, get, set and fields must be *structural* (selection,
+(29 today, none `record_*`). Merge, get, set and fields must be *structural* (selection,
 extension, concat, restriction), not `!record_*` calls — the `record-reflection.md` builtin
 family is the fallback this design would replace. Two consequences the sketch does not yet satisfy:
 - **The witness eliminator.** `row_fold` (Ingredient 3) reads like a
