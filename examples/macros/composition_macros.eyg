@@ -1,0 +1,28 @@
+// Macros calling macros behind --macros.
+//
+// A transformer may return a call to another transformer.
+// Expansion re-walks the returned tree, so the nested call
+// expands in turn. Arguments are expanded before the
+// transformer runs, so `outer` always sees a fully
+// expanded argument encoding.
+//
+//   outer(1)  expands to  inner(1)
+//              expands to  42
+//
+// Without --macros both definitions are stripped and
+// `outer` is unbound.
+//
+//   eyg --macros eval examples/macros/composition_macros.eyg   // 42
+//   eyg eval examples/macros/composition_macros.eyg            // variable undefined: outer
+let inner = {transformer: (a) -> {
+  Ok(Int(42))
+}, effects: []}
+let outer = {transformer: (a) -> {
+  Ok(
+    Apply({
+      func: Var("inner"),
+      arg: a
+    })
+  )
+}, effects: []}
+outer(1)

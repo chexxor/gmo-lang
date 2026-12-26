@@ -1,0 +1,53 @@
+// Mutual recursion between transformers behind --macros.
+//
+// `ping` returns a `pong` call and `pong` returns a
+// `ping` call, carrying a strictly decreasing argument
+// through both. Expansion re-walks each returned tree,
+// so the two transformers alternate until the argument
+// reaches 0, where `pong` stops the recursion.
+//
+//   ping(2)  expands to  pong(2)
+//              expands to  ping(1)
+//              expands to  pong(1)
+//              expands to  ping(0)
+//              expands to  pong(0)
+//              expands to  0
+//
+// Mutual recursion that never decreases exhausts the
+// per-program fuel budget of 32 expansions and fails
+// with the invocation chain named, e.g.
+// `ping -> pong -> ping -> ...` — see the
+// `macro_composition_test` fuel tests.
+//
+// Without --macros both definitions are stripped and
+// `ping` is unbound.
+//
+//   eyg --macros eval examples/macros/mutual_recursion_macros.eyg   // 0
+//   eyg eval examples/macros/mutual_recursion_macros.eyg           // variable undefined: ping
+let pong = {transformer: (a) -> {
+  match a {
+    Int(n) -> {
+      match !int_compare(n, 0) {
+        Eq(_) -> { Ok(Int(0)) }
+        | (_) -> {
+          Ok(
+            Apply({
+              func: Var("ping"),
+              arg: Int(!int_subtract(n, 1))
+            })
+          )
+        }
+      }
+    }
+    | (other) -> { Error("integer expected") }
+  }
+}, effects: []}
+let ping = {transformer: (a) -> {
+  Ok(
+    Apply({
+      func: Var("pong"),
+      arg: a
+    })
+  )
+}, effects: []}
+ping(2)

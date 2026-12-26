@@ -27,7 +27,20 @@ let pick_dict = (a) -> {
     | (other) -> { Var("add_string") }
   }
 }
-let add = {transformer: (a, b) -> { Ok(Apply({func: Apply({func: Apply({func: Var("add"), arg: pick_dict(a)}), arg: a}), arg: b})) }, effects: []}
+let add = {transformer: (a, b) -> {
+  Ok(
+    Apply({
+      func: Apply({
+        func: Apply({
+          func: Var("add"),
+          arg: pick_dict(a)
+        }),
+        arg: a
+      }),
+      arg: b
+    })
+  )
+}, effects: []}
 let add_int = {op: (x, y) -> { !int_add(x, y) }}
 let add_string = {op: (x, y) -> { !string_append(x, y) }}
 let add = (d, x, y) -> { d.op(x, y) }

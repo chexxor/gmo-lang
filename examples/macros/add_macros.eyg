@@ -53,13 +53,39 @@ let add = {transformer: (a, b) -> {
   match a {
     Int(_) -> {
       match b {
-        Int(_) -> { Ok(Apply({func: Apply({func: Apply({func: Var("add"), arg: Var("add_int")}), arg: a}), arg: b})) }
+        Int(_) -> {
+          Ok(
+            Apply({
+              func: Apply({
+                func: Apply({
+                  func: Var("add"),
+                  arg: Var("add_int")
+                }),
+                arg: a
+              }),
+              arg: b
+            })
+          )
+        }
         | (other) -> { Error("add expects two integers or two strings") }
       }
     }
     Str(_) -> {
       match b {
-        Str(_) -> { Ok(Apply({func: Apply({func: Apply({func: Var("add"), arg: Var("add_string")}), arg: a}), arg: b})) }
+        Str(_) -> {
+          Ok(
+            Apply({
+              func: Apply({
+                func: Apply({
+                  func: Var("add"),
+                  arg: Var("add_string")
+                }),
+                arg: a
+              }),
+              arg: b
+            })
+          )
+        }
         | (other) -> { Error("add expects two integers or two strings") }
       }
     }

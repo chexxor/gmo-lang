@@ -1,0 +1,43 @@
+// Self-recursive transformer behind --macros.
+//
+// A transformer may return itself applied to a new
+// argument. Expansion re-walks the returned tree, so
+// each self-call expands in turn. There is no
+// termination check: the transformer must make progress
+// itself — here the argument strictly decreases until
+// it reaches 0, where the recursion stops.
+//
+//   down(3)  expands to  down(2)
+//              expands to  down(1)
+//              expands to  down(0)
+//              expands to  0
+//
+// A self-call that never decreases exhausts the
+// per-program fuel budget of 32 expansions and fails
+// with the invocation chain named — see the
+// `macro_composition_test` fuel tests.
+//
+// Without --macros the definition is stripped and
+// `down` is unbound.
+//
+//   eyg --macros eval examples/macros/self_recursion_macros.eyg   // 0
+//   eyg eval examples/macros/self_recursion_macros.eyg           // variable undefined: down
+let down = {transformer: (a) -> {
+  match a {
+    Int(n) -> {
+      match !int_compare(n, 0) {
+        Eq(_) -> { Ok(Int(0)) }
+        | (_) -> {
+          Ok(
+            Apply({
+              func: Var("down"),
+              arg: Int(!int_subtract(n, 1))
+            })
+          )
+        }
+      }
+    }
+    | (other) -> { Error("integer expected") }
+  }
+}, effects: []}
+down(3)

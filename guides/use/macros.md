@@ -91,7 +91,17 @@ reassembles exactly that nesting, swapping only the
 encodings through untouched:
 
 ```eyg
-let merge = {transformer: (a, b) -> { Ok(Apply({func: Apply({func: Var("merge_records"), arg: a}), arg: b})) }, effects: []}
+let merge = {transformer: (a, b) -> {
+  Ok(
+    Apply({
+      func: Apply({
+        func: Var("merge_records"),
+        arg: a
+      }),
+      arg: b
+    })
+  )
+}, effects: []}
 let merge_records = (a, b) -> { {x: b.x, y: b.y, z: b.z} }
 
 merge({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})   // expands to merge_records({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})
@@ -127,13 +137,39 @@ let add = {transformer: (a, b) -> {
   match a {
     Int(_) -> {
       match b {
-        Int(_) -> { Ok(Apply({func: Apply({func: Apply({func: Var("add"), arg: Var("add_int")}), arg: a}), arg: b})) }
+        Int(_) -> {
+          Ok(
+            Apply({
+              func: Apply({
+                func: Apply({
+                  func: Var("add"),
+                  arg: Var("add_int")
+                }),
+                arg: a
+              }),
+              arg: b
+            })
+          )
+        }
         | (other) -> { Error("add expects two integers or two strings") }
       }
     }
     Str(_) -> {
       match b {
-        Str(_) -> { Ok(Apply({func: Apply({func: Apply({func: Var("add"), arg: Var("add_string")}), arg: a}), arg: b})) }
+        Str(_) -> {
+          Ok(
+            Apply({
+              func: Apply({
+                func: Apply({
+                  func: Var("add"),
+                  arg: Var("add_string")
+                }),
+                arg: a
+              }),
+              arg: b
+            })
+          )
+        }
         | (other) -> { Error("add expects two integers or two strings") }
       }
     }
@@ -174,7 +210,20 @@ let pick_dict = (a) -> {
     | (other) -> { Var("add_string") }
   }
 }
-let add = {transformer: (a, b) -> { Ok(Apply({func: Apply({func: Apply({func: Var("add"), arg: pick_dict(a)}), arg: a}), arg: b})) }, effects: []}
+let add = {transformer: (a, b) -> {
+  Ok(
+    Apply({
+      func: Apply({
+        func: Apply({
+          func: Var("add"),
+          arg: pick_dict(a)
+        }),
+        arg: a
+      }),
+      arg: b
+    })
+  )
+}, effects: []}
 let add_int = {op: (x, y) -> { !int_add(x, y) }}
 let add_string = {op: (x, y) -> { !string_append(x, y) }}
 let add = (d, x, y) -> { d.op(x, y) }
@@ -198,7 +247,9 @@ the top, so a nested call expands in turn.
 
 ```eyg
 let inner = {transformer: (a) -> { Ok(Int(42)) }, effects: []}
-let outer = {transformer: (a) -> { Ok(Apply({func: Var("inner"), arg: a})) }, effects: []}
+let outer = {transformer: (a) -> {
+  Ok(Apply({func: Var("inner"), arg: a}))
+}, effects: []}
 
 outer(1)   // expands to inner(1), then to 42
 ```
@@ -213,7 +264,14 @@ decrements until it reaches `0`:
 let down = {transformer: (a) -> { match a {
   Int(n) -> { match !int_compare(n, 0) {
     Eq(_) -> { Ok(Int(0)) }
-    | (_) -> { Ok(Apply({func: Var("down"), arg: Int(!int_subtract(n, 1))})) }
+    | (_) -> {
+      Ok(
+        Apply({
+          func: Var("down"),
+          arg: Int(!int_subtract(n, 1))
+        })
+      )
+    }
   } }
   | (other) -> { Error("integer expected") }
 } }, effects: []}
@@ -345,8 +403,11 @@ always meant.
 
 ## Further reading
 
-- `examples/macros/` — the four examples above,
-  runnable with and without the flag.
+- `examples/macros/` — the examples above plus
+  `composition_macros.eyg`, `self_recursion_macros.eyg`
+  and `mutual_recursion_macros.eyg` (macros calling
+  macros, direct and mutual self-recursion), runnable
+  with and without the flag.
 - `notes/macros-flag-design.md` — flag shape and pipeline.
 - `spike/implicits/docs/` — spike docpages for record
   merge and dictionary insertion.

@@ -51,6 +51,9 @@ pub fn every_macro_example_evaluates_with_the_flag_test() {
     #("../../examples/macros/merge_macros.eyg", "{x: 10, y: 20, z: 30}"),
     #("../../examples/macros/add_macros.eyg", "3"),
     #("../../examples/macros/helper_macros.eyg", "3"),
+    #("../../examples/macros/composition_macros.eyg", "42"),
+    #("../../examples/macros/self_recursion_macros.eyg", "0"),
+    #("../../examples/macros/mutual_recursion_macros.eyg", "0"),
   ]
   list.each(examples, fn(pair) {
     let assert Ok(code) = simplifile.read(pair.0)
