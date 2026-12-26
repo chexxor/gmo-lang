@@ -79,43 +79,42 @@ transformer at all.
 ## Step 2: rename the head
 
 A transformer can build a new encoding instead of
-returning one it was given. The encoding of a call is a
-record with a `tag` of `"apply"` and two fields: `func`
-(the encoding of the function position) and `arg` (the
-encoding of one argument). Calls nest: `f(x, y)` is an
-`apply` whose `func` is itself an `apply` of `f` and `x`,
-with `arg` `y`. A transformer that renames the head
+returning one it was given. Syntax values are
+`Tagged(constructor, payload)` values: a call is
+`Apply({func: ..., arg: ...})`, where `func` is the
+encoding of the function position and `arg` the encoding
+of one argument. Calls nest: `f(x, y)` is an `Apply`
+whose `func` is itself an `Apply` of `f` and `x`, with
+`arg` `y`. A transformer that renames the head
 reassembles exactly that nesting, swapping only the
-`var` encoding at the bottom and passing both argument
+`Var(...)` at the bottom and passing both argument
 encodings through untouched:
 
 ```eyg
-let merge = {transformer: (a, b) -> { Ok({tag: "apply", func: {tag: "apply", func: {tag: "var", name: "merge_records"}, arg: a}, arg: b}) }, effects: []}
+let merge = {transformer: (a, b) -> { Ok(Apply({func: Apply({func: Var("merge_records"), arg: a}), arg: b})) }, effects: []}
 let merge_records = (a, b) -> { {x: b.x, y: b.y, z: b.z} }
 
 merge({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})   // expands to merge_records({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})
 ```
 
 That evaluates to `{x: 10, y: 20, z: 30}`. Read the
-returned record inside out: the innermost `{tag: "var",
-name: "merge_records"}` is the new head; the outer two
-`apply` layers are the two arguments, `a` and `b`, in
-the order they arrived. Every field you do not write
-yourself is a field you must invent — there is no
-template, no pattern syntax, and no way to leave a field
-"as written" except by passing the argument encoding
-through, as `a` and `b` are here.
+returned value inside out: the innermost `Var("merge_records")`
+is the new head; the outer two `Apply` layers are the two
+arguments, `a` and `b`, in the order they arrived. Every
+field you do not write yourself is a field you must
+invent — there is no template, no pattern syntax, and no
+way to leave a field "as written" except by passing the
+argument encoding through, as `a` and `b` are here.
 
 ## Step 3: decide on the encoding
 
-An encoding is a record, so a transformer decides by
-reading it. Every encoding carries a `tag` string:
-`"int"` and `"str"` for literals, `"apply"` and `"var"`
-for calls and names, `"lambda"` for functions, and so
-on. The idiom is field access plus `match !equal(...)`:
-compare a field against the spelling you expect, take
-the `True(_)` arm for the match, and fall through to
-the catch-all arm for everything else.
+Syntax values are tagged, so a transformer decides by
+matching on the constructor: `Int(_)` and `Str(_)` for
+literals, `Apply(...)` and `Var(...)` for calls and names,
+`Lambda(...)` for functions, and so on. The idiom is a
+`match` on the encoding itself — take the arm for the
+constructor you expect and fall through to the catch-all
+arm for everything else.
 
 The `add` transformer uses that to insert a dictionary:
 `int`/`int` inserts `add_int`, `str`/`str` inserts
@@ -125,24 +124,20 @@ a guess.
 
 ```eyg
 let add = {transformer: (a, b) -> {
-  match !equal(a.tag, "int") {
-    True(_) -> {
-      match !equal(b.tag, "int") {
-        True(_) -> { Ok({tag: "apply", func: {tag: "apply", func: {tag: "apply", func: {tag: "var", name: "add"}, arg: {tag: "var", name: "add_int"}}, arg: a}, arg: b}) }
+  match a {
+    Int(_) -> {
+      match b {
+        Int(_) -> { Ok(Apply({func: Apply({func: Apply({func: Var("add"), arg: Var("add_int")}), arg: a}), arg: b})) }
         | (other) -> { Error("add expects two integers or two strings") }
       }
     }
-    | (other) -> {
-      match !equal(a.tag, "str") {
-        True(_) -> {
-          match !equal(b.tag, "str") {
-            True(_) -> { Ok({tag: "apply", func: {tag: "apply", func: {tag: "apply", func: {tag: "var", name: "add"}, arg: {tag: "var", name: "add_string"}}, arg: a}, arg: b}) }
-            | (other) -> { Error("add expects two integers or two strings") }
-          }
-        }
+    Str(_) -> {
+      match b {
+        Str(_) -> { Ok(Apply({func: Apply({func: Apply({func: Var("add"), arg: Var("add_string")}), arg: a}), arg: b})) }
         | (other) -> { Error("add expects two integers or two strings") }
       }
     }
+    | (other) -> { Error("add expects two integers or two strings") }
   }
 }, effects: []}
 let add_int = {op: (x, y) -> { !int_add(x, y) }}
@@ -152,7 +147,7 @@ let add = (d, x, y) -> { d.op(x, y) }
 add(1, 2)   // expands to add(add_int, 1, 2) — 3
 ```
 
-The returned tree for integers is three nested `apply`
+The returned tree for integers is three nested `Apply`
 layers: `add`, then `add_int`, then the original `a` and
 `b`. The instance must be bound in the program — insertion
 rewrites the call, it does not provide the dictionary.
@@ -174,12 +169,12 @@ several transformers:
 
 ```eyg
 let pick_dict = (a) -> {
-  match !equal(a.tag, "int") {
-    True(_) -> { {tag: "var", name: "add_int"} }
-    | (other) -> { {tag: "var", name: "add_string"} }
+  match a {
+    Int(_) -> { Var("add_int") }
+    | (other) -> { Var("add_string") }
   }
 }
-let add = {transformer: (a, b) -> { Ok({tag: "apply", func: {tag: "apply", func: {tag: "apply", func: {tag: "var", name: "add"}, arg: pick_dict(a)}, arg: a}, arg: b}) }, effects: []}
+let add = {transformer: (a, b) -> { Ok(Apply({func: Apply({func: Apply({func: Var("add"), arg: pick_dict(a)}), arg: a}), arg: b})) }, effects: []}
 let add_int = {op: (x, y) -> { !int_add(x, y) }}
 let add_string = {op: (x, y) -> { !string_append(x, y) }}
 let add = (d, x, y) -> { d.op(x, y) }
@@ -191,6 +186,67 @@ add(1, 2)   // expands to add(add_int, 1, 2) — 3
 transformer splices it into the returned tree as the
 dictionary argument. Keep helpers pure and encoding-only
 and the boundary stays invisible.
+
+## Composition: macros calling macros, and self-recursion
+
+Expansion re-walks whatever a transformer returns, so a
+returned tree may call another transformer — or itself.
+Arguments are expanded *before* the transformer runs, so
+the transformer always sees fully expanded argument
+encodings, and the returned tree is then expanded from
+the top, so a nested call expands in turn.
+
+```eyg
+let inner = {transformer: (a) -> { Ok(Int(42)) }, effects: []}
+let outer = {transformer: (a) -> { Ok(Apply({func: Var("inner"), arg: a})) }, effects: []}
+
+outer(1)   // expands to inner(1), then to 42
+```
+
+Self-recursion is the same mechanism with the same
+name. A transformer that recurses must make progress
+itself — there is no termination check — by returning
+itself applied to a *smaller* argument. Here `down`
+decrements until it reaches `0`:
+
+```eyg
+let down = {transformer: (a) -> { match a {
+  Int(n) -> { match !int_compare(n, 0) {
+    Eq(_) -> { Ok(Int(0)) }
+    | (_) -> { Ok(Apply({func: Var("down"), arg: Int(!int_subtract(n, 1))})) }
+  } }
+  | (other) -> { Error("integer expected") }
+} }, effects: []}
+
+down(3)   // expands down(3), down(2), down(1), down(0) — 0
+```
+
+Mutual recursion works identically: `ping` returns a
+`pong` call and `pong` returns a `ping` call, with the
+decreasing argument carried through both. Two bounds
+keep this honest, and they are different bounds:
+
+- **Fuel — 32 expansions per program.** Every
+  expansion, nested or self-recursive, draws from one
+  per-program budget. Exhausting it fails with a
+  message naming the bound and the invocation chain:
+  `macro expansion fuel exhausted (32): invocation
+  chain ping -> pong -> ping -> …`. A transformer
+  that always returns itself exhausts fuel rather than
+  looping forever.
+- **Step budget — 10,000 interpreter steps per
+  transformer evaluation.** This bounds one body
+  evaluation, not the number of expansions. A
+  transformer whose body computes something expensive
+  in a single invocation fails with a budget message
+  naming the transformer, even when fuel is plentiful.
+
+Fuel bounds *how many* expansions happen; the step
+budget bounds *how much work* one expansion does.
+Termination of a self-recursive transformer is your
+responsibility: the language guarantees only that a
+non-terminating one stops at fuel, with a named
+chain you can read.
 
 ## Semantics and toolbox
 
@@ -211,10 +267,11 @@ and the boundary stays invisible.
   is a named failure, not a forward reference.
 - **What it returns.** `Ok(encoding)` or `Error("...")`.
   The decoder validates the exact field set of every
-  encoding, so a missing, extra, or wrong-typed field
-  fails naming the transformer. `bind`, `fresh`, and
-  `mark` spellings are Tier 2 and rejected; binders are
-  plain `{name: ...}` records. A returned binder label
+  multi-field payload and the kind of every leaf, so a
+  missing, extra, or wrong-typed field fails naming the
+  transformer. `bind`, `fresh`, and `mark` spellings are
+  Tier 2 and rejected; binders are plain `{name: ...}`
+  records. A returned binder label
   must already occur as a binder label in the invocation
   arguments — a transformer cannot introduce a fresh
   binder.

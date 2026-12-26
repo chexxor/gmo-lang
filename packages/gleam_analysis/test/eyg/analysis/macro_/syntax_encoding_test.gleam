@@ -105,12 +105,15 @@ pub fn identity_round_trip_preserves_plain_binders_test() {
 
 pub fn extra_field_rejected_test() {
   let encoded =
-    syntax_encoding.Record(
-      dict.from_list([
-        #("tag", syntax_encoding.String("int")),
-        #("value", syntax_encoding.Integer(1)),
-        #("surprise", syntax_encoding.Integer(2)),
-      ]),
+    syntax_encoding.Tagged(
+      "Apply",
+      syntax_encoding.Record(
+        dict.from_list([
+          #("func", syntax_encoding.Tagged("Var", syntax_encoding.String("f"))),
+          #("arg", syntax_encoding.Integer(1)),
+          #("surprise", syntax_encoding.Integer(2)),
+        ]),
+      ),
     )
   let assert Error(syntax_encoding.Failure(at: 0, reason: reason)) =
     syntax_encoding.decode(encoded, 0, "add")
@@ -120,22 +123,21 @@ pub fn extra_field_rejected_test() {
 
 pub fn missing_field_rejected_test() {
   let encoded =
-    syntax_encoding.Record(
-      dict.from_list([#("tag", syntax_encoding.String("int"))]),
+    syntax_encoding.Tagged(
+      "Apply",
+      syntax_encoding.Record(
+        dict.from_list([
+          #("func", syntax_encoding.Tagged("Var", syntax_encoding.String("f"))),
+        ]),
+      ),
     )
   let assert Error(syntax_encoding.Failure(_, reason)) =
     syntax_encoding.decode(encoded, 0, "add")
-  string.contains(reason, "missing its `value`") |> should.be_true()
+  string.contains(reason, "missing its `arg`") |> should.be_true()
 }
 
 pub fn wrong_typed_field_rejected_test() {
-  let encoded =
-    syntax_encoding.Record(
-      dict.from_list([
-        #("tag", syntax_encoding.String("int")),
-        #("value", syntax_encoding.String("one")),
-      ]),
-    )
+  let encoded = syntax_encoding.Tagged("Int", syntax_encoding.String("one"))
   let assert Error(syntax_encoding.Failure(_, reason)) =
     syntax_encoding.decode(encoded, 0, "add")
   string.contains(reason, "should be an integer") |> should.be_true()
@@ -143,25 +145,22 @@ pub fn wrong_typed_field_rejected_test() {
 
 pub fn bind_binder_rejected_as_tier2_test() {
   let encoded =
-    syntax_encoding.Record(
-      dict.from_list([
-        #("tag", syntax_encoding.String("lambda")),
-        #(
-          "binder",
-          syntax_encoding.Record(
-            dict.from_list([#("bind", syntax_encoding.String("tmp"))]),
+    syntax_encoding.Tagged(
+      "Lambda",
+      syntax_encoding.Record(
+        dict.from_list([
+          #(
+            "binder",
+            syntax_encoding.Record(
+              dict.from_list([#("bind", syntax_encoding.String("tmp"))]),
+            ),
           ),
-        ),
-        #(
-          "body",
-          syntax_encoding.Record(
-            dict.from_list([
-              #("tag", syntax_encoding.String("var")),
-              #("name", syntax_encoding.String("tmp")),
-            ]),
+          #(
+            "body",
+            syntax_encoding.Tagged("Var", syntax_encoding.String("tmp")),
           ),
-        ),
-      ]),
+        ]),
+      ),
     )
   let assert Error(syntax_encoding.Failure(_, reason)) =
     syntax_encoding.decode(encoded, 0, "introduce_tmp")
@@ -171,36 +170,31 @@ pub fn bind_binder_rejected_as_tier2_test() {
 
 pub fn mark_reference_rejected_as_tier2_test() {
   let encoded =
-    syntax_encoding.Record(
-      dict.from_list([
-        #("tag", syntax_encoding.String("var")),
-        #("mark", syntax_encoding.String("tmp")),
-        #("name", syntax_encoding.String("tmp")),
-      ]),
+    syntax_encoding.Tagged(
+      "Var",
+      syntax_encoding.Record(
+        dict.from_list([
+          #("mark", syntax_encoding.String("s1")),
+          #("name", syntax_encoding.String("tmp")),
+        ]),
+      ),
     )
   let assert Error(syntax_encoding.Failure(_, reason)) =
     syntax_encoding.decode(encoded, 0, "introduce_tmp")
   string.contains(reason, "Tier 2") |> should.be_true()
 }
 
-pub fn unknown_tag_rejected_test() {
+pub fn unknown_constructor_rejected_test() {
   let encoded =
-    syntax_encoding.Record(
-      dict.from_list([#("tag", syntax_encoding.String("wat"))]),
-    )
+    syntax_encoding.Tagged("Wat", syntax_encoding.Record(dict.from_list([])))
   let assert Error(syntax_encoding.Failure(_, reason)) =
     syntax_encoding.decode(encoded, 0, "t")
-  string.contains(reason, "unknown syntax tag") |> should.be_true()
+  string.contains(reason, "unknown syntax constructor") |> should.be_true()
 }
 
 pub fn unrebuildable_reference_rejected_test() {
   let encoded =
-    syntax_encoding.Record(
-      dict.from_list([
-        #("tag", syntax_encoding.String("reference")),
-        #("text", syntax_encoding.String("#not-a-cid")),
-      ]),
-    )
+    syntax_encoding.Tagged("Reference", syntax_encoding.String("#not-a-cid"))
   let assert Error(syntax_encoding.Failure(_, reason)) =
     syntax_encoding.decode(encoded, 0, "t")
   string.contains(reason, "cannot be rebuilt") |> should.be_true()

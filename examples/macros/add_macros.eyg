@@ -10,8 +10,9 @@
 // in the toolchain.
 //
 //   add: called as `add(a, b)`, the transformer inspects
-//        `a.tag` and `b.tag` — "int"/"int" inserts
-//        `add_int`, "str"/"str" inserts `add_string` —
+//        the `Int(_)` / `Str(_)` constructors of `a`
+//        and `b` — `Int`/`Int` inserts `add_int`,
+//        `Str`/`Str` inserts `add_string` —
 //        and anything else returns `Error(...)`, telling
 //        you to write the dictionary explicitly.
 //
@@ -49,24 +50,20 @@
 //   eyg --macros eval examples/macros/add_macros.eyg   // 3
 //   eyg eval examples/macros/add_macros.eyg           // fn(y) { ... }
 let add = {transformer: (a, b) -> {
-  match !equal(a.tag, "int") {
-    True(_) -> {
-      match !equal(b.tag, "int") {
-        True(_) -> { Ok({tag: "apply", func: {tag: "apply", func: {tag: "apply", func: {tag: "var", name: "add"}, arg: {tag: "var", name: "add_int"}}, arg: a}, arg: b}) }
+  match a {
+    Int(_) -> {
+      match b {
+        Int(_) -> { Ok(Apply({func: Apply({func: Apply({func: Var("add"), arg: Var("add_int")}), arg: a}), arg: b})) }
         | (other) -> { Error("add expects two integers or two strings") }
       }
     }
-    | (other) -> {
-      match !equal(a.tag, "str") {
-        True(_) -> {
-          match !equal(b.tag, "str") {
-            True(_) -> { Ok({tag: "apply", func: {tag: "apply", func: {tag: "apply", func: {tag: "var", name: "add"}, arg: {tag: "var", name: "add_string"}}, arg: a}, arg: b}) }
-            | (other) -> { Error("add expects two integers or two strings") }
-          }
-        }
+    Str(_) -> {
+      match b {
+        Str(_) -> { Ok(Apply({func: Apply({func: Apply({func: Var("add"), arg: Var("add_string")}), arg: a}), arg: b})) }
         | (other) -> { Error("add expects two integers or two strings") }
       }
     }
+    | (other) -> { Error("add expects two integers or two strings") }
   }
 }, effects: []}
 let add_int = {op: (x, y) -> { !int_add(x, y) }}

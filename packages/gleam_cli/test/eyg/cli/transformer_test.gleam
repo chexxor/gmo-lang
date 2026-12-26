@@ -42,24 +42,20 @@ fn run_macros(program: String) {
 /// the dictionary explicitly.
 const add_transformer: String =
   "let add = {transformer: (a, b) -> {\n"
-  <> "  match !equal(a.tag, \"int\") {\n"
-  <> "    True(_) -> {\n"
-  <> "      match !equal(b.tag, \"int\") {\n"
-  <> "        True(_) -> { Ok({tag: \"apply\", func: {tag: \"apply\", func: {tag: \"apply\", func: {tag: \"var\", name: \"add\"}, arg: {tag: \"var\", name: \"add_int\"}}, arg: a}, arg: b}) }\n"
+  <> "  match a {\n"
+  <> "    Int(_) -> {\n"
+  <> "      match b {\n"
+  <> "        Int(_) -> { Ok(Apply({func: Apply({func: Apply({func: Var(\"add\"), arg: Var(\"add_int\")}), arg: a}), arg: b})) }\n"
   <> "        | (other) -> { Error(\"add expects two integers or two strings\") }\n"
   <> "      }\n"
   <> "    }\n"
-  <> "    | (other) -> {\n"
-  <> "      match !equal(a.tag, \"str\") {\n"
-  <> "        True(_) -> {\n"
-  <> "          match !equal(b.tag, \"str\") {\n"
-  <> "            True(_) -> { Ok({tag: \"apply\", func: {tag: \"apply\", func: {tag: \"apply\", func: {tag: \"var\", name: \"add\"}, arg: {tag: \"var\", name: \"add_string\"}}, arg: a}, arg: b}) }\n"
-  <> "            | (other) -> { Error(\"add expects two integers or two strings\") }\n"
-  <> "          }\n"
-  <> "        }\n"
+  <> "    Str(_) -> {\n"
+  <> "      match b {\n"
+  <> "        Str(_) -> { Ok(Apply({func: Apply({func: Apply({func: Var(\"add\"), arg: Var(\"add_string\")}), arg: a}), arg: b})) }\n"
   <> "        | (other) -> { Error(\"add expects two integers or two strings\") }\n"
   <> "      }\n"
   <> "    }\n"
+  <> "    | (other) -> { Error(\"add expects two integers or two strings\") }\n"
   <> "  }\n"
   <> "}, effects: []}\n"
 
@@ -94,7 +90,7 @@ pub fn add_non_literal_arguments_are_an_expansion_error_test() {
 
 pub fn merge_renames_the_head_test() {
   let program =
-    "let merge = {transformer: (a, b) -> { Ok({tag: \"apply\", func: {tag: \"apply\", func: {tag: \"var\", name: \"merge_records\"}, arg: a}, arg: b}) }, effects: []}\n"
+    "let merge = {transformer: (a, b) -> { Ok(Apply({func: Apply({func: Var(\"merge_records\"), arg: a}), arg: b})) }, effects: []}\n"
     <> "let merge_records = (a, b) -> { {x: b.x, y: b.y, z: b.z} }\n"
     <> "merge({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})"
   let assert #(sandbox.Returned(Ok(0)), run) = eval_macros(program)
@@ -108,7 +104,7 @@ pub fn a_transformer_after_an_ordinary_let_is_collected_test() {
   // binding is never seen.
   let program =
     "let one = 1\n"
-    <> "let merge = {transformer: (a, b) -> { Ok({tag: \"apply\", func: {tag: \"apply\", func: {tag: \"var\", name: \"merge_records\"}, arg: a}, arg: b}) }, effects: []}\n"
+    <> "let merge = {transformer: (a, b) -> { Ok(Apply({func: Apply({func: Var(\"merge_records\"), arg: a}), arg: b})) }, effects: []}\n"
     <> "let merge_records = (a, b) -> { {x: b.x, y: b.y, z: b.z} }\n"
     <> "merge({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})"
   let assert #(sandbox.Returned(Ok(0)), run) = eval_macros(program)
@@ -118,7 +114,7 @@ pub fn a_transformer_after_an_ordinary_let_is_collected_test() {
 
 pub fn a_bind_binder_is_rejected_test() {
   let program =
-    "let t = {transformer: (a) -> { Ok({tag: \"lambda\", binder: {bind: \"x\"}, body: a}) }, effects: []}\nt(1)"
+    "let t = {transformer: (a) -> { Ok(Lambda({binder: {bind: \"x\"}, body: a})) }, effects: []}\nt(1)"
   let assert #(sandbox.Returned(Error("")), run) = eval_macros(program)
   let assert [report] = run.stdout
   assert string.contains(report, "transformer `t`")
@@ -127,7 +123,7 @@ pub fn a_bind_binder_is_rejected_test() {
 
 pub fn a_mark_reference_is_rejected_test() {
   let program =
-    "let t = {transformer: (a) -> { Ok({tag: \"var\", name: \"x\", mark: \"s1\"}) }, effects: []}\nt(1)"
+    "let t = {transformer: (a) -> { Ok(Var({mark: \"s1\", name: \"x\"})) }, effects: []}\nt(1)"
   let assert #(sandbox.Returned(Error("")), run) = eval_macros(program)
   let assert [report] = run.stdout
   assert string.contains(report, "transformer `t`")
@@ -136,7 +132,7 @@ pub fn a_mark_reference_is_rejected_test() {
 
 pub fn an_introduced_binder_is_rejected_test() {
   let program =
-    "let t = {transformer: (a) -> { Ok({tag: \"lambda\", binder: {name: \"fresh_x\"}, body: {tag: \"var\", name: \"fresh_x\"}}) }, effects: []}\nt(1)"
+    "let t = {transformer: (a) -> { Ok(Lambda({binder: {name: \"fresh_x\"}, body: Var(\"fresh_x\")})) }, effects: []}\nt(1)"
   let assert #(sandbox.Returned(Error("")), run) = eval_macros(program)
   let assert [report] = run.stdout
   assert string.contains(report, "transformer `t`")
@@ -153,7 +149,7 @@ pub fn an_error_return_is_an_expansion_failure_test() {
 
 pub fn an_invalid_syntax_return_is_an_expansion_failure_test() {
   let program =
-    "let t = {transformer: (a) -> { Ok({tag: \"wat\"}) }, effects: []}\nt(1)"
+    "let t = {transformer: (a) -> { Ok(Wat({})) }, effects: []}\nt(1)"
   let assert #(sandbox.Returned(Error("")), run) = eval_macros(program)
   let assert [report] = run.stdout
   assert string.contains(report, "transformer `t`")
@@ -173,7 +169,7 @@ pub fn a_top_level_let_with_an_invocation_is_expanded_before_evaluation_test() {
     <> "let add_int = {op: (x, y) -> { !int_add(x, y) }}\n"
     <> "let add = (d, x, y) -> { d.op(x, y) }\n"
     <> "let helper = add(1, 2)\n"
-    <> "let main_t = {transformer: (a) -> { Ok({tag: \"int\", value: helper}) }, effects: []}\n"
+    <> "let main_t = {transformer: (a) -> { Ok(Int(helper)) }, effects: []}\n"
     <> "main_t(0)"
   let assert #(sandbox.Returned(Ok(0)), run) = eval_macros(program)
   let assert [printed] = run.stdout
@@ -184,7 +180,7 @@ pub fn a_transformer_defined_below_an_invocation_is_a_named_failure_test() {
   let program =
     "let helper = other(1)\n"
     <> "let other = {transformer: (a) -> { Ok(a) }, effects: []}\n"
-    <> "let main_t = {transformer: (a) -> { Ok({tag: \"int\", value: helper}) }, effects: []}\n"
+    <> "let main_t = {transformer: (a) -> { Ok(Int(helper)) }, effects: []}\n"
     <> "main_t(0)"
   let assert #(sandbox.Returned(Error("")), run) = eval_macros(program)
   let assert [report] = run.stdout
@@ -227,14 +223,14 @@ pub fn a_perform_in_a_called_helper_is_denied_dynamically_test() {
 
 pub fn a_returned_perform_flows_into_the_normal_pipeline_test() {
   let program =
-    "let t = {transformer: (a) -> { Ok({tag: \"apply\", func: {tag: \"perform\", label: \"StandardOut\"}, arg: {tag: \"str\", value: \"hi\"}}) }, effects: []}\nt(0)"
+    "let t = {transformer: (a) -> { Ok(Apply({func: Perform(\"StandardOut\"), arg: Str(\"hi\")})) }, effects: []}\nt(0)"
   let assert #(sandbox.Returned(Ok(0)), run) = run_macros(program)
   assert string.contains(string.join(run.stdout, "\n"), "hi")
 }
 
 pub fn a_returned_unpinned_reference_is_refused_test() {
   let program =
-    "let t = {transformer: (a) -> { Ok({tag: \"reference\", text: \"@somepkg\"}) }, effects: []}\nt(1)"
+    "let t = {transformer: (a) -> { Ok(Reference(\"@somepkg\")) }, effects: []}\nt(1)"
   let assert #(sandbox.Returned(Error("")), run) = eval_macros(program)
   let assert [report] = run.stdout
   assert string.contains(report, "transformer `t`")
@@ -243,7 +239,7 @@ pub fn a_returned_unpinned_reference_is_refused_test() {
 
 pub fn a_returned_unbound_var_is_an_inference_error_test() {
   let program =
-    "let t = {transformer: (a) -> { Ok({tag: \"var\", name: \"nonexistent\"}) }, effects: []}\nt(1)"
+    "let t = {transformer: (a) -> { Ok(Var(\"nonexistent\")) }, effects: []}\nt(1)"
   let assert #(sandbox.Returned(Ok(1)), run) = eval_macros(program)
   assert string.contains(
     string.join(run.stderr, "\n"),
@@ -275,7 +271,7 @@ pub fn flag_off_strips_transformers_test() {
 
 pub fn fuel_exhaustion_names_the_invocation_chain_test() {
   let program =
-    "let loop = {transformer: (a) -> { Ok({tag: \"apply\", func: {tag: \"var\", name: \"loop\"}, arg: a}) }, effects: []}\nloop(1)"
+    "let loop = {transformer: (a) -> { Ok(Apply({func: Var(\"loop\"), arg: a})) }, effects: []}\nloop(1)"
   let assert #(sandbox.Returned(Error("")), run) = eval_macros(program)
   let assert [report] = run.stdout
   assert string.contains(report, "macro expansion fuel exhausted (32)")

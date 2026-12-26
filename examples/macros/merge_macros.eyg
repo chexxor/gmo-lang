@@ -44,6 +44,6 @@
 //
 //   eyg --macros eval examples/macros/merge_macros.eyg
 //   eyg eval examples/macros/merge_macros.eyg
-let merge = {transformer: (a, b) -> { Ok({tag: "apply", func: {tag: "apply", func: {tag: "var", name: "merge_records"}, arg: a}, arg: b}) }, effects: []}
+let merge = {transformer: (a, b) -> { Ok(Apply({func: Apply({func: Var("merge_records"), arg: a}), arg: b})) }, effects: []}
 let merge_records = (a, b) -> { {x: b.x, y: b.y, z: b.z} }
 merge({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})

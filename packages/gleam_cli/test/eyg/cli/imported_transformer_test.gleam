@@ -82,7 +82,7 @@ fn eval_in(sb: sandbox.Sandbox(Nil), program: String) {
 }
 
 const merge_home: String =
-  "let merge = {transformer: (a, b) -> { Ok({tag: \"apply\", func: {tag: \"apply\", func: {tag: \"var\", name: \"merge_records\"}, arg: a}, arg: b}) }, effects: []}\n1"
+  "let merge = {transformer: (a, b) -> { Ok(Apply({func: Apply({func: Var(\"merge_records\"), arg: a}), arg: b})) }, effects: []}\n1"
 
 pub fn an_imported_transformer_expands_offline_from_the_store_test() {
   let #(bytes, cid) = module_block(merge_home)
@@ -135,7 +135,7 @@ pub fn an_imported_transformer_over_the_step_budget_fails_test() {
   let home =
     "let chainy = {transformer: (a) -> { let n = "
     <> chain
-    <> "\nOk({tag: \"int\", value: n}) }, effects: []}\n1"
+    <> "\nOk(Int(n)) }, effects: []}\n1"
   let #(bytes, cid) = module_block(home)
   let program = "let chainy = #" <> v1.to_string(cid) <> "\nchainy(0)"
   let assert #(sandbox.Returned(Error("")), run) =

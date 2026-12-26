@@ -4,6 +4,10 @@
 //// A transformer receives and returns a syntax value encoded
 //// only from existing runtime value shapes — `Record`,
 //// `LinkedList`, `Integer`, `String`, `Tagged`, `Binary`.
+//// The guest-facing shape is `Tagged(constructor, payload)`:
+//// multi-field nodes carry a named-field record payload,
+//// single-field nodes carry the leaf directly, and leaves
+//// carry the empty record (see `notes/syntax-type-design.md`).
 //// This module is pure: it does not depend on the interpreter,
 //// so it works over its own `Syntax` type, a structural
 //// mirror of those value shapes. `gleam_cli` converts
@@ -71,8 +75,12 @@ fn record_syntax(fields: List(#(String, Syntax))) -> Syntax {
   Record(dict.from_list(fields))
 }
 
-fn tagged_record(tag: String, fields: List(#(String, Syntax))) -> Syntax {
-  record_syntax([#("tag", String(tag)), ..fields])
+fn tagged_payload(label: String, fields: List(#(String, Syntax))) -> Syntax {
+  Tagged(label, record_syntax(fields))
+}
+
+fn tagged_leaf(label: String) -> Syntax {
+  Tagged(label, record_syntax([]))
 }
 
 fn binder_syntax(label: String) -> Syntax {
@@ -80,49 +88,47 @@ fn binder_syntax(label: String) -> Syntax {
 }
 
 /// Encode an IR tree as syntax-as-data. Metadata is dropped;
-/// binders are always written as plain `{name: …}`.
+/// binders are always written as plain `{name: …}`. Multi-field
+/// nodes carry a named-field record payload, single-field nodes
+/// carry the leaf directly, and leaves carry the empty record.
 pub fn encode(node: ir.Node(a)) -> Syntax {
   let #(expression, _meta) = node
   case expression {
-    ir.Variable(label) -> tagged_record("var", [#("name", String(label))])
+    ir.Variable(label) -> Tagged("Var", String(label))
     ir.Lambda(label, body) ->
-      tagged_record("lambda", [
+      tagged_payload("Lambda", [
         #("binder", binder_syntax(label)),
         #("body", encode(body)),
       ])
     ir.Apply(func, argument) ->
-      tagged_record("apply", [
+      tagged_payload("Apply", [
         #("func", encode(func)),
         #("arg", encode(argument)),
       ])
     ir.Let(label, definition, body) ->
-      tagged_record("let", [
+      tagged_payload("Let", [
         #("binder", binder_syntax(label)),
         #("value", encode(definition)),
         #("body", encode(body)),
       ])
-    ir.Binary(value) -> tagged_record("binary", [#("value", Binary(value))])
-    ir.Integer(value) -> tagged_record("int", [#("value", Integer(value))])
-    ir.String(value) -> tagged_record("str", [#("value", String(value))])
-    ir.Tail -> tagged_record("tail", [])
-    ir.Cons -> tagged_record("cons", [])
-    ir.Vacant -> tagged_record("vacant", [])
-    ir.Empty -> tagged_record("empty", [])
-    ir.Extend(label) -> tagged_record("extend", [#("label", String(label))])
-    ir.Select(label) -> tagged_record("select", [#("label", String(label))])
-    ir.Overwrite(label) ->
-      tagged_record("overwrite", [#("label", String(label))])
-    ir.Tag(label) -> tagged_record("tag", [#("label", String(label))])
-    ir.Case(label) -> tagged_record("case", [#("label", String(label))])
-    ir.NoCases -> tagged_record("nocases", [])
-    ir.Perform(label) -> tagged_record("perform", [#("label", String(label))])
-    ir.Handle(label) -> tagged_record("handle", [#("label", String(label))])
-    ir.Builtin(identifier) ->
-      tagged_record("builtin", [#("id", String(identifier))])
+    ir.Binary(value) -> Tagged("Binary", Binary(value))
+    ir.Integer(value) -> Tagged("Int", Integer(value))
+    ir.String(value) -> Tagged("Str", String(value))
+    ir.Tail -> tagged_leaf("Tail")
+    ir.Cons -> tagged_leaf("Cons")
+    ir.Vacant -> tagged_leaf("Vacant")
+    ir.Empty -> tagged_leaf("Empty")
+    ir.Extend(label) -> Tagged("Extend", String(label))
+    ir.Select(label) -> Tagged("Select", String(label))
+    ir.Overwrite(label) -> Tagged("Overwrite", String(label))
+    ir.Tag(label) -> Tagged("Tag", String(label))
+    ir.Case(label) -> Tagged("Case", String(label))
+    ir.NoCases -> tagged_leaf("NoCases")
+    ir.Perform(label) -> Tagged("Perform", String(label))
+    ir.Handle(label) -> Tagged("Handle", String(label))
+    ir.Builtin(identifier) -> Tagged("Builtin", String(identifier))
     ir.Reference(reference) ->
-      tagged_record("reference", [
-        #("text", String(ir.reference_to_string(reference))),
-      ])
+      Tagged("Reference", String(ir.reference_to_string(reference)))
   }
 }
 
@@ -135,145 +141,156 @@ pub fn decode(
   transformer: String,
 ) -> Result(ir.Node(m), Failure(m)) {
   case syntax {
-    Record(fields) ->
-      case dict.get(fields, "tag") {
-        Error(Nil) ->
-          fail(meta, transformer, "encoding is missing its `tag` field")
-        Ok(String(tag)) -> decode_tagged(tag, fields, meta, transformer)
-        Ok(other) ->
-          fail(
-            meta,
-            transformer,
-            "`tag` field should be a string, got " <> kind_name(other),
-          )
-      }
+    Tagged(label, payload) -> decode_tagged(label, payload, meta, transformer)
     other ->
       fail(
         meta,
         transformer,
-        "encoding should be a record with a `tag` field, got "
-          <> kind_name(other),
+        "encoding should be a tagged value, got " <> kind_name(other),
       )
   }
 }
 
 fn decode_tagged(
-  tag: String,
-  fields: Dict(String, Syntax),
+  label: String,
+  payload: Syntax,
   meta: m,
   transformer: String,
 ) -> Result(ir.Node(m), Failure(m)) {
-  case tag {
-    "var" -> decode_var(fields, meta, transformer)
-    "lambda" -> decode_lambda(fields, meta, transformer)
-    "let" -> decode_let(fields, meta, transformer)
-    "apply" -> decode_apply(fields, meta, transformer)
-    "int" -> decode_int(fields, meta, transformer)
-    "str" -> decode_str(fields, meta, transformer)
-    "binary" -> decode_binary(fields, meta, transformer)
-    "reference" -> decode_reference(fields, meta, transformer)
-    "cons" -> decode_leaf("cons", fields, meta, transformer, fn() { ir.Cons })
-    "tail" -> decode_leaf("tail", fields, meta, transformer, fn() { ir.Tail })
-    "vacant" ->
-      decode_leaf("vacant", fields, meta, transformer, fn() { ir.Vacant })
-    "empty" ->
-      decode_leaf("empty", fields, meta, transformer, fn() { ir.Empty })
-    "nocases" ->
-      decode_leaf("nocases", fields, meta, transformer, fn() { ir.NoCases })
-    "extend" -> decode_labelled("extend", fields, meta, transformer, ir.Extend)
-    "select" -> decode_labelled("select", fields, meta, transformer, ir.Select)
-    "overwrite" ->
-      decode_labelled("overwrite", fields, meta, transformer, ir.Overwrite)
-    "tag" -> decode_labelled("tag", fields, meta, transformer, ir.Tag)
-    "case" -> decode_labelled("case", fields, meta, transformer, ir.Case)
-    "builtin" -> decode_builtin(fields, meta, transformer)
-    "perform" ->
-      decode_labelled("perform", fields, meta, transformer, ir.Perform)
-    "handle" -> decode_labelled("handle", fields, meta, transformer, ir.Handle)
-    _ -> fail(meta, transformer, "unknown syntax tag `" <> tag <> "`")
+  case label {
+    "Var" -> decode_var(payload, meta, transformer)
+    "Lambda" -> decode_lambda(payload, meta, transformer)
+    "Let" -> decode_let(payload, meta, transformer)
+    "Apply" -> decode_apply(payload, meta, transformer)
+    "Int" -> decode_int(payload, meta, transformer)
+    "Str" -> decode_str(payload, meta, transformer)
+    "Binary" -> decode_binary(payload, meta, transformer)
+    "Reference" -> decode_reference(payload, meta, transformer)
+    "Cons" -> decode_leaf("Cons", payload, meta, transformer, fn() { ir.Cons })
+    "Tail" -> decode_leaf("Tail", payload, meta, transformer, fn() { ir.Tail })
+    "Vacant" ->
+      decode_leaf("Vacant", payload, meta, transformer, fn() { ir.Vacant })
+    "Empty" ->
+      decode_leaf("Empty", payload, meta, transformer, fn() { ir.Empty })
+    "NoCases" ->
+      decode_leaf("NoCases", payload, meta, transformer, fn() { ir.NoCases })
+    "Extend" ->
+      decode_string_leaf("Extend", payload, meta, transformer, ir.Extend)
+    "Select" ->
+      decode_string_leaf("Select", payload, meta, transformer, ir.Select)
+    "Overwrite" ->
+      decode_string_leaf("Overwrite", payload, meta, transformer, ir.Overwrite)
+    "Tag" -> decode_string_leaf("Tag", payload, meta, transformer, ir.Tag)
+    "Case" -> decode_string_leaf("Case", payload, meta, transformer, ir.Case)
+    "Builtin" ->
+      decode_string_leaf("Builtin", payload, meta, transformer, ir.Builtin)
+    "Perform" ->
+      decode_string_leaf("Perform", payload, meta, transformer, ir.Perform)
+    "Handle" ->
+      decode_string_leaf("Handle", payload, meta, transformer, ir.Handle)
+    _ -> fail(meta, transformer, "unknown syntax constructor `" <> label <> "`")
+  }
+}
+
+/// The record payload of a multi-field node, or a failure
+/// naming the constructor whose payload was not a record.
+fn decode_record_payload(
+  label: String,
+  payload: Syntax,
+  meta: m,
+  transformer: String,
+) -> Result(Dict(String, Syntax), Failure(m)) {
+  case payload {
+    Record(fields) -> Ok(fields)
+    other ->
+      fail(
+        meta,
+        transformer,
+        "`" <> label <> "` payload should be a record, got " <> kind_name(other),
+      )
   }
 }
 
 fn decode_leaf(
-  tag: String,
-  fields: Dict(String, Syntax),
+  label: String,
+  payload: Syntax,
   meta: m,
   transformer: String,
   build: fn() -> ir.Expression(m),
 ) -> Result(ir.Node(m), Failure(m)) {
-  case require_exact(fields, ["tag"], meta, transformer, tag) {
+  use fields <- result.try(decode_record_payload(
+    label,
+    payload,
+    meta,
+    transformer,
+  ))
+  case require_exact(fields, [], meta, transformer, label) {
     Error(failure) -> Error(failure)
     Ok(Nil) -> Ok(#(build(), meta))
   }
 }
 
-fn decode_labelled(
-  tag: String,
-  fields: Dict(String, Syntax),
+/// A single-field node whose payload is a string leaf.
+fn decode_string_leaf(
+  label: String,
+  payload: Syntax,
   meta: m,
   transformer: String,
   build: fn(String) -> ir.Expression(m),
 ) -> Result(ir.Node(m), Failure(m)) {
-  case require_exact(fields, ["tag", "label"], meta, transformer, tag) {
-    Error(failure) -> Error(failure)
-    Ok(Nil) ->
-      case as_string(fields, "label", meta, transformer, tag) {
-        Error(failure) -> Error(failure)
-        Ok(label) -> Ok(#(build(label), meta))
-      }
-  }
-}
-
-fn decode_builtin(
-  fields: Dict(String, Syntax),
-  meta: m,
-  transformer: String,
-) -> Result(ir.Node(m), Failure(m)) {
-  case require_exact(fields, ["tag", "id"], meta, transformer, "builtin") {
-    Error(failure) -> Error(failure)
-    Ok(Nil) ->
-      case as_string(fields, "id", meta, transformer, "builtin") {
-        Error(failure) -> Error(failure)
-        Ok(identifier) -> Ok(#(ir.Builtin(identifier), meta))
-      }
+  case payload {
+    String(value) -> Ok(#(build(value), meta))
+    other ->
+      fail(
+        meta,
+        transformer,
+        "`" <> label <> "` payload should be a string, got " <> kind_name(other),
+      )
   }
 }
 
 fn decode_var(
-  fields: Dict(String, Syntax),
+  payload: Syntax,
   meta: m,
   transformer: String,
 ) -> Result(ir.Node(m), Failure(m)) {
   // Kind-specific rejection first: a `mark` is a Tier 2
-  // spelling, not a malformed `var`.
-  case dict.has_key(fields, "mark") {
-    True ->
-      fail(
-        meta,
-        transformer,
-        "a `mark` reference is a Tier 2 spelling and is rejected in Tier 1",
-      )
-    False ->
-      case require_exact(fields, ["tag", "name"], meta, transformer, "var") {
-        Error(failure) -> Error(failure)
-        Ok(Nil) ->
-          case as_string(fields, "name", meta, transformer, "var") {
-            Error(failure) -> Error(failure)
-            Ok(name) -> Ok(#(ir.Variable(name), meta))
-          }
+  // spelling, not a malformed `Var`.
+  case payload {
+    Record(fields) ->
+      case dict.has_key(fields, "mark") {
+        True ->
+          fail(
+            meta,
+            transformer,
+            "a `mark` reference is a Tier 2 spelling and is rejected in Tier 1",
+          )
+        False ->
+          fail(
+            meta,
+            transformer,
+            "`Var` payload should be a string, got record",
+          )
       }
+    _other -> decode_string_leaf("Var", payload, meta, transformer, ir.Variable)
   }
 }
 
 fn decode_lambda(
-  fields: Dict(String, Syntax),
+  payload: Syntax,
   meta: m,
   transformer: String,
 ) -> Result(ir.Node(m), Failure(m)) {
+  use fields <- result.try(decode_record_payload(
+    "Lambda",
+    payload,
+    meta,
+    transformer,
+  ))
   case decode_binder(fields, meta, transformer) {
     Error(failure) -> Error(failure)
     Ok(label) ->
-      case decode_child(fields, "body", meta, transformer, "lambda") {
+      case decode_child(fields, "body", meta, transformer, "Lambda") {
         Error(failure) -> Error(failure)
         Ok(body) -> Ok(#(ir.Lambda(label, body), meta))
       }
@@ -281,17 +298,23 @@ fn decode_lambda(
 }
 
 fn decode_let(
-  fields: Dict(String, Syntax),
+  payload: Syntax,
   meta: m,
   transformer: String,
 ) -> Result(ir.Node(m), Failure(m)) {
+  use fields <- result.try(decode_record_payload(
+    "Let",
+    payload,
+    meta,
+    transformer,
+  ))
   case decode_binder(fields, meta, transformer) {
     Error(failure) -> Error(failure)
     Ok(label) ->
-      case decode_child(fields, "value", meta, transformer, "let") {
+      case decode_child(fields, "value", meta, transformer, "Let") {
         Error(failure) -> Error(failure)
         Ok(value) ->
-          case decode_child(fields, "body", meta, transformer, "let") {
+          case decode_child(fields, "body", meta, transformer, "Let") {
             Error(failure) -> Error(failure)
             Ok(body) -> Ok(#(ir.Let(label, value, body), meta))
           }
@@ -300,19 +323,23 @@ fn decode_let(
 }
 
 fn decode_apply(
-  fields: Dict(String, Syntax),
+  payload: Syntax,
   meta: m,
   transformer: String,
 ) -> Result(ir.Node(m), Failure(m)) {
-  case
-    require_exact(fields, ["tag", "func", "arg"], meta, transformer, "apply")
-  {
+  use fields <- result.try(decode_record_payload(
+    "Apply",
+    payload,
+    meta,
+    transformer,
+  ))
+  case require_exact(fields, ["func", "arg"], meta, transformer, "Apply") {
     Error(failure) -> Error(failure)
     Ok(Nil) ->
-      case decode_child(fields, "func", meta, transformer, "apply") {
+      case decode_child(fields, "func", meta, transformer, "Apply") {
         Error(failure) -> Error(failure)
         Ok(func) ->
-          case decode_child(fields, "arg", meta, transformer, "apply") {
+          case decode_child(fields, "arg", meta, transformer, "Apply") {
             Error(failure) -> Error(failure)
             Ok(argument) -> Ok(#(ir.Apply(func, argument), meta))
           }
@@ -321,90 +348,79 @@ fn decode_apply(
 }
 
 fn decode_int(
-  fields: Dict(String, Syntax),
+  payload: Syntax,
   meta: m,
   transformer: String,
 ) -> Result(ir.Node(m), Failure(m)) {
-  case require_exact(fields, ["tag", "value"], meta, transformer, "int") {
-    Error(failure) -> Error(failure)
-    Ok(Nil) ->
-      case dict.get(fields, "value") {
-        Error(Nil) -> fail(meta, transformer, "`int` encoding has no `value`")
-        Ok(Integer(value)) -> Ok(#(ir.Integer(value), meta))
-        Ok(other) ->
-          fail(
-            meta,
-            transformer,
-            "`value` field of an `int` should be an integer, got "
-              <> kind_name(other),
-          )
-      }
+  case payload {
+    Integer(value) -> Ok(#(ir.Integer(value), meta))
+    other ->
+      fail(
+        meta,
+        transformer,
+        "`Int` payload should be an integer, got " <> kind_name(other),
+      )
   }
 }
 
 fn decode_str(
-  fields: Dict(String, Syntax),
+  payload: Syntax,
   meta: m,
   transformer: String,
 ) -> Result(ir.Node(m), Failure(m)) {
-  case require_exact(fields, ["tag", "value"], meta, transformer, "str") {
-    Error(failure) -> Error(failure)
-    Ok(Nil) ->
-      case as_string(fields, "value", meta, transformer, "str") {
-        Error(failure) -> Error(failure)
-        Ok(value) -> Ok(#(ir.String(value), meta))
-      }
+  case payload {
+    String(value) -> Ok(#(ir.String(value), meta))
+    other ->
+      fail(
+        meta,
+        transformer,
+        "`Str` payload should be a string, got " <> kind_name(other),
+      )
   }
 }
 
 fn decode_binary(
-  fields: Dict(String, Syntax),
+  payload: Syntax,
   meta: m,
   transformer: String,
 ) -> Result(ir.Node(m), Failure(m)) {
-  case require_exact(fields, ["tag", "value"], meta, transformer, "binary") {
-    Error(failure) -> Error(failure)
-    Ok(Nil) ->
-      case dict.get(fields, "value") {
-        Error(Nil) ->
-          fail(meta, transformer, "`binary` encoding has no `value`")
-        Ok(Binary(value)) -> Ok(#(ir.Binary(value), meta))
-        Ok(other) ->
-          fail(
-            meta,
-            transformer,
-            "`value` field of a `binary` should be binary, got "
-              <> kind_name(other),
-          )
-      }
+  case payload {
+    Binary(value) -> Ok(#(ir.Binary(value), meta))
+    other ->
+      fail(
+        meta,
+        transformer,
+        "`Binary` payload should be binary, got " <> kind_name(other),
+      )
   }
 }
 
 fn decode_reference(
-  fields: Dict(String, Syntax),
+  payload: Syntax,
   meta: m,
   transformer: String,
 ) -> Result(ir.Node(m), Failure(m)) {
-  case require_exact(fields, ["tag", "text"], meta, transformer, "reference") {
-    Error(failure) -> Error(failure)
-    Ok(Nil) ->
-      case as_string(fields, "text", meta, transformer, "reference") {
-        Error(failure) -> Error(failure)
-        Ok(text) ->
-          case parse_reference(text) {
-            Ok(reference) -> Ok(#(ir.Reference(reference), meta))
-            Error(Nil) ->
-              fail(
-                meta,
-                transformer,
-                "reference `" <> text <> "` cannot be rebuilt",
-              )
-          }
+  case payload {
+    String(text) ->
+      case parse_reference(text) {
+        Ok(reference) -> Ok(#(ir.Reference(reference), meta))
+        Error(Nil) ->
+          fail(
+            meta,
+            transformer,
+            "reference `" <> text <> "` cannot be rebuilt",
+          )
       }
+    other ->
+      fail(
+        meta,
+        transformer,
+        "`Reference` payload should be a string, got " <> kind_name(other),
+      )
   }
 }
 
-/// Decode the `binder` field of a `lambda` / `let` encoding.
+/// Decode the `binder` field of a `Lambda` / `Let` payload.
 /// The Tier 2 spellings `{bind: …}` and `{fresh: …}` are
 /// rejected here, before the outer exact-field check runs.
 fn decode_binder(
@@ -477,10 +493,10 @@ fn decode_child(
     require_exact(
       fields,
       case context {
-        "lambda" -> ["tag", "binder", "body"]
-        "let" -> ["tag", "binder", "value", "body"]
-        "apply" -> ["tag", "func", "arg"]
-        _ -> ["tag", field]
+        "Lambda" -> ["binder", "body"]
+        "Let" -> ["binder", "value", "body"]
+        "Apply" -> ["func", "arg"]
+        _ -> [field]
       },
       meta,
       transformer,
@@ -700,28 +716,23 @@ pub fn decode_checked(
 
 fn collect_syntax_binders(syntax: Syntax) -> List(String) {
   case syntax {
-    Record(fields) -> {
-      let from_binder = case
-        dict.get(fields, "tag"),
-        dict.get(fields, "binder")
-      {
-        Ok(String("lambda")), Ok(Record(binder_fields))
-        | Ok(String("let")), Ok(Record(binder_fields))
+    Tagged(label, Record(fields)) ->
+      case label, dict.get(fields, "binder") {
+        "Lambda", Ok(Record(binder_fields))
+        | "Let", Ok(Record(binder_fields))
         ->
           case dict.get(binder_fields, "name") {
-            Ok(String(name)) -> [name]
-            _ -> []
+            Ok(String(name)) ->
+              list.append([name], collect_syntax_binders(Record(fields)))
+            _ -> collect_syntax_binders(Record(fields))
           }
-        _, _ -> []
+        _, _ -> collect_syntax_binders(Record(fields))
       }
-      list.append(
-        from_binder,
-        list.flatten(list.map(dict.values(fields), collect_syntax_binders)),
-      )
-    }
+    Tagged(_, value) -> collect_syntax_binders(value)
+    Record(fields) ->
+      list.flatten(list.map(dict.values(fields), collect_syntax_binders))
     LinkedList(elements) ->
       list.flatten(list.map(elements, collect_syntax_binders))
-    Tagged(_, value) -> collect_syntax_binders(value)
     _ -> []
   }
 }
