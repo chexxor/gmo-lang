@@ -152,6 +152,10 @@ under [commands/](./commands/). For how diagnostics travel on the failure channe
 - [`eyg packet show`](./commands/packet-show.md) - render a local packet record chain
 - [`eyg packet procure`](./commands/packet-procure.md) - resolve a name and land its module in the store
 - [`eyg packet resolve`](./commands/packet-resolve.md) - first contact with a packet record
+- [`eyg blame`](./commands/blame.md) - attribute a name's supersession chain
+- [`eyg gc`](./commands/gc.md) - collect the block store
+- [`eyg trust`](./commands/trust.md) - pin the key a name's records must be signed by
+- [`eyg config`](./commands/config.md) - read and write saved config values
 - [`eyg signatory initial`](./commands/signatory-initial.md) - create a signatory principal
 - [`eyg signatory list`](./commands/signatory-list.md) - list local signatory metadata
 - [`eyg signatory show`](./commands/signatory-show.md) - show signatory metadata and hub history

@@ -2,7 +2,7 @@
 name: eyg signatory list
 description: list local signatory metadata
 group: Tooling
-order: 291
+order: 295
 ---
 
 # `eyg signatory list`

@@ -3,7 +3,7 @@ id: cloudflare-workers-hosting
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-22
+verified_at: 2026-12-26
 verify: "grep -q 'is not https: the carriage ladder fetches over https only' packages/gleam_cli/src/eyg/cli/record.gleam && grep -q 'POST the record bytes first, PUT the pointer last' packages/gleam_cli/src/eyg/cli/record.gleam && grep -q 'fn pointer_path' packages/loam/src/loam/anchor.gleam && test -f examples/pantry_wordcount/repository/_eyg/pantry"
 confidence: medium
 sources: [packages/gleam_cli/src/eyg/cli/resolve.gleam, packages/gleam_cli/src/eyg/cli/record.gleam, packages/gleam_cli/src/eyg/cli/trust.gleam, packages/loam/src/loam/resolver.gleam, packages/loam/src/loam/anchor.gleam, packages/loam/src/loam/dns_anchor.gleam, packages/loam/src/loam/well_known.gleam, examples/pantry_wordcount/README.md]

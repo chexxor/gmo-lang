@@ -2,7 +2,7 @@
 name: eyg signatory show
 description: show signatory metadata and hub history
 group: Tooling
-order: 292
+order: 296
 ---
 
 # `eyg signatory show`

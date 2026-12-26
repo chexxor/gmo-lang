@@ -2,7 +2,7 @@
 name: eyg signatory initial
 description: create a signatory principal
 group: Tooling
-order: 290
+order: 294
 ---
 
 # `eyg signatory initial`
