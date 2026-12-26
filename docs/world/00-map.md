@@ -84,6 +84,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 | class-dictionaries-imports-gaps | Proposal: further investigate class dictionaries as they relate to package imports, and the other gaps in the ... | delegate | 2026-12-26 |
 | classes-flag-deprecation | Proposal: consider deprecating the `--classes <table>` CLI flag and moving class dictionaries to userland. | delegate | 2026-12-26 |
 | cli-help-per-command | Proposal: give every command a `--help` of its own, generated from the same definition that generates the website's ... | delegate | 2026-12-26 |
+| cloudflare-workers-hosting | Roadmap item: host the cultivar anchor services publicly on Cloudflare Workers on the free plan, if the free plan's ... | delegate | 2026-12-22 |
 | doc-why-convention | Proposal: every end-user document in `guides/` must state, in its first screen, **why the document exists**, not only ... | delegate | 2026-12-26 |
 | ffi-layer | **Superseded by [ADR-002-ffi-two-axes](../decisions/ADR-002-ffi-two-axes.md).** The decision below still holds - ... | delegate | 2026-12-26 |
 | hole-vs-unreadable | A milestone plan, not a change. | delegate | 2026-12-26 |
@@ -93,10 +94,12 @@ the command that re-checks each one. Task state and session narrative do not bel
 | ir-version-attribute | Proposal: give an EYG IR document a **format version** that a consumer can read before it interprets the document, and ... | delegate | 2026-12-26 |
 | multiline-strings | ## Why Three facts, each from a command run while writing this page. | delegate | 2026-12-26 |
 | origin-resolution | **Claim:** the chain a consumer needs - *this CID → which package → what the docs say → where the source is* - is half ... | delegate | 2026-12-26 |
+| package-manager-improvement | Assessment only: whether improving the package manager (cultivar resolution, anchors, and the hub) is worth the next ... | delegate | 2026-12-22 |
 | publish-check-gate | Proposal: run the analysis pass locally, before any network call, when publishing. | delegate | 2026-12-26 |
 | publish-dialect-parity | Proposal: the publish path must run the same dialect and the same elaboration pass as `run`, `check` and `compile`, and ... | delegate | 2026-12-26 |
 | publish-local-gate | The concrete version of options A and B in [publish-check-gate](publish-check-gate.md): run the hub's gate in the CLI ... | delegate | 2026-12-26 |
 | record-merge | Proposal: build one record from two, the second record's fields winning. | delegate | 2026-12-26 |
+| record-reflection | Proposal: give EYG a record-reflection builtin family — enumerate, read, and rebuild records by label at run time — so ... | delegate | 2026-12-26 |
 | release-attestation | Proposal: record *what was checked* about a published module, next to the module, so a consumer does not have to re-run ... | delegate | 2026-12-26 |
 | repository-architecture | **Prediction, stated as a proposal:** an EYG package repository needs four layers, and the line between them should be ... | delegate | 2026-12-26 |
 | surface-envelope | **Claim:** the effect surface - which effects a program may perform and under which policy fields - can be declared in ... | delegate | 2026-12-26 |
@@ -108,7 +111,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 
 ## Where to look for a claim
 
-- entities: 29 · invariants: 10 · decisions: 32 · runbooks: 4 · traps: 13
+- entities: 29 · invariants: 10 · decisions: 35 · runbooks: 4 · traps: 13
 - suspect right now: ADR-007-one-report-two-encodings, agent.tooling, cli.effect-surface, cli.ffi-declaration, formal.audit-register, formal.lean-proof, formal.mirror-coverage, formal.proof-guide, guide.ffi-overview, overlay.policy-gate, doc-why-convention, hygienic-macro-layer, surface-ir-bridge
 - re-check everything: `npm run world` · gate: `npm run world:lint` · regenerate this index: `npm run world:map`
 <!-- END GENERATED -->
