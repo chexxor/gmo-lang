@@ -336,7 +336,11 @@ what follows it is `=`, not a precedence. A declaration must textually precede i
 
 ## Records
 
-Records are ordered collections of named fields, written with `{}`.
+Records are collections of named fields, written with `{}`. Field order
+is part of the surface syntax (and the IR/type chain), but it is not
+semantically significant: unification and `!equal` are order-insensitive
+and the runtime does not preserve field order, so `{a: 1, b: 2}` and
+`{b: 2, a: 1}` are the same record.
 
 ```eyg
 let _ = {}
