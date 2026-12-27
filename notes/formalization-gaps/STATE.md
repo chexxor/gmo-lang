@@ -53,7 +53,14 @@ bound remains blocker FUEL-GENERAL (see below).
   Remaining obstruction: binding/expanding store entries needs a chain-rank
   potential through `rewriteRowF`/`rewriteEffectF`, whose `mono` fresh
   bindings are not rank-preserving for a fixed rank function; not attempted
-  beyond the fragment above.
+  beyond the fragment above. Re-examined 2026-12-27 (commit 53c89afe): the
+  general proof reduces to a well-founded rank on the binding graph — bound
+  expansion replaces a var by its binding, whose bound vars must have
+  strictly smaller rank under acyclicity; structural splits decrease the
+  sum of resolved type sizes. Needs an inductive acyclicity predicate plus
+  a rank function defined by well-founded recursion, then a lexicographic
+  measure on (unbound vars, resolved-size sum, rank multiset). Not a
+  local fix; scoped as its own milestone or out of scope by /goal-tweak.
 - P9-APPLY: restricted P9 `apply` case needs the closure's body typing and
   captured env consistency, which `ValTy` does not record.
 - Pre-existing concurrent WIP in the working tree (guides, packages) is not part of
