@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 260 theorems, and it ends with exactly one `#print axioms` line per
+The file states 267 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -6592,6 +6592,913 @@ theorem stratified_via_rankF {s : Store} (hs : StrongAcyclic s)
     rw [hstab] at hedge
     exact hedge
 
+
+def pairPot (ρ : Nat -> Nat) (B : Nat) : List (Ty × Ty) -> Nat
+  | [] => 0
+  | p :: rest => pot ρ B p.1 + pot ρ B p.2 + pairPot ρ B rest
+
+def RewriteHead (p : Ty × Ty) : Prop :=
+  match p with
+  | (Ty.rowExtend _ _ _, _) => True
+  | (_, Ty.rowExtend _ _ _) => True
+  | (Ty.effectExtend _ _ _ _, _) => True
+  | (_, Ty.effectExtend _ _ _ _) => True
+  | _ => False
+
+theorem pot_pos {ρ : Nat -> Nat} {B : Nat} {t : Ty} : 0 < pot ρ B t := by
+  simp only [pot]
+  have h : 1 ≤ tySize t := sizeList_pos
+  omega
+
+theorem pairPot_cons_drop {ρ : Nat -> Nat} {B : Nat} {t1 t2 : Ty}
+    {rest : List (Ty × Ty)} :
+    pairPot ρ B rest < pairPot ρ B ((t1, t2) :: rest) := by
+  simp only [pairPot]
+  have h1 := pot_pos (ρ := ρ) (B := B) (t := t1)
+  have h2 := pot_pos (ρ := ρ) (B := B) (t := t2)
+  omega
+
+theorem pairPot_replace_left {ρ : Nat -> Nat} {B : Nat} {t1 t1' t2 : Ty}
+    {rest : List (Ty × Ty)} (h : pot ρ B t1' < pot ρ B t1) :
+    pairPot ρ B ((t1', t2) :: rest) < pairPot ρ B ((t1, t2) :: rest) := by
+  simp only [pairPot]; omega
+
+theorem pairPot_replace_right {ρ : Nat -> Nat} {B : Nat} {t1 t2 t2' : Ty}
+    {rest : List (Ty × Ty)} (h : pot ρ B t2' < pot ρ B t2) :
+    pairPot ρ B ((t1, t2') :: rest) < pairPot ρ B ((t1, t2) :: rest) := by
+  simp only [pairPot]; omega
+
+theorem mem_of_dictGet_bound {s : Store} {i : Nat} {t' : Ty}
+    (hget : dictGet s i = some (Binding.bound t')) : (i, Binding.bound t') ∈ s := by
+  obtain ⟨e, hemem, he1, he2⟩ := dictGet_mem hget
+  obtain ⟨ej, eb⟩ := e; simp only at he1 he2; subst he1; subst he2; exact hemem
+
+
+theorem step_unbound_nonvar {vb : Bool} {i blvl fuel lvl : Nat} {t2 : Ty}
+    {rest : List (Ty × Ty)} {s : Store}
+    (ht2 : ∀ vb2 j, t2 ≠ Ty.var vb2 j)
+    (hget : dictGet s i = some (Binding.unbound blvl)) :
+    step fuel ((Ty.var vb i, t2) :: rest) lvl s =
+      match occursF fuel i blvl [t2] s with
+      | .ok s' => .cont rest (dictInsert s' i (Binding.bound t2))
+      | .error r s' => .fail r s'
+      | .outOfFuel => .stuck := by
+  cases t2 with
+  | var vb2 j => exact absurd rfl (ht2 vb2 j)
+  | _ => simp [step, step.bindPair, step.structural, findBinding, hget]
+
+theorem step_pot_lt {ρ : Nat -> Nat} {B fuel lvl : Nat} {ws : List (Ty × Ty)}
+    {s : Store} (hB : 1 ≤ B) (hs : StratifiedStore ρ s) (hmax : maxBoundTySize s < B) :
+    match step fuel ws lvl s with
+    | .cont ws' _ => pairPot ρ B ws' < pairPot ρ B ws ∨
+        match ws with
+        | (t1, t2) :: _ => RewriteHead (t1, t2)
+        | [] => False
+    | _ => True := by
+  cases hws : ws with
+  | nil => simp [step]
+  | cons p rest =>
+    obtain ⟨t1, t2⟩ := p
+    cases h1 : findBinding t1 s with
+    | some b1 =>
+      cases b1 with
+      | bound t1' =>
+        cases t1 with
+        | var vb i =>
+          have hget : dictGet s i = some (Binding.bound t1') := by
+            have hh : findBinding (Ty.var vb i) s = some (Binding.bound t1') := h1
+            simpa [findBinding] using hh
+          cases t2 with
+          | var vb2 j =>
+            by_cases hij : (i == j) = true
+            · have hstep : step fuel ((Ty.var vb i, Ty.var vb2 j) :: rest) lvl s =
+                  .cont rest s := by simp [step, hij]
+              rw [hstep]; left; exact pairPot_cons_drop
+            · have hstep : step fuel ((Ty.var vb i, Ty.var vb2 j) :: rest) lvl s =
+                  .cont ((t1', Ty.var vb2 j) :: rest) s := by
+                simp [step, step.bindPair, step.structural, findBinding, hget, hij]
+              rw [hstep]; left
+              apply pairPot_replace_left
+              exact pot_bound_expansion hB hs hmax (mem_of_dictGet_bound hget)
+          | _ =>
+            simp only [step, step.bindPair, step.structural, findBinding, hget]
+            left
+            apply pairPot_replace_left
+            exact pot_bound_expansion hB hs hmax (mem_of_dictGet_bound hget)
+        | _ => simp [findBinding] at h1
+      | unbound blvl =>
+        cases t1 with
+        | var vb i =>
+          have hget : dictGet s i = some (Binding.unbound blvl) := by
+            have hh : findBinding (Ty.var vb i) s = some (Binding.unbound blvl) := h1
+            simpa [findBinding] using hh
+          cases h2eq : t2 with
+          | var vb2 j =>
+            by_cases hij : (i == j) = true
+            · have hstep : step fuel ((Ty.var vb i, Ty.var vb2 j) :: rest) lvl s =
+                  .cont rest s := by simp [step, hij]
+              rw [hstep]; left; exact pairPot_cons_drop
+            · have hne : i ≠ j := by simpa [beq_iff_eq] using hij
+              cases hget2 : dictGet s j with
+                | some b2 =>
+                  cases b2 with
+                  | bound t2' =>
+                    have hstep : step fuel ((Ty.var vb i, Ty.var vb2 j) :: rest) lvl s =
+                        .cont ((Ty.var vb i, t2') :: rest) s := by
+                      simp [step, step.bindPair, step.structural, findBinding, hget, hget2, hne]
+                    rw [hstep]; left
+                    apply pairPot_replace_right
+                    exact pot_bound_expansion hB hs hmax (mem_of_dictGet_bound hget2)
+                  | unbound _ =>
+                    cases hocc : occursF fuel i blvl [Ty.var vb2 j] s with
+                    | ok s' =>
+                      have hstep : step fuel ((Ty.var vb i, Ty.var vb2 j) :: rest) lvl s =
+                          .cont rest (dictInsert s' i (Binding.bound (Ty.var vb2 j))) := by
+                        simp [step, step.bindPair, step.structural, findBinding, hget, hget2, hocc, hne]
+                      rw [hstep]; left; exact pairPot_cons_drop
+                    | error r s' =>
+                      have hstep : step fuel ((Ty.var vb i, Ty.var vb2 j) :: rest) lvl s = .fail r s' := by
+                        simp [step, step.bindPair, step.structural, findBinding, hget, hget2, hocc, hne]
+                      rw [hstep]; trivial
+                    | outOfFuel =>
+                      have hstep : step fuel ((Ty.var vb i, Ty.var vb2 j) :: rest) lvl s = .stuck := by
+                        simp [step, step.bindPair, step.structural, findBinding, hget, hget2, hocc, hne]
+                      rw [hstep]; trivial
+                | none =>
+                  cases hocc : occursF fuel i blvl [Ty.var vb2 j] s with
+                  | ok s' =>
+                    have hstep : step fuel ((Ty.var vb i, Ty.var vb2 j) :: rest) lvl s =
+                        .cont rest (dictInsert s' i (Binding.bound (Ty.var vb2 j))) := by
+                      simp [step, step.bindPair, step.structural, findBinding, hget, hget2, hocc, hne]
+                    rw [hstep]; left; exact pairPot_cons_drop
+                  | error r s' =>
+                    have hstep : step fuel ((Ty.var vb i, Ty.var vb2 j) :: rest) lvl s = .fail r s' := by
+                      simp [step, step.bindPair, step.structural, findBinding, hget, hget2, hocc, hne]
+                    rw [hstep]; trivial
+                  | outOfFuel =>
+                    have hstep : step fuel ((Ty.var vb i, Ty.var vb2 j) :: rest) lvl s = .stuck := by
+                      simp [step, step.bindPair, step.structural, findBinding, hget, hget2, hocc, hne]
+                    rw [hstep]; trivial
+          | _ =>
+            cases hocc : occursF fuel i blvl [t2] s with
+            | ok s' =>
+              rw [h2eq] at hocc
+              have hstep : step fuel ((Ty.var vb i, t2) :: rest) lvl s =
+                  .cont rest (dictInsert s' i (Binding.bound t2)) := by
+                simp [step, step.bindPair, step.structural, findBinding, hget, hocc, h2eq]
+              rw [h2eq] at hstep; rw [hstep]; left; exact pairPot_cons_drop
+            | error r s' =>
+              rw [h2eq] at hocc
+              have hstep : step fuel ((Ty.var vb i, t2) :: rest) lvl s = .fail r s' := by
+                simp [step, step.bindPair, step.structural, findBinding, hget, hocc, h2eq]
+              rw [h2eq] at hstep; rw [hstep]; trivial
+            | outOfFuel =>
+              rw [h2eq] at hocc
+              have hstep : step fuel ((Ty.var vb i, t2) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, hget, hocc, h2eq]
+              rw [h2eq] at hstep; rw [hstep]; trivial
+        | _ => simp [findBinding] at h1
+    | none =>
+      cases h2 : findBinding t2 s with
+      | some b2 =>
+        cases b2 with
+        | bound t2' =>
+          cases t2 with
+          | var vb j =>
+            have hget : dictGet s j = some (Binding.bound t2') := by
+              have hh : findBinding (Ty.var vb j) s = some (Binding.bound t2') := h2
+              simpa [findBinding] using hh
+            cases t1 with
+            | var vb1 i =>
+              by_cases hij : (i == j) = true
+              · have hstep : step fuel ((Ty.var vb1 i, Ty.var vb j) :: rest) lvl s =
+                    .cont rest s := by simp [step, hij]
+                rw [hstep]; left; exact pairPot_cons_drop
+              · have hget1 : dictGet s i = none := by simpa [findBinding] using h1
+                have hstep : step fuel ((Ty.var vb1 i, Ty.var vb j) :: rest) lvl s =
+                    .cont ((Ty.var vb1 i, t2') :: rest) s := by
+                  simp [step, step.bindPair, step.structural, findBinding, hget, hget1, hij]
+                rw [hstep]; left
+                apply pairPot_replace_right
+                exact pot_bound_expansion hB hs hmax (mem_of_dictGet_bound hget)
+            | _ =>
+              simp only [step, step.bindPair, step.structural, findBinding, hget, h1]
+              left
+              apply pairPot_replace_right
+              exact pot_bound_expansion hB hs hmax (mem_of_dictGet_bound hget)
+          | _ => simp [findBinding] at h2
+        | unbound blvl =>
+          cases t2 with
+          | var vb j =>
+            have hget2 : dictGet s j = some (Binding.unbound blvl) := by
+              have hh : findBinding (Ty.var vb j) s = some (Binding.unbound blvl) := h2
+              simpa [findBinding] using hh
+            cases t1 with
+            | var vb1 i =>
+              by_cases hij : (i == j) = true
+              · have hstep : step fuel ((Ty.var vb1 i, Ty.var vb j) :: rest) lvl s =
+                    .cont rest s := by simp [step, hij]
+                rw [hstep]; left; exact pairPot_cons_drop
+              · have hget1 : dictGet s i = none := by simpa [findBinding] using h1
+                cases hocc : occursF fuel j blvl [Ty.var vb1 i] s with
+                | ok s' =>
+                  have hstep : step fuel ((Ty.var vb1 i, Ty.var vb j) :: rest) lvl s =
+                      .cont rest (dictInsert s' j (Binding.bound (Ty.var vb1 i))) := by
+                    simp [step, step.bindPair, step.structural, findBinding, hget1, hget2, hocc, hij]
+                  rw [hstep]; left; exact pairPot_cons_drop
+                | error r s' =>
+                  have hstep : step fuel ((Ty.var vb1 i, Ty.var vb j) :: rest) lvl s = .fail r s' := by
+                    simp [step, step.bindPair, step.structural, findBinding, hget1, hget2, hocc, hij]
+                  rw [hstep]; trivial
+                | outOfFuel =>
+                  have hstep : step fuel ((Ty.var vb1 i, Ty.var vb j) :: rest) lvl s = .stuck := by
+                    simp [step, step.bindPair, step.structural, findBinding, hget1, hget2, hocc, hij]
+                  rw [hstep]; trivial
+            | _ =>
+              simp only [step, step.bindPair, step.structural, findBinding, h1, hget2]
+              cases hocc : occursF fuel j blvl _ s with
+              | ok s' => left; exact pairPot_cons_drop
+              | error r s' => trivial
+              | outOfFuel => trivial
+          | _ => simp [findBinding] at h2
+      | none =>
+        cases h1eq : t1 with
+        | var vb1 i =>
+          subst h1eq
+          have hget1 : dictGet s i = none := h1
+          cases h2eq : t2 with
+          | var vb2 j =>
+            subst h2eq
+            have hget2 : dictGet s j = none := h2
+            by_cases hij : (i == j) = true
+            · simp [step, hij]; left; exact pairPot_cons_drop
+            · simp [step, step.bindPair, step.structural, findBinding, hget1, hget2, hij]
+          | rowExtend l f r =>
+            subst h2eq
+            cases hr : rewriteRowF fuel l (Ty.var vb1 i) lvl s r with
+            | ok f2 r2 s' =>
+              have hstep : step fuel ((Ty.var vb1 i, Ty.rowExtend l f r) :: rest) lvl s = .cont ((f, f2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hget1, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.var vb1 i, Ty.rowExtend l f r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hget1, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.var vb1 i, Ty.rowExtend l f r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hget1, hr]
+              rw [hstep]; trivial
+          | effectExtend l lift rp r =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l (Ty.var vb1 i) lvl s r with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.var vb1 i, Ty.effectExtend l lift rp r) :: rest) lvl s = .cont ((lift, eff2.1) :: (rp, eff2.2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hget1, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.var vb1 i, Ty.effectExtend l lift rp r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hget1, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.var vb1 i, Ty.effectExtend l lift rp r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hget1, hr]
+              rw [hstep]; trivial
+          | _ => simp [step, step.bindPair, step.structural, findBinding, hget1]
+        | arrow a1 e1 r1 =>
+          subst h1eq
+          cases h2eq : t2 with
+          | var vb2 j =>
+            subst h2eq
+            have hget2 : dictGet s j = none := h2
+            simp [step, step.bindPair, step.structural, findBinding, h1, hget2]
+          | arrow a2 e2 r2 =>
+            subst h2eq
+            have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.arrow a2 e2 r2) :: rest) lvl s = .cont ((a1, a2) :: (e1, e2) :: (r1, r2) :: rest) s := rfl
+            rw [hstep]; left; simp only [pairPot]; rw [pot_arrow, pot_arrow]; omega
+          | rowExtend l f r =>
+            subst h2eq
+            cases hr : rewriteRowF fuel l (Ty.arrow a1 e1 r1) lvl s r with
+            | ok f2 r2 s' =>
+              have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.rowExtend l f r) :: rest) lvl s = .cont ((f, f2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.rowExtend l f r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.rowExtend l f r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | effectExtend l lift rp r =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l (Ty.arrow a1 e1 r1) lvl s r with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.effectExtend l lift rp r) :: rest) lvl s = .cont ((lift, eff2.1) :: (rp, eff2.2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.effectExtend l lift rp r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.effectExtend l lift rp r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | _ => simp [step, step.bindPair, step.structural, findBinding, h1, h2]
+        | list a1 =>
+          subst h1eq
+          cases h2eq : t2 with
+          | var vb2 j =>
+            subst h2eq
+            have hget2 : dictGet s j = none := h2
+            simp [step, step.bindPair, step.structural, findBinding, h1, hget2]
+          | list a2 =>
+            subst h2eq
+            have hstep : step fuel ((Ty.list a1, Ty.list a2) :: rest) lvl s = .cont ((a1, a2) :: rest) s := rfl
+            rw [hstep]; left; simp only [pairPot]; rw [pot_list, pot_list]; omega
+          | rowExtend l f r =>
+            subst h2eq
+            cases hr : rewriteRowF fuel l (Ty.list a1) lvl s r with
+            | ok f2 r2 s' =>
+              have hstep : step fuel ((Ty.list a1, Ty.rowExtend l f r) :: rest) lvl s = .cont ((f, f2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.list a1, Ty.rowExtend l f r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.list a1, Ty.rowExtend l f r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | effectExtend l lift rp r =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l (Ty.list a1) lvl s r with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.list a1, Ty.effectExtend l lift rp r) :: rest) lvl s = .cont ((lift, eff2.1) :: (rp, eff2.2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.list a1, Ty.effectExtend l lift rp r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.list a1, Ty.effectExtend l lift rp r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | _ => simp [step, step.bindPair, step.structural, findBinding, h1, h2]
+        | record r1 =>
+          subst h1eq
+          cases h2eq : t2 with
+          | var vb2 j =>
+            subst h2eq
+            have hget2 : dictGet s j = none := h2
+            simp [step, step.bindPair, step.structural, findBinding, h1, hget2]
+          | record r2 =>
+            subst h2eq
+            have hstep : step fuel ((Ty.record r1, Ty.record r2) :: rest) lvl s = .cont ((r1, r2) :: rest) s := rfl
+            rw [hstep]; left; simp only [pairPot]; rw [pot_record, pot_record]; omega
+          | rowExtend l f r =>
+            subst h2eq
+            cases hr : rewriteRowF fuel l (Ty.record r1) lvl s r with
+            | ok f2 r2 s' =>
+              have hstep : step fuel ((Ty.record r1, Ty.rowExtend l f r) :: rest) lvl s = .cont ((f, f2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.record r1, Ty.rowExtend l f r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.record r1, Ty.rowExtend l f r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | effectExtend l lift rp r =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l (Ty.record r1) lvl s r with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.record r1, Ty.effectExtend l lift rp r) :: rest) lvl s = .cont ((lift, eff2.1) :: (rp, eff2.2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.record r1, Ty.effectExtend l lift rp r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.record r1, Ty.effectExtend l lift rp r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | _ => simp [step, step.bindPair, step.structural, findBinding, h1, h2]
+        | union r1 =>
+          subst h1eq
+          cases h2eq : t2 with
+          | var vb2 j =>
+            subst h2eq
+            have hget2 : dictGet s j = none := h2
+            simp [step, step.bindPair, step.structural, findBinding, h1, hget2]
+          | union r2 =>
+            subst h2eq
+            have hstep : step fuel ((Ty.union r1, Ty.union r2) :: rest) lvl s = .cont ((r1, r2) :: rest) s := rfl
+            rw [hstep]; left; simp only [pairPot]; rw [pot_union, pot_union]; omega
+          | rowExtend l f r =>
+            subst h2eq
+            cases hr : rewriteRowF fuel l (Ty.union r1) lvl s r with
+            | ok f2 r2 s' =>
+              have hstep : step fuel ((Ty.union r1, Ty.rowExtend l f r) :: rest) lvl s = .cont ((f, f2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.union r1, Ty.rowExtend l f r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.union r1, Ty.rowExtend l f r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | effectExtend l lift rp r =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l (Ty.union r1) lvl s r with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.union r1, Ty.effectExtend l lift rp r) :: rest) lvl s = .cont ((lift, eff2.1) :: (rp, eff2.2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.union r1, Ty.effectExtend l lift rp r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.union r1, Ty.effectExtend l lift rp r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | _ => simp [step, step.bindPair, step.structural, findBinding, h1, h2]
+        | promise a1 =>
+          subst h1eq
+          cases h2eq : t2 with
+          | var vb2 j =>
+            subst h2eq
+            have hget2 : dictGet s j = none := h2
+            simp [step, step.bindPair, step.structural, findBinding, h1, hget2]
+          | promise a2 =>
+            subst h2eq
+            have hstep : step fuel ((Ty.promise a1, Ty.promise a2) :: rest) lvl s = .cont ((a1, a2) :: rest) s := rfl
+            rw [hstep]; left; simp only [pairPot]; rw [pot_promise, pot_promise]; omega
+          | rowExtend l f r =>
+            subst h2eq
+            cases hr : rewriteRowF fuel l (Ty.promise a1) lvl s r with
+            | ok f2 r2 s' =>
+              have hstep : step fuel ((Ty.promise a1, Ty.rowExtend l f r) :: rest) lvl s = .cont ((f, f2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.promise a1, Ty.rowExtend l f r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.promise a1, Ty.rowExtend l f r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | effectExtend l lift rp r =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l (Ty.promise a1) lvl s r with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.promise a1, Ty.effectExtend l lift rp r) :: rest) lvl s = .cont ((lift, eff2.1) :: (rp, eff2.2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.promise a1, Ty.effectExtend l lift rp r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.promise a1, Ty.effectExtend l lift rp r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | _ => simp [step, step.bindPair, step.structural, findBinding, h1, h2]
+        | binary =>
+          subst h1eq
+          cases h2eq : t2 with
+          | var vb2 j =>
+            subst h2eq
+            have hget2 : dictGet s j = none := h2
+            simp [step, step.bindPair, step.structural, findBinding, h1, hget2]
+          | binary =>
+            subst h2eq
+            have hstep : step fuel ((Ty.binary, Ty.binary) :: rest) lvl s = .cont rest s := rfl
+            rw [hstep]; left; exact pairPot_cons_drop
+          | rowExtend l f r =>
+            subst h2eq
+            cases hr : rewriteRowF fuel l (Ty.binary) lvl s r with
+            | ok f2 r2 s' =>
+              have hstep : step fuel ((Ty.binary, Ty.rowExtend l f r) :: rest) lvl s = .cont ((f, f2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.binary, Ty.rowExtend l f r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.binary, Ty.rowExtend l f r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | effectExtend l lift rp r =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l (Ty.binary) lvl s r with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.binary, Ty.effectExtend l lift rp r) :: rest) lvl s = .cont ((lift, eff2.1) :: (rp, eff2.2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.binary, Ty.effectExtend l lift rp r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.binary, Ty.effectExtend l lift rp r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | _ => simp [step, step.bindPair, step.structural, findBinding, h1, h2]
+        | integer =>
+          subst h1eq
+          cases h2eq : t2 with
+          | var vb2 j =>
+            subst h2eq
+            have hget2 : dictGet s j = none := h2
+            simp [step, step.bindPair, step.structural, findBinding, h1, hget2]
+          | integer =>
+            subst h2eq
+            have hstep : step fuel ((Ty.integer, Ty.integer) :: rest) lvl s = .cont rest s := rfl
+            rw [hstep]; left; exact pairPot_cons_drop
+          | rowExtend l f r =>
+            subst h2eq
+            cases hr : rewriteRowF fuel l (Ty.integer) lvl s r with
+            | ok f2 r2 s' =>
+              have hstep : step fuel ((Ty.integer, Ty.rowExtend l f r) :: rest) lvl s = .cont ((f, f2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.integer, Ty.rowExtend l f r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.integer, Ty.rowExtend l f r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | effectExtend l lift rp r =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l (Ty.integer) lvl s r with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.integer, Ty.effectExtend l lift rp r) :: rest) lvl s = .cont ((lift, eff2.1) :: (rp, eff2.2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.integer, Ty.effectExtend l lift rp r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.integer, Ty.effectExtend l lift rp r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | _ => simp [step, step.bindPair, step.structural, findBinding, h1, h2]
+        | string =>
+          subst h1eq
+          cases h2eq : t2 with
+          | var vb2 j =>
+            subst h2eq
+            have hget2 : dictGet s j = none := h2
+            simp [step, step.bindPair, step.structural, findBinding, h1, hget2]
+          | string =>
+            subst h2eq
+            have hstep : step fuel ((Ty.string, Ty.string) :: rest) lvl s = .cont rest s := rfl
+            rw [hstep]; left; exact pairPot_cons_drop
+          | rowExtend l f r =>
+            subst h2eq
+            cases hr : rewriteRowF fuel l (Ty.string) lvl s r with
+            | ok f2 r2 s' =>
+              have hstep : step fuel ((Ty.string, Ty.rowExtend l f r) :: rest) lvl s = .cont ((f, f2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.string, Ty.rowExtend l f r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.string, Ty.rowExtend l f r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | effectExtend l lift rp r =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l (Ty.string) lvl s r with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.string, Ty.effectExtend l lift rp r) :: rest) lvl s = .cont ((lift, eff2.1) :: (rp, eff2.2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.string, Ty.effectExtend l lift rp r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.string, Ty.effectExtend l lift rp r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | _ => simp [step, step.bindPair, step.structural, findBinding, h1, h2]
+        | empty =>
+          subst h1eq
+          cases h2eq : t2 with
+          | var vb2 j =>
+            subst h2eq
+            have hget2 : dictGet s j = none := h2
+            simp [step, step.bindPair, step.structural, findBinding, h1, hget2]
+          | empty =>
+            subst h2eq
+            have hstep : step fuel ((Ty.empty, Ty.empty) :: rest) lvl s = .cont rest s := rfl
+            rw [hstep]; left; exact pairPot_cons_drop
+          | rowExtend l f r =>
+            subst h2eq
+            cases hr : rewriteRowF fuel l (Ty.empty) lvl s r with
+            | ok f2 r2 s' =>
+              have hstep : step fuel ((Ty.empty, Ty.rowExtend l f r) :: rest) lvl s = .cont ((f, f2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.empty, Ty.rowExtend l f r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.empty, Ty.rowExtend l f r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | effectExtend l lift rp r =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l (Ty.empty) lvl s r with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.empty, Ty.effectExtend l lift rp r) :: rest) lvl s = .cont ((lift, eff2.1) :: (rp, eff2.2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.empty, Ty.effectExtend l lift rp r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.empty, Ty.effectExtend l lift rp r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | _ => simp [step, step.bindPair, step.structural, findBinding, h1, h2]
+        | never =>
+          subst h1eq
+          cases h2eq : t2 with
+          | var vb2 j =>
+            subst h2eq
+            have hget2 : dictGet s j = none := h2
+            simp [step, step.bindPair, step.structural, findBinding, h1, hget2]
+          | never =>
+            subst h2eq
+            have hstep : step fuel ((Ty.never, Ty.never) :: rest) lvl s = .cont rest s := rfl
+            rw [hstep]; left; exact pairPot_cons_drop
+          | rowExtend l f r =>
+            subst h2eq
+            cases hr : rewriteRowF fuel l (Ty.never) lvl s r with
+            | ok f2 r2 s' =>
+              have hstep : step fuel ((Ty.never, Ty.rowExtend l f r) :: rest) lvl s = .cont ((f, f2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.never, Ty.rowExtend l f r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.never, Ty.rowExtend l f r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | effectExtend l lift rp r =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l (Ty.never) lvl s r with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.never, Ty.effectExtend l lift rp r) :: rest) lvl s = .cont ((lift, eff2.1) :: (rp, eff2.2) :: (r, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; trivial
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.never, Ty.effectExtend l lift rp r) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.never, Ty.effectExtend l lift rp r) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | _ => simp [step, step.bindPair, step.structural, findBinding, h1, h2]
+        | rowExtend l1 f1 r1 =>
+          subst h1eq
+          cases hr : rewriteRowF fuel l1 t2 lvl s r1 with
+          | ok f2 r2 s' =>
+            have hstep : step fuel ((Ty.rowExtend l1 f1 r1, t2) :: rest) lvl s = .cont ((f1, f2) :: (r1, r2) :: rest) s' := by
+              simp [step, step.bindPair, step.structural, h1, h2, hr]
+            rw [hstep]; right; exact True.intro
+          | fail r' s' =>
+            have hstep : step fuel ((Ty.rowExtend l1 f1 r1, t2) :: rest) lvl s = .fail r' s' := by
+              simp [step, step.bindPair, step.structural, h1, h2, hr]
+            rw [hstep]; trivial
+          | outOfFuel =>
+            have hstep : step fuel ((Ty.rowExtend l1 f1 r1, t2) :: rest) lvl s = .stuck := by
+              simp [step, step.bindPair, step.structural, h1, h2, hr]
+            rw [hstep]; trivial
+        | effectExtend l1 lift1 rp1 r1 =>
+          subst h1eq
+          cases h2eq : t2 with
+          | var vb2 j =>
+            subst h2eq
+            have hget2 : dictGet s j = none := h2
+            cases hr : rewriteEffectF fuel l1 (Ty.var vb2 j) lvl s r1 with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.var vb2 j) :: rest) lvl s = .cont ((lift1, eff2.1) :: (rp1, eff2.2) :: (r1, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, hget2, hr]
+              rw [hstep]; right; exact True.intro
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.var vb2 j) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, hget2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.var vb2 j) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, hget2, hr]
+              rw [hstep]; trivial
+          | arrow a2 e2 rt2 =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l1 (Ty.arrow a2 e2 rt2) lvl s r1 with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.arrow a2 e2 rt2)) :: rest) lvl s = .cont ((lift1, eff2.1) :: (rp1, eff2.2) :: (r1, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; exact True.intro
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.arrow a2 e2 rt2)) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.arrow a2 e2 rt2)) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | list at2 =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l1 (Ty.list at2) lvl s r1 with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.list at2)) :: rest) lvl s = .cont ((lift1, eff2.1) :: (rp1, eff2.2) :: (r1, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; exact True.intro
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.list at2)) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.list at2)) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | record rt2 =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l1 (Ty.record rt2) lvl s r1 with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.record rt2)) :: rest) lvl s = .cont ((lift1, eff2.1) :: (rp1, eff2.2) :: (r1, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; exact True.intro
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.record rt2)) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.record rt2)) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | union rt2 =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l1 (Ty.union rt2) lvl s r1 with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.union rt2)) :: rest) lvl s = .cont ((lift1, eff2.1) :: (rp1, eff2.2) :: (r1, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; exact True.intro
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.union rt2)) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.union rt2)) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | promise at2 =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l1 (Ty.promise at2) lvl s r1 with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.promise at2)) :: rest) lvl s = .cont ((lift1, eff2.1) :: (rp1, eff2.2) :: (r1, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; exact True.intro
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.promise at2)) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.promise at2)) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | binary =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l1 Ty.binary lvl s r1 with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.binary) :: rest) lvl s = .cont ((lift1, eff2.1) :: (rp1, eff2.2) :: (r1, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; exact True.intro
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.binary) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.binary) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | integer =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l1 Ty.integer lvl s r1 with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.integer) :: rest) lvl s = .cont ((lift1, eff2.1) :: (rp1, eff2.2) :: (r1, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; exact True.intro
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.integer) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.integer) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | string =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l1 Ty.string lvl s r1 with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.string) :: rest) lvl s = .cont ((lift1, eff2.1) :: (rp1, eff2.2) :: (r1, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; exact True.intro
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.string) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.string) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | empty =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l1 Ty.empty lvl s r1 with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.empty) :: rest) lvl s = .cont ((lift1, eff2.1) :: (rp1, eff2.2) :: (r1, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; exact True.intro
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.empty) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.empty) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | never =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l1 Ty.never lvl s r1 with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.never) :: rest) lvl s = .cont ((lift1, eff2.1) :: (rp1, eff2.2) :: (r1, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; exact True.intro
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.never) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, Ty.never) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | effectExtend lt lt2 rp2 rt2 =>
+            subst h2eq
+            cases hr : rewriteEffectF fuel l1 (Ty.effectExtend lt lt2 rp2 rt2) lvl s r1 with
+            | ok eff2 r2 s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.effectExtend lt lt2 rp2 rt2)) :: rest) lvl s = .cont ((lift1, eff2.1) :: (rp1, eff2.2) :: (r1, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; exact True.intro
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.effectExtend lt lt2 rp2 rt2)) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.effectExtend lt lt2 rp2 rt2)) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+          | rowExtend lt ft rt =>
+            subst h2eq
+            cases hr : rewriteRowF fuel lt (Ty.effectExtend l1 lift1 rp1 r1) lvl s rt with
+            | ok f2 r2 s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.rowExtend lt ft rt)) :: rest) lvl s = .cont ((ft, f2) :: (rt, r2) :: rest) s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; right; exact True.intro
+            | fail r' s' =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.rowExtend lt ft rt)) :: rest) lvl s = .fail r' s' := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+            | outOfFuel =>
+              have hstep : step fuel ((Ty.effectExtend l1 lift1 rp1 r1, (Ty.rowExtend lt ft rt)) :: rest) lvl s = .stuck := by
+                simp [step, step.bindPair, step.structural, findBinding, h1, h2, hr]
+              rw [hstep]; trivial
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -6856,3 +7763,10 @@ theorem stratified_via_rankF {s : Store} (hs : StrongAcyclic s)
 #print axioms dictGet_of_mem_nodup
 #print axioms rankF_dictSize
 #print axioms stratified_via_rankF
+#print axioms pot_pos
+#print axioms pairPot_cons_drop
+#print axioms pairPot_replace_left
+#print axioms pairPot_replace_right
+#print axioms mem_of_dictGet_bound
+#print axioms step_unbound_nonvar
+#print axioms step_pot_lt
