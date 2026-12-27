@@ -137,7 +137,22 @@ via `B ^ (ρ k + 1)` weights. Remaining debt, in dependency order:
    objective). Status after b0bca8b3: both gates exit 0 in a clean worktree
    at cd42a296 plus the change (first `check_citations.sh` run in a fresh
    worktree fails on the corpus build cache; a re-run passes); this task is
-   the last open one.
+   the last open one. Attempted 2026-12-27 (checkpoint) and rejected with a
+   reason, so the next milestone starts from the failure: a `DomUnbound`
+   invariant - every unbound index `i` dominates (`rho k < rho i` for) every
+   index occurring in a bound type or in the worklist - is exactly what
+   binding steps need (`stratified_dictInsert_bound` already exists under
+   that hypothesis), and it is preserved by bound expansion and structural
+   splits, but it is broken by `mono` fresh inserts in rewrite extends: a
+   fresh index has `rankF` 0 (no bound edges yet), the *lowest* rank, while
+   binding it later needs it to be the *highest* relative to the type bound
+   to it. Re-deriving `rho` as `rankF` of the new store repairs
+   stratification for the new store but breaks the cross-step `pairPot`
+   comparison, since `rankF` is monotone non-decreasing under bound inserts,
+   so `pot rho' t >= pot rho t`. The assembly therefore needs a measure
+   that is not a single fixed-`rho` `pairPot` - e.g. a lexicographic measure
+   over (rewrite fuel, unbound count, `pairPot`) or a `rho` with a separate
+   dominance bound for fresh indices.
 4. **P9-APPLY.** Needs closure body typing and captured-env consistency
    recorded in `ValTy` (currently absent); a mirror change, not just a
    theorem. Trigger: a session willing to extend `ValTy` and its
