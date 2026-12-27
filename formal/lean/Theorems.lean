@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 278 theorems, and it ends with exactly one `#print axioms` line per
+The file states 280 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -7918,8 +7918,7 @@ theorem extBudget_mono {ρ : Nat -> Nat} {B : Nat} {s t : Ty}
         unfold extBudget; rw [if_neg h2]
       rw [hs_eq, ht_eq]; exact hmul
 
-theorem rewriteRowF_ok_extCount_bound {ρ : Nat -> Nat} {B : Nat}
-    (hmax : ∀ s : Store, maxBoundTySize s < B) :
+theorem rewriteRowF_ok_extCount_bound {ρ : Nat -> Nat} {B : Nat} :
     ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat) (s : Store),
       StratifiedStore ρ s → maxBoundTySize s < B →
         ∀ f2 r2 s', rewriteRowF k req ty lvl s check = RowRes.ok f2 r2 s' →
@@ -8035,8 +8034,7 @@ theorem rewriteRowF_ok_extCount_bound {ρ : Nat -> Nat} {B : Nat}
       | none => simp [rewriteRowF, hget] at hout
     | _ => simp [rewriteRowF] at hout
 
-theorem rewriteEffectF_ok_extCount_bound {ρ : Nat -> Nat} {B : Nat}
-    (hmax : ∀ s : Store, maxBoundTySize s < B) :
+theorem rewriteEffectF_ok_extCount_bound {ρ : Nat -> Nat} {B : Nat} :
     ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat) (s : Store),
       StratifiedStore ρ s → maxBoundTySize s < B →
         ∀ eff2 r2 s', rewriteEffectF k req ty lvl s check = EffRes.ok eff2 r2 s' →
@@ -8162,6 +8160,376 @@ theorem rewriteEffectF_ok_extCount_bound {ρ : Nat -> Nat} {B : Nat}
           | outOfFuel => simp [hrec] at hout
       | none => simp [rewriteEffectF, hget] at hout
     | _ => simp [rewriteEffectF] at hout
+
+
+/-- Sum of `extCount` over both sides of every worklist pair. -/
+def extCountSum : List (Ty × Ty) -> Nat
+  | [] => 0
+  | q :: rest => extCount q.1 + extCount q.2 + extCountSum rest
+
+theorem extBudget_le {ρ : Nat -> Nat} {B M : Nat} (hρ : ∀ i, ρ i ≤ M) (t : Ty) :
+    extBudget ρ B t ≤ (M + 1) * (B - 1) := by
+  by_cases he : (varsOf t).isEmpty
+  · simp [extBudget, he]
+  · have hm : maxRank ρ t ≤ M := maxRank_le (fun k _ => hρ k)
+    simp only [extBudget, he, if_false]
+    exact Nat.mul_le_mul_right _ (by omega)
+
+/-- Accounting for a `RewriteHead` step: the head constructor is consumed
+    (so `pairPot` grows by at most the rewrite fresh-meta budget minus one,
+    and `extCountSum` by at most the rank budget `(M + 1) * (B - 1)`),
+    or a bound on the other side expands first (`pairPot` strictly down,
+    `extCountSum` up by at most `B - 1`). -/
+theorem step_rewrite_accounting {ρ : Nat -> Nat} {B M fuel lvl : Nat}
+    {t1 t2 : Ty} {rest : List (Ty × Ty)} {s : Store} {ws' : List (Ty × Ty)} {s' : Store}
+    (hB : 1 ≤ B) (hρ : ∀ i, ρ i ≤ M) (hs : StratifiedStore ρ s)
+    (hmax : maxBoundTySize s < B) (hpot : pairPot ρ B ((t1, t2) :: rest) < fuel)
+    (hstep : step fuel ((t1, t2) :: rest) lvl s = .cont ws' s')
+    (hhead : RewriteHead (t1, t2)) :
+    pairPot ρ B ws' ≤ pairPot ρ B ((t1, t2) :: rest) + 3 * (1 + B ^ (M + 1)) ∧
+      extCountSum ws' ≤ extCountSum ((t1, t2) :: rest) + (M + 1) * (B - 1) := by
+  have hpot2 : pot ρ B t2 < fuel := by
+    have := hpot; simp only [pairPot] at this; omega
+  have hpot1 : pot ρ B t1 < fuel := by
+    have := hpot; simp only [pairPot] at this; omega
+  cases ht1 : t1 with
+  | rowExtend l1 f1 r1 =>
+    rw [ht1] at hstep hpot1 hpot
+    cases ht2 : t2 with
+    | var vb2 j =>
+      rw [ht2] at hstep hpot2 hpot
+      cases hget2 : dictGet s j with
+      | some b2 =>
+        cases b2 with
+        | bound t2' =>
+          have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.var vb2 j) :: rest) lvl s =
+              .cont ((Ty.rowExtend l1 f1 r1, t2') :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget2]
+          rw [hstep'] at hstep
+          obtain ⟨rfl, rfl⟩ := by simpa using hstep
+          have hexp := pot_bound_expansion hB hs hmax (mem_of_dictGet_bound hget2)
+          have hv : pot ρ B (Ty.var vb2 j) = pot ρ B (Ty.var false j) := by
+            simp only [pot, varsOf, tySize]
+          have hmb : B - 1 ≤ (M + 1) * (B - 1) := by
+            have h := Nat.mul_le_mul_right (B - 1) (show 1 ≤ M + 1 by omega)
+            simpa using h
+          have hcle : extCount t2' ≤ B - 1 := by
+            have hle := tySize_le_maxBoundTySize (s := s) (i := j) (t := t2')
+              (mem_of_dictGet_bound hget2)
+            have h1 := extCount_le_tySize t2'; omega
+          simp only [pairPot, extCountSum, extCount]
+          constructor <;> omega
+        | unbound blvl =>
+          cases hocc : occursF fuel j blvl [Ty.rowExtend l1 f1 r1] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.var vb2 j) :: rest) lvl s =
+                .cont rest (dictInsert s'' j (Binding.bound (Ty.rowExtend l1 f1 r1))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget2, hocc]
+            rw [hstep'] at hstep
+            obtain ⟨rfl, rfl⟩ := by simpa using hstep
+            simp only [pairPot, extCountSum]; omega
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget2, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget2, hocc] at hstep
+      | none =>
+        cases hr : rewriteRowF fuel l1 (Ty.var vb2 j) lvl s r1 with
+        | ok f2 r2 s'' =>
+          have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.var vb2 j) :: rest) lvl s =
+              .cont ((f1, f2) :: (r1, r2) :: rest) s'' := by
+            simp [step, step.bindPair, step.structural, findBinding, hget2, hr]
+          rw [hstep'] at hstep
+          obtain ⟨rfl, rfl⟩ := by simpa using hstep
+          have hpb := rewriteRowF_ok_pot_bound hB hρ fuel l1 (Ty.var vb2 j) lvl s hs hmax hpot2 f2 r2 s'' hr
+          have hcb := rewriteRowF_ok_extCount_bound fuel l1 (Ty.var vb2 j) lvl s hs hmax f2 r2 s'' hr
+          have hcv : extCount (Ty.var vb2 j) = 0 := rfl
+          have hbud : extBudget ρ B (Ty.var vb2 j) ≤ (M + 1) * (B - 1) := extBudget_le hρ _
+          simp only [pairPot, extCountSum, pot_rowExtend, extCount]
+          omega
+        | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hget2, hr] at hstep
+        | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget2, hr] at hstep
+    | _ =>
+      cases hr : rewriteRowF fuel l1 t2 lvl s r1 with
+      | ok f2 r2 s'' =>
+        have hr' := hr; rw [ht2] at hr'
+        have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, t2) :: rest) lvl s =
+            .cont ((f1, f2) :: (r1, r2) :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, ht2, hr']
+        rw [hstep'] at hstep
+        obtain ⟨rfl, rfl⟩ := by simpa using hstep
+        have hpb := rewriteRowF_ok_pot_bound hB hρ fuel l1 t2 lvl s hs hmax hpot2 f2 r2 s'' hr
+        have hcb := rewriteRowF_ok_extCount_bound fuel l1 t2 lvl s hs hmax f2 r2 s'' hr
+        have hbud : extBudget ρ B t2 ≤ (M + 1) * (B - 1) := extBudget_le hρ _
+        rw [ht2] at hpb hcb hbud
+        simp only [pot_rowExtend, pot_effectExtend, extCount] at hpb hcb
+        simp only [pairPot, extCountSum, pot_rowExtend, pot_effectExtend, extCount]
+        omega
+      | fail r s'' => have hr' := hr; rw [ht2] at hr'; simp [step, step.bindPair, step.structural, findBinding, ht2, hr'] at hstep
+      | outOfFuel => have hr' := hr; rw [ht2] at hr'; simp [step, step.bindPair, step.structural, findBinding, ht2, hr'] at hstep
+  | effectExtend l1 lift1 reply1 r1 =>
+    rw [ht1] at hstep hpot1 hpot
+    cases ht2 : t2 with
+    | var vb2 j =>
+      rw [ht2] at hstep hpot2 hpot
+      cases hget2 : dictGet s j with
+      | some b2 =>
+        cases b2 with
+        | bound t2' =>
+          have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.var vb2 j) :: rest) lvl s =
+              .cont ((Ty.effectExtend l1 lift1 reply1 r1, t2') :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget2]
+          rw [hstep'] at hstep
+          obtain ⟨rfl, rfl⟩ := by simpa using hstep
+          have hexp := pot_bound_expansion hB hs hmax (mem_of_dictGet_bound hget2)
+          have hv : pot ρ B (Ty.var vb2 j) = pot ρ B (Ty.var false j) := by
+            simp only [pot, varsOf, tySize]
+          have hmb : B - 1 ≤ (M + 1) * (B - 1) := by
+            have h := Nat.mul_le_mul_right (B - 1) (show 1 ≤ M + 1 by omega)
+            simpa using h
+          have hcle : extCount t2' ≤ B - 1 := by
+            have hle := tySize_le_maxBoundTySize (s := s) (i := j) (t := t2')
+              (mem_of_dictGet_bound hget2)
+            have h1 := extCount_le_tySize t2'; omega
+          simp only [pairPot, extCountSum, extCount]
+          constructor <;> omega
+        | unbound blvl =>
+          cases hocc : occursF fuel j blvl [Ty.effectExtend l1 lift1 reply1 r1] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.var vb2 j) :: rest) lvl s =
+                .cont rest (dictInsert s'' j (Binding.bound (Ty.effectExtend l1 lift1 reply1 r1))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget2, hocc]
+            rw [hstep'] at hstep
+            obtain ⟨rfl, rfl⟩ := by simpa using hstep
+            simp only [pairPot, extCountSum]; omega
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget2, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget2, hocc] at hstep
+      | none =>
+        cases hr : rewriteEffectF fuel l1 (Ty.var vb2 j) lvl s r1 with
+        | ok eff2 r2 s'' =>
+          have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.var vb2 j) :: rest) lvl s =
+              .cont ((lift1, eff2.1) :: (reply1, eff2.2) :: (r1, r2) :: rest) s'' := by
+            simp [step, step.bindPair, step.structural, findBinding, hget2, hr]
+          rw [hstep'] at hstep
+          obtain ⟨rfl, rfl⟩ := by simpa using hstep
+          have hpb := rewriteEffectF_ok_pot_bound hB hρ fuel l1 (Ty.var vb2 j) lvl s hs hmax hpot2 eff2 r2 s'' hr
+          have hcb := rewriteEffectF_ok_extCount_bound fuel l1 (Ty.var vb2 j) lvl s hs hmax eff2 r2 s'' hr
+          have hcv : extCount (Ty.var vb2 j) = 0 := rfl
+          have hbud : extBudget ρ B (Ty.var vb2 j) ≤ (M + 1) * (B - 1) := extBudget_le hρ _
+          simp only [pairPot, extCountSum, pot_effectExtend, extCount]
+          omega
+        | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hget2, hr] at hstep
+        | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget2, hr] at hstep
+    | rowExtend l2 f2 r2 =>
+      rw [ht2] at hstep hpot2 hpot
+      cases hr : rewriteRowF fuel l2 (Ty.effectExtend l1 lift1 reply1 r1) lvl s r2 with
+      | ok f' r' s'' =>
+        have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.rowExtend l2 f2 r2) :: rest) lvl s =
+            .cont ((f2, f') :: (r2, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep
+        obtain ⟨rfl, rfl⟩ := by simpa using hstep
+        have hpb := rewriteRowF_ok_pot_bound hB hρ fuel l2 (Ty.effectExtend l1 lift1 reply1 r1) lvl s hs hmax hpot1 f' r' s'' hr
+        have hcb := rewriteRowF_ok_extCount_bound fuel l2 (Ty.effectExtend l1 lift1 reply1 r1) lvl s hs hmax f' r' s'' hr
+        have hbud : extBudget ρ B (Ty.effectExtend l1 lift1 reply1 r1) ≤ (M + 1) * (B - 1) := extBudget_le hρ _
+        simp only [pot_rowExtend, pot_effectExtend, extCount] at hpb hcb
+        simp only [pairPot, extCountSum, pot_rowExtend, pot_effectExtend, extCount]
+        omega
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+    | _ =>
+      cases hr : rewriteEffectF fuel l1 t2 lvl s r1 with
+      | ok eff2 r2 s'' =>
+        have hr' := hr; rw [ht2] at hr'
+        have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, t2) :: rest) lvl s =
+            .cont ((lift1, eff2.1) :: (reply1, eff2.2) :: (r1, r2) :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, ht2, hr']
+        rw [hstep'] at hstep
+        obtain ⟨rfl, rfl⟩ := by simpa using hstep
+        have hpb := rewriteEffectF_ok_pot_bound hB hρ fuel l1 t2 lvl s hs hmax hpot2 eff2 r2 s'' hr
+        have hcb := rewriteEffectF_ok_extCount_bound fuel l1 t2 lvl s hs hmax eff2 r2 s'' hr
+        have hbud : extBudget ρ B t2 ≤ (M + 1) * (B - 1) := extBudget_le hρ _
+        rw [ht2] at hpb hcb hbud
+        simp only [pot_rowExtend, pot_effectExtend, extCount] at hpb hcb
+        simp only [pairPot, extCountSum, pot_rowExtend, pot_effectExtend, extCount]
+        omega
+      | fail r s'' => have hr' := hr; rw [ht2] at hr'; simp [step, step.bindPair, step.structural, findBinding, ht2, hr'] at hstep
+      | outOfFuel => have hr' := hr; rw [ht2] at hr'; simp [step, step.bindPair, step.structural, findBinding, ht2, hr'] at hstep
+  | var vb1 i =>
+    rw [ht1] at hstep hpot1 hpot
+    cases t2 with
+    | rowExtend l2 f2 r2 =>
+      cases hget1 : dictGet s i with
+      | some b1 =>
+        cases b1 with
+        | bound t1' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.rowExtend l2 f2 r2) :: rest) lvl s =
+              .cont ((t1', Ty.rowExtend l2 f2 r2) :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1]
+          rw [hstep'] at hstep
+          obtain ⟨rfl, rfl⟩ := by simpa using hstep
+          have hexp := pot_bound_expansion hB hs hmax (mem_of_dictGet_bound hget1)
+          have hv : pot ρ B (Ty.var vb1 i) = pot ρ B (Ty.var false i) := by
+            simp only [pot, varsOf, tySize]
+          have hmb : B - 1 ≤ (M + 1) * (B - 1) := by
+            have h := Nat.mul_le_mul_right (B - 1) (show 1 ≤ M + 1 by omega)
+            simpa using h
+          have hcle : extCount t1' ≤ B - 1 := by
+            have hle := tySize_le_maxBoundTySize (s := s) (i := i) (t := t1')
+              (mem_of_dictGet_bound hget1)
+            have h1 := extCount_le_tySize t1'; omega
+          simp only [pairPot, extCountSum, extCount]
+          constructor <;> omega
+        | unbound blvl =>
+          cases hocc : occursF fuel i blvl [Ty.rowExtend l2 f2 r2] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.var vb1 i, Ty.rowExtend l2 f2 r2) :: rest) lvl s =
+                .cont rest (dictInsert s'' i (Binding.bound (Ty.rowExtend l2 f2 r2))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget1, hocc]
+            rw [hstep'] at hstep
+            obtain ⟨rfl, rfl⟩ := by simpa using hstep
+            simp only [pairPot, extCountSum]; omega
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+      | none =>
+        cases hr : rewriteRowF fuel l2 (Ty.var vb1 i) lvl s r2 with
+        | ok f' r' s'' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.rowExtend l2 f2 r2) :: rest) lvl s =
+              .cont ((f2, f') :: (r2, r') :: rest) s'' := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1, hr]
+          rw [hstep'] at hstep
+          obtain ⟨rfl, rfl⟩ := by simpa using hstep
+          have hpb := rewriteRowF_ok_pot_bound hB hρ fuel l2 (Ty.var vb1 i) lvl s hs hmax hpot1 f' r' s'' hr
+          have hcb := rewriteRowF_ok_extCount_bound fuel l2 (Ty.var vb1 i) lvl s hs hmax f' r' s'' hr
+          have hcv : extCount (Ty.var vb1 i) = 0 := rfl
+          have hbud : extBudget ρ B (Ty.var vb1 i) ≤ (M + 1) * (B - 1) := extBudget_le hρ _
+          simp only [pairPot, extCountSum, pot_rowExtend, extCount]
+          omega
+        | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hr] at hstep
+        | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hr] at hstep
+    | effectExtend l2 lift2 reply2 r2 =>
+      cases hget1 : dictGet s i with
+      | some b1 =>
+        cases b1 with
+        | bound t1' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.effectExtend l2 lift2 reply2 r2) :: rest) lvl s =
+              .cont ((t1', Ty.effectExtend l2 lift2 reply2 r2) :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1]
+          rw [hstep'] at hstep
+          obtain ⟨rfl, rfl⟩ := by simpa using hstep
+          have hexp := pot_bound_expansion hB hs hmax (mem_of_dictGet_bound hget1)
+          have hv : pot ρ B (Ty.var vb1 i) = pot ρ B (Ty.var false i) := by
+            simp only [pot, varsOf, tySize]
+          have hmb : B - 1 ≤ (M + 1) * (B - 1) := by
+            have h := Nat.mul_le_mul_right (B - 1) (show 1 ≤ M + 1 by omega)
+            simpa using h
+          have hcle : extCount t1' ≤ B - 1 := by
+            have hle := tySize_le_maxBoundTySize (s := s) (i := i) (t := t1')
+              (mem_of_dictGet_bound hget1)
+            have h1 := extCount_le_tySize t1'; omega
+          simp only [pairPot, extCountSum, extCount]
+          constructor <;> omega
+        | unbound blvl =>
+          cases hocc : occursF fuel i blvl [Ty.effectExtend l2 lift2 reply2 r2] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.var vb1 i, Ty.effectExtend l2 lift2 reply2 r2) :: rest) lvl s =
+                .cont rest (dictInsert s'' i (Binding.bound (Ty.effectExtend l2 lift2 reply2 r2))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget1, hocc]
+            rw [hstep'] at hstep
+            obtain ⟨rfl, rfl⟩ := by simpa using hstep
+            simp only [pairPot, extCountSum]; omega
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+      | none =>
+        cases hr : rewriteEffectF fuel l2 (Ty.var vb1 i) lvl s r2 with
+        | ok eff' r' s'' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.effectExtend l2 lift2 reply2 r2) :: rest) lvl s =
+              .cont ((lift2, eff'.1) :: (reply2, eff'.2) :: (r2, r') :: rest) s'' := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1, hr]
+          rw [hstep'] at hstep
+          obtain ⟨rfl, rfl⟩ := by simpa using hstep
+          have hpb := rewriteEffectF_ok_pot_bound hB hρ fuel l2 (Ty.var vb1 i) lvl s hs hmax hpot1 eff' r' s'' hr
+          have hcb := rewriteEffectF_ok_extCount_bound fuel l2 (Ty.var vb1 i) lvl s hs hmax eff' r' s'' hr
+          have hcv : extCount (Ty.var vb1 i) = 0 := rfl
+          have hbud : extBudget ρ B (Ty.var vb1 i) ≤ (M + 1) * (B - 1) := extBudget_le hρ _
+          simp only [pairPot, extCountSum, pot_effectExtend, extCount]
+          omega
+        | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hr] at hstep
+        | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hr] at hstep
+    | _ => simp [RewriteHead, ht1] at hhead
+  | _ =>
+    cases ht2 : t2 with
+    | rowExtend l2 f2 r2 =>
+      rw [ht2] at hstep hpot2 hpot
+      cases hr : rewriteRowF fuel l2 t1 lvl s r2 with
+      | ok f' r' s'' =>
+        have hr' := hr; rw [ht1] at hr'
+        have hstep' : step fuel ((t1, Ty.rowExtend l2 f2 r2) :: rest) lvl s =
+            .cont ((f2, f') :: (r2, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, ht1, hr']
+        rw [hstep'] at hstep
+        obtain ⟨rfl, rfl⟩ := by simpa using hstep
+        have hpb := rewriteRowF_ok_pot_bound hB hρ fuel l2 t1 lvl s hs hmax hpot1 f' r' s'' hr
+        have hcb := rewriteRowF_ok_extCount_bound fuel l2 t1 lvl s hs hmax f' r' s'' hr
+        have hbud : extBudget ρ B t1 ≤ (M + 1) * (B - 1) := extBudget_le hρ _
+        rw [← ht1]
+        simp only [pairPot, extCountSum, pot_rowExtend, extCount]
+        omega
+      | fail r s'' => have hr' := hr; rw [ht1] at hr'; simp [step, step.bindPair, step.structural, findBinding, ht1, hr'] at hstep
+      | outOfFuel => have hr' := hr; rw [ht1] at hr'; simp [step, step.bindPair, step.structural, findBinding, ht1, hr'] at hstep
+    | effectExtend l2 lift2 reply2 r2 =>
+      rw [ht2] at hstep hpot2 hpot
+      cases hr : rewriteEffectF fuel l2 t1 lvl s r2 with
+      | ok eff' r' s'' =>
+        have hr' := hr; rw [ht1] at hr'
+        have hstep' : step fuel ((t1, Ty.effectExtend l2 lift2 reply2 r2) :: rest) lvl s =
+            .cont ((lift2, eff'.1) :: (reply2, eff'.2) :: (r2, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, ht1, hr']
+        rw [hstep'] at hstep
+        obtain ⟨rfl, rfl⟩ := by simpa using hstep
+        have hpb := rewriteEffectF_ok_pot_bound hB hρ fuel l2 t1 lvl s hs hmax hpot1 eff' r' s'' hr
+        have hcb := rewriteEffectF_ok_extCount_bound fuel l2 t1 lvl s hs hmax eff' r' s'' hr
+        have hbud : extBudget ρ B t1 ≤ (M + 1) * (B - 1) := extBudget_le hρ _
+        rw [← ht1]
+        simp only [pairPot, extCountSum, pot_effectExtend, extCount]
+        omega
+      | fail r s'' => have hr' := hr; rw [ht1] at hr'; simp [step, step.bindPair, step.structural, findBinding, ht1, hr'] at hstep
+      | outOfFuel => have hr' := hr; rw [ht1] at hr'; simp [step, step.bindPair, step.structural, findBinding, ht1, hr'] at hstep
+    | var vb2 j =>
+      rw [ht2] at hstep hpot2 hpot
+      cases hget2 : dictGet s j with
+      | some b2 =>
+        cases b2 with
+        | bound t2' =>
+          have hstep' : step fuel ((t1, Ty.var vb2 j) :: rest) lvl s =
+              .cont ((t1, t2') :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, ht1, hget2]
+          rw [hstep'] at hstep
+          obtain ⟨rfl, rfl⟩ := by simpa using hstep
+          have hexp := pot_bound_expansion hB hs hmax (mem_of_dictGet_bound hget2)
+          have hv : pot ρ B (Ty.var vb2 j) = pot ρ B (Ty.var false j) := by
+            simp only [pot, varsOf, tySize]
+          have hmb : B - 1 ≤ (M + 1) * (B - 1) := by
+            have h := Nat.mul_le_mul_right (B - 1) (show 1 ≤ M + 1 by omega)
+            simpa using h
+          have hcle : extCount t2' ≤ B - 1 := by
+            have hle := tySize_le_maxBoundTySize (s := s) (i := j) (t := t2')
+              (mem_of_dictGet_bound hget2)
+            have h1 := extCount_le_tySize t2'; omega
+          rw [ht1]
+          simp only [pairPot, extCountSum, extCount]
+          constructor <;> omega
+        | unbound blvl =>
+          cases hocc : occursF fuel j blvl [t1] s with
+          | ok s'' =>
+            have hocc' := hocc; rw [ht1] at hocc'
+            have hstep' : step fuel ((t1, Ty.var vb2 j) :: rest) lvl s =
+                .cont rest (dictInsert s'' j (Binding.bound t1)) := by
+              simp [step, step.bindPair, step.structural, findBinding, ht1, hget2, hocc']
+            rw [hstep'] at hstep
+            obtain ⟨rfl, rfl⟩ := by simpa using hstep
+            simp only [pairPot, extCountSum]; omega
+          | error r s'' => have hocc' := hocc; rw [ht1] at hocc'; simp [step, step.bindPair, step.structural, findBinding, ht1, hget2, hocc'] at hstep
+          | outOfFuel => have hocc' := hocc; rw [ht1] at hocc'; simp [step, step.bindPair, step.structural, findBinding, ht1, hget2, hocc'] at hstep
+      | none => simp [step, step.bindPair, step.structural, findBinding, ht1, hget2] at hstep
+    | _ => simp [RewriteHead, ht1, ht2] at hhead
 
 /-! ### The audit block -/
 
@@ -8445,3 +8813,5 @@ theorem rewriteEffectF_ok_extCount_bound {ρ : Nat -> Nat} {B : Nat}
 #print axioms extBudget_mono
 #print axioms rewriteRowF_ok_extCount_bound
 #print axioms rewriteEffectF_ok_extCount_bound
+#print axioms extBudget_le
+#print axioms step_rewrite_accounting
