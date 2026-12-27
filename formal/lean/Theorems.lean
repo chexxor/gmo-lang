@@ -11472,6 +11472,260 @@ theorem occursF_ok_preserves {ρ : Nat -> Nat} {B : Nat} (hB : 1 ≤ B) :
         simp only [occursF, occursStep] at hout
         exact ih i lvl rest s s' hs hmax hout
 
+/-- Binding `i` to a type whose indices are all currently unbound cannot
+    create a cycle: any cycle through the new edge must leave `i` into one
+    of those indices, and an unbound index has no outgoing `Reach`. -/
+theorem strongAcyclic_dictInsert_bound_of_vars_not_bound {s : Store}
+    (hs : StrongAcyclic s) {i : Nat} {t : Ty}
+    (hne : i ∉ varsOf t)
+    (hvars : ∀ v ∈ varsOf t, ∀ u : Ty, dictGet s v ≠ some (Binding.bound u)) :
+    StrongAcyclic (dictInsert s i (Binding.bound t)) := by
+  intro m hm
+  rcases Reach_dictInsert_bound hm with h | ⟨rfl, hmi⟩ | ⟨x, hx, _, hxn⟩ |
+      ⟨x, hx, hxi⟩ | ⟨hmi_reach, hmi⟩ | ⟨hi, _⟩ | ⟨x, hx, hxn, _⟩ |
+      ⟨x, hx, hxn, _⟩ | ⟨x, hx, hxn, _⟩
+  · exact hs m h
+  · exact hne hmi
+  · obtain ⟨u, hu⟩ := Reach_bound hxn; exact hvars x hx u hu
+  · obtain ⟨u, hu⟩ := Reach_bound hxi; exact hvars x hx u hu
+  · obtain ⟨u, hu⟩ := Reach_bound hmi_reach; exact hvars m hmi u hu
+  · exact hne hi
+  · obtain ⟨u, hu⟩ := Reach_bound hxn; exact hvars x hx u hu
+  · obtain ⟨u, hu⟩ := Reach_bound hxn; exact hvars x hx u hu
+  · obtain ⟨u, hu⟩ := Reach_bound hxn; exact hvars x hx u hu
+
+/-- A successful `rewriteRowF` preserves `StrongAcyclic`. The search
+    recurses on the same store; the only store change is the `extend`
+    branch, which first allocates two fresh monos (unbound inserts) and
+    then binds the requested tail to a `rowExtend` over exactly those
+    two fresh indices, so the fresh-bound lemma applies. -/
+theorem rewriteRowF_ok_strongAcyclic :
+    ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat) (s : Store),
+      (∀ e ∈ s, e.1 < dictSize s) → StrongAcyclic s →
+      ∀ f2 r2 s', rewriteRowF k req ty lvl s check = RowRes.ok f2 r2 s' →
+        StrongAcyclic s' := by
+  intro k
+  induction k with
+  | zero => intro req ty lvl s _ _ _ _ _ hout; simp [rewriteRowF] at hout
+  | succ k ih =>
+    intro req ty lvl s hkeys hs f2 r2 s' hout
+    cases ty with
+    | empty => simp [rewriteRowF] at hout
+    | rowExtend l f rest =>
+      by_cases hname : nameEq l req = true
+      · simp [rewriteRowF, hname] at hout
+        obtain ⟨h1, h2, h3⟩ := hout
+        subst h1; subst h2; subst h3
+        exact hs
+      · simp only [rewriteRowF, hname] at hout
+        cases hrec : rewriteRowF k req rest lvl s check with
+        | ok f' rest' s'' =>
+          have hind := ih req rest lvl s hkeys hs f' rest' s'' hrec
+          obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+          subst h1; subst h2; subst h3
+          exact hind
+        | fail r s'' => simp [hrec] at hout
+        | outOfFuel => simp [hrec] at hout
+    | var vb i =>
+      cases hget : dictGet s i with
+      | some b =>
+        cases b with
+        | unbound rlvl =>
+          have hi_lt : i < dictSize s := by
+            obtain ⟨e, he, h1, _⟩ := dictGet_mem hget
+            have hlt := hkeys e he
+            omega
+          have hkeys1 : ∀ e ∈ (mono (min lvl rlvl) s).2, e.1 < dictSize (mono (min lvl rlvl) s).2 :=
+            keys_mono _ hkeys
+          have hkeys2 : ∀ e ∈ (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2,
+              e.1 < dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 :=
+            keys_mono _ hkeys1
+          have hsz1 : dictSize (mono (min lvl rlvl) s).2 = dictSize s + 1 := dictSize_mono _ hkeys
+          have hsz2 : dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 =
+              dictSize (mono (min lvl rlvl) s).2 + 1 := dictSize_mono _ hkeys1
+          have hs1 : StrongAcyclic (mono (min lvl rlvl) s).2 := strongAcyclic_dictInsert_unbound hs
+          have hs2 : StrongAcyclic (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 :=
+            strongAcyclic_dictInsert_unbound hs1
+          have hget_f : dictGet (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 (dictSize s) =
+              some (Binding.unbound (min lvl rlvl)) := by
+            rw [dictGet_mono, dictGet_mono]
+            simp [show dictSize s ≠ dictSize (mono (min lvl rlvl) s).2 by omega]
+          have hget_r : dictGet (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2
+                (dictSize (mono (min lvl rlvl) s).2) = some (Binding.unbound (min lvl rlvl)) := by
+            rw [dictGet_mono]; simp
+          have hmono1 : (mono (min lvl rlvl) s).1 = Ty.var false (dictSize s) := rfl
+          have hmono2 : (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1 =
+              Ty.var false (dictSize (mono (min lvl rlvl) s).2) := rfl
+          have hmem : ∀ v ∈ varsOf (Ty.rowExtend req (mono (min lvl rlvl) s).1
+                (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1),
+              v = dictSize s ∨ v = dictSize (mono (min lvl rlvl) s).2 := by
+            intro v hv
+            simp only [varsOf, hmono1, hmono2, List.mem_append, List.mem_singleton] at hv
+            exact hv
+          have hfresh := strongAcyclic_dictInsert_bound_of_vars_not_bound (s :=
+              (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2) hs2
+            (t := Ty.rowExtend req (mono (min lvl rlvl) s).1
+                (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1)
+            (by intro h; rcases hmem i h with rfl | rfl <;> omega)
+            (by intro v hv u
+                rcases hmem v hv with rfl | rfl
+                · rw [hget_f]; simp
+                · rw [hget_r]; simp)
+          cases check with
+          | var a j =>
+            by_cases hij : i = j
+            · have hbeq : (i == j) = true := by simp [hij]
+              simp only [rewriteRowF, hget, hbeq, if_true] at hout
+              cases hout
+            · simp [rewriteRowF, hget, hij, beq_iff_eq] at hout
+              obtain ⟨h1, h2, h3⟩ := hout
+              subst h1; subst h2; subst h3
+              exact hfresh
+          | _ =>
+            simp [rewriteRowF, hget] at hout
+            obtain ⟨h1, h2, h3⟩ := hout
+            subst h1; subst h2; subst h3
+            exact hfresh
+        | bound ty' =>
+          simp only [rewriteRowF, hget] at hout
+          cases hrec : rewriteRowF k req ty' lvl s check with
+          | ok f' r' s'' =>
+            have hind := ih req ty' lvl s hkeys hs f' r' s'' hrec
+            obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+            subst h1; subst h2; subst h3
+            exact hind
+          | fail r s'' => simp [hrec] at hout
+          | outOfFuel => simp [hrec] at hout
+      | none => simp [rewriteRowF, hget] at hout
+    | _ => simp [rewriteRowF] at hout
+
+/-- A successful `rewriteEffectF` preserves `StrongAcyclic`, by the same
+    argument as `rewriteRowF_ok_strongAcyclic`: the `extend` branch
+    allocates three fresh monos and then binds the requested tail to an
+    `effectExtend` over exactly those three fresh indices. -/
+theorem rewriteEffectF_ok_strongAcyclic :
+    ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat) (s : Store),
+      (∀ e ∈ s, e.1 < dictSize s) → StrongAcyclic s →
+      ∀ eff r2 s', rewriteEffectF k req ty lvl s check = EffRes.ok eff r2 s' →
+        StrongAcyclic s' := by
+  intro k
+  induction k with
+  | zero => intro req ty lvl s _ _ _ _ _ hout; simp [rewriteEffectF] at hout
+  | succ k ih =>
+    intro req ty lvl s hkeys hs eff r2 s' hout
+    cases ty with
+    | empty => simp [rewriteEffectF] at hout
+    | effectExtend l lift reply rest =>
+      by_cases hname : nameEq l req = true
+      · simp [rewriteEffectF, hname] at hout
+        obtain ⟨h1, h2, h3⟩ := hout
+        subst h1; subst h2; subst h3
+        exact hs
+      · simp only [rewriteEffectF, hname] at hout
+        cases hrec : rewriteEffectF k req rest lvl s check with
+        | ok eff' rest' s'' =>
+          have hind := ih req rest lvl s hkeys hs eff' rest' s'' hrec
+          obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+          subst h1; subst h2; subst h3
+          exact hind
+        | fail r s'' => simp [hrec] at hout
+        | outOfFuel => simp [hrec] at hout
+    | var vb i =>
+      cases hget : dictGet s i with
+      | some b =>
+        cases b with
+        | unbound rlvl =>
+          have hi_lt : i < dictSize s := by
+            obtain ⟨e, he, h1, _⟩ := dictGet_mem hget
+            have hlt := hkeys e he
+            omega
+          have hkeys1 : ∀ e ∈ (mono (min lvl rlvl) s).2, e.1 < dictSize (mono (min lvl rlvl) s).2 :=
+            keys_mono _ hkeys
+          have hkeys2 : ∀ e ∈ (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2,
+              e.1 < dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 :=
+            keys_mono _ hkeys1
+          have hkeys3 : ∀ e ∈ (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2,
+              e.1 < dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2 :=
+            keys_mono _ hkeys2
+          have hsz1 : dictSize (mono (min lvl rlvl) s).2 = dictSize s + 1 := dictSize_mono _ hkeys
+          have hsz2 : dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 =
+              dictSize (mono (min lvl rlvl) s).2 + 1 := dictSize_mono _ hkeys1
+          have hsz3 : dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2 =
+              dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 + 1 := dictSize_mono _ hkeys2
+          have hs1 : StrongAcyclic (mono (min lvl rlvl) s).2 := strongAcyclic_dictInsert_unbound hs
+          have hs2 : StrongAcyclic (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 :=
+            strongAcyclic_dictInsert_unbound hs1
+          have hs3 : StrongAcyclic (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2 :=
+            strongAcyclic_dictInsert_unbound hs2
+          have hget_lift : dictGet (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2
+                (dictSize s) = some (Binding.unbound (min lvl rlvl)) := by
+            rw [dictGet_mono, dictGet_mono, dictGet_mono]
+            simp [show dictSize s ≠ dictSize (mono (min lvl rlvl) s).2 by omega,
+              show dictSize s ≠ dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 by omega]
+          have hget_reply : dictGet (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2
+                (dictSize (mono (min lvl rlvl) s).2) = some (Binding.unbound (min lvl rlvl)) := by
+            rw [dictGet_mono, dictGet_mono]
+            simp [show dictSize (mono (min lvl rlvl) s).2 ≠
+              dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 by omega]
+          have hget_rest : dictGet (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2
+                (dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2) =
+              some (Binding.unbound (min lvl rlvl)) := by
+            rw [dictGet_mono]; simp
+          have hmono1 : (mono (min lvl rlvl) s).1 = Ty.var false (dictSize s) := rfl
+          have hmono2 : (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1 =
+              Ty.var false (dictSize (mono (min lvl rlvl) s).2) := rfl
+          have hmono3 : (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).1 =
+              Ty.var false (dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2) := rfl
+          have hmem : ∀ v ∈ varsOf (Ty.effectExtend req (mono (min lvl rlvl) s).1
+                (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1
+                (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).1),
+              v = dictSize s ∨ v = dictSize (mono (min lvl rlvl) s).2 ∨
+                v = dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 := by
+            intro v hv
+            simp only [varsOf, hmono1, hmono2, hmono3, List.mem_append, List.mem_singleton] at hv
+            rcases hv with (h | h) | h
+            · exact Or.inl h
+            · exact Or.inr (Or.inl h)
+            · exact Or.inr (Or.inr h)
+          have hfresh := strongAcyclic_dictInsert_bound_of_vars_not_bound (s :=
+              (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2) hs3
+            (t := Ty.effectExtend req (mono (min lvl rlvl) s).1
+                (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1
+                (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).1)
+            (by intro h; rcases hmem i h with rfl | rfl | rfl <;> omega)
+            (by intro v hv u
+                rcases hmem v hv with rfl | rfl | rfl
+                · rw [hget_lift]; simp
+                · rw [hget_reply]; simp
+                · rw [hget_rest]; simp)
+          cases check with
+          | var a j =>
+            by_cases hij : i = j
+            · have hbeq : (i == j) = true := by simp [hij]
+              simp only [rewriteEffectF, hget, hbeq, if_true] at hout
+              cases hout
+            · simp [rewriteEffectF, hget, hij, beq_iff_eq] at hout
+              obtain ⟨h1, h2, h3⟩ := hout
+              subst h1; subst h2; subst h3
+              exact hfresh
+          | _ =>
+            simp [rewriteEffectF, hget] at hout
+            obtain ⟨h1, h2, h3⟩ := hout
+            subst h1; subst h2; subst h3
+            exact hfresh
+        | bound ty' =>
+          simp only [rewriteEffectF, hget] at hout
+          cases hrec : rewriteEffectF k req ty' lvl s check with
+          | ok eff' r' s'' =>
+            have hind := ih req ty' lvl s hkeys hs eff' r' s'' hrec
+            obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+            subst h1; subst h2; subst h3
+            exact hind
+          | fail r s'' => simp [hrec] at hout
+          | outOfFuel => simp [hrec] at hout
+      | none => simp [rewriteEffectF, hget] at hout
+    | _ => simp [rewriteEffectF] at hout
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -11800,3 +12054,6 @@ theorem occursF_ok_preserves {ρ : Nat -> Nat} {B : Nat} (hB : 1 ≤ B) :
 #print axioms step_phi_lt
 #print axioms step_ne_stuck
 #print axioms occursF_ok_preserves
+#print axioms strongAcyclic_dictInsert_bound_of_vars_not_bound
+#print axioms rewriteRowF_ok_strongAcyclic
+#print axioms rewriteEffectF_ok_strongAcyclic
