@@ -11726,6 +11726,894 @@ theorem rewriteEffectF_ok_strongAcyclic :
       | none => simp [rewriteEffectF, hget] at hout
     | _ => simp [rewriteEffectF] at hout
 
+/-- A `cont` step preserves `StrongAcyclic`. The store is unchanged except
+    in the two binding paths: `occursF` succeeding on `[t]` (covered by
+    `strongAcyclic_dictInsert_bound_of_occursF_ok`) and a successful
+    `rewriteRowF` / `rewriteEffectF` (covered above). -/
+theorem step_cont_strongAcyclic {fuel lvl : Nat} {t1 t2 : Ty}
+    {rest : List (Ty × Ty)} {s : Store} {ws' : List (Ty × Ty)} {s' : Store}
+    (hkeys : ∀ e ∈ s, e.1 < dictSize s) (hs : StrongAcyclic s)
+    (hstep : step fuel ((t1, t2) :: rest) lvl s = .cont ws' s') :
+    StrongAcyclic s' := by
+  cases ht1 : t1 with
+  | var vb1 i =>
+    rw [ht1] at hstep
+    cases ht2 : t2 with
+    | var vb2 j =>
+      rw [ht2] at hstep
+      by_cases hij : (i == j) = true
+      · have hstep' : step fuel ((Ty.var vb1 i, Ty.var vb2 j) :: rest) lvl s =
+            .cont rest s := by simp [step, hij]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+      · have hne : i ≠ j := by simpa [beq_iff_eq] using hij
+        cases hget1 : dictGet s i with
+        | some b1 =>
+          cases b1 with
+          | bound t1' =>
+            have hstep' : step fuel ((Ty.var vb1 i, Ty.var vb2 j) :: rest) lvl s =
+                .cont ((t1', Ty.var vb2 j) :: rest) s := by
+              simp [step, step.bindPair, step.structural, findBinding, hget1, hij]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+          | unbound blvl =>
+            cases hget2 : dictGet s j with
+            | some b2 =>
+              cases b2 with
+              | bound t2' =>
+                have hstep' : step fuel ((Ty.var vb1 i, Ty.var vb2 j) :: rest) lvl s =
+                    .cont ((Ty.var vb1 i, t2') :: rest) s := by
+                  simp [step, step.bindPair, step.structural, findBinding, hget1, hget2, hij]
+                rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+              | unbound _ =>
+                cases hocc : occursF fuel i blvl [Ty.var vb2 j] s with
+                | ok s'' =>
+                  have hstep' : step fuel ((Ty.var vb1 i, Ty.var vb2 j) :: rest) lvl s =
+                      .cont rest (dictInsert s'' i (Binding.bound (Ty.var vb2 j))) := by
+                    simp [step, step.bindPair, step.structural, findBinding, hget1, hget2, hocc, hij]
+                  rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+                  exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+                | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hget2, hocc, hij] at hstep
+                | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hget2, hocc, hij] at hstep
+            | none =>
+              cases hocc : occursF fuel i blvl [Ty.var vb2 j] s with
+              | ok s'' =>
+                have hstep' : step fuel ((Ty.var vb1 i, Ty.var vb2 j) :: rest) lvl s =
+                    .cont rest (dictInsert s'' i (Binding.bound (Ty.var vb2 j))) := by
+                  simp [step, step.bindPair, step.structural, findBinding, hget1, hget2, hocc, hij]
+                rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+                exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+              | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hget2, hocc, hij] at hstep
+              | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hget2, hocc, hij] at hstep
+        | none =>
+          cases hget2 : dictGet s j with
+          | some b2 =>
+            cases b2 with
+            | bound t2' =>
+              have hstep' : step fuel ((Ty.var vb1 i, Ty.var vb2 j) :: rest) lvl s =
+                  .cont ((Ty.var vb1 i, t2') :: rest) s := by
+                simp [step, step.bindPair, step.structural, findBinding, hget1, hget2, hij]
+              rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+            | unbound blvl2 =>
+              cases hocc : occursF fuel j blvl2 [Ty.var vb1 i] s with
+              | ok s'' =>
+                have hstep' : step fuel ((Ty.var vb1 i, Ty.var vb2 j) :: rest) lvl s =
+                    .cont rest (dictInsert s'' j (Binding.bound (Ty.var vb1 i))) := by
+                  simp [step, step.bindPair, step.structural, findBinding, hget1, hget2, hocc, hij]
+                rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+                exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+              | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hget2, hocc, hij] at hstep
+              | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hget2, hocc, hij] at hstep
+          | none => simp [step, step.bindPair, step.structural, findBinding, hget1, hget2, hij] at hstep
+    | rowExtend l2 f2 r2 =>
+      rw [ht2] at hstep
+      cases hget1 : dictGet s i with
+      | some b1 =>
+        cases b1 with
+        | bound t1' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.rowExtend l2 f2 r2) :: rest) lvl s =
+              .cont ((t1', Ty.rowExtend l2 f2 r2) :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+        | unbound blvl =>
+          cases hocc : occursF fuel i blvl [Ty.rowExtend l2 f2 r2] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.var vb1 i, Ty.rowExtend l2 f2 r2) :: rest) lvl s =
+                .cont rest (dictInsert s'' i (Binding.bound (Ty.rowExtend l2 f2 r2))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget1, hocc]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+      | none =>
+        cases hr : rewriteRowF fuel l2 (Ty.var vb1 i) lvl s r2 with
+        | ok f' r' s'' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.rowExtend l2 f2 r2) :: rest) lvl s =
+              .cont ((f2, f') :: (r2, r') :: rest) s'' := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1, hr]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+          exact rewriteRowF_ok_strongAcyclic fuel l2 (Ty.var vb1 i) lvl s hkeys hs f' r' s'' hr
+        | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hr] at hstep
+        | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hr] at hstep
+    | effectExtend l2 lift2 reply2 r2 =>
+      rw [ht2] at hstep
+      cases hget1 : dictGet s i with
+      | some b1 =>
+        cases b1 with
+        | bound t1' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.effectExtend l2 lift2 reply2 r2) :: rest) lvl s =
+              .cont ((t1', Ty.effectExtend l2 lift2 reply2 r2) :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+        | unbound blvl =>
+          cases hocc : occursF fuel i blvl [Ty.effectExtend l2 lift2 reply2 r2] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.var vb1 i, Ty.effectExtend l2 lift2 reply2 r2) :: rest) lvl s =
+                .cont rest (dictInsert s'' i (Binding.bound (Ty.effectExtend l2 lift2 reply2 r2))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget1, hocc]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+      | none =>
+        cases hr : rewriteEffectF fuel l2 (Ty.var vb1 i) lvl s r2 with
+        | ok eff r' s'' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.effectExtend l2 lift2 reply2 r2) :: rest) lvl s =
+              .cont ((lift2, eff.1) :: (reply2, eff.2) :: (r2, r') :: rest) s'' := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1, hr]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+          exact rewriteEffectF_ok_strongAcyclic fuel l2 (Ty.var vb1 i) lvl s hkeys hs eff r' s'' hr
+        | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hr] at hstep
+        | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hr] at hstep
+    | arrow a2 e2 r2 =>
+      rw [ht2] at hstep
+      cases hget1 : dictGet s i with
+      | some b1 =>
+        cases b1 with
+        | bound t1' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.arrow a2 e2 r2) :: rest) lvl s =
+              .cont ((t1', Ty.arrow a2 e2 r2) :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+        | unbound blvl =>
+          cases hocc : occursF fuel i blvl [Ty.arrow a2 e2 r2] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.var vb1 i, Ty.arrow a2 e2 r2) :: rest) lvl s =
+                .cont rest (dictInsert s'' i (Binding.bound (Ty.arrow a2 e2 r2))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget1, hocc]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+      | none => simp [step, step.bindPair, step.structural, findBinding, hget1] at hstep
+    | list a2 =>
+      rw [ht2] at hstep
+      cases hget1 : dictGet s i with
+      | some b1 =>
+        cases b1 with
+        | bound t1' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.list a2) :: rest) lvl s =
+              .cont ((t1', Ty.list a2) :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+        | unbound blvl =>
+          cases hocc : occursF fuel i blvl [Ty.list a2] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.var vb1 i, Ty.list a2) :: rest) lvl s =
+                .cont rest (dictInsert s'' i (Binding.bound (Ty.list a2))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget1, hocc]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+      | none => simp [step, step.bindPair, step.structural, findBinding, hget1] at hstep
+    | record r2 =>
+      rw [ht2] at hstep
+      cases hget1 : dictGet s i with
+      | some b1 =>
+        cases b1 with
+        | bound t1' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.record r2) :: rest) lvl s =
+              .cont ((t1', Ty.record r2) :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+        | unbound blvl =>
+          cases hocc : occursF fuel i blvl [Ty.record r2] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.var vb1 i, Ty.record r2) :: rest) lvl s =
+                .cont rest (dictInsert s'' i (Binding.bound (Ty.record r2))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget1, hocc]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+      | none => simp [step, step.bindPair, step.structural, findBinding, hget1] at hstep
+    | union r2 =>
+      rw [ht2] at hstep
+      cases hget1 : dictGet s i with
+      | some b1 =>
+        cases b1 with
+        | bound t1' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.union r2) :: rest) lvl s =
+              .cont ((t1', Ty.union r2) :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+        | unbound blvl =>
+          cases hocc : occursF fuel i blvl [Ty.union r2] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.var vb1 i, Ty.union r2) :: rest) lvl s =
+                .cont rest (dictInsert s'' i (Binding.bound (Ty.union r2))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget1, hocc]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+      | none => simp [step, step.bindPair, step.structural, findBinding, hget1] at hstep
+    | promise a2 =>
+      rw [ht2] at hstep
+      cases hget1 : dictGet s i with
+      | some b1 =>
+        cases b1 with
+        | bound t1' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.promise a2) :: rest) lvl s =
+              .cont ((t1', Ty.promise a2) :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+        | unbound blvl =>
+          cases hocc : occursF fuel i blvl [Ty.promise a2] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.var vb1 i, Ty.promise a2) :: rest) lvl s =
+                .cont rest (dictInsert s'' i (Binding.bound (Ty.promise a2))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget1, hocc]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+      | none => simp [step, step.bindPair, step.structural, findBinding, hget1] at hstep
+    | binary =>
+      rw [ht2] at hstep
+      cases hget1 : dictGet s i with
+      | some b1 =>
+        cases b1 with
+        | bound t1' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.binary) :: rest) lvl s =
+              .cont ((t1', Ty.binary) :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+        | unbound blvl =>
+          cases hocc : occursF fuel i blvl [Ty.binary] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.var vb1 i, Ty.binary) :: rest) lvl s =
+                .cont rest (dictInsert s'' i (Binding.bound (Ty.binary))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget1, hocc]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+      | none => simp [step, step.bindPair, step.structural, findBinding, hget1] at hstep
+    | integer =>
+      rw [ht2] at hstep
+      cases hget1 : dictGet s i with
+      | some b1 =>
+        cases b1 with
+        | bound t1' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.integer) :: rest) lvl s =
+              .cont ((t1', Ty.integer) :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+        | unbound blvl =>
+          cases hocc : occursF fuel i blvl [Ty.integer] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.var vb1 i, Ty.integer) :: rest) lvl s =
+                .cont rest (dictInsert s'' i (Binding.bound (Ty.integer))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget1, hocc]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+      | none => simp [step, step.bindPair, step.structural, findBinding, hget1] at hstep
+    | string =>
+      rw [ht2] at hstep
+      cases hget1 : dictGet s i with
+      | some b1 =>
+        cases b1 with
+        | bound t1' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.string) :: rest) lvl s =
+              .cont ((t1', Ty.string) :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+        | unbound blvl =>
+          cases hocc : occursF fuel i blvl [Ty.string] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.var vb1 i, Ty.string) :: rest) lvl s =
+                .cont rest (dictInsert s'' i (Binding.bound (Ty.string))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget1, hocc]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+      | none => simp [step, step.bindPair, step.structural, findBinding, hget1] at hstep
+    | empty =>
+      rw [ht2] at hstep
+      cases hget1 : dictGet s i with
+      | some b1 =>
+        cases b1 with
+        | bound t1' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.empty) :: rest) lvl s =
+              .cont ((t1', Ty.empty) :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+        | unbound blvl =>
+          cases hocc : occursF fuel i blvl [Ty.empty] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.var vb1 i, Ty.empty) :: rest) lvl s =
+                .cont rest (dictInsert s'' i (Binding.bound (Ty.empty))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget1, hocc]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+      | none => simp [step, step.bindPair, step.structural, findBinding, hget1] at hstep
+    | never =>
+      rw [ht2] at hstep
+      cases hget1 : dictGet s i with
+      | some b1 =>
+        cases b1 with
+        | bound t1' =>
+          have hstep' : step fuel ((Ty.var vb1 i, Ty.never) :: rest) lvl s =
+              .cont ((t1', Ty.never) :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget1]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+        | unbound blvl =>
+          cases hocc : occursF fuel i blvl [Ty.never] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.var vb1 i, Ty.never) :: rest) lvl s =
+                .cont rest (dictInsert s'' i (Binding.bound (Ty.never))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget1, hocc]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget1, hocc] at hstep
+      | none => simp [step, step.bindPair, step.structural, findBinding, hget1] at hstep
+  | rowExtend l1 f1 r1 =>
+    rw [ht1] at hstep
+    cases ht2 : t2 with
+    | var vb2 j =>
+      rw [ht2] at hstep
+      cases hget2 : dictGet s j with
+      | some b2 =>
+        cases b2 with
+        | bound t2' =>
+          have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.var vb2 j) :: rest) lvl s =
+              .cont ((Ty.rowExtend l1 f1 r1, t2') :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget2]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+        | unbound blvl =>
+          cases hocc : occursF fuel j blvl [Ty.rowExtend l1 f1 r1] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.var vb2 j) :: rest) lvl s =
+                .cont rest (dictInsert s'' j (Binding.bound (Ty.rowExtend l1 f1 r1))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget2, hocc]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget2, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget2, hocc] at hstep
+      | none =>
+        cases hr : rewriteRowF fuel l1 (Ty.var vb2 j) lvl s r1 with
+        | ok f' r' s'' =>
+          have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.var vb2 j) :: rest) lvl s =
+              .cont ((f1, f') :: (r1, r') :: rest) s'' := by
+            simp [step, step.bindPair, step.structural, findBinding, hget2, hr]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+          exact rewriteRowF_ok_strongAcyclic fuel l1 (Ty.var vb2 j) lvl s hkeys hs f' r' s'' hr
+        | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hget2, hr] at hstep
+        | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget2, hr] at hstep
+    | arrow a2 e2 r2 =>
+      rw [ht2] at hstep
+      cases hr : rewriteRowF fuel l1 (Ty.arrow a2 e2 r2) lvl s r1 with
+      | ok f' r' s'' =>
+        have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.arrow a2 e2 r2) :: rest) lvl s =
+            .cont ((f1, f') :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteRowF_ok_strongAcyclic fuel l1 (Ty.arrow a2 e2 r2) lvl s hkeys hs f' r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | list a2 =>
+      rw [ht2] at hstep
+      cases hr : rewriteRowF fuel l1 (Ty.list a2) lvl s r1 with
+      | ok f' r' s'' =>
+        have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.list a2) :: rest) lvl s =
+            .cont ((f1, f') :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteRowF_ok_strongAcyclic fuel l1 (Ty.list a2) lvl s hkeys hs f' r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | record r2 =>
+      rw [ht2] at hstep
+      cases hr : rewriteRowF fuel l1 (Ty.record r2) lvl s r1 with
+      | ok f' r' s'' =>
+        have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.record r2) :: rest) lvl s =
+            .cont ((f1, f') :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteRowF_ok_strongAcyclic fuel l1 (Ty.record r2) lvl s hkeys hs f' r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | union r2 =>
+      rw [ht2] at hstep
+      cases hr : rewriteRowF fuel l1 (Ty.union r2) lvl s r1 with
+      | ok f' r' s'' =>
+        have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.union r2) :: rest) lvl s =
+            .cont ((f1, f') :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteRowF_ok_strongAcyclic fuel l1 (Ty.union r2) lvl s hkeys hs f' r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | promise a2 =>
+      rw [ht2] at hstep
+      cases hr : rewriteRowF fuel l1 (Ty.promise a2) lvl s r1 with
+      | ok f' r' s'' =>
+        have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.promise a2) :: rest) lvl s =
+            .cont ((f1, f') :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteRowF_ok_strongAcyclic fuel l1 (Ty.promise a2) lvl s hkeys hs f' r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | binary =>
+      rw [ht2] at hstep
+      cases hr : rewriteRowF fuel l1 Ty.binary lvl s r1 with
+      | ok f' r' s'' =>
+        have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.binary) :: rest) lvl s =
+            .cont ((f1, f') :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteRowF_ok_strongAcyclic fuel l1 Ty.binary lvl s hkeys hs f' r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | integer =>
+      rw [ht2] at hstep
+      cases hr : rewriteRowF fuel l1 Ty.integer lvl s r1 with
+      | ok f' r' s'' =>
+        have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.integer) :: rest) lvl s =
+            .cont ((f1, f') :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteRowF_ok_strongAcyclic fuel l1 Ty.integer lvl s hkeys hs f' r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | string =>
+      rw [ht2] at hstep
+      cases hr : rewriteRowF fuel l1 Ty.string lvl s r1 with
+      | ok f' r' s'' =>
+        have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.string) :: rest) lvl s =
+            .cont ((f1, f') :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteRowF_ok_strongAcyclic fuel l1 Ty.string lvl s hkeys hs f' r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | empty =>
+      rw [ht2] at hstep
+      cases hr : rewriteRowF fuel l1 Ty.empty lvl s r1 with
+      | ok f' r' s'' =>
+        have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.empty) :: rest) lvl s =
+            .cont ((f1, f') :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteRowF_ok_strongAcyclic fuel l1 Ty.empty lvl s hkeys hs f' r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | never =>
+      rw [ht2] at hstep
+      cases hr : rewriteRowF fuel l1 Ty.never lvl s r1 with
+      | ok f' r' s'' =>
+        have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.never) :: rest) lvl s =
+            .cont ((f1, f') :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteRowF_ok_strongAcyclic fuel l1 Ty.never lvl s hkeys hs f' r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | rowExtend l2 f2 r2 =>
+      rw [ht2] at hstep
+      cases hr : rewriteRowF fuel l1 (Ty.rowExtend l2 f2 r2) lvl s r1 with
+      | ok f' r' s'' =>
+        have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.rowExtend l2 f2 r2) :: rest) lvl s =
+            .cont ((f1, f') :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteRowF_ok_strongAcyclic fuel l1 (Ty.rowExtend l2 f2 r2) lvl s hkeys hs f' r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | effectExtend l2 lift2 reply2 r2 =>
+      rw [ht2] at hstep
+      cases hr : rewriteRowF fuel l1 (Ty.effectExtend l2 lift2 reply2 r2) lvl s r1 with
+      | ok f' r' s'' =>
+        have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.effectExtend l2 lift2 reply2 r2) :: rest) lvl s =
+            .cont ((f1, f') :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteRowF_ok_strongAcyclic fuel l1 (Ty.effectExtend l2 lift2 reply2 r2) lvl s hkeys hs f' r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+  | effectExtend l1 lift1 reply1 r1 =>
+    rw [ht1] at hstep
+    cases ht2 : t2 with
+    | var vb2 j =>
+      rw [ht2] at hstep
+      cases hget2 : dictGet s j with
+      | some b2 =>
+        cases b2 with
+        | bound t2' =>
+          have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.var vb2 j) :: rest) lvl s =
+              .cont ((Ty.effectExtend l1 lift1 reply1 r1, t2') :: rest) s := by
+            simp [step, step.bindPair, step.structural, findBinding, hget2]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+        | unbound blvl =>
+          cases hocc : occursF fuel j blvl [Ty.effectExtend l1 lift1 reply1 r1] s with
+          | ok s'' =>
+            have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.var vb2 j) :: rest) lvl s =
+                .cont rest (dictInsert s'' j (Binding.bound (Ty.effectExtend l1 lift1 reply1 r1))) := by
+              simp [step, step.bindPair, step.structural, findBinding, hget2, hocc]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+          | error r s'' => simp [step, step.bindPair, step.structural, findBinding, hget2, hocc] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget2, hocc] at hstep
+      | none =>
+        cases hr : rewriteEffectF fuel l1 (Ty.var vb2 j) lvl s r1 with
+        | ok eff r' s'' =>
+          have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.var vb2 j) :: rest) lvl s =
+              .cont ((lift1, eff.1) :: (reply1, eff.2) :: (r1, r') :: rest) s'' := by
+            simp [step, step.bindPair, step.structural, findBinding, hget2, hr]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+          exact rewriteEffectF_ok_strongAcyclic fuel l1 (Ty.var vb2 j) lvl s hkeys hs eff r' s'' hr
+        | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hget2, hr] at hstep
+        | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget2, hr] at hstep
+    | arrow a2 e2 r2 =>
+      rw [ht2] at hstep
+      cases hr : rewriteEffectF fuel l1 (Ty.arrow a2 e2 r2) lvl s r1 with
+      | ok eff r' s'' =>
+        have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.arrow a2 e2 r2) :: rest) lvl s =
+            .cont ((lift1, eff.1) :: (reply1, eff.2) :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteEffectF_ok_strongAcyclic fuel l1 (Ty.arrow a2 e2 r2) lvl s hkeys hs eff r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | list a2 =>
+      rw [ht2] at hstep
+      cases hr : rewriteEffectF fuel l1 (Ty.list a2) lvl s r1 with
+      | ok eff r' s'' =>
+        have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.list a2) :: rest) lvl s =
+            .cont ((lift1, eff.1) :: (reply1, eff.2) :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteEffectF_ok_strongAcyclic fuel l1 (Ty.list a2) lvl s hkeys hs eff r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | record r2 =>
+      rw [ht2] at hstep
+      cases hr : rewriteEffectF fuel l1 (Ty.record r2) lvl s r1 with
+      | ok eff r' s'' =>
+        have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.record r2) :: rest) lvl s =
+            .cont ((lift1, eff.1) :: (reply1, eff.2) :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteEffectF_ok_strongAcyclic fuel l1 (Ty.record r2) lvl s hkeys hs eff r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | union r2 =>
+      rw [ht2] at hstep
+      cases hr : rewriteEffectF fuel l1 (Ty.union r2) lvl s r1 with
+      | ok eff r' s'' =>
+        have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.union r2) :: rest) lvl s =
+            .cont ((lift1, eff.1) :: (reply1, eff.2) :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteEffectF_ok_strongAcyclic fuel l1 (Ty.union r2) lvl s hkeys hs eff r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | promise a2 =>
+      rw [ht2] at hstep
+      cases hr : rewriteEffectF fuel l1 (Ty.promise a2) lvl s r1 with
+      | ok eff r' s'' =>
+        have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.promise a2) :: rest) lvl s =
+            .cont ((lift1, eff.1) :: (reply1, eff.2) :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteEffectF_ok_strongAcyclic fuel l1 (Ty.promise a2) lvl s hkeys hs eff r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | binary =>
+      rw [ht2] at hstep
+      cases hr : rewriteEffectF fuel l1 Ty.binary lvl s r1 with
+      | ok eff r' s'' =>
+        have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.binary) :: rest) lvl s =
+            .cont ((lift1, eff.1) :: (reply1, eff.2) :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteEffectF_ok_strongAcyclic fuel l1 Ty.binary lvl s hkeys hs eff r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | integer =>
+      rw [ht2] at hstep
+      cases hr : rewriteEffectF fuel l1 Ty.integer lvl s r1 with
+      | ok eff r' s'' =>
+        have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.integer) :: rest) lvl s =
+            .cont ((lift1, eff.1) :: (reply1, eff.2) :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteEffectF_ok_strongAcyclic fuel l1 Ty.integer lvl s hkeys hs eff r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | string =>
+      rw [ht2] at hstep
+      cases hr : rewriteEffectF fuel l1 Ty.string lvl s r1 with
+      | ok eff r' s'' =>
+        have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.string) :: rest) lvl s =
+            .cont ((lift1, eff.1) :: (reply1, eff.2) :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteEffectF_ok_strongAcyclic fuel l1 Ty.string lvl s hkeys hs eff r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | empty =>
+      rw [ht2] at hstep
+      cases hr : rewriteEffectF fuel l1 Ty.empty lvl s r1 with
+      | ok eff r' s'' =>
+        have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.empty) :: rest) lvl s =
+            .cont ((lift1, eff.1) :: (reply1, eff.2) :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteEffectF_ok_strongAcyclic fuel l1 Ty.empty lvl s hkeys hs eff r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | never =>
+      rw [ht2] at hstep
+      cases hr : rewriteEffectF fuel l1 Ty.never lvl s r1 with
+      | ok eff r' s'' =>
+        have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.never) :: rest) lvl s =
+            .cont ((lift1, eff.1) :: (reply1, eff.2) :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteEffectF_ok_strongAcyclic fuel l1 Ty.never lvl s hkeys hs eff r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | rowExtend l2 f2 r2 =>
+      rw [ht2] at hstep
+      cases hr : rewriteRowF fuel l2 (Ty.effectExtend l1 lift1 reply1 r1) lvl s r2 with
+      | ok f' r' s'' =>
+        have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.rowExtend l2 f2 r2) :: rest) lvl s =
+            .cont ((f2, f') :: (r2, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteRowF_ok_strongAcyclic fuel l2 (Ty.effectExtend l1 lift1 reply1 r1) lvl s hkeys hs f' r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+
+    | effectExtend l2 lift2 reply2 r2 =>
+      rw [ht2] at hstep
+      cases hr : rewriteEffectF fuel l1 (Ty.effectExtend l2 lift2 reply2 r2) lvl s r1 with
+      | ok eff r' s'' =>
+        have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.effectExtend l2 lift2 reply2 r2) :: rest) lvl s =
+            .cont ((lift1, eff.1) :: (reply1, eff.2) :: (r1, r') :: rest) s'' := by
+          simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteEffectF_ok_strongAcyclic fuel l1 (Ty.effectExtend l2 lift2 reply2 r2) lvl s hkeys hs eff r' s'' hr
+      | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+  | _ =>
+    cases ht2 : t2 with
+    | var vb2 j =>
+      rw [ht2] at hstep
+      cases hget2 : dictGet s j with
+      | some b2 =>
+        cases b2 with
+        | bound t2' =>
+          have hstep' : step fuel ((t1, Ty.var vb2 j) :: rest) lvl s =
+              .cont ((t1, t2') :: rest) s := by
+            rw [ht1]; simp [step, step.bindPair, step.structural, findBinding, hget2]
+          rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+        | unbound blvl =>
+          cases hocc : occursF fuel j blvl [t1] s with
+          | ok s'' =>
+            have hstep' : step fuel ((t1, Ty.var vb2 j) :: rest) lvl s =
+                .cont rest (dictInsert s'' j (Binding.bound t1)) := by
+              simp only [ht1] at hocc ⊢; simp [step, step.bindPair, step.structural, findBinding, hget2, hocc]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact strongAcyclic_dictInsert_bound_of_occursF_ok hs hocc
+          | error r s'' => simp only [ht1] at hocc hstep; simp [step, step.bindPair, step.structural, findBinding, hget2, hocc] at hstep
+          | outOfFuel => simp only [ht1] at hocc hstep; simp [step, step.bindPair, step.structural, findBinding, hget2, hocc] at hstep
+      | none =>
+        cases ht1' : t1 with
+        | rowExtend l1 f1 r1 =>
+          rw [ht1'] at hstep
+          cases hr : rewriteRowF fuel l1 (Ty.var vb2 j) lvl s r1 with
+          | ok f' r' s'' =>
+            have hstep' : step fuel ((Ty.rowExtend l1 f1 r1, Ty.var vb2 j) :: rest) lvl s =
+                .cont ((f1, f') :: (r1, r') :: rest) s'' := by
+              simp [step, step.bindPair, step.structural, findBinding, hget2, hr]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact rewriteRowF_ok_strongAcyclic fuel l1 (Ty.var vb2 j) lvl s hkeys hs f' r' s'' hr
+          | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hget2, hr] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget2, hr] at hstep
+        | effectExtend l1 lift1 reply1 r1 =>
+          rw [ht1'] at hstep
+          cases hr : rewriteEffectF fuel l1 (Ty.var vb2 j) lvl s r1 with
+          | ok eff r' s'' =>
+            have hstep' : step fuel ((Ty.effectExtend l1 lift1 reply1 r1, Ty.var vb2 j) :: rest) lvl s =
+                .cont ((lift1, eff.1) :: (reply1, eff.2) :: (r1, r') :: rest) s'' := by
+              simp [step, step.bindPair, step.structural, findBinding, hget2, hr]
+            rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+            exact rewriteEffectF_ok_strongAcyclic fuel l1 (Ty.var vb2 j) lvl s hkeys hs eff r' s'' hr
+          | fail r s'' => simp [step, step.bindPair, step.structural, findBinding, hget2, hr] at hstep
+          | outOfFuel => simp [step, step.bindPair, step.structural, findBinding, hget2, hr] at hstep
+        | var a j' =>
+          rw [ht1] at ht1'; injection ht1'
+        | _ =>
+          rw [ht1'] at hstep
+          simp [step, step.bindPair, step.structural, findBinding, hget2] at hstep
+    | rowExtend l2 f2 r2 =>
+      rw [ht2] at hstep
+      cases hr : rewriteRowF fuel l2 t1 lvl s r2 with
+      | ok f' r' s'' =>
+        have hstep' : step fuel ((t1, Ty.rowExtend l2 f2 r2) :: rest) lvl s =
+            .cont ((f2, f') :: (r2, r') :: rest) s'' := by
+          rw [ht1]; simp only [ht1] at hr ⊢; simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteRowF_ok_strongAcyclic fuel l2 t1 lvl s hkeys hs f' r' s'' hr
+      | fail r s'' => simp only [ht1] at hr hstep; simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp only [ht1] at hr hstep; simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+    | effectExtend l2 lift2 reply2 r2 =>
+      rw [ht2] at hstep
+      cases hr : rewriteEffectF fuel l2 t1 lvl s r2 with
+      | ok eff r' s'' =>
+        have hstep' : step fuel ((t1, Ty.effectExtend l2 lift2 reply2 r2) :: rest) lvl s =
+            .cont ((lift2, eff.1) :: (reply2, eff.2) :: (r2, r') :: rest) s'' := by
+          rw [ht1]; simp only [ht1] at hr ⊢; simp [step, step.bindPair, step.structural, findBinding, hr]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2
+        exact rewriteEffectF_ok_strongAcyclic fuel l2 t1 lvl s hkeys hs eff r' s'' hr
+      | fail r s'' => simp only [ht1] at hr hstep; simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+      | outOfFuel => simp only [ht1] at hr hstep; simp [step, step.bindPair, step.structural, findBinding, hr] at hstep
+    | arrow a2 e2 r2 =>
+      rw [ht2] at hstep
+      cases ht1' : t1 with
+      | arrow a1 e1 r1 =>
+        rw [ht1'] at hstep
+        have hstep' : step fuel ((Ty.arrow a1 e1 r1, Ty.arrow a2 e2 r2) :: rest) lvl s =
+            .cont ((a1, a2) :: (e1, e2) :: (r1, r2) :: rest) s := by
+          simp [step, step.bindPair, step.structural, findBinding]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+      | _ =>
+        rw [ht1] at hstep ht1'
+        injection ht1' <;> simp [step, step.bindPair, step.structural, findBinding] at hstep
+    | list a2 =>
+      rw [ht2] at hstep
+      cases ht1' : t1 with
+      | list a1 =>
+        rw [ht1'] at hstep
+        have hstep' : step fuel ((Ty.list a1, Ty.list a2) :: rest) lvl s =
+            .cont ((a1, a2) :: rest) s := by
+          simp [step, step.bindPair, step.structural, findBinding]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+      | _ =>
+        rw [ht1] at hstep ht1'
+        injection ht1' <;> simp [step, step.bindPair, step.structural, findBinding] at hstep
+    | record r2 =>
+      rw [ht2] at hstep
+      cases ht1' : t1 with
+      | record r1 =>
+        rw [ht1'] at hstep
+        have hstep' : step fuel ((Ty.record r1, Ty.record r2) :: rest) lvl s =
+            .cont ((r1, r2) :: rest) s := by
+          simp [step, step.bindPair, step.structural, findBinding]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+      | _ =>
+        rw [ht1] at hstep ht1'
+        injection ht1' <;> simp [step, step.bindPair, step.structural, findBinding] at hstep
+    | union r2 =>
+      rw [ht2] at hstep
+      cases ht1' : t1 with
+      | union r1 =>
+        rw [ht1'] at hstep
+        have hstep' : step fuel ((Ty.union r1, Ty.union r2) :: rest) lvl s =
+            .cont ((r1, r2) :: rest) s := by
+          simp [step, step.bindPair, step.structural, findBinding]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+      | _ =>
+        rw [ht1] at hstep ht1'
+        injection ht1' <;> simp [step, step.bindPair, step.structural, findBinding] at hstep
+    | promise a2 =>
+      rw [ht2] at hstep
+      cases ht1' : t1 with
+      | promise a1 =>
+        rw [ht1'] at hstep
+        have hstep' : step fuel ((Ty.promise a1, Ty.promise a2) :: rest) lvl s =
+            .cont ((a1, a2) :: rest) s := by
+          simp [step, step.bindPair, step.structural, findBinding]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+      | _ =>
+        rw [ht1] at hstep ht1'
+        injection ht1' <;> simp [step, step.bindPair, step.structural, findBinding] at hstep
+    | binary =>
+      rw [ht2] at hstep
+      cases ht1' : t1 with
+      | binary =>
+        rw [ht1'] at hstep
+        have hstep' : step fuel ((Ty.binary, Ty.binary) :: rest) lvl s = .cont rest s := by
+          simp [step, step.bindPair, step.structural, findBinding]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+      | _ =>
+        rw [ht1] at hstep ht1'
+        injection ht1' <;> simp [step, step.bindPair, step.structural, findBinding] at hstep
+    | integer =>
+      rw [ht2] at hstep
+      cases ht1' : t1 with
+      | integer =>
+        rw [ht1'] at hstep
+        have hstep' : step fuel ((Ty.integer, Ty.integer) :: rest) lvl s = .cont rest s := by
+          simp [step, step.bindPair, step.structural, findBinding]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+      | _ =>
+        rw [ht1] at hstep ht1'
+        injection ht1' <;> simp [step, step.bindPair, step.structural, findBinding] at hstep
+    | string =>
+      rw [ht2] at hstep
+      cases ht1' : t1 with
+      | string =>
+        rw [ht1'] at hstep
+        have hstep' : step fuel ((Ty.string, Ty.string) :: rest) lvl s = .cont rest s := by
+          simp [step, step.bindPair, step.structural, findBinding]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+      | _ =>
+        rw [ht1] at hstep ht1'
+        injection ht1' <;> simp [step, step.bindPair, step.structural, findBinding] at hstep
+    | empty =>
+      rw [ht2] at hstep
+      cases ht1' : t1 with
+      | empty =>
+        rw [ht1'] at hstep
+        have hstep' : step fuel ((Ty.empty, Ty.empty) :: rest) lvl s = .cont rest s := by
+          simp [step, step.bindPair, step.structural, findBinding]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+      | _ =>
+        rw [ht1] at hstep ht1'
+        injection ht1' <;> simp [step, step.bindPair, step.structural, findBinding] at hstep
+    | never =>
+      rw [ht2] at hstep
+      cases ht1' : t1 with
+      | never =>
+        rw [ht1'] at hstep
+        have hstep' : step fuel ((Ty.never, Ty.never) :: rest) lvl s = .cont rest s := by
+          simp [step, step.bindPair, step.structural, findBinding]
+        rw [hstep'] at hstep; injection hstep with h1 h2; subst h1; subst h2; exact hs
+      | _ =>
+        rw [ht1] at hstep ht1'
+        injection ht1' <;> simp [step, step.bindPair, step.structural, findBinding] at hstep
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -12057,3 +12945,4 @@ theorem rewriteEffectF_ok_strongAcyclic :
 #print axioms strongAcyclic_dictInsert_bound_of_vars_not_bound
 #print axioms rewriteRowF_ok_strongAcyclic
 #print axioms rewriteEffectF_ok_strongAcyclic
+#print axioms step_cont_strongAcyclic
