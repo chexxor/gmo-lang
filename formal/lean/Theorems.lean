@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 313 theorems, and it ends with exactly one `#print axioms` line per
+The file states 317 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -9019,6 +9019,144 @@ theorem dictGet_dictInsert_ne {s : Store} {k : Nat} {b : Binding} (j : Nat) :
     | some b2 => simp [hj, hds, dictGet]
     | none => have hj' : k ≠ j := fun h => hj h.symm; simp [hj, hj', hds, dictGet]
 
+/-- `dictInsert` of an `unbound` entry removes the old edge from that index
+    (if any) and adds none, so a `bound` lookup after the insert was already
+    a `bound` lookup before it. -/
+theorem dictGet_bound_of_dictInsert_unbound {s : Store} {k l : Nat} {j : Nat} {t : Ty} :
+    dictGet (dictInsert s k (Binding.unbound l)) j = some (Binding.bound t) →
+      dictGet s j = some (Binding.bound t) := by
+  intro h
+  rw [dictGet_dictInsert_ne] at h
+  by_cases hj : j = k
+  · subst hj; simp at h
+  · rwa [if_neg hj] at h
+
+theorem Reach_mono_dictInsert_unbound {s : Store} {k l : Nat} :
+    ∀ {j i : Nat}, Reach (dictInsert s k (Binding.unbound l)) j i → Reach s j i := by
+  intro j i h
+  induction h with
+  | step hj hi => exact Reach.step (dictGet_bound_of_dictInsert_unbound hj) hi
+  | trans _ _ ih1 ih2 => exact Reach.trans ih1 ih2
+
+theorem strongAcyclic_dictInsert_unbound {s : Store} {k l : Nat}
+    (hs : StrongAcyclic s) : StrongAcyclic (dictInsert s k (Binding.unbound l)) :=
+  fun i h => hs i (Reach_mono_dictInsert_unbound h)
+
+/-- `occursF` only lowers the levels of `unbound` entries (`dictInsert` of an
+    `unbound` binding) and otherwise leaves the store alone, so it preserves
+    `StrongAcyclic`. -/
+theorem occursF_ok_strongAcyclic : ∀ (k : Nat) (i lvl : Nat) (types : List Ty) (s s' : Store),
+    StrongAcyclic s → occursF k i lvl types s = URes.ok s' → StrongAcyclic s' := by
+  intro k
+  induction k with
+  | zero => intro i lvl types s s' _ hout; simp [occursF] at hout
+  | succ k ih =>
+    intro i lvl types s s' hs hout
+    cases htypes : types with
+    | nil =>
+      rw [htypes] at hout
+      have hstep : occursStep i lvl [] s = OccStep.done s := rfl
+      simp only [occursF, hstep] at hout
+      rw [← URes.ok.inj hout]; exact hs
+    | cons t rest =>
+      rw [htypes] at hout
+      cases ht : t with
+      | var vb j =>
+        subst ht
+        by_cases hij : (i == j) = true
+        · have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+              OccStep.fail Reason.recursive s := by simp [occursStep, hij]
+          simp only [occursF, hstep] at hout
+          cases hout
+        · cases hget : dictGet s j with
+          | some b =>
+            cases b with
+            | bound t' =>
+              have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+                  OccStep.cont (t' :: rest) s := by
+                simp [occursStep, hij, hget]
+              simp only [occursF, hstep] at hout
+              exact ih i lvl (t' :: rest) s s' hs hout
+            | unbound l =>
+              have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+                  OccStep.cont rest (dictInsert s j (Binding.unbound (min l lvl))) := by
+                simp [occursStep, hij, hget]
+              simp only [occursF, hstep] at hout
+              exact ih i lvl rest (dictInsert s j (Binding.unbound (min l lvl))) s'
+                (strongAcyclic_dictInsert_unbound hs) hout
+          | none =>
+            have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+                OccStep.cont rest s := by simp [occursStep, hij, hget]
+            simp only [occursF, hstep] at hout
+            exact ih i lvl rest s s' hs hout
+      | arrow a e r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.arrow a e r :: rest) s =
+            OccStep.cont (a :: e :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (a :: e :: r :: rest) s s' hs hout
+      | list a =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.list a :: rest) s =
+            OccStep.cont (a :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (a :: rest) s s' hs hout
+      | record r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.record r :: rest) s =
+            OccStep.cont (r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (r :: rest) s s' hs hout
+      | union r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.union r :: rest) s =
+            OccStep.cont (r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (r :: rest) s s' hs hout
+      | rowExtend l f r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.rowExtend l f r :: rest) s =
+            OccStep.cont (f :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (f :: r :: rest) s s' hs hout
+      | effectExtend l lift reply r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.effectExtend l lift reply r :: rest) s =
+            OccStep.cont (lift :: reply :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (lift :: reply :: r :: rest) s s' hs hout
+      | promise a =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.promise a :: rest) s =
+            OccStep.cont (a :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (a :: rest) s s' hs hout
+      | binary =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.binary :: rest) s = OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl rest s s' hs hout
+      | integer =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.integer :: rest) s = OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl rest s s' hs hout
+      | string =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.string :: rest) s = OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl rest s s' hs hout
+      | empty =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.empty :: rest) s = OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl rest s s' hs hout
+      | never =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.never :: rest) s = OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl rest s s' hs hout
+
 theorem occursStep_psi_eq_and_nodup {ρ : Nat -> Nat} {B i lvl : Nat} {types : List Ty}
     {s : Store} (hnd : List.Nodup (s.map Prod.fst)) :
     match occursStep i lvl types s with
@@ -11093,6 +11231,10 @@ theorem occursF_ok_preserves {ρ : Nat -> Nat} {B : Nat} (hB : 1 ≤ B) :
 #print axioms extBudget_le
 #print axioms step_rewrite_accounting
 #print axioms dictGet_dictInsert_ne
+#print axioms dictGet_bound_of_dictInsert_unbound
+#print axioms Reach_mono_dictInsert_unbound
+#print axioms strongAcyclic_dictInsert_unbound
+#print axioms occursF_ok_strongAcyclic
 #print axioms occursStep_psi_eq_and_nodup
 #print axioms occursF_ok_psi_eq_and_nodup
 #print axioms occursStep_dictGet_unbound
