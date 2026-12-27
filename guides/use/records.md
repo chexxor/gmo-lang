@@ -41,7 +41,7 @@ and the runtime does not preserve field order, so `{a: 1, b: 2}` and
 | Fold or map over fields | Not covered | — |
 | Defaults / patches (fill missing fields, keep the rest) | Not covered | — |
 | Decoding a record shape from JSON | Covered via the `@json` package, not by a record operation | [json](json.md) |
-| Passing an accessor (a field as a value) | Not covered | — |
+| Passing an accessor (a field as a value) | Not covered as `_.name` — `_` is a discard placeholder, not a hole; use `(r) -> { r.name }`, which works for any record with that field | — |
 | Deep update (nested field inside a field) | Not covered — overwrite the whole nested record | — |
 | Equality / order-insensitivity | Covered — `!equal` ignores field order | The check above |
 
