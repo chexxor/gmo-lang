@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 281 theorems, and it ends with exactly one `#print axioms` line per
+The file states 300 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -8045,6 +8045,124 @@ theorem rewriteRowF_ok_phi {ρ : Nat -> Nat} {B M : Nat}
       | none => simp [rewriteRowF, hget] at hout
     | _ => simp [rewriteRowF] at hout
 
+theorem rewriteEffectF_ok_phi {ρ : Nat -> Nat} {B M : Nat}
+    (hB : 1 ≤ B) (hρ : ∀ i, ρ i ≤ M) :
+    ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat) (s : Store),
+      StratifiedStore ρ s → maxBoundTySize s < B → pot ρ B ty < k →
+      (∀ e ∈ s, e.1 < dictSize s) → List.Nodup (s.map Prod.fst) →
+        ∀ eff2 r2 s', rewriteEffectF k req ty lvl s check = EffRes.ok eff2 r2 s' →
+          (pot ρ B eff2.1 + pot ρ B eff2.2 + pot ρ B r2 : Int) - (psi ρ B s' : Int) ≤
+            (pot ρ B ty : Int) - (psi ρ B s : Int) - 1 := by
+  intro k
+  induction k with
+  | zero => intro req ty lvl s _ _ hpot _ _ _ _ _ hout; omega
+  | succ k ih =>
+    intro req ty lvl s hs hmax hpot hkeys hnd eff2 r2 s' hout
+    cases ty with
+    | empty => simp [rewriteEffectF] at hout
+    | effectExtend l lift reply rest =>
+      by_cases hname : nameEq l req = true
+      · simp [rewriteEffectF, hname] at hout
+        obtain ⟨h1, h2, h3⟩ := hout
+        rw [← h1, ← h2, ← h3]
+        have hp := pot_effectExtend (ρ := ρ) (B := B) (l := l) (lift := lift) (rp := reply) (r := rest)
+        push_cast; omega
+      · simp only [rewriteEffectF, hname] at hout
+        cases hrec : rewriteEffectF k req rest lvl s check with
+        | ok eff' rest' s'' =>
+          have hrest : pot ρ B rest < k := by
+            rw [pot_effectExtend] at hpot
+            have hf := pot_pos (ρ := ρ) (B := B) (t := lift)
+            have hrp := pot_pos (ρ := ρ) (B := B) (t := reply); omega
+          have hind := ih req rest lvl s hs hmax hrest hkeys hnd eff' rest' s'' hrec
+          obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+          rw [← h1, ← h2, ← h3]
+          have hp1 := pot_effectExtend (ρ := ρ) (B := B) (l := l) (lift := lift) (rp := reply) (r := rest')
+          have hp2 := pot_effectExtend (ρ := ρ) (B := B) (l := l) (lift := lift) (rp := reply) (r := rest)
+          push_cast; omega
+        | fail r s'' => simp [hrec] at hout
+        | outOfFuel => simp [hrec] at hout
+    | var vb i =>
+      cases hget : dictGet s i with
+      | some b =>
+        cases b with
+        | unbound rlvl =>
+          have hpsi1 : psi ρ B (mono (min lvl rlvl) s).2 = psi ρ B s := psi_mono_eq (min lvl rlvl) s hkeys
+          have hkeys1 : ∀ e ∈ (mono (min lvl rlvl) s).2, e.1 < dictSize (mono (min lvl rlvl) s).2 :=
+            keys_mono _ hkeys
+          have hpsi2 : psi ρ B (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 = psi ρ B s := by
+            rw [psi_mono_eq (min lvl rlvl) (mono (min lvl rlvl) s).2 hkeys1, hpsi1]
+          have hkeys2 : ∀ e ∈ (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2,
+              e.1 < dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 :=
+            keys_mono _ hkeys1
+          have hpsi3 : psi ρ B (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2 =
+              psi ρ B s := by
+            rw [psi_mono_eq (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 hkeys2, hpsi2]
+          have hnd1 : List.Nodup ((mono (min lvl rlvl) s).2.map Prod.fst) := nodup_dictInsert hnd
+          have hnd2 : List.Nodup ((mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2.map Prod.fst) :=
+            nodup_dictInsert hnd1
+          have hnd3 : List.Nodup ((mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2.map Prod.fst) :=
+            nodup_dictInsert hnd2
+          have hget3 : ∃ l', dictGet (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2 i =
+              some (Binding.unbound l') := by
+            rw [dictGet_mono, dictGet_mono, dictGet_mono]
+            by_cases h3 : i = dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2
+            · exact ⟨min lvl rlvl, by simp [h3]⟩
+            · by_cases h2 : i = dictSize (mono (min lvl rlvl) s).2
+              · exact ⟨min lvl rlvl, by simp [h3, h2]⟩
+              · by_cases h1 : i = dictSize s
+                · exact ⟨min lvl rlvl, by simp [h3, h2, h1]⟩
+                · rw [if_neg h3, if_neg h2, if_neg h1, hget]
+                  exact ⟨rlvl, rfl⟩
+          have hpsi' : psi ρ B (dictInsert (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2 i
+                (Binding.bound (Ty.effectExtend req (mono (min lvl rlvl) s).1
+                  (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1
+                  (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).1))) =
+              psi ρ B s + (1 + pot ρ B (mono (min lvl rlvl) s).1 +
+                pot ρ B (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1 +
+                pot ρ B (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).1) := by
+            rw [psi_dictInsert_bound]
+            obtain ⟨l', hl'⟩ := hget3
+            rw [psi_filter_unbound_eq hnd3 hl', hpsi3]
+            rw [pot_effectExtend]
+          cases check with
+          | var a j =>
+            by_cases hij : i = j
+            · have hbeq : (i == j) = true := by simp [hij]
+              simp only [rewriteEffectF, hget, hbeq, if_true] at hout
+              cases hout
+            · simp [rewriteEffectF, hget, hij, beq_iff_eq] at hout
+              obtain ⟨h1, h2, h3⟩ := hout
+              rw [← h1, ← h2, ← h3, hpsi']
+              have hpos := pot_pos (ρ := ρ) (B := B) (t := Ty.var vb i)
+              push_cast; omega
+          | _ =>
+            simp [rewriteEffectF, hget] at hout
+            obtain ⟨h1, h2, h3⟩ := hout
+            rw [← h1, ← h2, ← h3, hpsi']
+            have hpos := pot_pos (ρ := ρ) (B := B) (t := Ty.var vb i)
+            push_cast; omega
+        | bound ty' =>
+          have hlt : pot ρ B ty' < k := by
+            have hexp := pot_bound_expansion hB hs hmax (mem_of_dictGet_bound hget)
+            have hv : pot ρ B (Ty.var vb i) = pot ρ B (Ty.var false i) := by
+              simp only [pot, varsOf, tySize]
+            rw [hv] at hpot; omega
+          simp only [rewriteEffectF, hget] at hout
+          cases hrec : rewriteEffectF k req ty' lvl s check with
+          | ok eff' rest' s'' =>
+            have hind := ih req ty' lvl s hs hmax hlt hkeys hnd eff' rest' s'' hrec
+            have hexp := pot_bound_expansion hB hs hmax (mem_of_dictGet_bound hget)
+            have hv : pot ρ B (Ty.var vb i) = pot ρ B (Ty.var false i) := by
+              simp only [pot, varsOf, tySize]
+            obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+            rw [← h1, ← h2, ← h3, hv]
+            push_cast; omega
+          | fail r s'' => simp [hrec] at hout
+          | outOfFuel => simp [hrec] at hout
+      | none => simp [rewriteEffectF, hget] at hout
+    | _ => simp [rewriteEffectF] at hout
+
 theorem rewriteEffectF_ok_pot_bound {ρ : Nat -> Nat} {B M : Nat}
     (hB : 1 ≤ B) (hρ : ∀ i, ρ i ≤ M) :
     ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat) (s : Store),
@@ -9552,6 +9670,7 @@ theorem occursF_ok_preserves {ρ : Nat -> Nat} {B : Nat} (hB : 1 ≤ B) :
 #print axioms rewriteEffectF_ne_outOfFuel
 #print axioms rewriteRowF_ok_pot_bound
 #print axioms rewriteRowF_ok_phi
+#print axioms rewriteEffectF_ok_phi
 #print axioms rewriteEffectF_ok_pot_bound
 #print axioms extCount_le_tySize
 #print axioms varsOf_mem_maxRank
