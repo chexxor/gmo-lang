@@ -158,3 +158,33 @@ via `B ^ (ρ k + 1)` weights. Remaining debt, in dependency order:
    theorem. Trigger: a session willing to extend `ValTy` and its
    `doInfer`/`eval` constructors. Until then P9 is stated with `apply`
    excluded as a named blocker.
+
+## Assembly obstruction — potential in `(pairPot, extCount)` alone cannot work (2026-12-27, verified against HEAD 8c2cec25)
+
+`step_pot_lt` gives a `.cont` step either `pairPot` strictly down, or a
+`RewriteHead`. The two rewrite sub-cases trade the two resources against
+each other, with worst-case deltas that do not compose into any decreasing
+potential `f(pairPot, extCount)`:
+
+- **Bound expansion** (rewrite recurses on a `Bound ty'`): `pot_bound_expansion`
+  gives only `pot ty' < pot (Ty.var false j)` — a drop of ≥ 1 — while
+  `tySize ty' ≤ maxBoundTySize s < B` (`tySize_le_maxBoundTySize`) and
+  `extCount ty' ≤ tySize ty'`, so `extCount` can rise by up to `B - 1`
+  (and one more from the rewrite's own recursion, ≤ `2(B - 1)` total).
+  Trade: `pairPot −1`, `extCount +2B`.
+- **Fresh extend** (unbound var): `rewriteRowF_ok_pot_bound` /
+  `rewriteEffectF_ok_pot_bound` give output `pot ≤ 2·(1 + B^(M+1))`
+  (resp. `3·`) against an input `pot ≥ 1`, while the head constructor
+  is consumed: `pairPot +2C`, `extCount −1`, with `C = 1 + B^(M+1)`.
+
+For a decreasing `f` one would need both `f(p + 2C, e − 1) ≤ f(p, e) − 1`
+and `f(p − 1, e + 2B) ≤ f(p, e) − 1`. Alternating one fresh and one bound
+step (both legal while `p ≥ 1`) gives `p` and `e` both `→∞` while `f`
+drops by ≥ 2 per cycle — impossible for `f ≥ 0`. The same argument kills
+every linear `α·pairPot + β·extCount`. What is needed is a third resource
+that fresh steps consume and bound expansions do not replenish (e.g. a
+count of bound entries / var occurrences that a bound expansion removes
+from the worklist), or a `ρ` re-derived per step via `rankF` stability
+plus an accounting that charges rewrite fuel separately from `doUnifyF`
+fuel. Neither is built; `fuel-bound-assembly` stays open on this, not on
+the rewrite bounds (landed, `8c2cec25`).
