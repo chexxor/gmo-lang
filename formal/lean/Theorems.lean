@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 336 theorems, and it ends with exactly one `#print axioms` line per
+The file states 355 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -14000,6 +14000,320 @@ theorem doUnifyF_strongAcyclic_keys_nodup : ∀ (fuel : Nat) (ws : List (Ty × T
         exact ih ws'' lvl s'' s' hknd.1 hknd.2 hsa hout
 
 
+/-! ### ρ-free fuel bound: resolved size and chain distance
+
+The `phi` potential in the ρ-stratified development is not monotone across a
+`step` that re-ranks the store: binding an unbound var can raise `rankF`
+elsewhere, so `phi` recomputed at the new rank can exceed the old one.
+The definitions below are ρ-free. `resTySizeF` resolves every bound `var`
+through the store (fuel counts bound-chases only), `distTy` is the longest
+bound-chain through any index occurring in a type. Both are stated at fuel
+`dictSize s + 1`, where `resTySizeF_dictSize` shows the fuel is saturated
+under `StrongAcyclic`. -/
+
+/-- Resolved type size: `tySize` with every bound `var` replaced by
+    `1 +` the resolved size of its binding. Fuel counts bound-chases only;
+    constructor recursion is structural on the type. -/
+def resTySizeF : Nat -> Ty -> Store -> Nat
+  | 0, t, _ => tySize t
+  | k + 1, Ty.var _ i, s => match dictGet s i with
+      | some (Binding.bound t') => 1 + resTySizeF k t' s
+      | _ => 1
+  | k + 1, Ty.arrow a e r, s => 1 + resTySizeF (k + 1) a s + resTySizeF (k + 1) e s + resTySizeF (k + 1) r s
+  | k + 1, Ty.list a, s => 1 + resTySizeF (k + 1) a s
+  | k + 1, Ty.record r, s => 1 + resTySizeF (k + 1) r s
+  | k + 1, Ty.union r, s => 1 + resTySizeF (k + 1) r s
+  | k + 1, Ty.rowExtend _ f r, s => 1 + resTySizeF (k + 1) f s + resTySizeF (k + 1) r s
+  | k + 1, Ty.effectExtend _ l rp r, s => 1 + resTySizeF (k + 1) l s + resTySizeF (k + 1) rp s + resTySizeF (k + 1) r s
+  | k + 1, Ty.promise a, s => 1 + resTySizeF (k + 1) a s
+  | k + 1, _, _ => 1
+termination_by fuel t _ => (fuel, tySize t)
+decreasing_by
+  all_goals
+    first
+      | (apply Prod.Lex.left; omega)
+      | (apply Prod.Lex.right; simp only [tySize]; omega)
+
+theorem resTySizeF_zero (t : Ty) (s : Store) : resTySizeF 0 t s = tySize t := by simp only [resTySizeF]
+
+theorem resTySizeF_var_bound {k i : Nat} {s : Store} {t' : Ty}
+    (hget : dictGet s i = some (Binding.bound t')) :
+    resTySizeF (k + 1) (Ty.var false i) s = 1 + resTySizeF k t' s := by
+  simp only [resTySizeF, hget]
+
+theorem resTySizeF_var_none {k i : Nat} {s : Store} (hget : dictGet s i = none) :
+    resTySizeF (k + 1) (Ty.var false i) s = 1 := by
+  simp only [resTySizeF, hget]
+
+theorem resTySizeF_var_unbound {k i l : Nat} {s : Store}
+    (hget : dictGet s i = some (Binding.unbound l)) :
+    resTySizeF (k + 1) (Ty.var false i) s = 1 := by
+  simp only [resTySizeF, hget]
+
+theorem resTySizeF_var_true_not_bound {k i : Nat} {s : Store}
+    (hget : dictGet s i = none ∨ ∃ l, dictGet s i = some (Binding.unbound l)) :
+    resTySizeF (k + 1) (Ty.var true i) s = 1 := by
+  cases hget with
+  | inl h => simp only [resTySizeF, h]
+  | inr h => obtain ⟨l, hl⟩ := h; simp only [resTySizeF, hl]
+
+theorem resTySizeF_arrow {k : Nat} {a e r : Ty} {s : Store} :
+    resTySizeF (k + 1) (Ty.arrow a e r) s =
+      1 + resTySizeF (k + 1) a s + resTySizeF (k + 1) e s + resTySizeF (k + 1) r s := by simp only [resTySizeF]
+
+theorem resTySizeF_list {k : Nat} {a : Ty} {s : Store} :
+    resTySizeF (k + 1) (Ty.list a) s = 1 + resTySizeF (k + 1) a s := by simp only [resTySizeF]
+
+theorem resTySizeF_record {k : Nat} {r : Ty} {s : Store} :
+    resTySizeF (k + 1) (Ty.record r) s = 1 + resTySizeF (k + 1) r s := by simp only [resTySizeF]
+
+theorem resTySizeF_union {k : Nat} {r : Ty} {s : Store} :
+    resTySizeF (k + 1) (Ty.union r) s = 1 + resTySizeF (k + 1) r s := by simp only [resTySizeF]
+
+theorem resTySizeF_rowExtend {k : Nat} {l : String} {f r : Ty} {s : Store} :
+    resTySizeF (k + 1) (Ty.rowExtend l f r) s =
+      1 + resTySizeF (k + 1) f s + resTySizeF (k + 1) r s := by simp only [resTySizeF]
+
+theorem resTySizeF_effectExtend {k : Nat} {l : String} {lift reply r : Ty} {s : Store} :
+    resTySizeF (k + 1) (Ty.effectExtend l lift reply r) s =
+      1 + resTySizeF (k + 1) lift s + resTySizeF (k + 1) reply s + resTySizeF (k + 1) r s := by simp only [resTySizeF]
+
+theorem resTySizeF_promise {k : Nat} {a : Ty} {s : Store} :
+    resTySizeF (k + 1) (Ty.promise a) s = 1 + resTySizeF (k + 1) a s := by simp only [resTySizeF]
+
+theorem resTySizeF_leaf {k : Nat} {s : Store} :
+    resTySizeF (k + 1) Ty.integer s = 1 ∧ resTySizeF (k + 1) Ty.binary s = 1 ∧
+    resTySizeF (k + 1) Ty.string s = 1 ∧ resTySizeF (k + 1) Ty.empty s = 1 ∧
+    resTySizeF (k + 1) Ty.never s = 1 := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> simp only [resTySizeF]
+
+theorem resTySizeF_pos {k : Nat} {t : Ty} {s : Store} : 0 < resTySizeF (k + 1) t s := by
+  cases t with
+  | var _ i =>
+    cases hget : dictGet s i with
+    | none => simp only [resTySizeF, hget]; omega
+    | some b =>
+      cases b with
+      | unbound _ => simp only [resTySizeF, hget]; omega
+      | bound t' => simp only [resTySizeF, hget]; omega
+  | arrow _ _ _ => simp only [resTySizeF]; omega
+  | list _ => simp only [resTySizeF]; omega
+  | record _ => simp only [resTySizeF]; omega
+  | union _ => simp only [resTySizeF]; omega
+  | rowExtend _ _ _ => simp only [resTySizeF]; omega
+  | effectExtend _ _ _ _ => simp only [resTySizeF]; omega
+  | promise _ => simp only [resTySizeF]; omega
+  | binary => simp only [resTySizeF]; omega
+  | integer => simp only [resTySizeF]; omega
+  | string => simp only [resTySizeF]; omega
+  | empty => simp only [resTySizeF]; omega
+  | never => simp only [resTySizeF]; omega
+
+theorem resTySizeF_eq_succ_of_reach_le {s : Store} (hs : StrongAcyclic s) :
+    ∀ (k : Nat) (t : Ty), (∀ j ∈ varsOf t, (unique (reachList (k + 1) s j)).length ≤ k) →
+      resTySizeF k t s = resTySizeF (k + 1) t s := by
+  intro k
+  induction k with
+  | zero =>
+      intro t
+      induction t with
+      | var _ i =>
+        intro ht
+        cases hget : dictGet s i with
+        | none => simp only [resTySizeF, resTySizeF_zero, tySize, hget]
+        | some b =>
+          cases b with
+          | unbound _ => simp only [resTySizeF, resTySizeF_zero, tySize, hget]
+          | bound t' =>
+            exfalso
+            have hi : i ∈ reachList 1 s i := by simp [reachList, hget]
+            have h1 : 1 ≤ (unique (reachList 1 s i)).length :=
+              List.length_pos_of_mem (mem_unique.mpr hi)
+            have h0 : (unique (reachList 1 s i)).length ≤ 0 := ht i (by simp [varsOf])
+            omega
+      | arrow a e r iha ihe ihr =>
+        intro ht
+        rw [resTySizeF_zero] at iha ihe ihr
+        simp only [resTySizeF, resTySizeF_zero, tySize]
+        rw [iha (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inl hj))),
+            ihe (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inr hj))),
+            ihr (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
+      | list a iha =>
+        intro ht
+        rw [resTySizeF_zero] at iha
+        simp only [resTySizeF, resTySizeF_zero, tySize]
+        rw [iha (fun j hj => ht j (by simpa [varsOf] using hj))]
+      | record r ihr =>
+        intro ht
+        rw [resTySizeF_zero] at ihr
+        simp only [resTySizeF, resTySizeF_zero, tySize]
+        rw [ihr (fun j hj => ht j (by simpa [varsOf] using hj))]
+      | union r ihr =>
+        intro ht
+        rw [resTySizeF_zero] at ihr
+        simp only [resTySizeF, resTySizeF_zero, tySize]
+        rw [ihr (fun j hj => ht j (by simpa [varsOf] using hj))]
+      | rowExtend _ f r ihf ihr =>
+        intro ht
+        rw [resTySizeF_zero] at ihf ihr
+        simp only [resTySizeF, resTySizeF_zero, tySize]
+        rw [ihf (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl hj)),
+            ihr (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
+      | effectExtend _ l rp r ihl ihrp ihr =>
+        intro ht
+        rw [resTySizeF_zero] at ihl ihrp ihr
+        simp only [resTySizeF, resTySizeF_zero, tySize]
+        rw [ihl (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inl hj))),
+            ihrp (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inr hj))),
+            ihr (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
+      | promise a iha =>
+        intro ht
+        rw [resTySizeF_zero] at iha
+        simp only [resTySizeF, resTySizeF_zero, tySize]
+        rw [iha (fun j hj => ht j (by simpa [varsOf] using hj))]
+      | binary =>
+        intro _
+        simp only [resTySizeF, resTySizeF_zero, tySize]
+      | integer =>
+        intro _
+        simp only [resTySizeF, resTySizeF_zero, tySize]
+      | string =>
+        intro _
+        simp only [resTySizeF, resTySizeF_zero, tySize]
+      | empty =>
+        intro _
+        simp only [resTySizeF, resTySizeF_zero, tySize]
+      | never =>
+        intro _
+        simp only [resTySizeF, resTySizeF_zero, tySize]
+  | succ k ih =>
+      intro t
+      induction t with
+      | var _ i =>
+        intro ht
+        cases hget : dictGet s i with
+        | none => simp only [resTySizeF, hget]
+        | some b =>
+          cases b with
+          | unbound _ => simp only [resTySizeF, hget]
+          | bound t' =>
+            simp only [resTySizeF, hget]
+            congr 1
+            apply ih
+            intro j hj
+            have hstrict := unique_length_lt_of_subset_not_mem
+              (fun y hy => reachList_child_subset hget hj y hy) i
+              (by simp [reachList, hget])
+              (not_mem_reachList_of_acyclic hs (k + 1) i j t' hget hj)
+            have hmeas : (unique (reachList (k + 2) s i)).length ≤ k + 1 :=
+              ht i (by simp [varsOf])
+            omega
+      | arrow a e r iha ihe ihr =>
+        intro ht
+        simp only [resTySizeF]
+        rw [iha (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inl hj))),
+            ihe (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inr hj))),
+            ihr (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
+      | list a iha =>
+        intro ht
+        simp only [resTySizeF]
+        rw [iha (fun j hj => ht j (by simpa [varsOf] using hj))]
+      | record r ihr =>
+        intro ht
+        simp only [resTySizeF]
+        rw [ihr (fun j hj => ht j (by simpa [varsOf] using hj))]
+      | union r ihr =>
+        intro ht
+        simp only [resTySizeF]
+        rw [ihr (fun j hj => ht j (by simpa [varsOf] using hj))]
+      | rowExtend _ f r ihf ihr =>
+        intro ht
+        simp only [resTySizeF]
+        rw [ihf (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl hj)),
+            ihr (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
+      | effectExtend _ l rp r ihl ihrp ihr =>
+        intro ht
+        simp only [resTySizeF]
+        rw [ihl (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inl hj))),
+            ihrp (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inr hj))),
+            ihr (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
+      | promise a iha =>
+        intro ht
+        simp only [resTySizeF]
+        rw [iha (fun j hj => ht j (by simpa [varsOf] using hj))]
+      | binary =>
+        intro _
+        simp only [resTySizeF]
+      | integer =>
+        intro _
+        simp only [resTySizeF]
+      | string =>
+        intro _
+        simp only [resTySizeF]
+      | empty =>
+        intro _
+        simp only [resTySizeF]
+      | never =>
+        intro _
+        simp only [resTySizeF]
+
+theorem resTySizeF_dictSize {s : Store} (hs : StrongAcyclic s) (t : Ty) :
+    resTySizeF (dictSize s) t s = resTySizeF (dictSize s + 1) t s := by
+  apply resTySizeF_eq_succ_of_reach_le hs
+  intro j hj
+  cases hget : dictGet s j with
+  | none => simp [reachList, hget, unique]
+  | some b =>
+    cases b with
+    | unbound _ => simp [reachList, hget, unique]
+    | bound u =>
+      have h1 := unique_reachList_length_le_of_bound (fuel := dictSize s + 1) (i := j) (t := u) hget
+      unfold dictSize at h1 ⊢
+      exact h1
+
+/-- Resolved size at the saturated fuel. -/
+def resTySize (s : Store) (t : Ty) : Nat := resTySizeF (dictSize s + 1) t s
+
+/-- Longest bound-chain through any index occurring in `t`, at the
+    saturated rank fuel. -/
+def distTy (s : Store) (t : Ty) : Nat :=
+  maxList (List.map (rankF (dictSize s + 1) s) (varsOf t))
+
+theorem rankF_le_fuel : ∀ (k i : Nat) (s : Store), rankF k s i ≤ k := by
+  intro k
+  induction k with
+  | zero => intro i s; simp [rankF]
+  | succ k ih =>
+    intro i s
+    cases hget : dictGet s i with
+    | none => simp [rankF, hget]
+    | some b =>
+      cases b with
+      | unbound _ => simp [rankF, hget]
+      | bound t =>
+        simp only [rankF, hget]
+        have h1 : maxList (List.map (rankF k s) (varsOf t)) ≤ k := by
+          apply maxList_le_of_forall
+          intro x hx
+          rw [List.mem_map] at hx
+          obtain ⟨j, -, rfl⟩ := hx
+          exact ih j s
+        omega
+
+theorem distTy_le_dictSize {s : Store} (hs : StrongAcyclic s) (t : Ty) :
+    distTy s t ≤ dictSize s := by
+  unfold distTy
+  apply maxList_le_of_forall
+  intro x hx
+  rw [List.mem_map] at hx
+  obtain ⟨j, -, rfl⟩ := hx
+  rw [← rankF_dictSize hs j]
+  exact rankF_le_fuel _ _ _
+
+theorem distTy_var {s : Store} (i : Nat) :
+    distTy s (Ty.var false i) = rankF (dictSize s + 1) s i := by
+  simp [distTy, varsOf, maxList]
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -14341,3 +14655,22 @@ theorem doUnifyF_strongAcyclic_keys_nodup : ∀ (fuel : Nat) (ws : List (Ty × T
 #print axioms step_cont_keys_and_nodup
 
 #print axioms doUnifyF_strongAcyclic_keys_nodup
+#print axioms resTySizeF_zero
+#print axioms resTySizeF_var_bound
+#print axioms resTySizeF_var_none
+#print axioms resTySizeF_var_unbound
+#print axioms resTySizeF_var_true_not_bound
+#print axioms resTySizeF_arrow
+#print axioms resTySizeF_list
+#print axioms resTySizeF_record
+#print axioms resTySizeF_union
+#print axioms resTySizeF_rowExtend
+#print axioms resTySizeF_effectExtend
+#print axioms resTySizeF_promise
+#print axioms resTySizeF_leaf
+#print axioms resTySizeF_pos
+#print axioms resTySizeF_eq_succ_of_reach_le
+#print axioms resTySizeF_dictSize
+#print axioms rankF_le_fuel
+#print axioms distTy_le_dictSize
+#print axioms distTy_var
