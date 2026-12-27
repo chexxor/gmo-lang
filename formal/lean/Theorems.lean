@@ -5157,6 +5157,252 @@ theorem stratified_dictInsert_bound {ρ : Nat -> Nat} (s : Store) (i : Nat) (t :
     exact hs e hemem
   · rw [List.mem_singleton] at h; subst h; exact hvars
 
+/-- The store potential: the sum of `pot` over every bound entry. The pair
+    potential `pairPot - psi` strictly decreases on every `step` that returns
+    `cont`: a rewrite that extends an unbound variable raises `pairPot` by at
+    most the fresh monos' pot, but raises `psi` by the whole extended type,
+    which contains those monos; every other `cont` lowers `pairPot` and
+    leaves `psi` unchanged or raises it by a bound type it also removes
+    from the worklist. -/
+def psi (ρ : Nat -> Nat) (B : Nat) : Store -> Nat
+  | [] => 0
+  | (_, Binding.bound t) :: rest => pot ρ B t + psi ρ B rest
+  | (_, Binding.unbound _) :: rest => psi ρ B rest
+
+theorem psi_append {ρ : Nat -> Nat} {B : Nat} (l1 l2 : Store) :
+    psi ρ B (l1 ++ l2) = psi ρ B l1 + psi ρ B l2 := by
+  induction l1 with
+  | nil => simp [psi]
+  | cons a rest ih =>
+    cases a with
+    | mk k b => cases b with
+      | bound t => simp only [List.cons_append, psi, ih]; omega
+      | unbound _ => simp only [List.cons_append, psi, ih]
+
+theorem psi_filter_le {ρ : Nat -> Nat} {B : Nat} (p : Nat × Binding -> Bool) (s : Store) :
+    psi ρ B (s.filter p) ≤ psi ρ B s := by
+  induction s with
+  | nil => simp [psi]
+  | cons a rest ih =>
+    by_cases hp : p a = true
+    · have hflt : (a :: rest).filter p = a :: rest.filter p := by simp [List.filter, hp]
+      rw [hflt]
+      cases a with
+      | mk k b => cases b with
+        | bound t => simp only [psi]; omega
+        | unbound _ => simp only [psi]; exact ih
+    · have hflt : (a :: rest).filter p = rest.filter p := by simp [List.filter, hp]
+      rw [hflt]
+      cases a with
+      | mk k b => cases b with
+        | bound t => simp only [psi]; omega
+        | unbound _ => simp only [psi]; exact ih
+
+theorem psi_dictInsert_unbound_le {ρ : Nat -> Nat} {B : Nat} (s : Store) (i l : Nat) :
+    psi ρ B (dictInsert s i (Binding.unbound l)) ≤ psi ρ B s := by
+  rw [dictInsert, psi_append]
+  simp only [psi]
+  have h := psi_filter_le (ρ := ρ) (B := B) (fun e => e.1 != i) s
+  omega
+
+theorem psi_dictInsert_bound {ρ : Nat -> Nat} {B : Nat} (s : Store) (i : Nat) (t : Ty) :
+    psi ρ B (dictInsert s i (Binding.bound t)) =
+      psi ρ B (s.filter (fun e => e.1 != i)) + pot ρ B t := by
+  rw [dictInsert, psi_append]
+  simp only [psi]
+  omega
+
+theorem psi_mono_le {ρ : Nat -> Nat} {B : Nat} (lvl : Nat) (s : Store) :
+    psi ρ B (mono lvl s).2 ≤ psi ρ B s := by
+  simp only [mono]
+  exact psi_dictInsert_unbound_le s (dictSize s) lvl
+
+theorem dictGet_append (l1 l2 : Store) (i : Nat) :
+    dictGet (l1 ++ l2) i = match dictGet l1 i with
+      | some b => some b
+      | none => dictGet l2 i := by
+  induction l1 with
+  | nil => simp [dictGet]
+  | cons a rest ih =>
+    cases a with
+    | mk k b => simp only [List.cons_append, dictGet]; split <;> simp_all [ih]
+
+theorem dictGet_filter_ne (l : Store) (j i : Nat) :
+    dictGet (l.filter (fun e => e.1 != j)) i = if i = j then none else dictGet l i := by
+  induction l with
+  | nil => simp [dictGet]
+  | cons a rest ih =>
+    cases a with
+    | mk k b =>
+      by_cases hkj : (k != j) = true
+      · have hfilter : ((k, b) :: rest).filter (fun e => e.1 != j) =
+            (k, b) :: rest.filter (fun e => e.1 != j) := by simp [List.filter, hkj]
+        rw [hfilter]
+        by_cases hki : (k == i) = true
+        · have hki' : k = i := by simpa [beq_iff_eq] using hki
+          by_cases hij : i = j
+          · exfalso
+            simp [hki', hij] at hkj
+          · simp [dictGet, hki, hij]
+        · have hki' : ¬ k = i := by simpa [beq_iff_eq] using hki
+          simp only [dictGet, hki]
+          rw [ih]
+          by_cases hij : i = j <;> simp [hij, hki']
+      · have hfilter : ((k, b) :: rest).filter (fun e => e.1 != j) =
+            rest.filter (fun e => e.1 != j) := by simp [List.filter, hkj]
+        rw [hfilter]
+        by_cases hki : (k == i) = true
+        · have hki' : k = i := by simpa [beq_iff_eq] using hki
+          by_cases hij : i = j
+          · subst hij; subst hki'
+            rw [ih]; simp
+          · exfalso
+            have hkj' : k = j := by simpa [beq_iff_eq] using hkj
+            exact absurd (hki'.symm.trans hkj') hij
+        · have hki' : ¬ k = i := by simpa [beq_iff_eq] using hki
+          simp only [dictGet, hki]
+          rw [ih]
+          by_cases hij : i = j <;> simp [hij, hki']
+
+theorem dictGet_mono (lvl : Nat) (s : Store) (i : Nat) :
+    dictGet (mono lvl s).2 i = if i = dictSize s then some (Binding.unbound lvl)
+      else dictGet s i := by
+  simp only [mono, dictInsert]
+  rw [dictGet_append]
+  rw [dictGet_filter_ne]
+  by_cases hi : i = dictSize s
+  · simp [hi, dictGet]
+  · cases h : dictGet s i with
+    | some b => simp [h, hi]
+    | none => have hne : ¬ dictSize s = i := fun h' => hi h'.symm; simp [dictGet, hne, hi]
+
+theorem filter_eq_self_of_forall {α : Type} {p : α -> Bool} {l : List α}
+    (h : ∀ x ∈ l, p x = true) : l.filter p = l := by
+  induction l with
+  | nil => rfl
+  | cons a rest ih =>
+    rw [List.filter_cons_of_pos (h a (by simp)), ih (fun x hx => h x (by simp [hx]))]
+
+theorem nodup_map_fst_of_filter {p : Nat × Binding -> Bool} {s : Store}
+    (hnd : List.Nodup (s.map Prod.fst)) :
+    List.Nodup ((s.filter p).map Prod.fst) := by
+  induction s with
+  | nil => simp
+  | cons a rest ih =>
+    by_cases hp : p a = true
+    · have hfilter : (a :: rest).filter p = a :: rest.filter p := by simp [List.filter, hp]
+      rw [hfilter]
+      simp only [List.map_cons]
+      apply List.nodup_cons.mpr
+      constructor
+      · intro hmem
+        have hmem' : a.1 ∈ rest.map Prod.fst := by
+          rw [List.mem_map] at hmem ⊢
+          obtain ⟨e, he, hfst⟩ := hmem
+          exact ⟨e, (List.mem_filter.mp he).1, hfst⟩
+        exact (List.nodup_cons.mp hnd).1 hmem'
+      · exact ih (List.nodup_cons.mp hnd).2
+    · have hfilter : (a :: rest).filter p = rest.filter p := by simp [List.filter, hp]
+      rw [hfilter]
+      exact ih (List.nodup_cons.mp hnd).2
+
+theorem nodup_dictInsert {s : Store} {i : Nat} {b : Binding}
+    (hnd : List.Nodup (s.map Prod.fst)) :
+    List.Nodup ((dictInsert s i b).map Prod.fst) := by
+  rw [dictInsert, List.map_append, List.map_singleton, List.nodup_append]
+  refine ⟨nodup_map_fst_of_filter hnd, by simp, ?_⟩
+  intro x hx y hy
+  rw [List.mem_singleton] at hy
+  simp only [List.mem_map] at hx
+  obtain ⟨e, he, rfl⟩ := hx
+  have hne : (fun e => e.1 != i) e = true := (List.mem_filter.mp he).2
+  rw [hy]
+  simpa using hne
+
+theorem psi_mono_eq {ρ : Nat -> Nat} {B : Nat} (lvl : Nat) (s : Store)
+    (hkeys : ∀ e ∈ s, e.1 < dictSize s) :
+    psi ρ B (mono lvl s).2 = psi ρ B s := by
+  simp only [mono, dictInsert]
+  rw [psi_append]
+  have hflt : s.filter (fun e => e.1 != dictSize s) = s := by
+    apply filter_eq_self_of_forall
+    intro e he
+    have h := hkeys e he
+    simp [show e.1 ≠ dictSize s by omega]
+  rw [hflt]
+  simp [psi]
+
+theorem psi_filter_unbound_eq {ρ : Nat -> Nat} {B : Nat} {s : Store} {i l : Nat}
+    (hnd : List.Nodup (s.map Prod.fst))
+    (hget : dictGet s i = some (Binding.unbound l)) :
+    psi ρ B (s.filter (fun e => e.1 != i)) = psi ρ B s := by
+  induction s with
+  | nil => simp [dictGet] at hget
+  | cons a rest ih =>
+    cases a with
+    | mk k b =>
+      by_cases hk : k == i
+      · have hki : k = i := by simpa [beq_iff_eq] using hk
+        have hb : b = Binding.unbound l := by
+          have h1 : dictGet ((k, b) :: rest) i = some b := by simp [dictGet, hk]
+          rw [hget] at h1; injection h1 with h; exact h.symm
+        have hne : ∀ e ∈ rest, e.1 ≠ i := by
+          intro e he heq
+          have hmem : e.1 ∈ rest.map Prod.fst := by rw [List.mem_map]; exact ⟨e, he, rfl⟩
+          have hhead : k ∈ rest.map Prod.fst := by rw [hki, ← heq]; exact hmem
+          exact (List.nodup_cons.mp hnd).1 hhead
+        have hflt : rest.filter (fun e => e.1 != i) = rest := by
+          apply filter_eq_self_of_forall
+          intro e he; simp [hne e he]
+        have hne : (k != i) = false := by simpa using hk
+        have hdrop : ((k, b) :: rest).filter (fun e => e.1 != i) = rest := by
+          simp [List.filter, hne, hflt]
+        rw [hdrop]
+        simp [psi, hb]
+      · have hkeep : (k != i) = true := by simpa using hk
+        have hflt : ((k, b) :: rest).filter (fun e => e.1 != i) =
+            (k, b) :: rest.filter (fun e => e.1 != i) := by
+          simp [List.filter, hkeep]
+        rw [hflt]
+        have hget' : dictGet rest i = some (Binding.unbound l) := by
+          have h1 : dictGet ((k, b) :: rest) i = dictGet rest i := by simp [dictGet, hk]
+          rw [h1] at hget; exact hget
+        have hnd' : List.Nodup (rest.map Prod.fst) := (List.nodup_cons.mp hnd).2
+        have hih := ih hnd' hget'
+        cases b with
+        | bound t => simp only [psi]; rw [hih]
+        | unbound _ => simp only [psi]; rw [hih]
+
+theorem dictSize_dictInsert_of_ne {s : Store} {i : Nat} {b : Binding}
+    (hne : ∀ e ∈ s, e.1 ≠ i) : dictSize (dictInsert s i b) = dictSize s + 1 := by
+  rw [dictInsert]
+  have hflt : s.filter (fun e => e.1 != i) = s := by
+    apply filter_eq_self_of_forall
+    intro e he; simp [hne e he]
+  rw [hflt]
+  simp [dictSize]
+
+theorem dictSize_mono (lvl : Nat) {s : Store}
+    (hkeys : ∀ e ∈ s, e.1 < dictSize s) :
+    dictSize (mono lvl s).2 = dictSize s + 1 := by
+  simp only [mono]
+  apply dictSize_dictInsert_of_ne
+  intro e he h
+  have hlt := hkeys e he
+  omega
+
+theorem keys_mono (lvl : Nat) {s : Store}
+    (hkeys : ∀ e ∈ s, e.1 < dictSize s) :
+    ∀ e ∈ (mono lvl s).2, e.1 < dictSize (mono lvl s).2 := by
+  have hsz := dictSize_mono lvl hkeys
+  intro e he
+  simp only [mono, dictInsert, List.mem_append] at he
+  rcases he with h | h
+  · have hemem : e ∈ s := (List.mem_filter.mp h).1
+    have hlt := hkeys e hemem
+    rw [hsz]; omega
+  · rw [List.mem_singleton] at h; subst h; rw [hsz]; omega
+
 theorem pot_arrow (ρ : Nat -> Nat) (B : Nat) (a e r : Ty) :
     pot ρ B (Ty.arrow a e r) = 1 + pot ρ B a + pot ρ B e + pot ρ B r := by
   simp only [pot, varsOf, tySize, List.map_append, List.sum_append]
@@ -7685,6 +7931,120 @@ theorem rewriteRowF_ok_pot_bound {ρ : Nat -> Nat} {B M : Nat}
       | none => simp [rewriteRowF, hget] at hout
     | _ => simp [rewriteRowF] at hout
 
+/-- The `Φ = pot - psi` form of the rewrite bound. A rewrite that finds its
+    field in a subterm or through a bound expansion lowers `pot` by at least
+    one and leaves `psi` alone; a rewrite that extends an unbound variable
+    raises `pot` by the two fresh monos, but raises `psi` by the whole
+    `rowExtend` built from them, so `pot - psi` still drops by at least
+    one. The keys-bounded and distinct-keys hypotheses keep `mono` from
+    clobbering a bound entry, which is the only way `psi` could drop here.
+    This is the rewrite half of the `doUnifyF` fuel bound; the effect
+    analogue is the same argument with three fresh monos. -/
+theorem rewriteRowF_ok_phi {ρ : Nat -> Nat} {B M : Nat}
+    (hB : 1 ≤ B) (hρ : ∀ i, ρ i ≤ M) :
+    ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat) (s : Store),
+      StratifiedStore ρ s → maxBoundTySize s < B → pot ρ B ty < k →
+      (∀ e ∈ s, e.1 < dictSize s) → List.Nodup (s.map Prod.fst) →
+        ∀ f2 r2 s', rewriteRowF k req ty lvl s check = RowRes.ok f2 r2 s' →
+          (pot ρ B f2 + pot ρ B r2 : Int) - (psi ρ B s' : Int) ≤
+            (pot ρ B ty : Int) - (psi ρ B s : Int) - 1 := by
+  intro k
+  induction k with
+  | zero => intro req ty lvl s _ _ hpot _ _ _ _ _ hout; omega
+  | succ k ih =>
+    intro req ty lvl s hs hmax hpot hkeys hnd f2 r2 s' hout
+    cases ty with
+    | empty => simp [rewriteRowF] at hout
+    | rowExtend l f rest =>
+      by_cases hname : nameEq l req = true
+      · simp [rewriteRowF, hname] at hout
+        obtain ⟨h1, h2, h3⟩ := hout
+        rw [← h1, ← h2, ← h3]
+        have hp := pot_rowExtend (ρ := ρ) (B := B) (l := l) (f := f) (r := rest)
+        push_cast; omega
+      · simp only [rewriteRowF, hname] at hout
+        cases hrec : rewriteRowF k req rest lvl s check with
+        | ok f' rest' s'' =>
+          have hrest : pot ρ B rest < k := by
+            rw [pot_rowExtend] at hpot
+            have hf := pot_pos (ρ := ρ) (B := B) (t := f); omega
+          have hind := ih req rest lvl s hs hmax hrest hkeys hnd f' rest' s'' hrec
+          obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+          rw [← h1, ← h2, ← h3]
+          have hp1 := pot_rowExtend (ρ := ρ) (B := B) (l := l) (f := f) (r := rest')
+          have hp2 := pot_rowExtend (ρ := ρ) (B := B) (l := l) (f := f) (r := rest)
+          push_cast; omega
+        | fail r s'' => simp [hrec] at hout
+        | outOfFuel => simp [hrec] at hout
+    | var vb i =>
+      cases hget : dictGet s i with
+      | some b =>
+        cases b with
+        | unbound rlvl =>
+          have hpsi1 : psi ρ B (mono (min lvl rlvl) s).2 = psi ρ B s := psi_mono_eq (min lvl rlvl) s hkeys
+          have hkeys1 : ∀ e ∈ (mono (min lvl rlvl) s).2, e.1 < dictSize (mono (min lvl rlvl) s).2 :=
+            keys_mono _ hkeys
+          have hpsi2 : psi ρ B (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 =
+              psi ρ B s := by rw [psi_mono_eq (min lvl rlvl) (mono (min lvl rlvl) s).2 hkeys1, hpsi1]
+          have hnd1 : List.Nodup ((mono (min lvl rlvl) s).2.map Prod.fst) := nodup_dictInsert hnd
+          have hnd2 : List.Nodup ((mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2.map Prod.fst) :=
+            nodup_dictInsert hnd1
+          have hget2 : ∃ l', dictGet (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 i =
+              some (Binding.unbound l') := by
+            rw [dictGet_mono, dictGet_mono]
+            by_cases h1 : i = dictSize (mono (min lvl rlvl) s).2
+            · exact ⟨min lvl rlvl, by simp [h1]⟩
+            · by_cases h2 : i = dictSize s
+              · exact ⟨min lvl rlvl, by simp [h2]⟩
+              · rw [if_neg h1, if_neg h2, hget]
+                exact ⟨rlvl, rfl⟩
+          have hpsi' : psi ρ B (dictInsert (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 i
+                (Binding.bound (Ty.rowExtend req (mono (min lvl rlvl) s).1
+                  (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1))) =
+              psi ρ B s + (1 + pot ρ B (mono (min lvl rlvl) s).1 +
+                pot ρ B (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1) := by
+            rw [psi_dictInsert_bound]
+            obtain ⟨l', hl'⟩ := hget2
+            rw [psi_filter_unbound_eq hnd2 hl', hpsi2]
+            rw [pot_rowExtend]
+          cases check with
+          | var a j =>
+            by_cases hij : i = j
+            · have hbeq : (i == j) = true := by simp [hij]
+              simp only [rewriteRowF, hget, hbeq, if_true] at hout
+              cases hout
+            · simp [rewriteRowF, hget, hij, beq_iff_eq] at hout
+              obtain ⟨h1, h2, h3⟩ := hout
+              rw [← h1, ← h2, ← h3, hpsi']
+              have hpos := pot_pos (ρ := ρ) (B := B) (t := Ty.var vb i)
+              push_cast; omega
+          | _ =>
+            simp [rewriteRowF, hget] at hout
+            obtain ⟨h1, h2, h3⟩ := hout
+            rw [← h1, ← h2, ← h3, hpsi']
+            have hpos := pot_pos (ρ := ρ) (B := B) (t := Ty.var vb i)
+            push_cast; omega
+        | bound ty' =>
+          have hlt : pot ρ B ty' < k := by
+            have hexp := pot_bound_expansion hB hs hmax (mem_of_dictGet_bound hget)
+            have hv : pot ρ B (Ty.var vb i) = pot ρ B (Ty.var false i) := by
+              simp only [pot, varsOf, tySize]
+            rw [hv] at hpot; omega
+          simp only [rewriteRowF, hget] at hout
+          cases hrec : rewriteRowF k req ty' lvl s check with
+          | ok f' r' s'' =>
+            have hind := ih req ty' lvl s hs hmax hlt hkeys hnd f' r' s'' hrec
+            have hexp := pot_bound_expansion hB hs hmax (mem_of_dictGet_bound hget)
+            have hv : pot ρ B (Ty.var vb i) = pot ρ B (Ty.var false i) := by
+              simp only [pot, varsOf, tySize]
+            obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+            rw [← h1, ← h2, ← h3, hv]
+            push_cast; omega
+          | fail r s'' => simp [hrec] at hout
+          | outOfFuel => simp [hrec] at hout
+      | none => simp [rewriteRowF, hget] at hout
+    | _ => simp [rewriteRowF] at hout
+
 theorem rewriteEffectF_ok_pot_bound {ρ : Nat -> Nat} {B M : Nat}
     (hB : 1 ≤ B) (hρ : ∀ i, ρ i ≤ M) :
     ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat) (s : Store),
@@ -9122,6 +9482,22 @@ theorem occursF_ok_preserves {ρ : Nat -> Nat} {B : Nat} (hB : 1 ≤ B) :
 #print axioms maxBoundTySize_dictInsert_unbound_le
 #print axioms stratified_dictInsert_unbound
 #print axioms stratified_dictInsert_bound
+#print axioms psi_append
+#print axioms psi_filter_le
+#print axioms psi_dictInsert_unbound_le
+#print axioms psi_dictInsert_bound
+#print axioms psi_mono_le
+#print axioms dictGet_append
+#print axioms dictGet_filter_ne
+#print axioms dictGet_mono
+#print axioms filter_eq_self_of_forall
+#print axioms nodup_map_fst_of_filter
+#print axioms nodup_dictInsert
+#print axioms psi_mono_eq
+#print axioms psi_filter_unbound_eq
+#print axioms dictSize_dictInsert_of_ne
+#print axioms dictSize_mono
+#print axioms keys_mono
 #print axioms pot_arrow
 #print axioms pot_list
 #print axioms pot_record
@@ -9175,6 +9551,7 @@ theorem occursF_ok_preserves {ρ : Nat -> Nat} {B : Nat} (hB : 1 ≤ B) :
 #print axioms rewriteRowF_ne_outOfFuel
 #print axioms rewriteEffectF_ne_outOfFuel
 #print axioms rewriteRowF_ok_pot_bound
+#print axioms rewriteRowF_ok_phi
 #print axioms rewriteEffectF_ok_pot_bound
 #print axioms extCount_le_tySize
 #print axioms varsOf_mem_maxRank
