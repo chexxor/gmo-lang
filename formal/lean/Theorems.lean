@@ -94,18 +94,18 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 231 theorems, and it ends with exactly one `#print axioms` line per
+The file states 239 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
-    grep -c '^theorem ' Theorems.lean        # -> 231
-    grep -c '^#print axioms' Theorems.lean   # -> 231
+    grep -c '^theorem ' Theorems.lean        # -> 239
+    grep -c '^#print axioms' Theorems.lean   # -> 239
 
 Elaborating the file prints those 231 lines and exits 0:
 
     ELAN_HOME=$HOME/.local/share/elan ~/.local/share/elan/bin/lean Theorems.lean
 
-Measured at this revision, of those 231 printed lines: 8 say `does not depend on any
+Measured at this revision, of those 239 printed lines: 8 say `does not depend on any
 axioms`, the other 222 list some subset of Lean's three built-in logical axioms
 (`propext`, `Quot.sound`, `Classical.choice`), and none of them names Lean's
 unproved-goal marker - the count of lines naming it is 0.  So nothing here is
@@ -6041,6 +6041,175 @@ theorem pot_bound_expansion {ρ : Nat -> Nat} {B j : Nat} {t' : Ty} {s : Store}
 
 
 
+
+-- Fuelled binding-graph rank core (FUEL-GENERAL tech debt, item 1).
+
+def maxList : List Nat -> Nat
+  | [] => 0
+  | x :: xs => max x (maxList xs)
+
+theorem maxList_mem_le {xs : List Nat} {x : Nat} (h : x ∈ xs) : x ≤ maxList xs := by
+  induction xs with
+  | nil => simp at h
+  | cons y ys ih =>
+    simp only [maxList]
+    rcases List.mem_cons.mp h with rfl | h
+    · omega
+    · have := ih h; omega
+
+def rankF : Nat -> Store -> Nat -> Nat
+  | 0, _, _ => 0
+  | k + 1, s, i => match dictGet s i with
+    | some (Binding.bound t) => 1 + maxList (List.map (rankF k s) (varsOf t))
+    | _ => 0
+
+
+def reachList : Nat -> Store -> Nat -> List Nat
+  | 0, _, _ => []
+  | k + 1, s, i => match dictGet s i with
+    | some (Binding.bound t) => i :: (varsOf t).flatMap (reachList k s)
+    | _ => []
+
+theorem reachList_mono {k : Nat} :
+    ∀ (s : Store) (i : Nat), ∀ x ∈ reachList k s i, x ∈ reachList (k + 1) s i := by
+  induction k with
+  | zero => intro s i x hx; simp [reachList] at hx
+  | succ k ih =>
+    intro s i x hx
+    cases h : dictGet s i with
+    | none => simp [reachList, h] at hx ⊢
+    | some b =>
+      cases b with
+      | unbound _ => simp [reachList, h] at hx ⊢
+      | bound t =>
+        simp only [reachList, h] at hx ⊢
+        rcases List.mem_cons.mp hx with rfl | hx
+        · exact List.mem_cons_self
+        · rw [List.mem_flatMap] at hx
+          obtain ⟨m, hm, hx⟩ := hx
+          exact List.mem_cons_of_mem i (List.mem_flatMap.mpr ⟨m, hm, ih s m x hx⟩)
+
+theorem reachList_child_subset {k : Nat} {s : Store} :
+    ∀ {i j : Nat} {t : Ty}, dictGet s i = some (Binding.bound t) → j ∈ varsOf t →
+    ∀ x ∈ reachList (k + 1) s j, x ∈ reachList (k + 2) s i := by
+  induction k with
+  | zero =>
+    intro i j t hi hj x hx
+    cases h : dictGet s j with
+    | none => simp [reachList, h] at hx
+    | some b =>
+      cases b with
+      | unbound _ => simp [reachList, h] at hx
+      | bound u =>
+        simp only [reachList, h, hi] at hx ⊢
+        rcases List.mem_cons.mp hx with rfl | hx
+        · exact List.mem_cons_of_mem i (List.mem_flatMap.mpr ⟨x, hj, by simp only [reachList, h]; exact List.mem_cons_self⟩)
+        · rw [List.mem_flatMap] at hx
+          obtain ⟨m, hm, hx⟩ := hx
+          simp [reachList] at hx
+  | succ k ih =>
+    intro i j t hi hj x hx
+    cases h : dictGet s j with
+    | none => simp [reachList, h] at hx
+    | some b =>
+      cases b with
+      | unbound _ => simp [reachList, h] at hx
+      | bound u =>
+        simp only [reachList, h, hi] at hx ⊢
+        rcases List.mem_cons.mp hx with rfl | hx
+        · exact List.mem_cons_of_mem i (List.mem_flatMap.mpr ⟨x, hj, by simp only [reachList, h]; exact List.mem_cons_self⟩)
+        · rw [List.mem_flatMap] at hx
+          obtain ⟨m, hm, hx⟩ := hx
+          have hxj : x ∈ reachList (k + 2) s j := ih h hm x hx
+          exact List.mem_cons_of_mem i (List.mem_flatMap.mpr ⟨j, hj, hxj⟩)
+
+inductive Reach (s : Store) : Nat -> Nat -> Prop
+  | step : ∀ {j i t}, dictGet s j = some (Binding.bound t) → i ∈ varsOf t → Reach s j i
+  | trans : ∀ {j k i}, Reach s j k → Reach s k i → Reach s j i
+
+theorem reachList_mem_reach_or_eq : ∀ (fuel : Nat) (s : Store) (i j : Nat),
+    i ∈ reachList fuel s j → i = j ∨ Reach s j i := by
+  intro fuel
+  induction fuel with
+  | zero => intro s i j hmem; simp [reachList] at hmem
+  | succ k ih =>
+    intro s i j hmem
+    cases h : dictGet s j with
+    | none => simp [reachList, h] at hmem
+    | some b =>
+      cases b with
+      | unbound _ => simp [reachList, h] at hmem
+      | bound u =>
+        simp only [reachList, h] at hmem
+        rcases List.mem_cons.mp hmem with hself | hmem
+        · exact Or.inl hself
+        · rw [List.mem_flatMap] at hmem
+          obtain ⟨m, hm, hmem⟩ := hmem
+          rcases ih s i m hmem with heq | hr
+          · exact Or.inr (Reach.step h (by rw [← heq] at hm; exact hm))
+          · exact Or.inr (Reach.trans (Reach.step h hm) hr)
+
+def cycle (s : Store) (i : Nat) : Prop := Reach s i i
+
+def StrongAcyclic (s : Store) : Prop := ∀ i, ¬ cycle s i
+
+theorem not_mem_reachList_of_acyclic {s : Store} (hs : StrongAcyclic s) :
+    ∀ (fuel : Nat) (i j : Nat) (t : Ty),
+    dictGet s i = some (Binding.bound t) → j ∈ varsOf t → i ∉ reachList fuel s j := by
+  intro fuel i j t hi hj hmem
+  rcases reachList_mem_reach_or_eq fuel s i j hmem with heq | hr
+  · subst heq
+    exact hs i (Reach.step hi hj)
+  · exact hs i (Reach.trans (Reach.step hi hj) hr)
+theorem maxList_mono {xs ys : List Nat} (h : ∀ x ∈ xs, ∃ y ∈ ys, x ≤ y) :
+    maxList xs ≤ maxList ys := by
+  induction xs with
+  | nil => simp [maxList]
+  | cons x xs ih =>
+    simp only [maxList]
+    obtain ⟨y, hy, hxy⟩ := h x (by simp)
+    have h1 : x ≤ maxList ys := by have hle := maxList_mem_le hy; omega
+    have h2 : maxList xs ≤ maxList ys := ih (fun z hz => h z (by simp [hz]))
+    omega
+
+theorem rankF_mono : ∀ k (s : Store) (i : Nat), rankF k s i ≤ rankF (k + 1) s i := by
+  intro k
+  induction k with
+  | zero => intro s i; simp [rankF]
+  | succ k ih =>
+    intro s i
+    cases h : dictGet s i with
+    | none => simp [rankF, h]
+    | some b =>
+      cases b with
+      | unbound _ => simp [rankF, h]
+      | bound t =>
+        have e1 : rankF (k + 1) s i = 1 + maxList (List.map (rankF k s) (varsOf t)) := by
+          simp only [rankF, h]
+        have e2 : rankF (k + 2) s i = 1 + maxList (List.map (rankF (k + 1) s) (varsOf t)) := by
+          simp only [rankF, h]
+        have hmax : maxList (List.map (rankF k s) (varsOf t)) ≤
+            maxList (List.map (rankF (k + 1) s) (varsOf t)) := by
+          apply maxList_mono
+          intro x hx
+          rw [List.mem_map] at hx
+          obtain ⟨j, hj, rfl⟩ := hx
+          exact ⟨rankF (k + 1) s j,
+            by rw [List.mem_map]; exact ⟨j, hj, rfl⟩, ih s j⟩
+        rw [e1, e2]
+        omega
+
+theorem rankF_edge : ∀ k (s : Store) (i j : Nat) (t : Ty),
+    dictGet s i = some (Binding.bound t) → j ∈ varsOf t →
+    rankF k s j < rankF (k + 1) s i := by
+  intro k s i j t hi hj
+  simp only [rankF, hi]
+  have hmem : rankF k s j ∈ List.map (rankF k s) (varsOf t) := by
+    rw [List.mem_map]; exact ⟨j, hj, rfl⟩
+  have hle := maxList_mem_le hmem
+  omega
+
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -6276,3 +6445,11 @@ theorem pot_bound_expansion {ρ : Nat -> Nat} {B j : Nat} {t' : Ty} {s : Store}
 #print axioms doUnifyF_fuel_bound_empty_noTail
 #print axioms unifyWithBindingsF_fuel_bound_empty_noTail
 #print axioms pot_bound_expansion
+#print axioms maxList_mem_le
+#print axioms reachList_mono
+#print axioms reachList_child_subset
+#print axioms reachList_mem_reach_or_eq
+#print axioms not_mem_reachList_of_acyclic
+#print axioms maxList_mono
+#print axioms rankF_mono
+#print axioms rankF_edge

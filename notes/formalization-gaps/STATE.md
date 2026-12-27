@@ -2,7 +2,7 @@
 
 Goal: my59o2ib-pjkhk7. Second auditor rejection reworked: stale count prose
 fixed everywhere and a fragment `doUnifyF`/`unifyWithBindingsF` bound proved;
-both gates pass at 231 theorems. The general `unifyWithBindingsF`/`doUnifyF`
+both gates pass at 239 theorems (rankF/reachList core landed 2026-12-27). The general `unifyWithBindingsF`/`doUnifyF`
 bound remains blocker FUEL-GENERAL (see below).
 
 ## Done (committed)
@@ -83,16 +83,21 @@ via `B ^ (ρ k + 1)` weights. Remaining debt, in dependency order:
    ranks at fuel ≥ store size do not change when unbound entries are added)
    or a stronger invariant carried through `step`. Trigger: any attempt at
    the general bound; owner: whoever funds the rank formalization.
-   Scratch progress (2026-12-27, `/tmp/Scratch.lean`, compiles, not landed):
+   Landed 2026-12-27 (239 theorems, 6455 lines, both gates exit 0):
    `rankF` (fuelled binding-graph rank), `rankF_mono`, `rankF_edge`, `maxList`,
    `reachList`, `reachList_mono`, `reachList_child_subset` (needs the +1 fuel
    gap), `Reach`/`cycle`/`StrongAcyclic`, `reachList_mem_reach_or_eq`, and
-   `not_mem_reachList_of_acyclic` all prove. Remaining for this item: a
-   deduplicated reach-set length bound (`unique (reachList (dictSize s + 2) s i)`
-   length ≤ `dictSize s`, needs a distinct-keys invariant on the store),
-   `rankF` stability at fuel ≥ `dictSize s + 1` via child reach-set strictness,
-   then `StratifiedStore (fun i => rankF (dictSize s + 2) s i) s`. Land the
-   scratch core first (re-derive counts), then stability.
+   `not_mem_reachList_of_acyclic` — all `#print axioms [propext, Quot.sound]`.
+   Remaining for this item: a deduplicated reach-set length bound
+   (`unique (reachList (dictSize s + 2) s i)` length ≤ `dictSize s + 1`,
+   needs a distinct-keys invariant on the store plus a subset-length lemma for
+   the file's custom `unique` — probed 2026-12-27, no `List.unique` in core,
+   so it must be proved from `uniqueFrom`/`elemB`), then `rankF` stability
+   at fuel ≥ `dictSize s + 1` via child reach-set strictness, then
+   `StratifiedStore (fun i => rankF (dictSize s + 2) s i) s`. The stability
+   step is the named blocker; a `Nat.le_induction` attempt fails because the
+   base case needs the child equality at fuel `dictSize s - 1`, one step
+   below the induction hypothesis.
 2. **`step_pot_lt` for the unify `step`.** Structural splits follow from the
    existing `pot_arrow`/`pot_list`/… lemmas; bound expansion is now
    `pot_bound_expansion`; binding (`dictInsert` of `bound t2`) needs (1);
