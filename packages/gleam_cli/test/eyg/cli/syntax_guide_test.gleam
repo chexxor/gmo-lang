@@ -173,6 +173,11 @@ fn entries() -> List(Entry) {
       "let {name: first, age: n} = {name: \"Bob\", age: 25, admin: True({})}",
       Runs("\"Bob\""),
     ),
+    // Rest pattern: a complete program; `rest` is the record minus `name`.
+    Entry(
+      "let {name, ..rest} = {name: \"Bob\", age: 25, admin: True({})}",
+      Runs("{admin: True({}), age: 25}"),
+    ),
     // Destructuring shorthand: `person` comes from the prose's record example.
     Entry(
       "let {name, age} = person",
@@ -189,7 +194,7 @@ fn entries() -> List(Entry) {
     Entry("(x) -> { x }", Runs("fn(x) { ... }")),
     Entry("(x, y) -> { x }", Runs("fn(x) { ... }")),
     // Destructuring parameters.
-    Entry("({name, age}) -> { name }", Runs("fn($) { ... }")),
+    Entry("({name, ..rest}) -> { name }", Runs("fn($) { ... }")),
     // Zero-argument functions: the guide marks this one incorrect.
     Entry(
       "// incorrect, no parameters",

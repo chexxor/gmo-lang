@@ -683,15 +683,16 @@ dictionaries for the same type through different tables.
 | Laws are not checked | `{empty: 0, append: (a, b) -> { a }}` is a legal `monoid` value: the row constrains shape and types, never equations | `notes/classes-as-records.md` "Laws, two tiers" |
 | Associated types and `f : Type -> Type` | not expressible; the type language has one kind | `notes/classes-as-records.md` "Associated types" |
 
-Composition of classes is ordinary record extension at the value level. Note that `..`
-overwrites, it cannot add a field, so build a wider dictionary field by field:
+Composition of classes is ordinary record extension at the value level. A spread
+adds a new field as well as overwriting one that exists, so a wider dictionary
+is one spread away:
 
 ```eyg
 // run
 let coll = {empty: 0, append: (a, b) -> { !int_add(a, b) }}
 let sub = {sum: 1, ..coll}
 perform StandardOut(!int_to_string(sub.sum))
-// error: has no field: sum
+// -> 1
 ```
 
 ```eyg

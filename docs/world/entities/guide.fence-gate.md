@@ -4,7 +4,7 @@ type: entity
 owner: delegate
 status: current
 verified_at: 2026-12-27
-verify: 'G=guides/internals/class_dictionaries.md; S=guides/learn/syntax.md; T=packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam; test -f "$T" && [ "$(grep -cE "^.{3}eyg$" "$G")" = 21 ] && [ "$(grep -cE "^// (run|eval|check|elaborate)$" "$G")" = 21 ] && [ "$(grep -c "^// -> " "$G")" = 30 ] && [ "$(grep -c "^// error:" "$G")" = 6 ] && [ "$(grep -c "^// needs:" "$G")" = 8 ] && [ "$(grep -cE "^// (run|eval|check|elaborate)" "$S")" = 2 ] && [ "$(grep -c "^// -> " "$S")" = 2 ] && [ "$(grep -c "^// error:" "$S")" = 1 ] && grep -q every_fence_in_the_guide_runs_test "$T" && grep -q guides/learn/syntax.md "$T" && grep -q "173 passed, no failures" "$G"'
+verify: 'G=guides/internals/class_dictionaries.md; S=guides/learn/syntax.md; T=packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam; test -f "$T" && [ "$(grep -cE "^.{3}eyg$" "$G")" = 21 ] && [ "$(grep -cE "^// (run|eval|check|elaborate)$" "$G")" = 21 ] && [ "$(grep -c "^// -> " "$G")" = 31 ] && [ "$(grep -c "^// error:" "$G")" = 5 ] && [ "$(grep -c "^// needs:" "$G")" = 8 ] && [ "$(grep -cE "^// (run|eval|check|elaborate)" "$S")" = 2 ] && [ "$(grep -c "^// -> " "$S")" = 2 ] && [ "$(grep -c "^// error:" "$S")" = 1 ] && grep -q every_fence_in_the_guide_runs_test "$T" && grep -q guides/learn/syntax.md "$T" && grep -q "173 passed, no failures" "$G"'
 confidence: high
 sources: [guides/internals/class_dictionaries.md, packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam, README.md, guides/learn/syntax.md]
 supersedes: null
