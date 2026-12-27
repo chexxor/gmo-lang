@@ -6,7 +6,7 @@ description: How the modula class-dictionary elaboration works - a class is a re
 ## Read this first
 
 For using class dictionaries, see the user-facing guide
-[`guides/use/class_dictionaries.md`](../use/class_dictionaries.md); this page
+[`guides/use/class_dictionaries.md`](/guides/class-dictionaries); this page
 is the internals reference.
 
 This page documents the class-dictionary functionality added on the `modula` branch.

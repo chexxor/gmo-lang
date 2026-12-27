@@ -33,7 +33,7 @@ the IR directly, which is why `eyg run` has no such target question.
 Gleam is not a backend either: Gleam is the language the toolchain itself
 is written in. A future backend (Wasm, LLVM, …) would read the same IR
 and add its own private lowering; see
-[Writing a backend for the EYG IR](../build/ir_backends.md) for the
+[Writing a backend for the EYG IR](/guides/writing-a-backend-for-the-eyg-ir) for the
 contract it would have to keep.
 
 ## What it emits

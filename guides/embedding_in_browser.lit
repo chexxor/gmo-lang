@@ -97,7 +97,7 @@ rules
 ## This page is a literate program
 
 The code blocks above are not copies typed into prose. This page is woven from a
-single file - [`guides/embedding_in_browser.lit`](embedding_in_browser.lit) -
+single file - `guides/embedding_in_browser.lit` -
 where prose and EYG code live interleaved, in the tradition of Knuth's WEB and
 noweb.
 
@@ -108,10 +108,10 @@ it. Everything outside the chunks is the prose you are reading now.
 Two tools read that one file:
 
 - **Tangle** extracts the chunks into runnable EYG:
-  [`guides/embedding_in_browser.eyg`](embedding_in_browser.eyg). That is the
+  `guides/embedding_in_browser.eyg`. That is the
   file the compiler eats.
 - **Weave** renders the readable page:
-  [`guides/embedding_in_browser.md`](embedding_in_browser.md). That is this
+  [`guides/embedding_in_browser.md`](/guides/eyg-in-a-browser). That is this
   document.
 
 From the repository root:
@@ -197,7 +197,7 @@ The `.$T` is how a compiled EYG boolean crosses into JavaScript: EYG's `True` an
 adapted once, and the page never thinks about it again.
 
 The full page - the buttons, the input, the history line - is
-[`examples/embedding_in_browser/index.html`](../examples/embedding_in_browser/index.html).
+`examples/embedding_in_browser/index.html`.
 It is deliberately small: one screen, no assets, no build step beyond the compile
 above.
 
@@ -229,7 +229,7 @@ assert.equal(rules.judge(90)(42), "lower")
 assert.equal(rules.judge(42)(42), "correct")
 ```
 
-[`examples/embedding_in_browser/smoke.mjs`](../examples/embedding_in_browser/smoke.mjs)
+`examples/embedding_in_browser/smoke.mjs`
 runs the whole set: the three verdicts, a win that stops at the correct guess, a
 loss that counts every guess, and the empty history. If the rules ever drift, this
 test fails - no browser required.

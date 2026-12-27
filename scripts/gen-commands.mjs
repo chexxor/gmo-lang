@@ -127,31 +127,47 @@ function extractHelpTail(text) {
 
 const slug = (name) => name.replace(/ /g, "-");
 
+// Guide slugs derive from frontmatter `name` exactly as the website
+// derives them (see packages/website/src/website/routes/guides.gleam).
+// Generated links are absolute /guides/<slug>: relative links break
+// under trailing-slash URLs (packages/website/test/website/guides_test.gleam).
+function guideSlug(repoPath) {
+  const text = readFileSync(join(root, repoPath), "utf8");
+  const match = /^name:\s*(.+)$/m.exec(text);
+  if (!match) throw new Error("no frontmatter name in " + repoPath);
+  return match[1].trim().replace(/ /g, "-").replace(/_/g, "-").toLowerCase();
+}
+
+function guideLink(repoPath) {
+  return "/guides/" + guideSlug(repoPath);
+}
+
 // Where a command's prose page lives, relative to guides/use/commands.md.
 // Commands with a generated page link to it; the rest link to their
 // hand-written page. Commands with neither stay unlinked.
 const DOCS = {
-  run: "./cli.md",
-  eval: "./cli.md",
-  check: "./cli.md",
-  parse: "./cli.md",
-  script: "../learn/writing_scripts.md",
-  "<file>": "../learn/writing_scripts.md",
-  "#<cid>": "../learn/writing_scripts.md",
-  "@<pkg>": "../learn/writing_scripts.md",
-  compile: "./compiling-to-javascript.md",
-  elaborate: "./class_dictionaries.md",
-  "--classes": "./class_dictionaries.md",
-  share: "./packages.md",
-  fetch: "./packages.md",
-  publish: "./packages.md",
-  packet: "./packages.md",
-  signatory: "./managing_signatories.md",
+  run: "guides/use/cli.md",
+  eval: "guides/use/cli.md",
+  check: "guides/use/cli.md",
+  parse: "guides/use/cli.md",
+  script: "guides/learn/writing_scripts.md",
+  "<file>": "guides/learn/writing_scripts.md",
+  "#<cid>": "guides/learn/writing_scripts.md",
+  "@<pkg>": "guides/learn/writing_scripts.md",
+  compile: "guides/use/compiling-to-javascript.md",
+  elaborate: "guides/use/class_dictionaries.md",
+  "--classes": "guides/use/class_dictionaries.md",
+  share: "guides/use/packages.md",
+  fetch: "guides/use/packages.md",
+  publish: "guides/use/packages.md",
+  packet: "guides/use/packages.md",
+  signatory: "guides/use/managing_signatories.md",
 };
 
 function docLink(command) {
-  if (command.generated) return "./commands/" + slug(command.name) + ".md";
-  return DOCS[command.name] ?? null;
+  if (command.generated) return "/guides/eyg-" + slug(command.name);
+  const doc = DOCS[command.name];
+  return doc ? guideLink(doc) : null;
 }
 
 // Render the help_commands lines as a Markdown list with each command name
@@ -173,7 +189,7 @@ function linkedCommands(commands) {
       const target = byName.get(token);
       const link = target ? docLink(target) : null;
       if (token === "run" && /^ --answer(\s|$)/.test(rest)) {
-        out.push("- [run --answer](../build/extern.md)" + rest.slice(" --answer".length));
+        out.push("- [run --answer](" + guideLink("guides/build/extern.md") + ")" + rest.slice(" --answer".length));
       } else if (link) {
         const label = token.startsWith("<") || token.startsWith("#") || token.startsWith("@")
           ? "`" + token + "`"
@@ -194,7 +210,7 @@ function verbatimTail(tailLines) {
 function renderIndex(commands, subcommands, tailLines) {
   const generatedSubs = subcommands.filter((c) => c.generated);
   const subList = generatedSubs
-    .map((c) => "- [`eyg " + c.name + "`](./commands/" + slug(c.name) + ".md) - " + c.summary)
+    .map((c) => "- [`eyg " + c.name + "`](/guides/eyg-" + slug(c.name) + ") - " + c.summary)
     .join("\n");
   return `---
 name: Command reference
@@ -213,8 +229,8 @@ into the exact string the binary prints - by \`scripts/gen-commands.mjs\`. Regen
 \`node scripts/gen-commands.mjs\`; \`bin/agent/audit.sh\` fails when the
 committed page differs from what the source would generate.
 
-Links are relative file paths, so they resolve both on the website
-(slug = frontmatter \`name\`) and when reading the tree directly.
+Links are absolute \`/guides/<slug>\` paths (slug = frontmatter \`name\`), as
+the website serves guides under trailing-slash URLs.
 
 ## Commands
 
@@ -223,8 +239,8 @@ entry per line with each command name linked to its prose page. A fenced
 block cannot carry links - fences are literal - so this linked list, not a
 fence, is the form that links; \`eyg --help\` still prints the raw text.
 Every command with a prose page is linked here; the generated pages live
-under [commands/](./commands/). For how diagnostics travel on the failure channel, see
-[The \`eyg\` command line](./cli.md).
+under the generated \`commands/\` pages. For how diagnostics travel on the failure channel, see
+[The \`eyg\` command line](/guides/cli).
 
 ${linkedCommands(commands)}
 
@@ -251,13 +267,7 @@ const SYNTH_EXAMPLES = {
 function renderCommandPage(command, order) {
   const example = command.examples[0] ?? SYNTH_EXAMPLES[command.name] ?? null;
   const seeAlso = command.doc
-    ? "\n## See also\n\n- [" + command.doc + "](" +
-        (command.doc.startsWith("guides/use/")
-          ? "../" + command.doc.slice("guides/use/".length)
-          : command.doc.startsWith("guides/learn/")
-            ? "../../learn/" + command.doc.slice("guides/learn/".length)
-            : command.doc) +
-        ")\n"
+    ? "\n## See also\n\n- [" + command.doc + "](" + guideLink(command.doc) + ")\n"
     : "";
   const exampleSection = example
     ? "\n## Example\n\n```sh\n" + example + "\n```\n"

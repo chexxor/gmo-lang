@@ -392,4 +392,4 @@ pantry` with the fingerprint from the repository, then `eyg script
 main.eyg` prints `the pantry counts the pantry: 5 words`. Its
 `entry.eyg` tests are wired into the repository `entry.eyg`, so the
 example is exercised by the root suite. Start at
-[`examples/pantry_wordcount/README.md`](../../examples/pantry_wordcount/README.md).
+`../../examples/pantry_wordcount/README.md`.

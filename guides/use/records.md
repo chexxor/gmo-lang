@@ -11,7 +11,7 @@ This page inventories the operations on records that a real user reaches
 for, and says plainly which of them EYG can do today, which have a worked
 example, and which are gaps. The surface syntax itself — literals, field
 access, the `..` overwrite, shorthand, destructuring — is in
-[Syntax: Records](/guides/eyg-syntax-guide#records); this page is the map of
+[Syntax: Records](/guides/eyg-syntax-guide); this page is the map of
 what exists beyond that, and of what does not.
 
 A record is a collection of named fields written with `{}`. Field order is
@@ -25,20 +25,20 @@ and the runtime does not preserve field order, so `{a: 1, b: 2}` and
 
 | Operation | Status | Example |
 | --- | --- | --- |
-| Literal, including the empty record `{}` | Covered | [Syntax: Records](/guides/eyg-syntax-guide#records) |
-| Field access (`person.name`) | Covered | [Syntax: Field Access](/guides/eyg-syntax-guide#field-access) |
-| Destructuring with `let` / parameters | Covered | [Syntax: Destructuring Records](/guides/eyg-syntax-guide#destructuring-records) |
-| Overwrite an existing field (`{age: 31, ..person}`) | Covered | [Syntax: Record Update (Extension Spread)](/guides/eyg-syntax-guide#record-update-extension-spread) |
-| Adding a field (`{admin: True({}), ..person}`) | Covered — the spread adds new fields as well as overwriting | [Syntax: Record Update (Extension Spread)](/guides/eyg-syntax-guide#record-update-extension-spread) |
-| Shorthand (`{name}` for `{name: name}`) | Covered | [Syntax: Record Shorthand](/guides/eyg-syntax-guide#record-shorthand) |
+| Literal, including the empty record `{}` | Covered | [Syntax: Records](/guides/eyg-syntax-guide) |
+| Field access (`person.name`) | Covered | [Syntax: Field Access](/guides/eyg-syntax-guide) |
+| Destructuring with `let` / parameters | Covered | [Syntax: Destructuring Records](/guides/eyg-syntax-guide) |
+| Overwrite an existing field (`{age: 31, ..person}`) | Covered | [Syntax: Record Update (Extension Spread)](/guides/eyg-syntax-guide) |
+| Adding a field (`{admin: True({}), ..person}`) | Covered — the spread adds new fields as well as overwriting | [Syntax: Record Update (Extension Spread)](/guides/eyg-syntax-guide) |
+| Shorthand (`{name}` for `{name: name}`) | Covered | [Syntax: Record Shorthand](/guides/eyg-syntax-guide) |
 | Class dictionaries (a class name standing for its dictionary record) | Covered, experimental and opt-in | [Class dictionaries](/guides/class-dictionaries) |
 | Merging two records of a fixed, known shape | Workaround only — a macro example, limited to `{x, y, z}` taken from the second record | [`examples/macros/merge_macros.eyg`](https://github.com/CrowdHailer/eyg-lang/blob/main/examples/macros/merge_macros.eyg) |
 
 | Merging two records of arbitrary shape | Not covered — no builtin; see the `record-merge` proposal | — |
-| Rest patterns (bind the fields not named) | Covered — `let {name, ..rest} = person` and parameter patterns | [Syntax: Destructuring Records](/guides/eyg-syntax-guide#destructuring-records) |
+| Rest patterns (bind the fields not named) | Covered — `let {name, ..rest} = person` and parameter patterns | [Syntax: Destructuring Records](/guides/eyg-syntax-guide) |
 | Enumerating fields (labels, or label/value pairs) | Not covered | — |
 | Dynamic-label get (field name as a value) | Not covered | — |
-| Delete or omit a named field | Covered — a rest pattern binds the record minus the named fields | [Syntax: Destructuring Records](/guides/eyg-syntax-guide#destructuring-records) |
+| Delete or omit a named field | Covered — a rest pattern binds the record minus the named fields | [Syntax: Destructuring Records](/guides/eyg-syntax-guide) |
 | Rename a field | Not covered | — |
 | Fold or map over fields | Not covered | — |
 | Defaults / patches (fill missing fields, keep the rest) | Not covered | — |

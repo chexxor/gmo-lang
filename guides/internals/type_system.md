@@ -112,7 +112,7 @@ unification. Three properties shape everything else on this page:
   no type constructors, no type-level applications and no kind
   checking. That is why a class dictionary's parameter can be
   pinned to a value type but never to a `Type -> Type`
-  constructor — see [class dictionaries](../internals/class_dictionaries.md).
+  constructor — see [class dictionaries](/guides/class-dictionaries).
 
 Effect types are not declared in the language; they come from
 the harness. The checker is seeded with the runtime's effect

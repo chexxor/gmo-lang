@@ -24,4 +24,4 @@ eyg packet show demo
 
 ## See also
 
-- [guides/use/packages.md](../packages.md)
+- [guides/use/packages.md](/guides/packages)

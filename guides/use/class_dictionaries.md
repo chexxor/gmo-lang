@@ -12,14 +12,14 @@ kinds of value without naming the dictionary at every use: write the class
 name, and the type at the call site picks the dictionary. It is the user-facing
 half of the feature; the internals — the pass, the naming convention, the
 failure modes — are in
-[`guides/internals/class_dictionaries.md`](../internals/class_dictionaries.md).
+[`guides/internals/class_dictionaries.md`](/guides/class-dictionaries).
 
 **Status: experimental and opt-in.** Nothing changes unless you pass a class
 table with `--classes <table>` (or `--table <table>` to `eyg elaborate`).
 Without the flag, a class name is an ordinary undefined variable, exactly as
 it was before the feature existed. The `--classes` flag itself is a candidate
 for deprecation in favour of a userland version; see
-[`docs/world/proposed/classes-flag-deprecation.md`](../../docs/world/proposed/classes-flag-deprecation.md).
+`../../docs/world/proposed/classes-flag-deprecation.md`.
 
 ## The idea in one program
 

@@ -35,4 +35,4 @@ eyg trust list
 
 ## See also
 
-- [guides/use/managing_signatories.md](../managing_signatories.md)
+- [guides/use/managing_signatories.md](/guides/managing-signatories)

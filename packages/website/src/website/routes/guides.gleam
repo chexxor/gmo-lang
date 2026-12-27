@@ -204,10 +204,43 @@ pub fn index_page() {
   asset.done(element.to_document_string(content))
 }
 
+/// Top-level containers per render pass. Pamphlet's lustre renderer is
+/// continuation-based, so its stack depth grows with the number of
+/// containers and inlines; a very long guide (the formal-proof guide)
+/// overflows Bun's stack when rendered in one pass. Chunking bounds
+/// the depth. Each chunk keeps the document's references and footnotes,
+/// so links resolve; footnote numbering restarts per chunk, which only
+/// matters for a guide whose footnotes span a chunk boundary.
+const chunk_size = 100
+
+fn chunk_containers(containers, size) {
+  case containers {
+    [] -> []
+    _ -> [
+      list.take(containers, size),
+      ..chunk_containers(list.drop(containers, size), size)
+    ]
+  }
+}
+
+fn render_document(document: jot.Document) {
+  let renderer = guide_highlight.renderer()
+  case list.length(document.content) > chunk_size {
+    False -> lustre.to_lustre(document, renderer)(fn(x) { x })
+    True ->
+      chunk_containers(document.content, chunk_size)
+      |> list.map(fn(chunk) {
+        lustre.to_lustre(jot.Document(..document, content: chunk), renderer)(
+          fn(x) { x },
+        )
+      })
+      |> element.fragment
+  }
+}
+
 fn guide_body(guide) {
   let Guide(document:, ..) = guide
-  let content =
-    lustre.to_lustre(document, guide_highlight.renderer())(fn(x) { x })
+  let content = render_document(document)
   [
     components.header(),
     h.main([a.class("mx-auto w-full max-w-4xl px-4 pt-20 pb-16")], [

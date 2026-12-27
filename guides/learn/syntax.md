@@ -9,7 +9,7 @@ order: 20
 EYG is a type-safe scripting language with managed effects.
 It has a minimal surface area: everything is an expression, there are no statements, and effects are explicit.
 
-This page is a reference: it describes the text representation precisely, construct by construct. It is not a tutorial - to learn the language by building it, start with the [first program](/guides/first-program), and come back here to look things up. For the grammar itself — every production, with a one-line semantics note — see the [EYG grammar](./grammar.md).
+This page is a reference: it describes the text representation precisely, construct by construct. It is not a tutorial - to learn the language by building it, start with the [first program](/guides/first-program), and come back here to look things up. For the grammar itself — every production, with a one-line semantics note — see the [EYG grammar](/guides/eyg-grammar).
 
 ---
 
@@ -124,7 +124,7 @@ An unbound lowercase identifier is an error (`variable undefined`), except in on
 documented separately: when its label names a class, a dictionary-selection elaboration
 can replace it with the instance for the value type at that use site. See
 [class dictionaries](/guides/class-dictionaries) (user-facing guide:
-[`guides/use/class_dictionaries.md`](../use/class_dictionaries.md)). The pass is opt-in: it runs only when the
+[`guides/use/class_dictionaries.md`](/guides/class-dictionaries)). The pass is opt-in: it runs only when the
 command is given a class table with `--classes <table>`. `eyg elaborate` always runs it; `eyg
 run`, `eyg eval` and `eyg check` run it when they are given a table and never otherwise, so
 without the flag an unbound class name still reports the plain undefined-variable error.

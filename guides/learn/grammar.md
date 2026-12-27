@@ -15,7 +15,7 @@ derived from the parser in
 `lexer.gleam` for tokens) — where the two disagree, the parser is right and
 this page is the bug. Each production carries a one-line semantics note; the
 full semantics live in the [IR semantics reference](/guides/ir-semantics-reference)
-and the teaching guide is the [EYG syntax guide](./syntax.md).
+and the teaching guide is the [EYG syntax guide](/guides/eyg-syntax-guide).
 
 EYG has no statements: a program is one block of `let`/`extern` declarations
 ending in an expression. There are no parenthesised expressions — `(` opens
@@ -58,7 +58,7 @@ let_head    ::= pattern
   not in scope for its own value.
 - `extern` — declares a dependency without an implementation; desugars to a
   vacant (`todo`) binding, filled at link time (see
-  [Externs and link](/guides/build/externs-and-link)). The ascription is
+  [Externs and link](/guides/externs-and-link)). The ascription is
   recorded in a declaration table, not in the binding.
 - `infix_word integer name` — declares `name` an infix operator at that
   precedence (`infix` non-associative, `infixl` left, `infixr` right), in
@@ -98,7 +98,7 @@ Semantics, one line per production:
 - `integer` / `string` / `stringblock` — literal values; a string block
   evaluates to the same plain string as an ordinary string.
 - `name` — a variable; unbound names are an error, except a class name under
-  `--classes` (see [class dictionaries](../use/class_dictionaries.md)).
+  `--classes` (see [class dictionaries](/guides/class-dictionaries)).
 - `uppername` — a tag (variant constructor), a value in its own right.
 - `todo` — the vacant expression: running it is the undefined-symbol
   condition; `extern` is `todo` with a name and ascription.
