@@ -80,6 +80,9 @@ References are encoded as Content IDentifiers (CIDs).
 {"0": "g", "l": label}
 // overwrite(label)
 {"0": "o", "l": label}
+// remove(label): applied to a record, returns the record without the
+// named field (the field must be present)
+{"0": "r", "l": label}
 // tag(label)
 {"0": "t", "l": label}
 // case(label)

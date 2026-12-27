@@ -32,6 +32,7 @@ pub type Expression(m) {
   Extend(label: String)
   Select(label: String)
   Overwrite(label: String)
+  Remove(label: String)
   Tag(label: String)
   Case(label: String)
   NoCases
@@ -133,6 +134,10 @@ pub fn select(label) {
 
 pub fn overwrite(label) {
   #(Overwrite(label), Nil)
+}
+
+pub fn remove(label) {
+  #(Remove(label), Nil)
 }
 
 pub fn tag(label) {
@@ -441,6 +446,7 @@ pub fn map_children(
     Extend(label:) -> return(Extend(label:))
     Select(label:) -> return(Select(label:))
     Overwrite(label:) -> return(Overwrite(label:))
+    Remove(label:) -> return(Remove(label:))
     Tag(label:) -> return(Tag(label:))
     Case(label:) -> return(Case(label:))
     NoCases -> return(NoCases)
@@ -551,6 +557,7 @@ pub fn map_children_with(
     Extend(label:) -> return(#(acc, Extend(label:)))
     Select(label:) -> return(#(acc, Select(label:)))
     Overwrite(label:) -> return(#(acc, Overwrite(label:)))
+    Remove(label:) -> return(#(acc, Remove(label:)))
     Tag(label:) -> return(#(acc, Tag(label:)))
     Case(label:) -> return(#(acc, Case(label:)))
     NoCases -> return(#(acc, NoCases))

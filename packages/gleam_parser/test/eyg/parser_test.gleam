@@ -445,6 +445,38 @@ pub fn record_trailing_comma_test() {
   assert ir.record([#("a", ir.variable("a"))]) == ir.clear_annotation(source)
 }
 
+pub fn destructuring_rest_pattern_test() {
+  // `..rest` desugars to a `let` binding the subject with one
+  // `Remove` per named field, wrapping the field `Select` lets.
+  let assert Ok(source) =
+    parser.all_from_string("let {name, ..rest} = rec\n  rest")
+  let expected =
+    ir.let_(
+      "$",
+      ir.variable("rec"),
+      ir.let_(
+        "rest",
+        ir.apply(ir.remove("name"), ir.variable("$")),
+        ir.let_(
+          "name",
+          ir.apply(ir.select("name"), ir.variable("$")),
+          ir.variable("rest"),
+        ),
+      ),
+    )
+  assert expected == ir.clear_annotation(source)
+
+  // `..rest` alone binds the record unchanged (no named fields to remove).
+  let assert Ok(source) = parser.all_from_string("let {..rest} = rec\n  rest")
+  let expected =
+    ir.let_(
+      "$",
+      ir.variable("rec"),
+      ir.let_("rest", ir.variable("$"), ir.variable("rest")),
+    )
+  assert expected == ir.clear_annotation(source)
+}
+
 pub fn record_sugar_test() {
   "{a, b}"
   |> parser.all_from_string()

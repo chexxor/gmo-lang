@@ -120,7 +120,8 @@ pub fn delimit(frames, delimiter) {
   case list.reverse(frames) {
     [] -> []
     [last, ..rest] -> {
-      let rest = list.map(rest, append_spans(_, [span(Punctuation, None, delimiter)]))
+      let rest =
+        list.map(rest, append_spans(_, [span(Punctuation, None, delimiter)]))
       list.reverse([last, ..rest])
     }
   }

@@ -131,6 +131,7 @@ fn stamp_purity(node, bindings) -> #(tree.Node(Bool), Bool) {
     tree.Extend(label) -> #(#(tree.Extend(label), own), clean)
     tree.Select(label) -> #(#(tree.Select(label), own), clean)
     tree.Overwrite(label) -> #(#(tree.Overwrite(label), own), clean)
+    tree.Remove(label) -> #(#(tree.Remove(label), own), clean)
     tree.Tag(label) -> #(#(tree.Tag(label), own), clean)
     tree.Case(label) -> #(#(tree.Case(label), own), clean)
     tree.NoCases -> #(#(tree.NoCases, own), clean)

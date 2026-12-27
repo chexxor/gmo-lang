@@ -116,6 +116,7 @@ pub fn eval(exp, env: Env(m), k) {
     ir.Empty -> value(v.unit())
     ir.Extend(label) -> value(v.Partial(v.Extend(label), []))
     ir.Overwrite(label) -> value(v.Partial(v.Overwrite(label), []))
+    ir.Remove(label) -> value(v.Partial(v.Remove(label), []))
     ir.Case(label) -> value(v.Partial(v.Match(label), []))
     ir.NoCases -> value(v.Partial(v.NoCases, []))
     ir.Handle(label) -> value(v.Partial(v.Handle(label), []))
@@ -171,6 +172,15 @@ pub fn call(f, arg, meta, env: Env(m), k: Stack(m)) {
             |> result.replace_error(break.MissingField(label, arg)),
           )
           let fields = dict.insert(fields, label, value)
+          Ok(#(V(v.Record(fields)), env, k))
+        }
+        v.Remove(label), [] -> {
+          use fields <- result.try(cast.as_record(arg))
+          use _ <- result.try(
+            dict.get(fields, label)
+            |> result.replace_error(break.MissingField(label, arg)),
+          )
+          let fields = dict.delete(fields, label)
           Ok(#(V(v.Record(fields)), env, k))
         }
         v.Select(label), [] -> {

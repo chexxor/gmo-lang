@@ -62,6 +62,7 @@ fn flatten(node: ir.Node(m), rest: List(v.Value(a, b))) -> List(v.Value(a, b)) {
     ir.Extend(label) -> [tagged("Extend", v.String(label)), ..rest]
     ir.Select(label) -> [tagged("Select", v.String(label)), ..rest]
     ir.Overwrite(label) -> [tagged("Overwrite", v.String(label)), ..rest]
+    ir.Remove(label) -> [tagged("Remove", v.String(label)), ..rest]
     ir.Tag(label) -> [tagged("Tag", v.String(label)), ..rest]
     ir.Case(label) -> [tagged("Case", v.String(label)), ..rest]
     ir.NoCases -> [tagged("NoCases", v.unit()), ..rest]

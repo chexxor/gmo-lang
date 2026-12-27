@@ -72,6 +72,7 @@ fn do_last(projection) {
           }
         e.Select(from, label) -> #(p.Select(label, from), zoom)
         // do_last(#(p.Exp(from), [p.SelectValue(label), ..zoom]))
+        e.Remove(_, _) -> projection
         e.Tag(_) -> projection
         e.Case(top, matches, Some(otherwise)) ->
           do_last(#(p.Exp(otherwise), [p.CaseTail(top, matches), ..zoom]))

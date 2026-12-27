@@ -127,7 +127,9 @@ fn render_args_rev(last, rest) {
       })
     Error(Nil) -> {
       list.reverse([last, ..rest])
-      |> list.map(frame.append_spans(_, [frame.span(frame.Punctuation, None, ",")]))
+      |> list.map(
+        frame.append_spans(_, [frame.span(frame.Punctuation, None, ",")]),
+      )
       |> frame.Multiline([], _, [])
     }
   }
@@ -231,6 +233,12 @@ pub fn expression(exp, rev, errors) {
       expression(from, [0, ..rev], errors)
       |> frame.append_spans([
         frame.span(frame.Plain, None, "."),
+        frame.span(frame.Plain, exp_key([1, ..rev]), label),
+      ])
+    e.Remove(from, label) ->
+      expression(from, [0, ..rev], errors)
+      |> frame.append_spans([
+        frame.span(frame.Plain, None, " remove "),
         frame.span(frame.Plain, exp_key([1, ..rev]), label),
       ])
     e.Tag(label) ->
@@ -348,7 +356,9 @@ pub fn render_list(items, tail, rev) {
         // ),
         list.flatten([
           [frame.span(frame.Plain, exp_key(rev), "[")],
-          list.intersperse(spans, [frame.span(frame.Punctuation, exp_key(rev), ", ")])
+          list.intersperse(spans, [
+            frame.span(frame.Punctuation, exp_key(rev), ", "),
+          ])
             |> list.flatten
             |> collection_punctuation(rev),
           [frame.span(frame.Plain, exp_key(rev), "]")],
@@ -384,7 +394,9 @@ pub fn render_record(fields, original, rev) {
       frame.Inline(
         list.flatten([
           [frame.span(frame.Plain, exp_key(rev), "{")],
-          list.intersperse(spans, [frame.span(frame.Punctuation, exp_key(rev), ", ")])
+          list.intersperse(spans, [
+            frame.span(frame.Punctuation, exp_key(rev), ", "),
+          ])
             |> list.flatten
             |> collection_punctuation(rev),
           [frame.span(frame.Plain, exp_key(rev), "}")],

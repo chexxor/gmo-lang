@@ -33,9 +33,15 @@ fold() {
 # `name` :NNNN in any of the shapes the documents use: `name` :123, `name` `:123`,
 # `name` [`:123`](./lean/Theorems.lean). The gap between the name and the colon is at most four
 # non-digit, non-backtick characters, so a citation cannot reach across a table cell.
-pairs=$(for f in $docs; do fold "$f"; done \
+pairs=$( { for f in $docs; do fold "$f"; done \
   | grep -ohE '`[A-Za-z_][A-Za-z0-9_.]*`[^0-9]{0,4}:[0-9]{3,4}' \
-  | tr -d '`' | tr -s ' ' | sed 's/ :/:/')
+  | tr -d '`' | tr -s ' ' | sed 's/ :/:/'
+  # bracket-style citations carry no colon: `name` [`NNN`](./lean/Theorems.lean).
+  # Normalise them to the same name:NNN shape so the declaration lookup below
+  # checks them too (previously these were silently skipped).
+  for f in $docs; do fold "$f"; done \
+  | grep -ohE '`[A-Za-z_][A-Za-z0-9_.]*`[ ]\[`[0-9]{3,4}`\]' \
+  | tr -d '`[]' | sed 's/ /:/'; } | sort -u)
 
 bad=$(printf '%s\n' "$pairs" | awk -v lean="$lean" '
   BEGIN {

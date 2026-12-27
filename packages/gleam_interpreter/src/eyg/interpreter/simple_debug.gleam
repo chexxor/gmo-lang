@@ -302,6 +302,7 @@ fn partial_doc(func, args: List(v.Value(_, _)), depth: Int) -> Document {
     v.Select(label), _ -> doc.from_string("." <> label)
     v.Extend(label), _ -> doc.from_string("{" <> label <> ": ...}")
     v.Overwrite(label), _ -> doc.from_string("{" <> label <> ": ..., ..record}")
+    v.Remove(label), _ -> doc.from_string("remove " <> label)
     v.Match(label), _ -> doc.from_string("match " <> label)
     v.Cons, _ -> doc.from_string("list cons")
     v.NoCases, [] -> doc.from_string("match {}")

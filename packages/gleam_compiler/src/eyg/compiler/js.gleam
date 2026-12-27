@@ -287,6 +287,15 @@ fn do_render(source) {
     ir.Empty -> "({})"
     ir.Apply(#(ir.Select(label), _), from) ->
       string.concat([do_render(from), ".", label])
+    ir.Apply(#(ir.Remove(label), _), from) ->
+      // Records are plain JS objects; copy without the field.
+      string.concat([
+        "((() => { const r = { ...",
+        do_render(from),
+        " }; delete r.",
+        label,
+        "; return r; })())",
+      ])
     ir.Apply(#(ir.Tag(label), _), value) ->
       string.concat(["{$T: \"", label, "\", $V: ", do_render(value), "}"])
     // Not needed call works fine
@@ -375,6 +384,7 @@ fn shape_name(exp: ir.Expression(Nil)) -> String {
     ir.Extend(_) -> "Extend"
     ir.Select(_) -> "Select"
     ir.Overwrite(_) -> "Overwrite"
+    ir.Remove(_) -> "Remove"
     ir.Tag(_) -> "Tag"
     ir.Case(_) -> "Case"
     ir.NoCases -> "NoCases"

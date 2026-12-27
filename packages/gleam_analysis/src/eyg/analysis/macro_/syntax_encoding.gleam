@@ -121,6 +121,7 @@ pub fn encode(node: ir.Node(a)) -> Syntax {
     ir.Extend(label) -> Tagged("Extend", String(label))
     ir.Select(label) -> Tagged("Select", String(label))
     ir.Overwrite(label) -> Tagged("Overwrite", String(label))
+    ir.Remove(label) -> Tagged("Remove", String(label))
     ir.Tag(label) -> Tagged("Tag", String(label))
     ir.Case(label) -> Tagged("Case", String(label))
     ir.NoCases -> tagged_leaf("NoCases")

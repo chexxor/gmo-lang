@@ -53,8 +53,8 @@ pub fn binary_literal_parses_to_an_ir_binary_node_test() {
 pub fn binary_literal_and_string_are_distinct_nodes_test() {
   let assert Ok(#(binary, _)) = parser.all_from_string("b\"hi\"")
   let assert Ok(#(string_node, _)) = parser.all_from_string("\"hi\"")
-  case #(binary, string_node) {
-    #(ir.Binary(_), ir.String(_)) -> Nil
-    _ -> panic as "b\"hi\" must parse to Binary, not String"
+  case binary, string_node {
+    ir.Binary(_), ir.String(_) -> Nil
+    _, _ -> panic as "b\"hi\" must parse to Binary, not String"
   }
 }

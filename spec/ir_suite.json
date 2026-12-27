@@ -202,5 +202,13 @@
       "v": "select 1\nfrom t"
     },
     "cid": "baguqeerayg43lflcnkop2haj7ze4knwfh2qyyl3xfas2bj4devhib4s5v64q"
+  },
+  {
+    "name": "remove field",
+    "source": {
+      "0": "r",
+      "l": "foo"
+    },
+    "cid": "baguqeerawvtwbmmkizgm7eknsalk54h57v3xppkl4vcbxnlyjbr5nfdz5m2a"
   }
 ]

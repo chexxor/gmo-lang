@@ -115,6 +115,7 @@ fn capture_defunc(switch, args, env, meta) {
     v.Cons -> ir.Cons
     v.Extend(label) -> ir.Extend(label)
     v.Overwrite(label) -> ir.Overwrite(label)
+    v.Remove(label) -> ir.Remove(label)
     v.Select(label) -> ir.Select(label)
     v.Tag(label) -> ir.Tag(label)
     v.Match(label) -> ir.Case(label)

@@ -887,6 +887,7 @@ fn render_node(node: ir.Node(a)) -> String {
     ir.Extend(_) -> "(other Extend 0)"
     ir.Select(_) -> "(other Select 0)"
     ir.Overwrite(_) -> "(other Overwrite 0)"
+    ir.Remove(_) -> "(other Remove 0)"
     ir.Tag(_) -> "(other Tag 0)"
     ir.Case(_) -> "(other Case 0)"
     ir.Perform(_) -> "(other Perform 0)"

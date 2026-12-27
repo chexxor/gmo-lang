@@ -1,4 +1,5 @@
 //// The grammar guide names every keyword the lexer can produce.
+
 //
 // guides/learn/grammar.md is derived from eyg/parser/token.gleam and
 // parser.gleam, not the other way round. Adding a keyword to the lexer

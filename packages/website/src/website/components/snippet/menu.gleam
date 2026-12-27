@@ -187,6 +187,7 @@ pub fn top_content(projection) {
         e.Builtin(_) -> [edit(), call_function(), call_with()]
         e.List(_, _) | e.Record(_, _) -> [toggle_spread(), call_with()]
         e.Select(_, _) -> [select_field(), call_function(), call_with()]
+        e.Remove(_, _) -> [call_with()]
         e.Tag(_) -> [edit(), call_with()]
         // match open match
         e.Case(_, _, _) -> [toggle_otherwise(), call_with()]

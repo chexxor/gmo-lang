@@ -547,6 +547,24 @@ pub fn select_test() {
   // cant have bare .name because white space will join it to previous thing
 }
 
+pub fn rest_pattern_test() {
+  // The rest binding is the input row minus the named fields, so a
+  // function using it works for any record with the named field.
+  let source = parse("(r) -> { let {name, ..rest} = r\n  rest }")
+  let assert j.Done(_) = j.check(j.pure(), source)
+
+  // A named field that is absent from the record is a missing row.
+  let source = parse("let {name, ..rest} = {age: 36}\n  rest")
+  let assert j.Done(analysis) = j.check(j.pure(), source)
+  let errors = j.all_errors(analysis)
+  // Both the `Select` and the `Remove` report the absent field.
+  list.each(errors, fn(pair) {
+    let #(_, reason) = pair
+    reason |> should.equal(error.MissingRow("name"))
+  })
+  list.length(errors) |> should.equal(2)
+}
+
 // Comparing r and s extends r's existing row with b inside the younger scope.
 // Since same captures r, its b field must not be generalised: both calls must
 // agree on the type of r.b.

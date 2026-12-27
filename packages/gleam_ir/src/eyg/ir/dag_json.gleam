@@ -116,6 +116,7 @@ pub fn decoder(meta: meta) -> d.Decoder(ir.Node(meta)) {
     "e" -> label_decoder(ir.Extend, meta)
     "g" -> label_decoder(ir.Select, meta)
     "o" -> label_decoder(ir.Overwrite, meta)
+    "r" -> label_decoder(ir.Remove, meta)
     "t" -> label_decoder(ir.Tag, meta)
     "m" -> label_decoder(ir.Case, meta)
     "n" -> d.success(#(ir.NoCases, meta))
@@ -203,6 +204,7 @@ pub fn to_data_model(tree: ir.Node(meta)) -> json.Json {
     // get
     ir.Select(x) -> node("g", [label(x)])
     ir.Overwrite(x) -> node("o", [label(x)])
+    ir.Remove(x) -> node("r", [label(x)])
     ir.Tag(x) -> node("t", [label(x)])
     // match
     ir.Case(x) -> node("m", [label(x)])
@@ -298,6 +300,7 @@ fn member_names(expression: ir.Expression(#(Int, Int))) -> List(String) {
     ir.Extend(_)
     | ir.Select(_)
     | ir.Overwrite(_)
+    | ir.Remove(_)
     | ir.Tag(_)
     | ir.Case(_)
     | ir.Perform(_)

@@ -108,7 +108,9 @@ pub type Match =
 
 pub type Pattern {
   Assign(String)
-  Destructure(List(Match))
+  // The optional rest binding is the `..name` element, which must be
+  // last in the pattern: it binds the record minus the named fields.
+  Destructure(List(Match), Option(#(String, Span)))
 }
 
 /// One `extern` declaration of a block: the name it declares, the ascription
@@ -118,17 +120,24 @@ pub type Declaration {
   Declaration(name: String, type_: String, span: Span)
 }
 
-fn do_destructure(tokens, acc) {
+fn do_destructure(
+  tokens: List(#(t.Token, Span)),
+  acc,
+  rest_binding: Option(#(String, Span)),
+) {
   case tokens {
-    [#(t.RightBrace, _), ..rest] -> Ok(#(acc, rest))
+    [#(t.RightBrace, _), ..rest] -> Ok(#(acc, rest_binding, rest))
+    // `..name` binds the record minus the named fields; it must be last.
+    [#(t.DotDot, dot), #(t.Name(var), v), #(t.RightBrace, _), ..rest] ->
+      Ok(#(acc, Some(#(var, #(dot.0, v.1))), rest))
     // can be spaces between colon and rest
     [#(t.Name(field), f), #(t.Colon, colon), #(t.Name(var), v), ..rest] -> {
       let field = #(field, f)
       let acc = [#(field, Some(#(colon, #(var, v)))), ..acc]
 
       case rest {
-        [#(t.RightBrace, _), ..rest] -> Ok(#(acc, rest))
-        [#(t.Comma, _), ..rest] -> do_destructure(rest, acc)
+        [#(t.RightBrace, _), ..rest] -> Ok(#(acc, rest_binding, rest))
+        [#(t.Comma, _), ..rest] -> do_destructure(rest, acc, rest_binding)
         _ -> fail(rest, "`,` or `}` after the field")
       }
     }
@@ -136,8 +145,8 @@ fn do_destructure(tokens, acc) {
       let field = #(field, span)
       let acc = [#(field, None), ..acc]
       case rest {
-        [#(t.RightBrace, _), ..rest] -> Ok(#(acc, rest))
-        [#(t.Comma, _), ..rest] -> do_destructure(rest, acc)
+        [#(t.RightBrace, _), ..rest] -> Ok(#(acc, rest_binding, rest))
+        [#(t.Comma, _), ..rest] -> do_destructure(rest, acc, rest_binding)
         _ -> fail(rest, "`,` or `}` after the field")
       }
     }
@@ -149,11 +158,11 @@ fn one_pattern(tokens) {
   case tokens {
     [#(t.Name(label), _), ..rest] -> Ok(#(Assign(label), rest))
     [#(t.LeftBrace, brace), ..rest] -> {
-      use #(matches, rest) <- try(open_child(
+      use #(matches, rest_binding, rest) <- try(open_child(
         Open(kind: "destructuring pattern", opener: "{", span: brace),
-        do_destructure(rest, []),
+        do_destructure(rest, [], None),
       ))
-      Ok(#(Destructure(matches), rest))
+      Ok(#(Destructure(matches, rest_binding), rest))
     }
     _ -> fail(tokens, "a name or `{` to destructure")
   }
@@ -170,28 +179,46 @@ pub fn do_patterns(tokens, acc) {
   }
 }
 
-pub fn destructured(matches: List(Match), term: #(ir.Expression(_), Span)) {
-  list.fold(matches, term, fn(acc, pair) {
-    let #(field, assign) = pair
-    let #(field, fspan) = field
-    let #(cspan, #(var, _vspan)) = case assign {
-      Some(#(cspan, #(var, vspan))) -> #(cspan, #(var, vspan))
-      None -> #(fspan, #(field, fspan))
-    }
-    let aspan = #(fspan.0, cspan.1)
-    let lspan = #(fspan.0, term.1.1)
-    #(
-      ir.Let(
-        var,
-        #(
-          ir.Apply(#(ir.Select(field), fspan), #(ir.Variable("$"), cspan)),
-          aspan,
+pub fn destructured(
+  matches: List(Match),
+  rest_binding: Option(#(String, Span)),
+  term: #(ir.Expression(_), Span),
+) {
+  let body =
+    list.fold(matches, term, fn(acc, pair) {
+      let #(field, assign) = pair
+      let #(field, fspan) = field
+      let #(cspan, #(var, _vspan)) = case assign {
+        Some(#(cspan, #(var, vspan))) -> #(cspan, #(var, vspan))
+        None -> #(fspan, #(field, fspan))
+      }
+      let aspan = #(fspan.0, cspan.1)
+      let lspan = #(fspan.0, term.1.1)
+      #(
+        ir.Let(
+          var,
+          #(
+            ir.Apply(#(ir.Select(field), fspan), #(ir.Variable("$"), cspan)),
+            aspan,
+          ),
+          acc,
         ),
-        acc,
-      ),
-      lspan,
-    )
-  })
+        lspan,
+      )
+    })
+  case rest_binding {
+    None -> body
+    Some(#(var, vspan)) -> {
+      // The rest binding is the subject with one Remove per named field,
+      // folded over the `$` binding that encloses every destructuring let.
+      let removed =
+        list.fold(matches, #(ir.Variable("$"), vspan), fn(acc, pair) {
+          let #(#(field, fspan), _) = pair
+          #(ir.Apply(#(ir.Remove(field), fspan), acc), #(fspan.0, vspan.1))
+        })
+      #(ir.Let(var, removed, body), #(term.1.0, vspan.1))
+    }
+  }
 }
 
 pub fn block(tokens, ops: List(Infix)) {
@@ -222,8 +249,8 @@ fn do_block(tokens, ops: List(Infix), declarations: List(Declaration)) {
           let span = #(span.0, end)
           let exp = case pattern {
             Assign(label) -> #(ir.Let(label, value, then), span)
-            Destructure(matches) -> #(
-              ir.Let("$", value, destructured(matches, then)),
+            Destructure(matches, rest_binding) -> #(
+              ir.Let("$", value, destructured(matches, rest_binding, then)),
               span,
             )
           }
@@ -234,8 +261,8 @@ fn do_block(tokens, ops: List(Infix), declarations: List(Declaration)) {
           let then = #(ir.Vacant, #(0, 0))
           let exp = case pattern {
             Assign(label) -> #(ir.Let(label, value, then), span)
-            Destructure(matches) -> #(
-              ir.Let("$", value, destructured(matches, then)),
+            Destructure(matches, rest_binding) -> #(
+              ir.Let("$", value, destructured(matches, rest_binding, then)),
               span,
             )
           }
@@ -353,8 +380,8 @@ pub fn expression(tokens, ops: List(Infix), min_prec: Int) {
       let span = #(span.0, end)
       let exp = case pattern {
         Assign(label) -> #(ir.Let(label, value, then), span)
-        Destructure(matches) -> #(
-          ir.Let("$", value, destructured(matches, then)),
+        Destructure(matches, rest_binding) -> #(
+          ir.Let("$", value, destructured(matches, rest_binding, then)),
           span,
         )
       }
@@ -394,8 +421,8 @@ pub fn expression(tokens, ops: List(Infix), min_prec: Int) {
         list.fold(patterns_reversed, body, fn(body, pattern) {
           case pattern {
             Assign(label) -> #(ir.Lambda(label, body), span)
-            Destructure(matches) -> #(
-              ir.Lambda("$", destructured(matches, body)),
+            Destructure(matches, rest_binding) -> #(
+              ir.Lambda("$", destructured(matches, rest_binding, body)),
               span,
             )
           }
