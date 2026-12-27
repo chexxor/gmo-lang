@@ -4693,12 +4693,146 @@ theorem evalF_lambda_canonical (k : Nat) (x : String) (body : Expr)
   refine ⟨Val.closure x body env, [], evalF_lambda k x body env, ?_⟩
   exact Canonical.closure x body env
 
+-- Flattening layer (obligation 9): `annotateInferE` is the flattening;
+-- the theorems below pin its shape against `nodes` and `firstPassInferE`.
+theorem annotateInferE_head (e : Expr) (env : List (String × Poly))
+    (eff : Mono) (lvl : Nat) (s : Store) (uf : Nat) :
+    ∃ rest a, annotateInferE e env eff lvl s uf = a :: rest ∧ a.expr = e := by
+  cases e <;> simp [annotateInferE] <;> exact ⟨_, _, rfl, rfl⟩
+
+theorem firstPassInferE_map (uf : Nat) (src : Expr) :
+    (firstPassInferE uf src).tree.map (fun a => a.expr) = nodes src :=
+  annotateInferE_map src [] Ty.empty 0 [] uf
+
+-- Acyclic-store invariant: no bound entry mentions its own index.
+-- `occursF`'s recursive step is exactly what this rules out (see `occursF_self`).
+def AcyclicStore (s : Store) : Prop :=
+  ∀ e ∈ s, match e.2 with
+    | Binding.bound t => occursIn e.1 t = false
+    | Binding.unbound _ => True
+
+theorem acyclic_nil : AcyclicStore [] := fun e he => absurd he List.not_mem_nil
+
+theorem acyclic_dictInsert_unbound (s : Store) (i : Nat) (l : Nat)
+    (hs : AcyclicStore s) : AcyclicStore (dictInsert s i (Binding.unbound l)) := by
+  intro e he
+  rw [dictInsert, List.mem_append] at he
+  rcases he with h | h
+  · rw [List.mem_filter] at h; exact hs e h.1
+  · rw [List.mem_singleton] at h; subst h; trivial
+
+theorem acyclic_dictInsert_bound (s : Store) (i : Nat) (t : Ty)
+    (h : occursIn i t = false) (hs : AcyclicStore s) :
+    AcyclicStore (dictInsert s i (Binding.bound t)) := by
+  intro e he
+  rw [dictInsert, List.mem_append] at he
+  rcases he with hmem | hsing
+  · rw [List.mem_filter] at hmem; exact hs e hmem.1
+  · rw [List.mem_singleton] at hsing; subst hsing; exact h
+
+-- Size of a type, and of a worklist.  Each `occursStep` on a non-empty
+-- worklist strictly decreases the worklist size when the store is empty:
+-- a `var` is dropped, a constructor is replaced by its children.
+def tySize : Ty -> Nat
+  | Ty.var _ _ => 1
+  | Ty.arrow a e r => 1 + tySize a + tySize e + tySize r
+  | Ty.list a => 1 + tySize a
+  | Ty.record r => 1 + tySize r
+  | Ty.union r => 1 + tySize r
+  | Ty.rowExtend _ f r => 1 + tySize f + tySize r
+  | Ty.effectExtend _ l rp r => 1 + tySize l + tySize rp + tySize r
+  | Ty.promise a => 1 + tySize a
+  | _ => 1
+
+def sizeList : List Ty -> Nat
+  | [] => 0
+  | t :: rest => tySize t + sizeList rest
+
+theorem sizeList_pos {t : Ty} : 0 < tySize t := by
+  cases t <;> simp [tySize]
+
+theorem occursStep_size_lt {i lvl : Nat} {types : List Ty} (h : types ≠ []) :
+    match occursStep i lvl types [] with
+    | .cont ts' _ => sizeList ts' < sizeList types
+    | _ => True := by
+  cases types with
+  | nil => exact absurd rfl h
+  | cons t rest =>
+    cases t with
+    | var _ j =>
+      simp only [occursStep, List.mem_cons]
+      split <;> simp [sizeList, tySize, sizeList_pos]
+    | arrow a e r => simp [occursStep, sizeList, tySize, sizeList_pos, Nat.add_lt_add_left]
+    | list a => simp [occursStep, sizeList, tySize, sizeList_pos, Nat.add_lt_add_left]
+    | record r => simp [occursStep, sizeList, tySize, sizeList_pos, Nat.add_lt_add_left]
+    | union r => simp [occursStep, sizeList, tySize, sizeList_pos, Nat.add_lt_add_left]
+    | rowExtend _ f r => simp [occursStep, sizeList, tySize, sizeList_pos, Nat.add_lt_add_left]
+    | effectExtend _ l rp r => simp [occursStep, sizeList, tySize, sizeList_pos, Nat.add_lt_add_left]
+    | promise a => simp [occursStep, sizeList, tySize, sizeList_pos, Nat.add_lt_add_left]
+    | _ => simp [occursStep, sizeList, tySize, sizeList_pos, Nat.add_lt_add_left]
+
+-- Fuel bound for `occursF` on the empty (hence acyclic) store: fuel
+-- equal to the worklist's total size suffices, so `outOfFuel` never
+-- occurs.  The general acyclic-store bound for `unifyWithBindingsF`
+-- is recorded as blocker FUEL-GENERAL (see notes/formalization-gaps/STATE.md).
+theorem occursF_needs_no_fuel_empty : ∀ (k : Nat) (i lvl : Nat) (types : List Ty),
+    sizeList types ≤ k -> occursF k i lvl types [] ≠ URes.outOfFuel := by
+  intro k
+  induction k with
+  | zero => intro i lvl types hk; simp [sizeList] at hk ⊢
+  | succ k ih =>
+    intro i lvl types hk
+    cases htypes : types with
+    | nil => intro hres; simp [occursF, htypes] at hres
+    | cons t rest =>
+      intro hres
+      simp only [occursF] at hres
+      have hsize := occursStep_size_lt (i := i) (lvl := lvl) (types := t :: rest) (by simp)
+      cases hstep : occursStep i lvl (t :: rest) [] with
+      | done s' => simp [hstep] at hres
+      | fail r s' => simp [hstep] at hres
+      | cont ts' s' =>
+        rw [hstep] at hres
+        exact ih i lvl ts' (by have := hsize; simp only [hstep] at this; omega) hres
+
 theorem p9_not_universal_over_other :
     ¬ ∀ (n : Nat) (Γ : List (String × Ty)), Typing (Expr.other n) Γ Ty.binary →
       ∀ (v : Val), ValTy v Ty.binary := by
   intro h
   have h1 := h 0 [] (Typing.other (Γ := []) (n := 0)) (Val.int 0)
   cases h1
+
+-- Restricted type-level P9: `Typing` without the `other` constructor
+-- (`reference` has no `Typing` constructor in this fragment, so there
+-- is nothing else to exclude).  Variables are resolved through the
+-- store at run time; the lambda case below is unconditional, the
+-- `var`/`let_`/`apply` cases need environment consistency between
+-- the type and value environments - named blocker P9-ENV, recorded
+-- in notes/formalization-gaps/STATE.md, not assumed here.
+inductive RestrictedTyping : Expr -> List (String × Ty) -> Ty -> Prop
+  | var : ∀ {Γ : List (String × Ty)} {x : String} {ty : Ty},
+      findFirst Γ (fun e => e.1 == x) = some (x, ty) → RestrictedTyping (Expr.var x) Γ ty
+  | lambda : ∀ {Γ : List (String × Ty)} {x : String} {body : Expr} {ty : Ty},
+      RestrictedTyping body ((x, Ty.var false 0) :: Γ) ty →
+        RestrictedTyping (Expr.lambda x body) Γ (Ty.arrow (Ty.var false 0) Ty.empty ty)
+  | let_ : ∀ {Γ : List (String × Ty)} {x : String} {value body : Expr} {ty1 ty : Ty},
+      RestrictedTyping value Γ ty1 → RestrictedTyping body ((x, ty1) :: Γ) ty →
+        RestrictedTyping (Expr.let_ x value body) Γ ty
+  | apply : ∀ {Γ : List (String × Ty)} {f a : Expr} {ty1 ty : Ty},
+      RestrictedTyping f Γ (Ty.arrow ty1 Ty.empty ty) → RestrictedTyping a Γ ty1 →
+        RestrictedTyping (Expr.apply f a) Γ ty
+
+theorem restrictedTyping_no_other {Γ : List (String × Ty)} {n : Nat} {ty : Ty} :
+    ¬ RestrictedTyping (Expr.other n) Γ ty := by
+  intro h; cases h
+
+theorem p9_restricted_lambda (k : Nat) (x : String) (body : Expr) {ty : Ty}
+    (Γ : List (String × Ty)) (env : List (String × Val))
+    (h : RestrictedTyping body ((x, Ty.var false 0) :: Γ) ty) :
+    ∃ v t, evalF (k + 1) (Expr.lambda x body) env = some (v, t) ∧
+      Canonical v (Ty.arrow (Ty.var false 0) Ty.empty (Ty.var false 1)) := by
+  refine ⟨Val.closure x body env, [], evalF_lambda k x body env, ?_⟩
+  exact Canonical.closure x body env
 
 /-! ### The audit block -/
 
@@ -4898,4 +5032,14 @@ theorem p9_not_universal_over_other :
 #print axioms annotateInferE_map
 #print axioms occursF_self
 #print axioms evalF_lambda_canonical
+#print axioms annotateInferE_head
+#print axioms firstPassInferE_map
+#print axioms acyclic_nil
+#print axioms acyclic_dictInsert_unbound
+#print axioms acyclic_dictInsert_bound
+#print axioms sizeList_pos
+#print axioms occursStep_size_lt
+#print axioms occursF_needs_no_fuel_empty
 #print axioms p9_not_universal_over_other
+#print axioms restrictedTyping_no_other
+#print axioms p9_restricted_lambda

@@ -502,14 +502,16 @@ pub fn record_sugar_test() {
   ))
 }
 
-pub fn overwrite_test() -> Nil {
+pub fn extend_spread_test() -> Nil {
+  // A spread desugars to Extend, so a listed field may be new to
+  // the spread record as well as overwriting an existing one.
   "{a: 5, ..x}"
   |> parser.all_from_string()
   |> should.be_ok()
   |> should.equal(#(
     ir.Apply(
       #(
-        ir.Apply(#(ir.Overwrite("a"), #(0, 3)), #(ir.Integer(5), #(4, 5))),
+        ir.Apply(#(ir.Extend("a"), #(0, 3)), #(ir.Integer(5), #(4, 5))),
         #(0, 5),
       ),
       #(ir.Variable("x"), #(9, 10)),
@@ -529,14 +531,14 @@ pub fn overwrite_requires_a_field_test() -> Nil {
   )
 }
 
-pub fn overwrite_sugar_test() -> Nil {
+pub fn extend_spread_sugar_test() -> Nil {
   "{a, ..x}"
   |> parser.all_from_string()
   |> should.be_ok()
   |> should.equal(#(
     ir.Apply(
       #(
-        ir.Apply(#(ir.Overwrite("a"), #(0, 2)), #(ir.Variable("a"), #(1, 2))),
+        ir.Apply(#(ir.Extend("a"), #(0, 2)), #(ir.Variable("a"), #(1, 2))),
         #(0, 2),
       ),
       #(ir.Variable("x"), #(6, 7)),

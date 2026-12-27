@@ -565,6 +565,21 @@ pub fn rest_pattern_test() {
   list.length(errors) |> should.equal(2)
 }
 
+pub fn extension_spread_test() {
+  // A spread adds a field the record does not have, and the
+  // resulting function works for any input shape.
+  let source =
+    parse("let f = (r) -> { let extended = {admin: True, ..r} extended }\nlet _ = f({name: \"Ada\"})\nlet _ = f({name: \"Bob\", age: 36})\nf")
+  let assert j.Done(analysis) = j.check(j.pure(), source)
+  j.all_errors(analysis) |> should.equal([])
+
+  // Spreading over an existing field overwrites it: the new
+  // value wins when the field is selected afterwards.
+  let source = parse("(r) -> { let updated = {age: 31, ..r} updated.age }")
+  let assert j.Done(analysis) = j.check(j.pure(), source)
+  j.all_errors(analysis) |> should.equal([])
+}
+
 // Comparing r and s extends r's existing row with b inside the younger scope.
 // Since same captures r, its b field must not be generalised: both calls must
 // agree on the type of r.b.

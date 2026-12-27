@@ -944,7 +944,11 @@ fn do_record(
             t.RightBrace -> Ok(rest)
             _ -> Error(open_wrap(me, UnexpectedToken(closer, close_at)))
           })
-          Ok(#(build_overwrite(acc, value), rest))
+          // A spread extends the record: listed fields are added when
+          // absent and overwrite when present, because Extend is a
+          // plain dict insert at run time and rewrite_row finds the
+          // outermost field first. Overwrite would reject new fields.
+          Ok(#(build_record(acc, value), rest))
         }
         _ -> Error(open_wrap(me, UnexpectedToken(token, at)))
       }
@@ -967,21 +971,7 @@ pub fn build_record(reversed, acc) {
   }
 }
 
-pub fn build_overwrite(reversed, acc) {
-  case reversed {
-    [#(span, label, item), ..rest] -> {
-      let #(_, #(_, c)) = acc
-      let #(_, #(_, b)) = item
-      let #(a, _) = span
 
-      build_overwrite(rest, #(
-        ir.Apply(#(ir.Apply(#(ir.Overwrite(label), span), item), #(a, b)), acc),
-        #(a, c),
-      ))
-    }
-    [] -> acc
-  }
-}
 
 fn clauses(tokens, opener, ops: List(Infix)) {
   use #(clauses, tail, rest) <- try(do_clauses(tokens, opener, [], ops))
