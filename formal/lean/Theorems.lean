@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 355 theorems, and it ends with exactly one `#print axioms` line per
+The file states 365 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -14000,6 +14000,23 @@ theorem doUnifyF_strongAcyclic_keys_nodup : ∀ (fuel : Nat) (ws : List (Ty × T
         exact ih ws'' lvl s'' s' hknd.1 hknd.2 hsa hout
 
 
+/-- ρ-free form of `step_ne_stuck`: the rank is the store's own saturated
+    `rankF`, not an externally supplied `ρ`. This discharges every subcall
+    in one `step` from `StrongAcyclic` plus key nodup alone. What remains
+    for the general fuel bound is the step tuple-measure: the recursive call
+    must stay fuelled after the store is re-ranked. -/
+theorem step_ne_stuck_rhofree {fuel lvl : Nat} {ws : List (Ty × Ty)} {s : Store}
+    (hs : StrongAcyclic s) (hnd : List.Nodup (s.map Prod.fst))
+    (hpot : pairPot (fun i => rankF (dictSize s + 1) s i)
+      (dictSize s + maxBoundTySize s + 2) ws < fuel + 1) :
+    step fuel ws lvl s ≠ Step.stuck := by
+  apply step_ne_stuck (ρ := fun i => rankF (dictSize s + 1) s i)
+    (B := dictSize s + maxBoundTySize s + 2)
+  · omega
+  · exact stratified_via_rankF hs hnd
+  · omega
+  · exact hpot
+
 /-! ### ρ-free fuel bound: resolved size and chain distance
 
 The `phi` potential in the ρ-stratified development is not monotone across a
@@ -14313,6 +14330,81 @@ theorem distTy_le_dictSize {s : Store} (hs : StrongAcyclic s) (t : Ty) :
 theorem distTy_var {s : Store} (i : Nat) :
     distTy s (Ty.var false i) = rankF (dictSize s + 1) s i := by
   simp [distTy, varsOf, maxList]
+
+/-- Unwrapping a bound var strictly drops the resolved size: the var's
+    resolved size is one plus the binding's, at the saturated fuel. -/
+theorem resTySize_var_bound_drop {s : Store} (hs : StrongAcyclic s) {i : Nat} {t' : Ty}
+    (hget : dictGet s i = some (Binding.bound t')) :
+    resTySize s t' < resTySize s (Ty.var false i) := by
+  unfold resTySize
+  rw [resTySizeF_var_bound hget, resTySizeF_dictSize hs t']
+  omega
+
+/-- `distTy` is monotone in the set of occurring indices. -/
+theorem distTy_le_of_varsOf_subset {s : Store} {t u : Ty}
+    (h : ∀ j ∈ varsOf t, j ∈ varsOf u) : distTy s t ≤ distTy s u := by
+  unfold distTy
+  apply maxList_le_of_forall
+  intro x hx
+  rw [List.mem_map] at hx
+  obtain ⟨j, hj, rfl⟩ := hx
+  exact maxList_mem_le (by rw [List.mem_map]; exact ⟨j, h j hj, rfl⟩)
+
+/-- A constructor's resolved size strictly exceeds each child's. -/
+theorem resTySize_child_lt {s : Store} {a e r : Ty} :
+    resTySize s a < resTySize s (Ty.arrow a e r) ∧
+    resTySize s e < resTySize s (Ty.arrow a e r) ∧
+    resTySize s r < resTySize s (Ty.arrow a e r) := by
+  unfold resTySize
+  rw [resTySizeF_arrow]
+  have ha := resTySizeF_pos (k := dictSize s + 1) (t := a) (s := s)
+  have he := resTySizeF_pos (k := dictSize s + 1) (t := e) (s := s)
+  have hr := resTySizeF_pos (k := dictSize s + 1) (t := r) (s := s)
+  exact ⟨by omega, by omega, by omega⟩
+
+theorem resTySize_list_child_lt {s : Store} {a : Ty} :
+    resTySize s a < resTySize s (Ty.list a) := by
+  unfold resTySize
+  rw [resTySizeF_list]
+  omega
+
+theorem resTySize_record_child_lt {s : Store} {r : Ty} :
+    resTySize s r < resTySize s (Ty.record r) := by
+  unfold resTySize
+  rw [resTySizeF_record]
+  omega
+
+theorem resTySize_union_child_lt {s : Store} {r : Ty} :
+    resTySize s r < resTySize s (Ty.union r) := by
+  unfold resTySize
+  rw [resTySizeF_union]
+  omega
+
+theorem resTySize_rowExtend_child_lt {s : Store} {l : String} {f r : Ty} :
+    resTySize s f < resTySize s (Ty.rowExtend l f r) ∧
+    resTySize s r < resTySize s (Ty.rowExtend l f r) := by
+  unfold resTySize
+  rw [resTySizeF_rowExtend]
+  have hf := resTySizeF_pos (k := dictSize s + 1) (t := f) (s := s)
+  have hr := resTySizeF_pos (k := dictSize s + 1) (t := r) (s := s)
+  exact ⟨by omega, by omega⟩
+
+theorem resTySize_effectExtend_child_lt {s : Store} {l : String} {lift reply r : Ty} :
+    resTySize s lift < resTySize s (Ty.effectExtend l lift reply r) ∧
+    resTySize s reply < resTySize s (Ty.effectExtend l lift reply r) ∧
+    resTySize s r < resTySize s (Ty.effectExtend l lift reply r) := by
+  unfold resTySize
+  rw [resTySizeF_effectExtend]
+  have hl := resTySizeF_pos (k := dictSize s + 1) (t := lift) (s := s)
+  have hrp := resTySizeF_pos (k := dictSize s + 1) (t := reply) (s := s)
+  have hr := resTySizeF_pos (k := dictSize s + 1) (t := r) (s := s)
+  exact ⟨by omega, by omega, by omega⟩
+
+theorem resTySize_promise_child_lt {s : Store} {a : Ty} :
+    resTySize s a < resTySize s (Ty.promise a) := by
+  unfold resTySize
+  rw [resTySizeF_promise]
+  omega
 
 /-! ### The audit block -/
 
@@ -14655,6 +14747,7 @@ theorem distTy_var {s : Store} (i : Nat) :
 #print axioms step_cont_keys_and_nodup
 
 #print axioms doUnifyF_strongAcyclic_keys_nodup
+#print axioms step_ne_stuck_rhofree
 #print axioms resTySizeF_zero
 #print axioms resTySizeF_var_bound
 #print axioms resTySizeF_var_none
@@ -14674,3 +14767,12 @@ theorem distTy_var {s : Store} (i : Nat) :
 #print axioms rankF_le_fuel
 #print axioms distTy_le_dictSize
 #print axioms distTy_var
+#print axioms resTySize_var_bound_drop
+#print axioms distTy_le_of_varsOf_subset
+#print axioms resTySize_child_lt
+#print axioms resTySize_list_child_lt
+#print axioms resTySize_record_child_lt
+#print axioms resTySize_union_child_lt
+#print axioms resTySize_rowExtend_child_lt
+#print axioms resTySize_effectExtend_child_lt
+#print axioms resTySize_promise_child_lt
