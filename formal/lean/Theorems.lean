@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 421 theorems, and it ends with exactly one `#print axioms` line per
+The file states 430 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -17182,6 +17182,392 @@ theorem step_cont_length_le {fuel lvl : Nat} {t1 t2 : Ty}
     ws'.length ≤ ((t1, t2) :: rest).length + 2 :=
   (step_cont_preserve hkeys hnd hM hws hstep).2.2
 
+-- The largest bound type size is at most `M` under `BoundsM`.
+theorem maxBoundTySize_le_of_BoundsM {M : Nat} {s : Store} (h : BoundsM M s) :
+    maxBoundTySize s ≤ M := by
+  induction s with
+  | nil => simp [maxBoundTySize]
+  | cons a rest ih =>
+    cases a with
+    | mk _ b =>
+      have hrest : BoundsM M rest := by
+        refine ⟨h.1, ?_⟩
+        intro e he t' he2
+        exact h.2 e (by simp [he]) t' he2
+      cases b with
+      | unbound _ => simp only [maxBoundTySize]; exact ih hrest
+      | bound t =>
+        simp only [maxBoundTySize]
+        have ht : tySize t ≤ M := h.2 _ (List.mem_cons_self (l := rest)) t rfl
+        have hrestle := ih hrest; omega
+
+theorem boundCount_le_dictSize (s : Store) : boundCount s ≤ dictSize s := by
+  induction s with
+  | nil => simp [boundCount, dictSize]
+  | cons a rest ih =>
+    cases a with
+    | mk _ b =>
+      have ih' : boundCount rest ≤ rest.length := ih
+      cases b with
+      | bound _ => simp only [boundCount, dictSize, List.length_cons]; omega
+      | unbound _ => simp only [boundCount, dictSize, List.length_cons]; omega
+
+/-- A crude `pot` bound: with every index ranked at most `D`, `pot` is at
+    most `M + M * B ^ (D + 1)` for a type of size at most `M`. -/
+theorem pot_le_bound {ρ : Nat -> Nat} {B D M : Nat} (hB : 1 ≤ B)
+    (hρ : ∀ i, ρ i ≤ D) (ht : tySize t ≤ M) :
+    pot ρ B t ≤ M + M * B ^ (D + 1) := by
+  simp only [pot]
+  have hsum := sum_pow_le (ρ := ρ) (B := B) (m := D) (l := varsOf t) hB
+    (fun k _ => hρ k)
+  have hlen : (varsOf t).length ≤ M := Nat.le_trans (varsOf_length_le t) ht
+  have hprod : (varsOf t).length * B ^ (D + 1) ≤ M * B ^ (D + 1) :=
+    Nat.mul_le_mul_right _ hlen
+  omega
+
+theorem pairPot_le_bound {ρ : Nat -> Nat} {B D M : Nat} (hB : 1 ≤ B)
+    (hρ : ∀ i, ρ i ≤ D)
+    {ws : List (Ty × Ty)} (hws : ∀ p ∈ ws, tySize p.1 ≤ M ∧ tySize p.2 ≤ M) :
+    pairPot ρ B ws ≤ ws.length * (2 * (M + M * B ^ (D + 1))) := by
+  induction ws with
+  | nil => simp [pairPot]
+  | cons p rest ih =>
+    obtain ⟨t1, t2⟩ := p
+    simp only [List.mem_cons] at hws
+    have h1 : tySize t1 ≤ M := (hws (t1, t2) (Or.inl rfl)).1
+    have h2 : tySize t2 ≤ M := (hws (t1, t2) (Or.inl rfl)).2
+    have hrest : ∀ p ∈ rest, tySize p.1 ≤ M ∧ tySize p.2 ≤ M :=
+      fun p hp => hws p (Or.inr hp)
+    have hp1 := pot_le_bound (ρ := ρ) (B := B) (D := D) (M := M) (t := t1) hB hρ h1
+    have hp2 := pot_le_bound (ρ := ρ) (B := B) (D := D) (M := M) (t := t2) hB hρ h2
+    have hsplit : (rest.length + 1) * (2 * (M + M * B ^ (D + 1))) =
+        rest.length * (2 * (M + M * B ^ (D + 1))) + 2 * (M + M * B ^ (D + 1)) := by
+      rw [Nat.add_mul, Nat.one_mul]
+    simp only [pairPot, List.length_cons]
+    have hind := ih hrest
+    omega
+
+theorem psi_le_bound {ρ : Nat -> Nat} {B D M : Nat} (hB : 1 ≤ B)
+    (hρ : ∀ i, ρ i ≤ D) {s : Store} (hM : BoundsM M s) :
+    psi ρ B s ≤ boundCount s * (M + M * B ^ (D + 1)) := by
+  induction s with
+  | nil => simp [psi, boundCount]
+  | cons a rest ih =>
+    cases a with
+    | mk _ b =>
+      have hrest : BoundsM M rest := by
+        refine ⟨hM.1, ?_⟩
+        intro e he t' he2
+        exact hM.2 e (by simp [he]) t' he2
+      cases b with
+      | unbound _ => simp only [psi, boundCount]; exact ih hrest
+      | bound t =>
+        simp only [psi, boundCount]
+        have ht : tySize t ≤ M := hM.2 _ (List.mem_cons_self (l := rest)) t rfl
+        have hp := pot_le_bound (ρ := ρ) (B := B) (D := D) (M := M) (t := t) hB hρ ht
+        have hsplit : (1 + boundCount rest) * (M + M * B ^ (D + 1)) =
+            (M + M * B ^ (D + 1)) + boundCount rest * (M + M * B ^ (D + 1)) := by
+          rw [Nat.add_mul, Nat.one_mul]
+        have hind := ih hrest
+        omega
+
+/-- A successful `occursF` preserves `boundCount`: its only store change
+    inserts an `unbound` over a key already present as `unbound`. -/
+theorem occursF_ok_boundCount : ∀ (k : Nat) (i lvl : Nat) (types : List Ty)
+    (s s' : Store), List.Nodup (s.map Prod.fst) →
+    occursF k i lvl types s = URes.ok s' → boundCount s' = boundCount s := by
+  intro k
+  induction k with
+  | zero => intro i lvl types s s' _ hout; simp [occursF] at hout
+  | succ k ih =>
+    intro i lvl types s s' hnd hout
+    cases htypes : types with
+    | nil =>
+      rw [htypes] at hout
+      have hstep : occursStep i lvl [] s = OccStep.done s := rfl
+      simp only [occursF, hstep] at hout
+      injection hout with h; subst h; rfl
+    | cons t rest =>
+      rw [htypes] at hout
+      cases ht : t with
+      | var vb j =>
+        subst ht
+        by_cases hij : (i == j) = true
+        · have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+              OccStep.fail Reason.recursive s := by simp [occursStep, hij]
+          simp [occursF, hstep] at hout
+        · cases hget : dictGet s j with
+          | some b =>
+            cases b with
+            | bound t' =>
+              have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+                  OccStep.cont (t' :: rest) s := by simp [occursStep, hij, hget]
+              simp only [occursF, hstep] at hout
+              exact ih i lvl (t' :: rest) s s' hnd hout
+            | unbound l =>
+              obtain ⟨e0, he0, h1, h2⟩ := dictGet_mem hget
+              have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+                  OccStep.cont rest (dictInsert s j (Binding.unbound (min l lvl))) := by
+                simp [occursStep, hij, hget]
+              simp only [occursF, hstep] at hout
+              have hbc : boundCount (dictInsert s j (Binding.unbound (min l lvl))) =
+                  boundCount s := by
+                have h := boundCount_dictInsert_of_mem (s := s) (i := j)
+                  (bold := Binding.unbound l) (bnew := Binding.unbound (min l lvl)) hnd
+                  ⟨e0, he0, h1, h2⟩
+                simp only [boundCount1] at h; omega
+              have hind := ih i lvl rest (dictInsert s j (Binding.unbound (min l lvl))) s'
+                (nodup_dictInsert hnd) hout
+              rw [hind, hbc]
+          | none =>
+            have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+                OccStep.cont rest s := by simp [occursStep, hij, hget]
+            simp only [occursF, hstep] at hout
+            exact ih i lvl rest s s' hnd hout
+      | arrow a e r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.arrow a e r :: rest) s =
+            OccStep.cont (a :: e :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (a :: e :: r :: rest) s s' hnd hout
+      | list a =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.list a :: rest) s =
+            OccStep.cont (a :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (a :: rest) s s' hnd hout
+      | record r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.record r :: rest) s =
+            OccStep.cont (r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (r :: rest) s s' hnd hout
+      | union r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.union r :: rest) s =
+            OccStep.cont (r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (r :: rest) s s' hnd hout
+      | rowExtend l f r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.rowExtend l f r :: rest) s =
+            OccStep.cont (f :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (f :: r :: rest) s s' hnd hout
+      | effectExtend l lift reply r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.effectExtend l lift reply r :: rest) s =
+            OccStep.cont (lift :: reply :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (lift :: reply :: r :: rest) s s' hnd hout
+      | promise a =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.promise a :: rest) s =
+            OccStep.cont (a :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (a :: rest) s s' hnd hout
+      | _ =>
+        subst ht
+        simp only [occursF, occursStep] at hout
+        exact ih i lvl rest s s' hnd hout
+
+/-- The step measure for the general fuel bound, as a `Nat`: `pairPot`
+    at the store's own saturated `rankF`, plus a `C * (D - boundCount)`
+    credit that drops by `C` when a binding step raises `boundCount` by
+    one, plus a `Pmax - psi` term that stays in range whenever
+    `psi ≤ Pmax`. Store-unchanged steps drop it through `step_phi_lt`;
+    binding and rewrite-extend steps spend the credit, and `C` is chosen
+    to dominate the crude re-rank jump. -/
+def Ppot (C B D Pmax : Nat) (s : Store) (ws : List (Ty × Ty)) : Nat :=
+  pairPot (fun i => rankF (dictSize s + 1) s i) B ws + C * (D - boundCount s)
+    + (Pmax - psi (fun i => rankF (dictSize s + 1) s i) B s)
+
+/-- `mono` inserts a fresh `unbound` at `dictSize s`; an existing entry
+    keeps its key and binding. -/
+theorem mem_binding_mono {s : Store} {i : Nat} {b : Binding}
+    (hkeys : ∀ e ∈ s, e.1 < dictSize s)
+    (hmem : ∃ e ∈ s, e.1 = i ∧ e.2 = b) (lvl : Nat) :
+    ∃ e ∈ (mono lvl s).2, e.1 = i ∧ e.2 = b := by
+  obtain ⟨e, he, hi, hb⟩ := hmem
+  have hlt : e.1 < dictSize s := hkeys e he
+  refine ⟨e, ?_, hi, hb⟩
+  simp only [mono, dictInsert, List.mem_append, List.mem_filter, List.mem_singleton]
+  left
+  refine ⟨he, ?_⟩
+  have hne : e.1 ≠ dictSize s := by omega
+  simp [hne, beq_iff_eq]
+
+/-- A successful `rewriteRowF` that changes the store is an `extend`: two
+    fresh `unbound` monos (boundCount unchanged) and one `bound` insert
+    over a present `unbound` key (boundCount + 1). -/
+theorem rewriteRowF_ok_boundCount_succ_of_ne : ∀ (k : Nat) (req : String)
+    (ty : Ty) (lvl : Nat) (s : Store),
+      (∀ e ∈ s, e.1 < dictSize s) → List.Nodup (s.map Prod.fst) →
+      ∀ f2 r2 s', rewriteRowF k req ty lvl s check = RowRes.ok f2 r2 s' →
+        s' ≠ s → boundCount s' = boundCount s + 1 := by
+  intro k
+  induction k with
+  | zero => intro req ty lvl s _ _ _ _ _ hout _; simp [rewriteRowF] at hout
+  | succ k ih =>
+    intro req ty lvl s hkeys hnd f2 r2 s' hout hs'
+    cases ty with
+    | empty => simp [rewriteRowF] at hout
+    | rowExtend l f rest =>
+      by_cases hname : nameEq l req = true
+      · simp [rewriteRowF, hname] at hout
+        obtain ⟨h1, h2, h3⟩ := hout
+        subst h1; subst h2; subst h3; exact absurd rfl hs'
+      · simp only [rewriteRowF, hname] at hout
+        cases hrec : rewriteRowF k req rest lvl s check with
+        | ok f' rest' s'' =>
+          have hind := ih req rest lvl s hkeys hnd f' rest' s'' hrec
+          obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+          subst h1; subst h2; subst h3
+          exact hind hs'
+        | fail r s'' => simp [hrec] at hout
+        | outOfFuel => simp [hrec] at hout
+    | var vb i =>
+      cases hget : dictGet s i with
+      | some b =>
+        cases b with
+        | unbound rlvl =>
+          obtain ⟨e0, he0, h1, h2⟩ := dictGet_mem hget
+          have hmem0 : ∃ e ∈ s, e.1 = i ∧ e.2 = Binding.unbound rlvl := ⟨e0, he0, h1, h2⟩
+          have hkeys1 := keys_mono (min lvl rlvl) hkeys
+          have hnd1 : List.Nodup ((mono (min lvl rlvl) s).2.map Prod.fst) := nodup_dictInsert hnd
+          have hnd2 : List.Nodup ((mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2.map Prod.fst) :=
+            nodup_dictInsert hnd1
+          have hmem2 : ∃ e ∈ (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2,
+              e.1 = i ∧ e.2 = Binding.unbound rlvl :=
+            mem_binding_mono hkeys1 (mem_binding_mono hkeys hmem0 _) _
+          have hbc1 : boundCount (mono (min lvl rlvl) s).2 = boundCount s := boundCount_mono hkeys
+          have hbc2 : boundCount (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 =
+              boundCount (mono (min lvl rlvl) s).2 := boundCount_mono hkeys1
+          have hfin := boundCount_dictInsert_of_mem (s := (mono (min lvl rlvl)
+              (mono (min lvl rlvl) s).2).2) (i := i) (bold := Binding.unbound rlvl)
+            (bnew := Binding.bound (Ty.rowExtend req (mono (min lvl rlvl) s).1
+              (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1)) hnd2 hmem2
+          simp only [boundCount1] at hfin
+          cases check with
+          | var a j =>
+            by_cases hij : i = j
+            · have hbeq : (i == j) = true := by simp [hij]
+              simp only [rewriteRowF, hget, hbeq, if_true] at hout
+              cases hout
+            · simp [rewriteRowF, hget, hij, beq_iff_eq] at hout
+              obtain ⟨h1, h2, h3⟩ := hout
+              subst h1; subst h2; subst h3; omega
+          | _ =>
+            simp [rewriteRowF, hget] at hout
+            obtain ⟨h1, h2, h3⟩ := hout
+            subst h1; subst h2; subst h3; omega
+        | bound ty' =>
+          simp only [rewriteRowF, hget] at hout
+          cases hrec : rewriteRowF k req ty' lvl s check with
+          | ok f' r' s'' =>
+            have hind := ih req ty' lvl s hkeys hnd f' r' s'' hrec
+            obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+            subst h1; subst h2; subst h3
+            exact hind hs'
+          | fail r s'' => simp [hrec] at hout
+          | outOfFuel => simp [hrec] at hout
+      | none => simp [rewriteRowF, hget] at hout
+    | _ => simp [rewriteRowF] at hout
+
+/-- The `effect` analogue of `rewriteRowF_ok_boundCount_succ_of_ne`. -/
+theorem rewriteEffectF_ok_boundCount_succ_of_ne : ∀ (k : Nat) (req : String)
+    (ty : Ty) (lvl : Nat) (s : Store),
+      (∀ e ∈ s, e.1 < dictSize s) → List.Nodup (s.map Prod.fst) →
+      ∀ eff r2 s', rewriteEffectF k req ty lvl s check = EffRes.ok eff r2 s' →
+        s' ≠ s → boundCount s' = boundCount s + 1 := by
+  intro k
+  induction k with
+  | zero => intro req ty lvl s _ _ _ _ _ hout _; simp [rewriteEffectF] at hout
+  | succ k ih =>
+    intro req ty lvl s hkeys hnd eff r2 s' hout hs'
+    cases ty with
+    | empty => simp [rewriteEffectF] at hout
+    | effectExtend l lift reply rest =>
+      by_cases hname : nameEq l req = true
+      · simp [rewriteEffectF, hname] at hout
+        obtain ⟨h1, h2, h3⟩ := hout
+        subst h1; subst h2; subst h3; exact absurd rfl hs'
+      · simp only [rewriteEffectF, hname] at hout
+        cases hrec : rewriteEffectF k req rest lvl s check with
+        | ok eff' rest' s'' =>
+          have hind := ih req rest lvl s hkeys hnd eff' rest' s'' hrec
+          obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+          subst h1; subst h2; subst h3
+          exact hind hs'
+        | fail r s'' => simp [hrec] at hout
+        | outOfFuel => simp [hrec] at hout
+    | var vb i =>
+      cases hget : dictGet s i with
+      | some b =>
+        cases b with
+        | unbound rlvl =>
+          obtain ⟨e0, he0, h1, h2⟩ := dictGet_mem hget
+          have hmem0 : ∃ e ∈ s, e.1 = i ∧ e.2 = Binding.unbound rlvl := ⟨e0, he0, h1, h2⟩
+          have hkeys1 := keys_mono (min lvl rlvl) hkeys
+          have hkeys2 : ∀ e ∈ (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2,
+              e.1 < dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 :=
+            keys_mono _ hkeys1
+          have hkeys3 : ∀ e ∈ (mono (min lvl rlvl)
+              (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2,
+              e.1 < dictSize (mono (min lvl rlvl)
+                (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2 :=
+            keys_mono _ hkeys2
+          have hnd1 : List.Nodup ((mono (min lvl rlvl) s).2.map Prod.fst) := nodup_dictInsert hnd
+          have hnd2 : List.Nodup ((mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2.map Prod.fst) :=
+            nodup_dictInsert hnd1
+          have hnd3 : List.Nodup ((mono (min lvl rlvl)
+              (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2.map Prod.fst) :=
+            nodup_dictInsert hnd2
+          have hmem3 : ∃ e ∈ (mono (min lvl rlvl)
+              (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2,
+              e.1 = i ∧ e.2 = Binding.unbound rlvl :=
+            mem_binding_mono hkeys2 (mem_binding_mono hkeys1 (mem_binding_mono hkeys hmem0 _) _) _
+          have hbc1 : boundCount (mono (min lvl rlvl) s).2 = boundCount s := boundCount_mono hkeys
+          have hbc2 : boundCount (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 =
+              boundCount (mono (min lvl rlvl) s).2 := boundCount_mono hkeys1
+          have hbc3 : boundCount (mono (min lvl rlvl)
+              (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2 =
+              boundCount (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 :=
+            boundCount_mono hkeys2
+          have hfin := boundCount_dictInsert_of_mem (s := (mono (min lvl rlvl)
+              (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2) (i := i)
+            (bold := Binding.unbound rlvl)
+            (bnew := Binding.bound (Ty.effectExtend req (mono (min lvl rlvl) s).1
+              (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1
+              (mono (min lvl rlvl)
+                (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).1)) hnd3 hmem3
+          simp only [boundCount1] at hfin
+          cases check with
+          | var a j =>
+            by_cases hij : i = j
+            · have hbeq : (i == j) = true := by simp [hij]
+              simp only [rewriteEffectF, hget, hbeq, if_true] at hout
+              cases hout
+            · simp [rewriteEffectF, hget, hij, beq_iff_eq] at hout
+              obtain ⟨h1, h2, h3⟩ := hout
+              subst h1; subst h2; subst h3; omega
+          | _ =>
+            simp [rewriteEffectF, hget] at hout
+            obtain ⟨h1, h2, h3⟩ := hout
+            subst h1; subst h2; subst h3; omega
+        | bound ty' =>
+          simp only [rewriteEffectF, hget] at hout
+          cases hrec : rewriteEffectF k req ty' lvl s check with
+          | ok eff' r' s'' =>
+            have hind := ih req ty' lvl s hkeys hnd eff' r' s'' hrec
+            obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+            subst h1; subst h2; subst h3
+            exact hind hs'
+          | fail r s'' => simp [hrec] at hout
+          | outOfFuel => simp [hrec] at hout
+      | none => simp [rewriteEffectF, hget] at hout
+    | _ => simp [rewriteEffectF] at hout
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -17608,3 +17994,12 @@ theorem step_cont_length_le {fuel lvl : Nat} {t1 t2 : Ty}
 #print axioms step_cont_boundsM
 #print axioms step_cont_dictSize_le
 #print axioms step_cont_length_le
+#print axioms maxBoundTySize_le_of_BoundsM
+#print axioms boundCount_le_dictSize
+#print axioms pot_le_bound
+#print axioms pairPot_le_bound
+#print axioms psi_le_bound
+#print axioms occursF_ok_boundCount
+#print axioms mem_binding_mono
+#print axioms rewriteRowF_ok_boundCount_succ_of_ne
+#print axioms rewriteEffectF_ok_boundCount_succ_of_ne
