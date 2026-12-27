@@ -4698,7 +4698,7 @@ theorem evalF_lambda_canonical (k : Nat) (x : String) (body : Expr)
 theorem annotateInferE_head (e : Expr) (env : List (String × Poly))
     (eff : Mono) (lvl : Nat) (s : Store) (uf : Nat) :
     ∃ rest a, annotateInferE e env eff lvl s uf = a :: rest ∧ a.expr = e := by
-  cases e <;> simp [annotateInferE] <;> exact ⟨_, _, rfl, rfl⟩
+  cases e <;> refine ⟨?_, ?_, ⟨?_, ?_⟩, ?_⟩ <;> simp only [annotateInferE] <;> rfl
 
 theorem firstPassInferE_map (uf : Nat) (src : Expr) :
     (firstPassInferE uf src).tree.map (fun a => a.expr) = nodes src :=
@@ -4749,7 +4749,7 @@ def sizeList : List Ty -> Nat
   | t :: rest => tySize t + sizeList rest
 
 theorem sizeList_pos {t : Ty} : 0 < tySize t := by
-  cases t <;> simp [tySize]
+  cases t <;> simp only [tySize] <;> omega
 
 theorem occursStep_size_lt {i lvl : Nat} {types : List Ty} (h : types ≠ []) :
     match occursStep i lvl types [] with
@@ -4759,41 +4759,77 @@ theorem occursStep_size_lt {i lvl : Nat} {types : List Ty} (h : types ≠ []) :
   | nil => exact absurd rfl h
   | cons t rest =>
     cases t with
-    | var _ j =>
-      simp only [occursStep, List.mem_cons]
-      split <;> simp [sizeList, tySize, sizeList_pos]
-    | arrow a e r => simp [occursStep, sizeList, tySize, sizeList_pos, Nat.add_lt_add_left]
-    | list a => simp [occursStep, sizeList, tySize, sizeList_pos, Nat.add_lt_add_left]
-    | record r => simp [occursStep, sizeList, tySize, sizeList_pos, Nat.add_lt_add_left]
-    | union r => simp [occursStep, sizeList, tySize, sizeList_pos, Nat.add_lt_add_left]
-    | rowExtend _ f r => simp [occursStep, sizeList, tySize, sizeList_pos, Nat.add_lt_add_left]
-    | effectExtend _ l rp r => simp [occursStep, sizeList, tySize, sizeList_pos, Nat.add_lt_add_left]
-    | promise a => simp [occursStep, sizeList, tySize, sizeList_pos, Nat.add_lt_add_left]
-    | _ => simp [occursStep, sizeList, tySize, sizeList_pos, Nat.add_lt_add_left]
+    | var b j =>
+      by_cases hij : i == j
+      · have hstep : occursStep i lvl (Ty.var b j :: rest) [] = .fail Reason.recursive [] :=
+          by simp [occursStep, hij]
+        rw [hstep]; trivial
+      · have hstep : occursStep i lvl (Ty.var b j :: rest) [] = .cont rest [] :=
+          by simp [occursStep, hij, dictGet]
+        rw [hstep]; simp only [sizeList, tySize]; omega
+    | arrow a e r =>
+      have hstep : occursStep i lvl (Ty.arrow a e r :: rest) [] = .cont (a :: e :: r :: rest) [] := rfl
+      rw [hstep]; simp only [sizeList, tySize]; omega
+    | list a =>
+      have hstep : occursStep i lvl (Ty.list a :: rest) [] = .cont (a :: rest) [] := rfl
+      rw [hstep]; simp only [sizeList, tySize]; omega
+    | record r =>
+      have hstep : occursStep i lvl (Ty.record r :: rest) [] = .cont (r :: rest) [] := rfl
+      rw [hstep]; simp only [sizeList, tySize]; omega
+    | union r =>
+      have hstep : occursStep i lvl (Ty.union r :: rest) [] = .cont (r :: rest) [] := rfl
+      rw [hstep]; simp only [sizeList, tySize]; omega
+    | rowExtend _ f r =>
+      have hstep : occursStep i lvl (Ty.rowExtend _ f r :: rest) [] = .cont (f :: r :: rest) [] := rfl
+      rw [hstep]; simp only [sizeList, tySize]; omega
+    | effectExtend _ l rp r =>
+      have hstep : occursStep i lvl (Ty.effectExtend _ l rp r :: rest) [] = .cont (l :: rp :: r :: rest) [] := rfl
+      rw [hstep]; simp only [sizeList, tySize]; omega
+    | promise a =>
+      have hstep : occursStep i lvl (Ty.promise a :: rest) [] = .cont (a :: rest) [] := rfl
+      rw [hstep]; simp only [sizeList, tySize]; omega
+    | binary =>
+      have hstep : occursStep i lvl (Ty.binary :: rest) [] = .cont rest [] := rfl
+      rw [hstep]; simp only [sizeList, tySize]; omega
+    | integer =>
+      have hstep : occursStep i lvl (Ty.integer :: rest) [] = .cont rest [] := rfl
+      rw [hstep]; simp only [sizeList, tySize]; omega
+    | string =>
+      have hstep : occursStep i lvl (Ty.string :: rest) [] = .cont rest [] := rfl
+      rw [hstep]; simp only [sizeList, tySize]; omega
+    | empty =>
+      have hstep : occursStep i lvl (Ty.empty :: rest) [] = .cont rest [] := rfl
+      rw [hstep]; simp only [sizeList, tySize]; omega
+    | never =>
+      have hstep : occursStep i lvl (Ty.never :: rest) [] = .cont rest [] := rfl
+      rw [hstep]; simp only [sizeList, tySize]; omega
 
 -- Fuel bound for `occursF` on the empty (hence acyclic) store: fuel
--- equal to the worklist's total size suffices, so `outOfFuel` never
--- occurs.  The general acyclic-store bound for `unifyWithBindingsF`
--- is recorded as blocker FUEL-GENERAL (see notes/formalization-gaps/STATE.md).
+-- strictly greater than the worklist's total size suffices (one step
+-- per unit of size, plus the final `done` step), so `outOfFuel` never
+-- occurs.  The bound is strict because `occursF 0` is `outOfFuel` even
+-- on the empty worklist.  The general acyclic-store bound for
+-- `unifyWithBindingsF` is recorded as blocker FUEL-GENERAL
+-- (see notes/formalization-gaps/STATE.md).
 theorem occursF_needs_no_fuel_empty : ∀ (k : Nat) (i lvl : Nat) (types : List Ty),
-    sizeList types ≤ k -> occursF k i lvl types [] ≠ URes.outOfFuel := by
+    sizeList types < k -> occursF k i lvl types [] ≠ URes.outOfFuel := by
   intro k
   induction k with
-  | zero => intro i lvl types hk; simp [sizeList] at hk ⊢
+  | zero => intro i lvl types hk; omega
   | succ k ih =>
-    intro i lvl types hk
+    intro i lvl types hk hres
     cases htypes : types with
-    | nil => intro hres; simp [occursF, htypes] at hres
+    | nil => simp [occursF, occursStep, htypes] at hres
     | cons t rest =>
-      intro hres
-      simp only [occursF] at hres
-      have hsize := occursStep_size_lt (i := i) (lvl := lvl) (types := t :: rest) (by simp)
+      rw [htypes] at hres hk
       cases hstep : occursStep i lvl (t :: rest) [] with
-      | done s' => simp [hstep] at hres
-      | fail r s' => simp [hstep] at hres
+      | done s' => simp [occursF, hstep] at hres
+      | fail r s' => simp [occursF, hstep] at hres
       | cont ts' s' =>
-        rw [hstep] at hres
-        exact ih i lvl ts' (by have := hsize; simp only [hstep] at this; omega) hres
+        have hlt : sizeList ts' < k := by
+          have h := occursStep_size_lt (i := i) (lvl := lvl) (types := t :: rest) (by simp)
+          simp only [hstep] at h; omega
+        exact ih i lvl ts' hlt (by simpa [occursF, hstep] using hres)
 
 theorem p9_not_universal_over_other :
     ¬ ∀ (n : Nat) (Γ : List (String × Ty)), Typing (Expr.other n) Γ Ty.binary →

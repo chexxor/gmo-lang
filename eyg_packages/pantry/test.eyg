@@ -74,6 +74,35 @@ let {integer, list, boolean, equality, string, result, records} = pantry
      let _ = assert.equal(records.identity({}), {})
      assert.equal(records.identity({x: 1}), {x: 1})
    }},
+  {name: "records.add_admin adds admin to any shape",
+   test: (_) -> {
+     let _ = assert.equal(records.add_admin({name: "Ada"}), {name: "Ada", admin: True({})})
+     let _ = assert.equal(records.add_admin({name: "Bob", age: 36}), {name: "Bob", age: 36, admin: True({})})
+     assert.equal(records.add_admin({}), {admin: True({})})
+   }},
+  {name: "records.add_admin overwrites an existing admin",
+   test: (_) -> {
+     assert.equal(records.add_admin({name: "Ada", admin: False({})}), {name: "Ada", admin: True({})})
+   }},
+  {name: "records.set_age overwrites age and keeps other fields",
+   test: (_) -> {
+     let _ = assert.equal(records.set_age({name: "Ada", age: 36}, 37), {name: "Ada", age: 37})
+     assert.equal(records.set_age({age: 36}, 37), {age: 37})
+   }},
+  {name: "records.set_age adds age when absent",
+   test: (_) -> {
+     assert.equal(records.set_age({name: "Ada"}, 36), {name: "Ada", age: 36})
+   }},
+  {name: "records.omit_password removes password, keeps the rest",
+   test: (_) -> {
+     let _ = assert.equal(records.omit_password({name: "Ada", password: "secret"}), {name: "Ada"})
+     assert.equal(records.omit_password({name: "Ada", password: "secret", age: 36}), {name: "Ada", age: 36})
+   }},
+  {name: "records.name_and_rest splits name from the rest",
+   test: (_) -> {
+     let _ = assert.equal(records.name_and_rest({name: "Ada", age: 36}), {name: "Ada", rest: {age: 36}})
+     assert.equal(records.name_and_rest({name: "Ada"}), {name: "Ada", rest: {}})
+   }},
   {name: "integer.to_string renders",
    test: (_) -> { assert.equal(integer.to_string(42), "42") }},
   {name: "string.append joins",

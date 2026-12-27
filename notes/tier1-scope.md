@@ -70,6 +70,14 @@ literal rebuild, or a `Remove`-based helper once the node exists.
 Removal of a *named* field is Tier 1; removal of a *list* of labels
 (`omit(rec, [password, token])`) is Tier 2 sugar over the same node.
 
+Implemented 2026-12-27 (commits `a0ae3830` rest patterns, `95f443fc`
+extension spread). Removal is satisfied by rest patterns + the `Remove`
+node: no `\ field` syntax and no `Lacks` constraint were added, because
+the `remove` prim's `rewrite_row` walk already subtracts a required
+label and errors with `MissingRow` when it is absent. The pantry
+`records` library (library task) exposes the named-field form as a
+function; a list-of-labels `omit` stays Tier 2.
+
 ## Spec-touching note
 
 Rest patterns add an IR constructor, so `spec/ir_suite.json` and
