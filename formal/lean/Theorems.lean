@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 365 theorems, and it ends with exactly one `#print axioms` line per
+The file states 366 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -14340,6 +14340,43 @@ theorem resTySize_var_bound_drop {s : Store} (hs : StrongAcyclic s) {i : Nat} {t
   rw [resTySizeF_var_bound hget, resTySizeF_dictSize hs t']
   omega
 
+/-- `rankF` is stable under a bound insert at `i` for every index that does
+    not reach `i`: the new edge `i ↦ t` cannot shorten or lengthen a chain
+    that never went through `i`. This is the charging fact the step
+    tuple-measure needs: after binding `i`, the ranks of the indices in
+    the bound type are unchanged. -/
+theorem rankF_dictInsert_bound_stable : ∀ (k : Nat) (s : Store) (i j : Nat) (t : Ty),
+    j ≠ i → ¬ Reach s j i →
+      rankF k (dictInsert s i (Binding.bound t)) j = rankF k s j := by
+  intro k
+  induction k with
+  | zero => intro s i j t _ _; simp [rankF]
+  | succ k ih =>
+    intro s i j t hne hnot
+    have hdi : ∀ {b : Binding}, dictGet s j = some b →
+        dictGet (dictInsert s i (Binding.bound t)) j = some b := by
+      intro b hb
+      rw [dictGet_dictInsert_ne, if_neg hne, hb]
+    cases hget : dictGet s j with
+    | none =>
+      have hdi' : dictGet (dictInsert s i (Binding.bound t)) j = none := by
+        rw [dictGet_dictInsert_ne, if_neg hne, hget]
+      simp [rankF, hdi', hget]
+    | some b =>
+      cases b with
+      | unbound l => simp [rankF, hdi hget, hget]
+      | bound t' =>
+        simp only [rankF, hdi hget, hget]
+        congr 1
+        have hmap : List.map (rankF k (dictInsert s i (Binding.bound t))) (varsOf t') =
+            List.map (rankF k s) (varsOf t') := by
+          apply List.map_congr_left
+          intro m hm
+          exact ih s i m t (fun h => hnot (h ▸ Reach.step hget hm)) (by
+            intro hreach
+            exact hnot (Reach.trans (Reach.step hget hm) hreach))
+        rw [hmap]
+
 /-- `distTy` is monotone in the set of occurring indices. -/
 theorem distTy_le_of_varsOf_subset {s : Store} {t u : Ty}
     (h : ∀ j ∈ varsOf t, j ∈ varsOf u) : distTy s t ≤ distTy s u := by
@@ -14767,6 +14804,7 @@ theorem resTySize_promise_child_lt {s : Store} {a : Ty} :
 #print axioms rankF_le_fuel
 #print axioms distTy_le_dictSize
 #print axioms distTy_var
+#print axioms rankF_dictInsert_bound_stable
 #print axioms resTySize_var_bound_drop
 #print axioms distTy_le_of_varsOf_subset
 #print axioms resTySize_child_lt
