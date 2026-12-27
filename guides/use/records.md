@@ -7,12 +7,11 @@ order: 130
 
 # Records
 
-Use this guide to see which operations on records a real user reaches for
-EYG can do today, which have a worked example, and which are gaps. The
-surface syntax itself — literals, field access, the `..` overwrite,
-shorthand, destructuring — is in
-[Syntax: Records](/guides/eyg-syntax-guide); this guide is the map of
-what exists beyond that, and of what does not.
+Operations on records that a real user reaches for: which EYG can do
+today, which have a worked example, and which are gaps. The surface
+syntax itself — literals, field access, the `..` overwrite, shorthand,
+destructuring — is in [Syntax: Records](/guides/eyg-syntax-guide);
+what follows maps what exists beyond that, and what does not.
 
 A record is a collection of named fields written with `{}`. Field order is
 part of the surface syntax (and the IR/type chain), but it is not
@@ -33,7 +32,6 @@ and the runtime does not preserve field order, so `{a: 1, b: 2}` and
 | Shorthand (`{name}` for `{name: name}`) | Covered | [Syntax: Record Shorthand](/guides/eyg-syntax-guide) |
 | Class dictionaries (a class name standing for its dictionary record) | Covered, experimental and opt-in | [Class dictionaries](/guides/class-dictionaries) |
 | Merging two records of a fixed, known shape | Workaround only — a macro example, limited to `{x, y, z}` taken from the second record | [`examples/macros/merge_macros.eyg`](https://github.com/CrowdHailer/eyg-lang/blob/main/examples/macros/merge_macros.eyg) |
-
 | Merging two records of arbitrary shape | Not covered — no builtin; see the `record-merge` proposal | — |
 | Rest patterns (bind the fields not named) | Covered — `let {name, ..rest} = person` and parameter patterns | [Syntax: Destructuring Records](/guides/eyg-syntax-guide) |
 | Enumerating fields (labels, or label/value pairs) | Not covered | — |
