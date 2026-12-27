@@ -2,7 +2,7 @@
 
 Goal: my59o2ib-pjkhk7. Second auditor rejection reworked: stale count prose
 fixed everywhere and a fragment `doUnifyF`/`unifyWithBindingsF` bound proved;
-both gates pass at 230 theorems. The general `unifyWithBindingsF`/`doUnifyF`
+both gates pass at 231 theorems. The general `unifyWithBindingsF`/`doUnifyF`
 bound remains blocker FUEL-GENERAL (see below).
 
 ## Done (committed)
@@ -42,9 +42,9 @@ bound remains blocker FUEL-GENERAL (see below).
   fuel `> pairSize` suffices on the empty store for worklists with no
   `var`/`rowExtend`/`effectExtend` types (every step is a structural split
   or a failure; `step_empty_noTail` rules out `stuck`).
-- All stale count prose re-derived: 6220 lines, 230 theorems, 146 defs,
-  31 inductives; axiom distribution 8 none / 48 `[propext]` / 44
-  `[propext, Quot.sound]` / 129 all three / 1 `[Quot.sound]` (222 named).
+- All stale count prose re-derived: 6278 lines, 231 theorems, 146 defs,
+  31 inductives; axiom distribution 8 none / 48 `[propext]` / 45
+  `[propext, Quot.sound]` / 129 all three / 1 `[Quot.sound]` (223 named).
 
 ## Blockers (named)
 - FUEL-GENERAL: fuel bound for `unifyWithBindingsF`/`doUnifyF` under a general
@@ -65,3 +65,36 @@ bound remains blocker FUEL-GENERAL (see below).
   captured env consistency, which `ValTy` does not record.
 - Pre-existing concurrent WIP in the working tree (guides, packages) is not part of
   this goal's changes.
+
+## Tech debt (Option C probe, 2026-12-27)
+
+Bounded attempt outcome: `pot_bound_expansion` landed (231 theorems, 6278
+lines) — the bound-expansion case of a `pot`-based step lemma, proved against
+the existing `StratifiedStore`/`pot` machinery. The fuelled-rank route was
+tried first and abandoned: `rankF k j < rankF (k+1) i` holds trivially from
+membership, but stability of the rank under store growth is the hard part,
+and the existing `StratifiedStore` + `pot` already handles the count problem
+via `B ^ (ρ k + 1)` weights. Remaining debt, in dependency order:
+
+1. **StratifiedStore preservation under binding steps (the real blocker).**
+   `occursF` success only rules out self-occurrence; it does not show the new
+   edge `i ↦ t` satisfies `ρ k < ρ i` for all `k ∈ varsOf t` under a fixed `ρ`.
+   Needs either a `ρ` derived from the final store (with a stability lemma:
+   ranks at fuel ≥ store size do not change when unbound entries are added)
+   or a stronger invariant carried through `step`. Trigger: any attempt at
+   the general bound; owner: whoever funds the rank formalization.
+2. **`step_pot_lt` for the unify `step`.** Structural splits follow from the
+   existing `pot_arrow`/`pot_list`/… lemmas; bound expansion is now
+   `pot_bound_expansion`; binding (`dictInsert` of `bound t2`) needs (1);
+   `rewriteRowF`/`rewriteEffectF` cases need `maxBoundTySize` preservation
+   under `mono` fresh `unbound` inserts plus a potential statement for the
+   rebuilt tails. Trigger: after (1).
+3. **Fuel-bound assembly.** Induction on fuel from `step_pot_lt` (the
+   `occursF_fuel_bound_stratified` pattern, `pot < k` hypothesis), then
+   `unifyWithBindingsF` via `doUnifyF` on a singleton worklist. Trigger:
+   after (2).
+4. **P9-APPLY.** Needs closure body typing and captured-env consistency
+   recorded in `ValTy` (currently absent); a mirror change, not just a
+   theorem. Trigger: a session willing to extend `ValTy` and its
+   `doInfer`/`eval` constructors. Until then P9 is stated with `apply`
+   excluded as a named blocker.

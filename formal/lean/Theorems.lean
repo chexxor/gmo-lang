@@ -94,18 +94,18 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 230 theorems, and it ends with exactly one `#print axioms` line per
+The file states 231 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
-    grep -c '^theorem ' Theorems.lean        # -> 230
-    grep -c '^#print axioms' Theorems.lean   # -> 230
+    grep -c '^theorem ' Theorems.lean        # -> 231
+    grep -c '^#print axioms' Theorems.lean   # -> 231
 
-Elaborating the file prints those 230 lines and exits 0:
+Elaborating the file prints those 231 lines and exits 0:
 
     ELAN_HOME=$HOME/.local/share/elan ~/.local/share/elan/bin/lean Theorems.lean
 
-Measured at this revision, of those 230 printed lines: 8 say `does not depend on any
+Measured at this revision, of those 231 printed lines: 8 say `does not depend on any
 axioms`, the other 222 list some subset of Lean's three built-in logical axioms
 (`propext`, `Quot.sound`, `Classical.choice`), and none of them names Lean's
 unproved-goal marker - the count of lines naming it is 0.  So nothing here is
@@ -5984,6 +5984,63 @@ theorem unifyWithBindingsF_fuel_bound_empty_noTail (k : Nat) (t1 t2 : Ty) (lvl :
     | _ => simp [unifyWithBindingsF, hres]
   | outOfFuel => exact absurd hres hbound
 
+-- Bound-expansion potential: expanding a bound index trades its
+-- `B ^ (ρ j + 1)` weight for the bound type's size and strictly
+-- smaller-rank weights. The one `step` case the general fuel bound
+-- still needs; see the tech-debt list in notes/formalization-gaps/STATE.md.
+theorem pot_bound_expansion {ρ : Nat -> Nat} {B j : Nat} {t' : Ty} {s : Store}
+    (hB : 1 ≤ B) (hs : StratifiedStore ρ s) (hmax : maxBoundTySize s < B)
+    (hemem : (j, Binding.bound t') ∈ s) :
+    pot ρ B t' < pot ρ B (Ty.var false j) := by
+  have hstrat_t : ∀ k ∈ varsOf t', ρ k < ρ j := hs (j, Binding.bound t') hemem
+  have ht'le : tySize t' ≤ maxBoundTySize s :=
+    tySize_le_maxBoundTySize (i := j) (t := t') hemem
+  simp only [pot, varsOf, tySize, List.map_cons, List.sum_cons, List.sum_nil]
+  cases hrj : ρ j with
+  | zero =>
+    have hvars : varsOf t' = [] := by
+      cases hv : varsOf t' with
+      | nil => rfl
+      | cons k ks =>
+        exfalso
+        have hk := hstrat_t k (by simp [hv])
+        simp [hrj] at hk
+    rw [hvars]
+    simp only [List.map_nil, List.sum_nil, Nat.add_zero]
+    have hB1 : B ^ (0 + 1) = B := by simp
+    rw [hB1]
+    have h1 : 1 ≤ tySize t' := sizeList_pos
+    omega
+  | succ m =>
+    have hsum : List.sum ((varsOf t').map (fun k => B ^ (ρ k + 1))) ≤
+        tySize t' * B ^ (ρ j) := by
+      have hle := sum_pow_le (ρ := ρ) hB (l := varsOf t') (m := m)
+        (fun k hk => by have hk2 := hstrat_t k hk; omega)
+      have hlen := varsOf_length_le t'
+      calc List.sum ((varsOf t').map (fun k => B ^ (ρ k + 1)))
+          ≤ (varsOf t').length * B ^ (m + 1) := hle
+        _ ≤ tySize t' * B ^ (m + 1) := Nat.mul_le_mul_right _ hlen
+        _ = tySize t' * B ^ (ρ j) := by rw [hrj]
+    have hB2 : 2 ≤ B := by
+      have h1 : 1 ≤ tySize t' := sizeList_pos
+      omega
+    have hmul : tySize t' * B ^ (ρ j) ≤ (B - 1) * B ^ (ρ j) :=
+      Nat.mul_le_mul_right _ (by omega)
+    rw [Nat.sub_mul, Nat.one_mul] at hmul
+    have hpowpos : 0 < B ^ (ρ j) := Nat.pow_pos (by omega)
+    rw [hrj] at hsum hmul
+    have hcomm2 : B * B ^ (m + 1) = B ^ (m + 1) * B := Nat.mul_comm _ _
+    have hPpos : 0 < B ^ (m + 1) := Nat.pow_pos (by omega)
+    have hBo : B ^ (m + 1) ≤ B ^ (m + 1) * B := by
+      calc B ^ (m + 1) = B ^ (m + 1) * 1 := by rw [Nat.mul_one]
+        _ ≤ B ^ (m + 1) * B := Nat.mul_le_mul_left _ (by omega)
+    have hnil : (List.map (fun k => B ^ (ρ k + 1)) ([] : List Nat)).sum = 0 := rfl
+    have hle : B ≤ B ^ (m + 1) := Nat.le_self_pow (by omega) B
+    rw [Nat.pow_succ, hnil]
+    omega
+
+
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -6218,3 +6275,4 @@ theorem unifyWithBindingsF_fuel_bound_empty_noTail (k : Nat) (t1 t2 : Ty) (lvl :
 #print axioms step_empty_noTail
 #print axioms doUnifyF_fuel_bound_empty_noTail
 #print axioms unifyWithBindingsF_fuel_bound_empty_noTail
+#print axioms pot_bound_expansion
