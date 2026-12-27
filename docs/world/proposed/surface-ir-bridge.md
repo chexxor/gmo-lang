@@ -3,7 +3,7 @@ id: surface-ir-bridge
 type: adr
 owner: delegate
 status: suspect
-verified_at: 2026-12-26
+verified_at: 2026-12-27
 verify: "! grep -q 'block.gleam' formal/lean/Theorems.lean && ! grep -q 'location.gleam' formal/lean/Theorems.lean && ! grep -q 'lexChars.*parseAll\|parseAll.*lexChars' formal/lean/Theorems.lean && grep -q 'No theorem connects source text to IR' formal/README.md && grep -q 'would be a \*parser\* theorem' guides/internals/understanding_the_formal_proof.md && [ \"$(grep -cE '^theorem ' formal/lean/Theorems.lean)\" = 185 ] && [ \"$(grep -cE '^theorem .*Expr' formal/lean/Theorems.lean)\" = 67 ] && [ \"$(grep -c 'Mirrors ' formal/lean/Theorems.lean)\" = 95 ] && [ \"$(wc -l < formal/lean/Theorems.lean)\" = 4790 ] && grep -q 'opt_in.gleam:122' docs/world/proposed/surface-ir-bridge.md && grep -q '185 / 185 / 95 / 4790' docs/world/proposed/surface-ir-bridge.md"
 confidence: high
 sources: [formal/README.md, guides/internals/understanding_the_formal_proof.md, formal/lean/Theorems.lean, packages/gleam_parser/src/eyg/parser/parser.gleam, spec/README.md, notes/formal-proof-plan.md, notes/metatheory-class-dictionaries.md]

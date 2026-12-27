@@ -3,7 +3,7 @@ id: cli-help-per-command
 type: adr
 owner: delegate
 status: accepted
-verified_at: 2026-12-26
+verified_at: 2026-12-27
 verify: "grep -q 'pub fn help_text' packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'HelpCommand' packages/gleam_cli/src/eyg_cli.gleam && grep -q 'help_commands' scripts/gen-commands.mjs"
 confidence: high
 sources: [packages/gleam_cli/src/eyg/cli/args.gleam, packages/gleam_cli/src/eyg_cli.gleam, scripts/gen-commands.mjs, guides/use/commands.md, guides/use/cli.md, packages/gleam_cli/test/eyg/cli/args_test.gleam]

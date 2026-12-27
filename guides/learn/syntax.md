@@ -176,7 +176,19 @@ let {name: first, age: n} = {name: "Bob", age: 25, admin: True({})}
 first
 ```
 
-Any unlisted fields in the pattern are ignored, there is no rest or spread syntax.
+Any unlisted fields in the pattern are ignored. A rest pattern binds
+them instead: `..rest` (always last) is bound to the record with the
+named fields removed:
+
+```eyg
+let {name, ..rest} = {name: "Bob", age: 25, admin: True({})}
+rest
+```
+
+`rest` has the input record's type minus `name`, so a function using
+it works for any record that has `name`, whatever else it carries.
+A rest pattern on its own binds the whole record. A named field
+that is absent from the record is an error.
 
 If the variable name matches the field name, the `: variable` part can be omitted:
 
@@ -228,10 +240,12 @@ Multiple parameters are separated by commas. Multiple-argument functions are cur
 
 ### Destructuring Parameters
 
-Function parameters can be record patterns:
+Function parameters can be record patterns, including a rest
+pattern, so one function works for any record with the named
+fields:
 
 ```eyg
-({name, age}) -> { name }
+({name, ..rest}) -> { name }
 ```
 
 ### Zero-Argument Functions
@@ -355,20 +369,21 @@ Fields are accessed with `.`:
 person.name
 ```
 
-### Record Update (Overwrite)
+### Record Update (Extension Spread)
 
-Field assignments followed by `..record` overwrite those fields in the existing record:
+Field assignments followed by `..record` extend the record: a listed
+field that is already present is overwritten, and one that is new is
+added. Every other field is carried over:
 
 ```eyg
 {age: 31, ..person}
+{admin: True({}), ..person}
 ```
 
 `{..record}` on its own is refused by the parser - a record update with no field
 assignments is not a record - so write `record` directly to pass it through.
-A named field must already exist in the record for `..` to overwrite it.
-
-Only fields already in the record can be overwritten, `{new_field: 1, ..person}` fails with a missing field.
-To add fields build a new record listing every field.
+Because the listed fields are added as well as overwritten, a function
+using a spread works for any record shape, whatever else it carries.
 
 ### Record Shorthand
 

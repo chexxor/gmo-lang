@@ -4,7 +4,7 @@ type: adr
 owner: delegate
 status: proposed
 verified_at: 2026-12-27
-verify: "eyg eval -c 'let p = {name: \"a\", age: 1} {age: 2, ..p}' | grep -q 'age: 2' && ! eyg eval -c 'let p = {name: \"a\"} {age: 2, ..p}' >/dev/null 2>&1 && ! grep -rq 'record_merge' packages/gleam_analysis/src spec/evaluation/builtins_suite.json"
+verify: "eyg eval -c 'let p = {name: \"a\", age: 1} {age: 2, ..p}' | grep -q 'age: 2' && eyg eval -c 'let p = {name: \"a\"} {age: 2, ..p}' | grep -q 'age: 2' && ! grep -rq 'record_merge' packages/gleam_analysis/src spec/evaluation/builtins_suite.json"
 confidence: high
 sources: [guides/learn/syntax.md, guides/use/builtins_reference.md, guides/internals/class_dictionaries.md, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_compiler/src/eyg/compiler/js.gleam, spec/evaluation/builtins_suite.json, notes/classes-as-records.md]
 supersedes: null
@@ -21,9 +21,10 @@ decided. This page records the gap, what exists today, and what the change would
 A record of functions is how EYG spells a dictionary - `guides/internals/class_dictionaries.md` and
 `notes/classes-as-records.md` both pass one by hand. The recurring edit is "take the
 default dictionary, change two fields": a handler set, a test double, a config with
-defaults. Today that edit repeats every field of the base record, because `..` overwrites
-and cannot add a field (`guides/learn/syntax.md:356-366`), and no builtin or effect enumerates a
-record's fields, so a merge cannot be written as library EYG either.
+defaults. Tier 1 (2026-12-27) made a single spread add as well as overwrite, so one
+record's fields can be extended without listing the base; what is still missing is
+merging *two* records (`{..a, ..b}`), because no builtin or effect enumerates a
+record's fields, so a two-record merge cannot be written as library EYG either.
 
 `notes/classes-as-records.md:201-215` already settles on the explicit-field pattern for
 dictionary extension and names `..` as the trap. This proposal asks whether that pattern
@@ -40,15 +41,16 @@ also make `{..base}` legal as the identity.
 
 ## What exists today
 
-- Record update is overwrite-only. `{age: 2, ..person}` works; `{new_field: 1, ..person}`
-  fails with `missing record field: new_field`. At least one field is required, so
-  `{..person}` is invalid syntax.
+- Record update is an extension spread since Tier 1: `{age: 2, ..person}` overwrites
+  and `{new_field: 1, ..person}` adds. At least one field is required, so
+  `{..person}` is still invalid syntax, and two spreads in one literal are not parsed.
 - Reading is already width-subtyped: rows are open, so a consumer of `{log}` accepts
   `{alert, log}`. `rewrite_row` (`packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam:157`)
   walks to the label it needs and leaves the rest.
-- The typing rule for update is fixed-shape, one label at a time: `overwrite(l)` at
-  `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:1110`
-  is `(a, Record{l: b, ..r}) -> Record{l: a, ..r}`.
+- The typing rule for update is `extend(l)` at
+  `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:1108`:
+  `(a, Record(r)) -> Record(RowExtend(l, a, r))` — the label need not already be
+  present. A two-spread merge would need a row-union rule over two tails.
 - There is no record builtin at all (`guides/use/builtins_reference.md`) and no reflection
   effect, so field enumeration does not exist at the value level.
 
@@ -122,7 +124,7 @@ eyg eval -c 'let p = {name: "a"}
 {age: 2, ..p}'
 ```
 
-exits 1 with `error: missing record field: age`.
+prints `{age: 2, name: "a"}`, exit 0 — the field is added (Tier 1, 2026-12-27).
 
 ```sh
 grep -rq 'record_merge' packages/gleam_analysis/src spec/evaluation/builtins_suite.json

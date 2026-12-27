@@ -3,7 +3,7 @@ id: formal.mirror-coverage
 type: entity
 owner: delegate
 status: suspect
-verified_at: 2026-12-26
+verified_at: 2026-12-27
 verify: 'C=$(sh formal/lean/census.sh) && [ "$(printf "%s\n" "$C" | grep -c "blob sha current:")" = 14 ] && [ "$(printf "%s\n" "$C" | grep -c "mirrored Gleam files, each blob sha equal to git hash-object 14")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "ir/tree.gleam#Expression constructors, live 21")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "packages/gleam_parser \(files, lines\) +10 2910")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "of those, mirrored by this file +3 \(no surface-syntax theorem")" = 1 ] && [ "$(printf "%s\n" "$C" | grep -cE "contextual.gleam, report side and do_infer first slice mirrored, not whole \(obligation 9\) 14 of 79 definitions cited here, 1380 lines")" = 1 ] && [ "$(printf "%s\n" "$C" | sed -n "/^  blob sha current:/,/^inference\/levels_j/p" | grep -c .)" = 28 ]'
 confidence: high
 sources: [formal/lean/census.sh, formal/lean/check.sh, formal/lean/check_citations.sh, formal/lean/Theorems.lean, packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam, guides/internals/understanding_the_formal_proof.md, formal/README.md]
@@ -34,14 +34,14 @@ disk. Every sha mentioned anywhere in the file must be one of those fourteen. Cu
 | `packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam` | `3c7ad97b8a98471e4c0af23e80fb9b15f34dc813` |
 | `packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam` | `14af67a93c6867d1ae035c9c475c96ac655ba149` |
 | `packages/gleam_ir/src/eyg/ir/tree.gleam` | `1fb9a7ad351101cd613d82cf5b2af9ebdf5b3dc5` |
-| `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` | `00e6f3fa6dc647d8870607c667b7b887d7963831` |
-| `packages/gleam_interpreter/src/eyg/interpreter/value.gleam` | `7e743e1214119e253add990c689b9ed825220bce` |
-| `packages/gleam_interpreter/src/eyg/interpreter/state.gleam` | `3188c9a4ac1e66eaf1317b11c0223e36b4163267` |
+| `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` | `5a5b1a6bb96c57b61691edca1a3e3c066db12d2f` |
+| `packages/gleam_interpreter/src/eyg/interpreter/value.gleam` | `fd03cd754dc5bf3930d424e4d8bf072376f85f06` |
+| `packages/gleam_interpreter/src/eyg/interpreter/state.gleam` | `7835bcb65b0c9d426b716eef67adbf4c9dbb9a73` |
 | `packages/gleam_interpreter/src/eyg/interpreter/evaluation.gleam` | `2f4f3c2be4d2fc489caf4abec4b3553abe7986cc` |
 | `packages/gleam_interpreter/src/eyg/interpreter/expression.gleam` | `6b66d2ac173f50a6d3690f92d90f98c92e81a518` |
 | `packages/gleam_parser/src/eyg/parser/token.gleam` | `324189197b1bdbe6599d48031ec839af0010ef9b` |
 | `packages/gleam_parser/src/eyg/parser/lexer.gleam` | `ba553593cfa7a350081096de277ca8a1a11eb829` |
-| `packages/gleam_parser/src/eyg/parser/parser.gleam` | `2dfe2bb0872256a0c58e6ae97db918fc6c8c3c5a` |
+| `packages/gleam_parser/src/eyg/parser/parser.gleam` | `739caf338d589034e562c8bd04a99064d8f58c7c` |
 
 Reproduced 2026-11-26: changing one character of the `class_/elaborate.gleam` sha made the gate print
 `FAIL cited blob 3cf2f0315c7f78c54ad541e6f556916d9e37955f is not the current hash of packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam (it is 3cf2f0315c7f78c54ad541e6f556916d9e37955a): the mirror describes a stale reading of the Gleam code`
