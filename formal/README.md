@@ -16,7 +16,7 @@ re-asserts all of it.
 
 | path | what it is |
 | --- | --- |
-| [`lean/Theorems.lean`](./lean/Theorems.lean) | the whole development: 4901 lines, 195 theorems, one `#print axioms` line per theorem, 95 `Mirrors <file>#<fn>` citations — one per *mirrored Gleam function*, not one per Lean declaration (135 `def`s, 7 `abbrev`s, 29 `inductive`s, 11 `structure`s and 195 `theorem`s); the guide gives the census — and 6 `Rules notes/metatheory-class-dictionaries.md:NNN (RuleName)` citation lines, one per judgement relation (`Index`'s line names two rules, `(Index)` and `(Specificity)`, so the six lines carry seven rule citations) |
+| [`lean/Theorems.lean`](./lean/Theorems.lean) | the whole development: 5097 lines, 205 theorems, one `#print axioms` line per theorem, 95 `Mirrors <file>#<fn>` citations — one per *mirrored Gleam function*, not one per Lean declaration (138 `def`s, 7 `abbrev`s, 30 `inductive`s, 11 `structure`s and 205 `theorem`s); the guide gives the census — and 6 `Rules notes/metatheory-class-dictionaries.md:NNN (RuleName)` citation lines, one per judgement relation (`Index`'s line names two rules, `(Index)` and `(Specificity)`, so the six lines carry seven rule citations) |
 | [`lean/check.sh`](./lean/check.sh) | the gate. Re-runs the counts, the discipline patterns, `lake build`, `lean` and the axiom audit; fails loudly with the line that disagreed |
 | [`lean/check_audit.sh`](./lean/check_audit.sh) | the audit-trail gate: the transcripts, the digest that indexes them, the packet coverage and the findings register must all still agree; called by `check.sh` |
 | [`lean/audit/`](./lean/audit/) | the audit trail itself: the 20 packet transcripts, the two prompts, the calibration transcripts and planted diff, and `digest.tsv` |
@@ -43,7 +43,7 @@ the rewritten tree reported these errors" ([`Theorems.lean:1061-1062`](./lean/Th
 Neither is an `axiom` or a `variable`; they are arguments, which is what makes every theorem
 here conditional on a base system rather than assuming one.
 
-195 theorems, in the blocks the file itself is written in
+205 theorems, in the blocks the file itself is written in
 (the boundaries are the `/-! ###` section headers of the file, so this awk is a re-derivation, not
 a remembered count:
 `awk '/^theorem /{ if (NR<1156) a++; else if (NR<1295) b++; else if (NR<1485) c++; else if (NR<1598) d++; else if (NR<1820) e++; else if (NR<1881) f++; else if (NR<1942) g++; else if (NR<2044) h++; else if (NR<2312) i++; else if (NR<2990) j++; else if (NR<3048) k++; else if (NR<3554) l++; else m++ } END{print a+0,b+0,c+0,d+0,e+0,f+0,g+0,h+0,i+0,j+0,k+0,l+0,m+0,a+b+c+d+e+f+g+h+i+j+k+l+m}' formal/lean/Theorems.lean` → `0 16 13 0 11 4 8 4 8 24 4 31 3 126`):
@@ -69,7 +69,7 @@ a remembered count:
 | The parser bridge: tokens | [`:4429`](./lean/Theorems.lean) | 0 | the minimal `Tok` mirror of `token.gleam`, fragment forms only |
 | The parser bridge: lexer | [`:4472`](./lean/Theorems.lean) | 6 | `lexCharsF`, the fuelled lexer over `List Char`: whitespace dropped, digit and lowercase runs collected by `lexRun` (`lexChars_name [`4517`](./lean/Theorems.lean), `lexChars_invalid [`4520`](./lean/Theorems.lean)) |
 | The parser bridge: parser | [`:4524`](./lean/Theorems.lean) | 10 | `parsePrimary`/`parseApply`/`parseExpr` for the fragment (variable, integer, string, lambda, `let`, `f(arg)` apply): `parseExpr_var [`4578`](./lean/Theorems.lean), `parseAll_trailing [`4599`](./lean/Theorems.lean)) |
-| Rebuilt results | [`:4602`](./lean/Theorems.lean) | 10 | candidates/holes/solve bounds, `annotateInferE` flattening, `occursF` cyclic case, lambda canonicality and the `other` P9 counterexample |
+| Rebuilt results | [`:4602`](./lean/Theorems.lean) | 20 | candidates/holes/solve bounds, `annotateInferE` flattening, `occursF` cyclic case, lambda canonicality and the `other` P9 counterexample |
 
 Two numberings are in use in this repository, and mixing them up is the easiest way to misread
 a theorem name. The file uses the objective's: thesis **0** selection by fit, **1** exact beats
@@ -97,9 +97,9 @@ Every theorem is stated in words, one row each, in
 ["The theorems, in words"](../guides/internals/understanding_the_formal_proof.md#the-theorems-in-words).
 
 Nothing in `formal/` postulates anything: the file contains no `sorry`, no `axiom`, no
-`variable`, no `native_decide`, no `trust`, and of the 88 printed axiom sets 2 depend on no
-axioms at all while the other 86 name one, two or three of Lean's own three axioms: 47 name all
-of `propext`, `Classical.choice` and `Quot.sound`, 23 name two, 16 name exactly one. See
+`variable`, no `native_decide`, no `trust`, and of the 205 printed axiom sets 8 depend on no
+axioms at all while the other 197 name one, two or three of Lean's own three axioms: 120 name all
+of `propext`, `Classical.choice` and `Quot.sound`, 31 name two, 46 name exactly one. See
 the gate output below.
 
 ## What is not proved
@@ -301,32 +301,32 @@ grep -c 'Mirrors ' Theorems.lean           91
 audit block aligned with theorem order (misaligned lines) 0
   blob sha current: packages/gleam_analysis/src/eyg/analysis/type_/binding.gleam 98d9737600511314a069eda363a46943b431ea95
   blob sha current: packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam 64684cdde713f38b7a572dac4d87c8d7e7885b36
-  blob sha current: packages/gleam_ir/src/eyg/ir/tree.gleam 1fb9a7ad351101cd613d82cf5b2af9ebdf5b3dc5
+  blob sha current: packages/gleam_ir/src/eyg/ir/tree.gleam 6aee5e9fd9c14f4f517da83826e24d02f7be9a36
   blob sha current: packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam 14af67a93c6867d1ae035c9c475c96ac655ba149
   blob sha current: packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam 3c7ad97b8a98471e4c0af23e80fb9b15f34dc813
   blob sha current: packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam 3cf2f0315c7f78c54ad541e6f556916d9e37955a
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam 00e6f3fa6dc647d8870607c667b7b887d7963831
-  blob sha current: packages/gleam_interpreter/src/eyg/interpreter/value.gleam 7e743e1214119e253add990c689b9ed825220bce
-  blob sha current: packages/gleam_interpreter/src/eyg/interpreter/state.gleam 3188c9a4ac1e66eaf1317b11c0223e36b4163267
+  blob sha current: packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam 5a5b1a6bb96c57b61691edca1a3e3c066db12d2f
+  blob sha current: packages/gleam_interpreter/src/eyg/interpreter/value.gleam fd03cd754dc5bf3930d424e4d8bf072376f85f06
+  blob sha current: packages/gleam_interpreter/src/eyg/interpreter/state.gleam 7835bcb65b0c9d426b716eef67adbf4c9dbb9a73
   blob sha current: packages/gleam_interpreter/src/eyg/interpreter/evaluation.gleam 2f4f3c2be4d2fc489caf4abec4b3553abe7986cc
   blob sha current: packages/gleam_interpreter/src/eyg/interpreter/expression.gleam 6b66d2ac173f50a6d3690f92d90f98c92e81a518
   blob sha current: packages/gleam_parser/src/eyg/parser/token.gleam 324189197b1bdbe6599d48031ec839af0010ef9b
   blob sha current: packages/gleam_parser/src/eyg/parser/lexer.gleam ba553593cfa7a350081096de277ca8a1a11eb829
-  blob sha current: packages/gleam_parser/src/eyg/parser/parser.gleam 2dfe2bb0872256a0c58e6ae97db918fc6c8c3c5a
+  blob sha current: packages/gleam_parser/src/eyg/parser/parser.gleam 739caf338d589034e562c8bd04a99064d8f58c7c
 mirrored Gleam files, each blob sha equal to git hash-object 14
 distinct blob shas cited in the file       14
-ir/tree.gleam#Expression constructors, live 21
+ir/tree.gleam#Expression constructors, live 22
   Lean Expr constructors standing for them 6 (one is the other catch-all: obligation 8)
 ir/tree.gleam#Reference constructors, live vs Lean Ref 5 vs 5 (Cid stands as Nat: obligation 2)
 type_/binding/error.gleam#Reason constructors, live vs Lean Reason 17 vs 6 (obligation 1)
 class_/elaborate.gleam#Failure constructors, live vs Lean Failure 8 vs 9 (stuck is mirror-only: obligation 3)
-packages/gleam_ir (files, lines)           9 1860
+packages/gleam_ir (files, lines)           9 1870
   of those, mirrored by this file          1
-packages/gleam_parser (files, lines)       10 2910
+packages/gleam_parser (files, lines)       10 2927
   of those, mirrored by this file          3 (no surface-syntax theorem: the gap claim docs/world/proposed/surface-ir-bridge.md)
-packages/gleam_analysis (files, lines)     13 5170
+packages/gleam_analysis (files, lines)     13 5181
   of those, mirrored by this file          6
-inference/levels_j/contextual.gleam, report side and do_infer first slice mirrored, not whole (obligation 9) 14 of 79 definitions cited here, 1380 lines
+inference/levels_j/contextual.gleam, report side and do_infer first slice mirrored, not whole (obligation 9) 14 of 80 definitions cited here, 1390 lines
 unifier probes in corpus/unify/            23
   distinct unify.gleam functions pinned by a probe 5 of 6 unify definitions cited in the mirror
   distinct unifier arms exercised          23
@@ -363,7 +363,7 @@ lean stderr bytes                          0
   listing Lean's built-in axioms only      140
   naming the unproved-goal marker sorryAx  0
   naming any other axiom                   0
-OK formal/lean: 195 theorems, 195 #print axioms lines, 95 citation lines, 0 sorry/axiom/variable/native_decide/trust, 0 sorryAx
+OK formal/lean: 205 theorems, 205 #print axioms lines, 95 citation lines, 0 sorry/axiom/variable/native_decide/trust, 0 sorryAx
 ```
 
 Reading that block: the six `blob sha current` lines are the gate resolving each
@@ -421,7 +421,7 @@ Rocq, Agda and Isabelle, is in
   where that name is declared (a citation that points at a section header naming the name is
   allowed, because the reading order cites headers). It folds a citation wrapped across two lines
   first, since a line-based grep would otherwise never see it. At this revision it prints
-  `OK citations: 116 name citations checked, 0 stale, 4901 lines / 195 theorems quoted by the notes and confirmed, 58 gate-script pointers landing on their @gate line, 4 guide line citations anchored to a named section header, 28 coverage-boundary lines quoted verbatim by both reader documents, 6 corpus output lines quoted verbatim by both reader documents, 1 audit-trail line quoted verbatim by formal/README.md, 1 quoted Gleam source lines re-read from the file, 30 Gleam path citations resolved in range, 9 commands that reach the class pass named in the guide`, and the `formal.proof-guide` claim runs it. It also re-reads the Lean counts the two notes quote in prose and frontmatter, because those went stale once and nothing else read them, re-reads every count of the mirror stated in the reader documents ("the whole development: 4901 lines, 195 theorems", the block table's per-block counts, the `OK formal/lean:` line it reproduces), re-checks the block table's boundaries against the file's `/-!` section headers, and compares the coverage-boundary block quoted in item 9 and in the guide against what `formal/lean/census.sh` prints right now, in both directions.
+  `OK citations: 116 name citations checked, 0 stale, 5097 lines / 205 theorems quoted by the notes and confirmed, 58 gate-script pointers landing on their @gate line, 4 guide line citations anchored to a named section header, 28 coverage-boundary lines quoted verbatim by both reader documents, 6 corpus output lines quoted verbatim by both reader documents, 1 audit-trail line quoted verbatim by formal/README.md, 1 quoted Gleam source lines re-read from the file, 30 Gleam path citations resolved in range, 9 commands that reach the class pass named in the guide`, and the `formal.proof-guide` claim runs it. It also re-reads the Lean counts the two notes quote in prose and frontmatter, because those went stale once and nothing else read them, re-reads every count of the mirror stated in the reader documents ("the whole development: 5097 lines, 205 theorems", the block table's per-block counts, the `OK formal/lean:` line it reproduces), re-checks the block table's boundaries against the file's `/-!` section headers, and compares the coverage-boundary block quoted in item 9 and in the guide against what `formal/lean/census.sh` prints right now, in both directions.
 - When a reader document points at a line **of a gate script** — the guide cites `check.sh:86` for the
   citation count and `check.sh:153` for the forbidden-pattern grep — the cited line must carry a
   trailing `# @gate <name>` mark, and every mark in `check.sh` and `census.sh` must be cited by some

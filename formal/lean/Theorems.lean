@@ -94,19 +94,19 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 195 theorems, and it ends with exactly one `#print axioms` line per
+The file states 205 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
-    grep -c '^theorem ' Theorems.lean        # -> 195
-    grep -c '^#print axioms' Theorems.lean   # -> 195
+    grep -c '^theorem ' Theorems.lean        # -> 205
+    grep -c '^#print axioms' Theorems.lean   # -> 205
 
-Elaborating the file prints those 195 lines and exits 0:
+Elaborating the file prints those 205 lines and exits 0:
 
     ELAN_HOME=$HOME/.local/share/elan ~/.local/share/elan/bin/lean Theorems.lean
 
-Measured at this revision, of those 195 printed lines: 8 say `does not depend on any
-axioms`, the other 187 list some subset of Lean's three built-in logical axioms
+Measured at this revision, of those 205 printed lines: 8 say `does not depend on any
+axioms`, the other 197 list some subset of Lean's three built-in logical axioms
 (`propext`, `Quot.sound`, `Classical.choice`), and none of them names Lean's
 unproved-goal marker - the count of lines naming it is 0.  So nothing here is
 postulated and nothing is left unproved: the only axioms any proof leans on are the
@@ -376,7 +376,7 @@ def headOfF : Nat -> Ty -> Store -> Head
     | Ty.union r => Head.unionHead (rowLabels r)
     | _ => Head.openHead
 
-/-! ### `ir/tree.gleam` (blob 1fb9a7ad351101cd613d82cf5b2af9ebdf5b3dc5) -/
+/-! ### `ir/tree.gleam` (blob 6aee5e9fd9c14f4f517da83826e24d02f7be9a36) -/
 
 -- Mirrors `ir/tree.gleam#Reference`. `content` carries a `Cid`, mirrored by `Nat` (obligation 2);
 -- `pinned` and a `versionRef`'s version stand for values the pass never looks inside (obligation 7).
@@ -2322,7 +2322,7 @@ the Gleam function whose output it measures. -/
 -- The shape of a node with every label, reference and index erased.  `rewrite` is
 -- indexed by pre-order position, so "the pass preserves the tree" is a statement
 -- about this quotient of `ir/tree.gleam#Expression` (blob
--- 1fb9a7ad351101cd613d82cf5b2af9ebdf5b3dc5).
+-- 6aee5e9fd9c14f4f517da83826e24d02f7be9a36).
 inductive Shape : Type
   | leaf : Shape
   | lambda : Shape -> Shape
@@ -3048,7 +3048,7 @@ theorem rewrite_double (e : Expr) (picks : List (Nat × Selection)) :
 
 
 
-/-! ### `inference/levels_j/contextual.gleam` (blob 00e6f3fa6dc647d8870607c667b7b887d7963831) - the report side of inference
+/-! ### `inference/levels_j/contextual.gleam` (blob 5a5b1a6bb96c57b61691edca1a3e3c066db12d2f) - the report side of inference
 
 `class_/elaborate.gleam#elaborate` never looks inside inference. It calls
 `j.check_with_references` twice and reads what each run reports: the flattened
@@ -3582,7 +3582,7 @@ theorem rewrite_other_unchanged (n : Nat) (picks : List (Nat × Selection)) (pos
     rewrite (Expr.other n) picks pos = (Expr.other n, pos + 1) := by
   simp [rewrite, replaceNode]
 
-/-- `inference/levels_j/contextual.gleam` (blob 00e6f3fa6dc647d8870607c667b7b887d7963831) - `do_infer`, first slice
+/-- `inference/levels_j/contextual.gleam` (blob 5a5b1a6bb96c57b61691edca1a3e3c066db12d2f) - `do_infer`, first slice
 
 A first structural mirror of `do_infer` (contextual.gleam:714), reusing the
 `Ty`/`Store`/`mono`/`bindingInstantiate`/`unifyWithBindingsF` mirrors above.
@@ -3605,7 +3605,7 @@ structure InferOut : Type where
   outcome : Option Reason
 deriving Repr, DecidableEq
 
--- Mirrors `type_/binding.gleam#gen` (blob 00e6f3fa6dc647d8870607c667b7b887d7963831
+-- Mirrors `type_/binding.gleam#gen` (blob 5a5b1a6bb96c57b61691edca1a3e3c066db12d2f
 -- via contextual's store; binding.gleam blob 98d9737600511314a069eda363a46943b431ea95):
 -- quantify a name exactly when its binding is `Unbound` at a level above
 -- `lvl`. Fuelled for the `Bound` chase, like `resolveF`.
@@ -3659,7 +3659,7 @@ def openF : Ty -> Nat -> Store -> Ty × Store
   | t, _, s => (t, s)
 
 -- Mirrors `inference/levels_j/contextual.gleam#do_infer` (blob
--- 00e6f3fa6dc647d8870607c667b7b887d7963831), first slice.
+-- 5a5b1a6bb96c57b61691edca1a3e3c066db12d2f), first slice.
 def doInfer : Expr -> List (String × Poly) -> Mono -> Nat -> Store -> Nat -> InferOut
   | Expr.var x, env, eff, lvl, s, _ =>
     match findFirst env (fun e => e.1 == x) with
@@ -3732,12 +3732,12 @@ theorem doInfer_other_outcome_none (n : Nat) (env : List (String × Poly))
     (doInfer (Expr.other n) env eff lvl s uf).outcome = none := by
   cases h : primScheme n <;> simp [doInfer, h]
 
-/-! ### `gleam_interpreter/src/eyg/interpreter/value.gleam` (blob 7e743e1214119e253add990c689b9ed825220bce) -/
-/-! ### `gleam_interpreter/src/eyg/interpreter/state.gleam` (blob 3188c9a4ac1e66eaf1317b11c0223e36b4163267) -/
+/-! ### `gleam_interpreter/src/eyg/interpreter/value.gleam` (blob fd03cd754dc5bf3930d424e4d8bf072376f85f06) -/
+/-! ### `gleam_interpreter/src/eyg/interpreter/state.gleam` (blob 7835bcb65b0c9d426b716eef67adbf4c9dbb9a73) -/
 /-! ### `gleam_interpreter/src/eyg/interpreter/evaluation.gleam` (blob 2f4f3c2be4d2fc489caf4abec4b3553abe7986cc) -/
 /-! ### `gleam_interpreter/src/eyg/interpreter/expression.gleam` (blob 6b66d2ac173f50a6d3690f92d90f98c92e81a518) -/
 /-- `gleam_interpreter/src/eyg/interpreter/{value,state,evaluation,expression}.gleam`
-(blobs 7e743e1214119e253add990c689b9ed825220bce, 3188c9a4ac1e66eaf1317b11c0223e36b4163267,
+(blobs fd03cd754dc5bf3930d424e4d8bf072376f85f06, 7835bcb65b0c9d426b716eef67adbf4c9dbb9a73,
 2f4f3c2be4d2fc489caf4abec4b3553abe7986cc, 6b66d2ac173f50a6d3690f92d90f98c92e81a518) - big-step
 fragment of the CEK machine, first slice. `Val` mirrors `value.gleam#Value`
 (integer/string/closure/partial only); `evalF` mirrors `state.eval`/`state.call`
@@ -3754,7 +3754,7 @@ inductive Val : Type
 deriving Repr
 
 -- Mirrors `gleam_interpreter/src/eyg/interpreter/state.gleam#eval` and
--- `#call` (blob 3188c9a4ac1e66eaf1317b11c0223e36b4163267), first slice.
+-- `#call` (blob 7835bcb65b0c9d426b716eef67adbf4c9dbb9a73), first slice.
 def evalF : Nat -> Expr -> List (String × Val) -> Option (Val × List (String × Val))
   | 0, _, _ => none
   | k + 1, Expr.var x, env =>
@@ -4483,7 +4483,7 @@ def lexRun (p : Char -> Bool) : List Char -> String -> List Char -> String × Li
     `token.drop_whitespace` does), punctuation becomes its token, digit
     and lowercase runs become `integer`/`name` tokens, and any other
     character yields `none` - the `Reason.InvalidCharacter` diagnostic of
-    `eyg/parser/parser.gleam` (blob 2dfe2bb0872256a0c58e6ae97db918fc6c8c3c5a),
+    `eyg/parser/parser.gleam` (blob 739caf338d589034e562c8bd04a99064d8f58c7c),
     never a crash. String literals are not lexed here (the `string` loop
     and escapes are a further slice). -/
 def lexCharsF : Nat -> List Char -> Option (List Tok)
@@ -4521,9 +4521,9 @@ theorem lexChars_invalid : lexCharsF 10 "+".toList = none := rfl
 theorem lexChars_let : lexCharsF 10 "let".toList = some [Tok.letTok] := rfl
 theorem lexChars_arrow : lexCharsF 10 "->".toList = some [Tok.arrow] := rfl
 
-/-! ### `packages/gleam_parser/src/eyg/parser/parser.gleam` (blob 2dfe2bb0872256a0c58e6ae97db918fc6c8c3c5a) -/
+/-! ### `packages/gleam_parser/src/eyg/parser/parser.gleam` (blob 739caf338d589034e562c8bd04a99064d8f58c7c) -/
 -- Fuelled parser for the fragment, mirroring `eyg/parser/parser.gleam#expression`
--- (blob 2dfe2bb0872256a0c58e6ae97db918fc6c8c3c5a) for the forms above:
+-- (blob 739caf338d589034e562c8bd04a99064d8f58c7c) for the forms above:
 -- `Name` → `Variable`, `Integer` → the integer leaf (`other 1`, as in
 -- `doInfer_integer_ty`), `String` → the string leaf (`other 2`),
 -- `let x = value body` → `Let`, `(x) -> { body }` → `Lambda`, and
@@ -4698,7 +4698,7 @@ theorem evalF_lambda_canonical (k : Nat) (x : String) (body : Expr)
 theorem annotateInferE_head (e : Expr) (env : List (String × Poly))
     (eff : Mono) (lvl : Nat) (s : Store) (uf : Nat) :
     ∃ rest a, annotateInferE e env eff lvl s uf = a :: rest ∧ a.expr = e := by
-  cases e <;> refine ⟨?_, ?_, ⟨?_, ?_⟩, ?_⟩ <;> simp only [annotateInferE] <;> rfl
+  cases e <;> simp only [annotateInferE] <;> exact ⟨_, _, rfl, rfl⟩
 
 theorem firstPassInferE_map (uf : Nat) (src : Expr) :
     (firstPassInferE uf src).tree.map (fun a => a.expr) = nodes src :=
@@ -4779,11 +4779,11 @@ theorem occursStep_size_lt {i lvl : Nat} {types : List Ty} (h : types ≠ []) :
     | union r =>
       have hstep : occursStep i lvl (Ty.union r :: rest) [] = .cont (r :: rest) [] := rfl
       rw [hstep]; simp only [sizeList, tySize]; omega
-    | rowExtend _ f r =>
-      have hstep : occursStep i lvl (Ty.rowExtend _ f r :: rest) [] = .cont (f :: r :: rest) [] := rfl
+    | rowExtend l f r =>
+      have hstep : occursStep i lvl (Ty.rowExtend l f r :: rest) [] = .cont (f :: r :: rest) [] := rfl
       rw [hstep]; simp only [sizeList, tySize]; omega
-    | effectExtend _ l rp r =>
-      have hstep : occursStep i lvl (Ty.effectExtend _ l rp r :: rest) [] = .cont (l :: rp :: r :: rest) [] := rfl
+    | effectExtend l l' rp r =>
+      have hstep : occursStep i lvl (Ty.effectExtend l l' rp r :: rest) [] = .cont (l' :: rp :: r :: rest) [] := rfl
       rw [hstep]; simp only [sizeList, tySize]; omega
     | promise a =>
       have hstep : occursStep i lvl (Ty.promise a :: rest) [] = .cont (a :: rest) [] := rfl
@@ -4811,7 +4811,7 @@ theorem occursStep_size_lt {i lvl : Nat} {types : List Ty} (h : types ≠ []) :
 -- on the empty worklist.  The general acyclic-store bound for
 -- `unifyWithBindingsF` is recorded as blocker FUEL-GENERAL
 -- (see notes/formalization-gaps/STATE.md).
-theorem occursF_needs_no_fuel_empty : ∀ (k : Nat) (i lvl : Nat) (types : List Ty),
+theorem occursF_fuel_bound_empty : ∀ (k : Nat) (i lvl : Nat) (types : List Ty),
     sizeList types < k -> occursF k i lvl types [] ≠ URes.outOfFuel := by
   intro k
   induction k with
@@ -4829,6 +4829,22 @@ theorem occursF_needs_no_fuel_empty : ∀ (k : Nat) (i lvl : Nat) (types : List 
         have hlt : sizeList ts' < k := by
           have h := occursStep_size_lt (i := i) (lvl := lvl) (types := t :: rest) (by simp)
           simp only [hstep] at h; omega
+        have hs' : s' = [] := by
+          cases t with
+          | var b j => by_cases hij : i == j <;> simp [occursStep, hij, dictGet] at hstep <;> exact hstep.2
+          | arrow a e r => injection hstep with _ hs'; exact hs'.symm
+          | list a => injection hstep with _ hs'; exact hs'.symm
+          | record r => injection hstep with _ hs'; exact hs'.symm
+          | union r => injection hstep with _ hs'; exact hs'.symm
+          | rowExtend l f r => injection hstep with _ hs'; exact hs'.symm
+          | effectExtend l l' rp r => injection hstep with _ hs'; exact hs'.symm
+          | promise a => injection hstep with _ hs'; exact hs'.symm
+          | binary => injection hstep with _ hs'; exact hs'.symm
+          | integer => injection hstep with _ hs'; exact hs'.symm
+          | string => injection hstep with _ hs'; exact hs'.symm
+          | empty => injection hstep with _ hs'; exact hs'.symm
+          | never => injection hstep with _ hs'; exact hs'.symm
+        rw [hs'] at hstep
         exact ih i lvl ts' hlt (by simpa [occursF, hstep] using hres)
 
 theorem p9_not_universal_over_other :
@@ -5075,7 +5091,7 @@ theorem p9_restricted_lambda (k : Nat) (x : String) (body : Expr) {ty : Ty}
 #print axioms acyclic_dictInsert_bound
 #print axioms sizeList_pos
 #print axioms occursStep_size_lt
-#print axioms occursF_needs_no_fuel_empty
+#print axioms occursF_fuel_bound_empty
 #print axioms p9_not_universal_over_other
 #print axioms restrictedTyping_no_other
 #print axioms p9_restricted_lambda
