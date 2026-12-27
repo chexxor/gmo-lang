@@ -83,6 +83,16 @@ via `B ^ (ρ k + 1)` weights. Remaining debt, in dependency order:
    ranks at fuel ≥ store size do not change when unbound entries are added)
    or a stronger invariant carried through `step`. Trigger: any attempt at
    the general bound; owner: whoever funds the rank formalization.
+   Scratch progress (2026-12-27, `/tmp/Scratch.lean`, compiles, not landed):
+   `rankF` (fuelled binding-graph rank), `rankF_mono`, `rankF_edge`, `maxList`,
+   `reachList`, `reachList_mono`, `reachList_child_subset` (needs the +1 fuel
+   gap), `Reach`/`cycle`/`StrongAcyclic`, `reachList_mem_reach_or_eq`, and
+   `not_mem_reachList_of_acyclic` all prove. Remaining for this item: a
+   deduplicated reach-set length bound (`unique (reachList (dictSize s + 2) s i)`
+   length ≤ `dictSize s`, needs a distinct-keys invariant on the store),
+   `rankF` stability at fuel ≥ `dictSize s + 1` via child reach-set strictness,
+   then `StratifiedStore (fun i => rankF (dictSize s + 2) s i) s`. Land the
+   scratch core first (re-derive counts), then stability.
 2. **`step_pot_lt` for the unify `step`.** Structural splits follow from the
    existing `pot_arrow`/`pot_list`/… lemmas; bound expansion is now
    `pot_bound_expansion`; binding (`dictInsert` of `bound t2`) needs (1);
