@@ -22,7 +22,7 @@ A record of functions is how EYG spells a dictionary - `guides/internals/class_d
 `notes/classes-as-records.md` both pass one by hand. The recurring edit is "take the
 default dictionary, change two fields": a handler set, a test double, a config with
 defaults. Today that edit repeats every field of the base record, because `..` overwrites
-and cannot add a field (`guides/learn/syntax.md:242-253`), and no builtin or effect enumerates a
+and cannot add a field (`guides/learn/syntax.md:356-366`), and no builtin or effect enumerates a
 record's fields, so a merge cannot be written as library EYG either.
 
 `notes/classes-as-records.md:201-215` already settles on the explicit-field pattern for
@@ -47,7 +47,7 @@ also make `{..base}` legal as the identity.
   `{alert, log}`. `rewrite_row` (`packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam:157`)
   walks to the label it needs and leaves the rest.
 - The typing rule for update is fixed-shape, one label at a time: `overwrite(l)` at
-  `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:541-547`
+  `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:1110`
   is `(a, Record{l: b, ..r}) -> Record{l: a, ..r}`.
 - There is no record builtin at all (`guides/use/builtins_reference.md`) and no reflection
   effect, so field enumeration does not exist at the value level.
@@ -74,7 +74,7 @@ A builtin also touches every runtime and the cross-runtime suite: the typing rul
 
 - **A - builtin, closed rows only.** Smallest change, covers defaults-plus-override.
 - **B - literal syntax `{..a, ..b}`.** Same typing rule, nicer surface, and it edits the
-  record-literal grammar (`packages/gleam_parser/src/eyg/parser/parser.gleam:567-597`
+  record-literal grammar (`packages/gleam_parser/src/eyg/parser/parser.gleam:911-921`
   builds the overwrite chain) plus the structural editor's node set.
 - **C - no change.** Keep the explicit-field pattern; it is documented, it type-checks the
   override, and the class-dictionary work does not need merge yet.

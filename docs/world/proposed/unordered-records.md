@@ -65,7 +65,7 @@ equality, not a new node kind.
 - **You lose what ordered rows make cheap for modules.** Module
   types lean on extensibility — `{script: …, ..}` with an extra
   `shell` field allowed (`writing_scripts.md:45`) — which ordered
-  rows make a positional prefix check. An unordered variant needs
+  rows handle by searching the chain: `rewrite_row` walks to the label wherever it sits (`binding/unify.gleam:157-196`), not just a prefix. An unordered variant needs
   set constraints and field-set union, i.e. the row-polymorphism
   machinery, paid for in a second place.
 - **Boundary ambiguity.** Wherever an unordered record meets an
@@ -92,7 +92,7 @@ existing record type, needing no new value form.
 
 1. **Make record type identity order-insensitive in the checker** —
    canonicalise field order (sort by label) when comparing/unifying
-   records. *Already substantially true for unification:*
+   records. *Already true for unification* — the expert's step 1, as stated for unification, is already done:
    `rewrite_row` (`binding/unify.gleam:157-196`) recurses past
    non-matching labels and reorders around the label it needs, so
    `{a: 1, b: 2}` and `{b: 2, a: 1}` unify. The open question is

@@ -75,7 +75,7 @@ Quantity operations are a boundary of the design, not a gate that can be deferre
 - **No reflection exists; `!capture` is not a precedent.** `contract.gleam` reads `spec/builtins.json`; the analysis and
   interpreter tables must agree, and the JS backend builds plain objects via `Object.entries(value.record)` (`js.gleam:189`).
   No `record_*` name appears in `spec/builtins.json` or any runtime package (the only `record_fields` is an IR-node helper
-  in `macro_expand.gleam:206`). The earlier draft's `!capture` precedent was wrong: no `capture` entry, only a
+  in `packages/gleam_cli/src/eyg/cli/internal/macro_expand.gleam:206`). The earlier draft's `!capture` precedent was wrong: no `capture` entry, only a
   commented-out line at `contextual.gleam:1284`.
 
 ## Candidate surface
@@ -192,13 +192,13 @@ defaults. Phases 1–3 are on hold under the no-new-builtins goal.
 
 Run on 2026-12-26 from the repository root; each claim re-checked locally after both critic rounds:
 
-- `grep -n '"kind": "reentrant"' spec/builtins.json` — `fix`, `list_fold`, `binary_fold`; `how_to_read`: a pure entry has no
+- `grep -n '"kind": "reentrant"' spec/builtins.json` — `fix`, `binary_fold`, `fixed`, `list_fold`; `how_to_read`: a pure entry has no
   `callbacks`. `sed -n '157,196p' .../type_/binding/unify.gleam` — `rewrite_row` searches the chain and binds unbound tails.
 - `grep -n 'capture' spec/builtins.json` — no match; only a commented-out line at `contextual.gleam:1284`.
 - `grep -n 'key_value_list' .../type_/isomorphic.gleam` — `List(record([#("key", String), #("value", inner)]))`, line 55;
   `pub const unit` — `Record(Empty)`, line 23.
 - `grep -n '"never"' spec/builtins.json` — `never` is a `type_grammar` atom (line 30); `Object.entries` at `js.gleam:189`
-  shows records are plain objects today. Both frontmatter `verify` greps exit 1.
+  shows records are plain objects today. The two negated greps in the frontmatter `verify` exit 1; the overall verify exits 0.
 
 Motivating failure (newline-separated, EYG has no `;`):
 
