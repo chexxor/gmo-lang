@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 405 theorems, and it ends with exactly one `#print axioms` line per
+The file states 410 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -15330,6 +15330,395 @@ theorem occursF_ok_extCountResF : ∀ (k : Nat) (i lvl : Nat) (types : List Ty) 
         simp only [occursF, hstep] at hout
         exact ih i lvl rest s s' hout m t
 
+/-- Bound-size discipline for a store: `4 ≤ M` and every `bound` type has
+    `tySize ≤ M`. The `3` is the `tySize` of the `rowExtend`/`effectExtend`
+    a rewrite `extend` branch binds over two or three fresh monos. -/
+def BoundsM (M : Nat) (s : Store) : Prop :=
+  4 ≤ M ∧ ∀ e ∈ s, ∀ t', e.2 = Binding.bound t' → tySize t' ≤ M
+
+theorem BoundsM_mono {M lvl : Nat} {s : Store} (h : BoundsM M s) :
+    BoundsM M (mono lvl s).2 := by
+  refine ⟨h.1, ?_⟩
+  intro e he t' he2
+  exact boundTySize_dictInsert h.2 (fun t'' ht => by cases ht) e he t' he2
+
+theorem rewriteRowF_ok_boundsM {M : Nat} :
+    ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat) (s : Store),
+      (∀ e ∈ s, e.1 < dictSize s) → BoundsM M s →
+      ∀ f2 r2 s', rewriteRowF k req ty lvl s check = RowRes.ok f2 r2 s' →
+        BoundsM M s' := by
+  intro k
+  induction k with
+  | zero => intro req ty lvl s _ _ _ _ _ hout; simp [rewriteRowF] at hout
+  | succ k ih =>
+    intro req ty lvl s hkeys hM f2 r2 s' hout
+    cases ty with
+    | empty => simp [rewriteRowF] at hout
+    | rowExtend l f rest =>
+      by_cases hname : nameEq l req = true
+      · simp [rewriteRowF, hname] at hout
+        obtain ⟨h1, h2, h3⟩ := hout
+        subst h1; subst h2; subst h3
+        exact hM
+      · simp only [rewriteRowF, hname] at hout
+        cases hrec : rewriteRowF k req rest lvl s check with
+        | ok f' rest' s'' =>
+          have hind := ih req rest lvl s hkeys hM f' rest' s'' hrec
+          obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+          subst h1; subst h2; subst h3
+          exact hind
+        | fail r s'' => simp [hrec] at hout
+        | outOfFuel => simp [hrec] at hout
+    | var vb i =>
+      cases hget : dictGet s i with
+      | some b =>
+        cases b with
+        | unbound rlvl =>
+          have hkeys1 : ∀ e ∈ (mono (min lvl rlvl) s).2,
+              e.1 < dictSize (mono (min lvl rlvl) s).2 := keys_mono _ hkeys
+          have hkeys2 : ∀ e ∈ (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2,
+              e.1 < dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 :=
+            keys_mono _ hkeys1
+          have hM1 := BoundsM_mono (lvl := min lvl rlvl) hM
+          have hM2 := BoundsM_mono (lvl := min lvl rlvl) hM1
+          cases check with
+          | var a j =>
+            by_cases hij : i = j
+            · have hbeq : (i == j) = true := by simp [hij]
+              simp only [rewriteRowF, hget, hbeq, if_true] at hout
+              cases hout
+            · simp [rewriteRowF, hget, hij, beq_iff_eq] at hout
+              obtain ⟨h1, h2, h3⟩ := hout
+              subst h1; subst h2; subst h3
+              refine ⟨hM.1, ?_⟩
+              intro e he t' he2
+              have hb : ∀ t'', Binding.bound (Ty.rowExtend req (mono (min lvl rlvl) s).1
+                  (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1) = Binding.bound t'' →
+                  tySize t'' ≤ M := by
+                intro t'' ht
+                injection ht with ht'
+                rw [← ht']
+                simp only [tySize]
+                have hm1 : (mono (min lvl rlvl) s).1 = Ty.var false (dictSize s) := rfl
+                have hm2 : (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1 =
+                    Ty.var false (dictSize (mono (min lvl rlvl) s).2) := rfl
+                rw [hm1, hm2]
+                simp only [tySize]
+                have hM3 : 4 ≤ M := hM.1; omega
+              exact boundTySize_dictInsert hM2.2 hb e he t' he2
+          | _ =>
+            simp [rewriteRowF, hget] at hout
+            obtain ⟨h1, h2, h3⟩ := hout
+            subst h1; subst h2; subst h3
+            refine ⟨hM.1, ?_⟩
+            intro e he t' he2
+            have hb : ∀ t'', Binding.bound (Ty.rowExtend req (mono (min lvl rlvl) s).1
+                (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1) = Binding.bound t'' →
+                tySize t'' ≤ M := by
+              intro t'' ht
+              injection ht with ht'
+              rw [← ht']
+              simp only [tySize]
+              have hm1 : (mono (min lvl rlvl) s).1 = Ty.var false (dictSize s) := rfl
+              have hm2 : (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1 =
+                  Ty.var false (dictSize (mono (min lvl rlvl) s).2) := rfl
+              rw [hm1, hm2]
+              simp only [tySize]
+              have hM3 : 4 ≤ M := hM.1; omega
+            exact boundTySize_dictInsert hM2.2 hb e he t' he2
+        | bound ty' =>
+          simp only [rewriteRowF, hget] at hout
+          cases hrec : rewriteRowF k req ty' lvl s check with
+          | ok f' r' s'' =>
+            have hind := ih req ty' lvl s hkeys hM f' r' s'' hrec
+            obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+            subst h1; subst h2; subst h3
+            exact hind
+          | fail r s'' => simp [hrec] at hout
+          | outOfFuel => simp [hrec] at hout
+      | none => simp [rewriteRowF, hget] at hout
+    | _ => simp [rewriteRowF] at hout
+
+theorem rewriteEffectF_ok_boundsM {M : Nat} :
+    ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat) (s : Store),
+      (∀ e ∈ s, e.1 < dictSize s) → BoundsM M s →
+      ∀ eff r2 s', rewriteEffectF k req ty lvl s check = EffRes.ok eff r2 s' →
+        BoundsM M s' := by
+  intro k
+  induction k with
+  | zero => intro req ty lvl s _ _ _ _ _ hout; simp [rewriteEffectF] at hout
+  | succ k ih =>
+    intro req ty lvl s hkeys hM eff r2 s' hout
+    cases ty with
+    | empty => simp [rewriteEffectF] at hout
+    | effectExtend l lift reply rest =>
+      by_cases hname : nameEq l req = true
+      · simp [rewriteEffectF, hname] at hout
+        obtain ⟨h1, h2, h3⟩ := hout
+        subst h1; subst h2; subst h3
+        exact hM
+      · simp only [rewriteEffectF, hname] at hout
+        cases hrec : rewriteEffectF k req rest lvl s check with
+        | ok eff' rest' s'' =>
+          have hind := ih req rest lvl s hkeys hM eff' rest' s'' hrec
+          obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+          subst h1; subst h2; subst h3
+          exact hind
+        | fail r s'' => simp [hrec] at hout
+        | outOfFuel => simp [hrec] at hout
+    | var vb i =>
+      cases hget : dictGet s i with
+      | some b =>
+        cases b with
+        | unbound rlvl =>
+          have hkeys1 : ∀ e ∈ (mono (min lvl rlvl) s).2,
+              e.1 < dictSize (mono (min lvl rlvl) s).2 := keys_mono _ hkeys
+          have hkeys2 : ∀ e ∈ (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2,
+              e.1 < dictSize (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 :=
+            keys_mono _ hkeys1
+          have hkeys3 : ∀ e ∈ (mono (min lvl rlvl)
+              (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2,
+              e.1 < dictSize (mono (min lvl rlvl)
+                (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2 :=
+            keys_mono _ hkeys2
+          have hM1 := BoundsM_mono (lvl := min lvl rlvl) hM
+          have hM2 := BoundsM_mono (lvl := min lvl rlvl) hM1
+          have hM3 := BoundsM_mono (lvl := min lvl rlvl) hM2
+          cases check with
+          | var a j =>
+            by_cases hij : i = j
+            · have hbeq : (i == j) = true := by simp [hij]
+              simp only [rewriteEffectF, hget, hbeq, if_true] at hout
+              cases hout
+            · simp [rewriteEffectF, hget, hij, beq_iff_eq] at hout
+              obtain ⟨h1, h2, h3⟩ := hout
+              subst h1; subst h2; subst h3
+              refine ⟨hM.1, ?_⟩
+              intro e he t' he2
+              have hb : ∀ t'', Binding.bound (Ty.effectExtend req (mono (min lvl rlvl) s).1
+                  (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1
+                  (mono (min lvl rlvl)
+                    (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).1) = Binding.bound t'' →
+                  tySize t'' ≤ M := by
+                intro t'' ht
+                injection ht with ht'
+                rw [← ht']
+                simp only [tySize]
+                have hm1 : (mono (min lvl rlvl) s).1 = Ty.var false (dictSize s) := rfl
+                have hm2 : (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1 =
+                    Ty.var false (dictSize (mono (min lvl rlvl) s).2) := rfl
+                have hm3 : (mono (min lvl rlvl)
+                    (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).1 =
+                    Ty.var false (dictSize (mono (min lvl rlvl)
+                      (mono (min lvl rlvl) s).2).2) := rfl
+                rw [hm1, hm2, hm3]
+                simp only [tySize]
+                have hM3 : 4 ≤ M := hM.1; omega
+              exact boundTySize_dictInsert hM3.2 hb e he t' he2
+          | _ =>
+            simp [rewriteEffectF, hget] at hout
+            obtain ⟨h1, h2, h3⟩ := hout
+            subst h1; subst h2; subst h3
+            refine ⟨hM.1, ?_⟩
+            intro e he t' he2
+            have hb : ∀ t'', Binding.bound (Ty.effectExtend req (mono (min lvl rlvl) s).1
+                (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1
+                (mono (min lvl rlvl)
+                  (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).1) = Binding.bound t'' →
+                tySize t'' ≤ M := by
+              intro t'' ht
+              injection ht with ht'
+              rw [← ht']
+              simp only [tySize]
+              have hm1 : (mono (min lvl rlvl) s).1 = Ty.var false (dictSize s) := rfl
+              have hm2 : (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1 =
+                  Ty.var false (dictSize (mono (min lvl rlvl) s).2) := rfl
+              have hm3 : (mono (min lvl rlvl)
+                  (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).1 =
+                  Ty.var false (dictSize (mono (min lvl rlvl)
+                    (mono (min lvl rlvl) s).2).2) := rfl
+              rw [hm1, hm2, hm3]
+              simp only [tySize]
+              have hM3 : 4 ≤ M := hM.1; omega
+            exact boundTySize_dictInsert hM3.2 hb e he t' he2
+        | bound ty' =>
+          simp only [rewriteEffectF, hget] at hout
+          cases hrec : rewriteEffectF k req ty' lvl s check with
+          | ok eff' r' s'' =>
+            have hind := ih req ty' lvl s hkeys hM eff' r' s'' hrec
+            obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+            subst h1; subst h2; subst h3
+            exact hind
+          | fail r s'' => simp [hrec] at hout
+          | outOfFuel => simp [hrec] at hout
+      | none => simp [rewriteEffectF, hget] at hout
+    | _ => simp [rewriteEffectF] at hout
+
+theorem rewriteRowF_ok_extResF_found :
+    ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat) (s : Store),
+      StrongAcyclic s →
+      ∀ f2 r2 s', rewriteRowF k req ty lvl s check = RowRes.ok f2 r2 s' → s' = s →
+        extCountResF (dictSize s + 1) f2 s + extCountResF (dictSize s + 1) r2 s + 1
+          ≤ extCountResF (dictSize s + 1) ty s := by
+  intro k
+  induction k with
+  | zero => intro req ty lvl s _ f2 r2 s' hout; simp [rewriteRowF] at hout
+  | succ k ih =>
+    intro req ty lvl s hs f2 r2 s' hout hs'
+    cases ty with
+    | empty => simp [rewriteRowF] at hout
+    | rowExtend l f rest =>
+      by_cases hname : nameEq l req = true
+      · simp [rewriteRowF, hname] at hout
+        obtain ⟨h1, h2, h3⟩ := hout
+        subst h1; subst h2; subst h3
+        simp only [extCountResF]
+        omega
+      · simp only [rewriteRowF, hname] at hout
+        cases hrec : rewriteRowF k req rest lvl s check with
+        | ok f' rest' s'' =>
+          obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+          subst h1; subst h2
+          have hs'' : s'' = s := h3.trans hs'
+          have hind := ih req rest lvl s hs f' rest' s'' hrec hs''
+          subst h3
+          simp only [extCountResF]
+          omega
+        | fail r s'' => simp [hrec] at hout
+        | outOfFuel => simp [hrec] at hout
+    | var vb i =>
+      cases hget : dictGet s i with
+      | some b =>
+        cases b with
+        | unbound rlvl =>
+          cases check with
+          | var a j =>
+            by_cases hij : i = j
+            · have hbeq : (i == j) = true := by simp [hij]
+              simp only [rewriteRowF, hget, hbeq, if_true] at hout
+              cases hout
+            · simp [rewriteRowF, hget, hij, beq_iff_eq] at hout
+              obtain ⟨h1, h2, h3⟩ := hout
+              subst h1; subst h2; subst h3
+              have hget' : dictGet (dictInsert (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 i (Binding.bound (Ty.rowExtend req (mono (min lvl rlvl) s).1 (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1))) i = some (Binding.bound (Ty.rowExtend req
+                  (mono (min lvl rlvl) s).1 (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1)) := by
+                rw [dictGet_dictInsert_ne]
+                simp
+              rw [hs'] at hget'
+              rw [hget] at hget'
+              cases hget'
+          | _ =>
+            simp [rewriteRowF, hget] at hout
+            obtain ⟨h1, h2, h3⟩ := hout
+            subst h1; subst h2; subst h3
+            have hget' : dictGet (dictInsert (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2 i (Binding.bound (Ty.rowExtend req (mono (min lvl rlvl) s).1 (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1))) i = some (Binding.bound (Ty.rowExtend req
+                (mono (min lvl rlvl) s).1 (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1)) := by
+              rw [dictGet_dictInsert_ne]
+              simp
+            rw [hs'] at hget'
+            rw [hget] at hget'
+            cases hget'
+        | bound ty' =>
+          simp only [rewriteRowF, hget] at hout
+          cases hrec : rewriteRowF k req ty' lvl s check with
+          | ok f' r' s'' =>
+            obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+            subst h1; subst h2
+            have hind := ih req ty' lvl s hs f' r' s'' hrec (h3.trans hs')
+            subst h3
+            have hsat := extCountResF_dictSize hs ty'
+            simp only [extCountResF, hget]
+            omega
+          | fail r s'' => simp [hrec] at hout
+          | outOfFuel => simp [hrec] at hout
+      | none => simp [rewriteRowF, hget] at hout
+    | _ => simp [rewriteRowF] at hout
+
+theorem rewriteEffectF_ok_extResF_found :
+    ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat) (s : Store),
+      StrongAcyclic s →
+      ∀ eff r2 s', rewriteEffectF k req ty lvl s check = EffRes.ok eff r2 s' → s' = s →
+        extCountResF (dictSize s + 1) eff.1 s + extCountResF (dictSize s + 1) eff.2 s
+          + extCountResF (dictSize s + 1) r2 s + 1 ≤ extCountResF (dictSize s + 1) ty s := by
+  intro k
+  induction k with
+  | zero => intro req ty lvl s _ eff r2 s' hout; simp [rewriteEffectF] at hout
+  | succ k ih =>
+    intro req ty lvl s hs eff r2 s' hout hs'
+    cases ty with
+    | empty => simp [rewriteEffectF] at hout
+    | effectExtend l lift reply rest =>
+      by_cases hname : nameEq l req = true
+      · simp [rewriteEffectF, hname] at hout
+        obtain ⟨h1, h2, h3⟩ := hout
+        subst h1; subst h2; subst h3
+        simp only [extCountResF]
+        omega
+      · simp only [rewriteEffectF, hname] at hout
+        cases hrec : rewriteEffectF k req rest lvl s check with
+        | ok eff' rest' s'' =>
+          obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+          subst h1; subst h2
+          have hind := ih req rest lvl s hs eff' rest' s'' hrec (h3.trans hs')
+          subst h3
+          simp only [extCountResF]
+          omega
+        | fail r s'' => simp [hrec] at hout
+        | outOfFuel => simp [hrec] at hout
+    | var vb i =>
+      cases hget : dictGet s i with
+      | some b =>
+        cases b with
+        | unbound rlvl =>
+          cases check with
+          | var a j =>
+            by_cases hij : i = j
+            · have hbeq : (i == j) = true := by simp [hij]
+              simp only [rewriteEffectF, hget, hbeq, if_true] at hout
+              cases hout
+            · simp [rewriteEffectF, hget, hij, beq_iff_eq] at hout
+              obtain ⟨h1, h2, h3⟩ := hout
+              subst h1; subst h2; subst h3
+              have hget' : dictGet (dictInsert (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2 i (Binding.bound (Ty.effectExtend req (mono (min lvl rlvl) s).1 (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1 (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).1))) i = some (Binding.bound (Ty.effectExtend req
+                  (mono (min lvl rlvl) s).1
+                  (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1
+                  (mono (min lvl rlvl)
+                    (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).1)) := by
+                rw [dictGet_dictInsert_ne]
+                simp
+              rw [hs'] at hget'
+              rw [hget] at hget'
+              cases hget'
+          | _ =>
+            simp [rewriteEffectF, hget] at hout
+            obtain ⟨h1, h2, h3⟩ := hout
+            subst h1; subst h2; subst h3
+            have hget' : dictGet (dictInsert (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).2 i (Binding.bound (Ty.effectExtend req (mono (min lvl rlvl) s).1 (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1 (mono (min lvl rlvl) (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).1))) i = some (Binding.bound (Ty.effectExtend req
+                (mono (min lvl rlvl) s).1
+                (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).1
+                (mono (min lvl rlvl)
+                  (mono (min lvl rlvl) (mono (min lvl rlvl) s).2).2).1)) := by
+              rw [dictGet_dictInsert_ne]
+              simp
+            rw [hs'] at hget'
+            rw [hget] at hget'
+            cases hget'
+        | bound ty' =>
+          simp only [rewriteEffectF, hget] at hout
+          cases hrec : rewriteEffectF k req ty' lvl s check with
+          | ok eff' r' s'' =>
+            obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+            subst h1; subst h2
+            have hind := ih req ty' lvl s hs eff' r' s'' hrec (h3.trans hs')
+            subst h3
+            have hsat := extCountResF_dictSize hs ty'
+            simp only [extCountResF, hget]
+            omega
+          | fail r s'' => simp [hrec] at hout
+          | outOfFuel => simp [hrec] at hout
+      | none => simp [rewriteEffectF, hget] at hout
+    | _ => simp [rewriteEffectF] at hout
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -15740,3 +16129,8 @@ theorem occursF_ok_extCountResF : ∀ (k : Nat) (i lvl : Nat) (types : List Ty) 
 #print axioms extCountRes_effectExtend
 #print axioms extCountRes_promise
 #print axioms occursF_ok_extCountResF
+#print axioms BoundsM_mono
+#print axioms rewriteRowF_ok_boundsM
+#print axioms rewriteEffectF_ok_boundsM
+#print axioms rewriteRowF_ok_extResF_found
+#print axioms rewriteEffectF_ok_extResF_found
