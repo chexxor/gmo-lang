@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 367 theorems, and it ends with exactly one `#print axioms` line per
+The file states 387 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -14514,6 +14514,270 @@ theorem resTySize_promise_child_lt {s : Store} {a : Ty} :
   rw [resTySizeF_promise]
   omega
 
+
+/-! ### ρ-free fuel bound: resolved extension count -/
+
+/-- Resolved extension count: `extCount` with every bound `var` replaced by
+    the resolved count of its binding. Fuel counts bound-chases only;
+    constructor recursion is structural on the type. At fuel `dictSize s + 1`
+    this is saturated under `StrongAcyclic` (see `extCountResF_dictSize`). -/
+def extCountResF : Nat -> Ty -> Store -> Nat
+  | 0, t, _ => extCount t
+  | k + 1, Ty.var _ i, s => match dictGet s i with
+      | some (Binding.bound t') => extCountResF k t' s
+      | _ => 0
+  | k + 1, Ty.arrow a e r, s =>
+      extCountResF (k + 1) a s + extCountResF (k + 1) e s + extCountResF (k + 1) r s
+  | k + 1, Ty.list a, s => extCountResF (k + 1) a s
+  | k + 1, Ty.record r, s => extCountResF (k + 1) r s
+  | k + 1, Ty.union r, s => extCountResF (k + 1) r s
+  | k + 1, Ty.rowExtend _ f r, s => 1 + extCountResF (k + 1) f s + extCountResF (k + 1) r s
+  | k + 1, Ty.effectExtend _ l rp r, s =>
+      1 + extCountResF (k + 1) l s + extCountResF (k + 1) rp s + extCountResF (k + 1) r s
+  | k + 1, Ty.promise a, s => extCountResF (k + 1) a s
+  | k + 1, _, _ => 0
+termination_by fuel t _ => (fuel, tySize t)
+decreasing_by
+  all_goals
+    first
+      | (apply Prod.Lex.left; omega)
+      | (apply Prod.Lex.right; simp only [tySize]; omega)
+
+theorem extCountResF_var_bound {k i : Nat} {s : Store} {t' : Ty}
+    (hget : dictGet s i = some (Binding.bound t')) :
+    extCountResF (k + 1) (Ty.var false i) s = extCountResF k t' s := by
+  simp only [extCountResF, hget]
+
+theorem extCountResF_var_none {k i : Nat} {s : Store} (hget : dictGet s i = none) :
+    extCountResF (k + 1) (Ty.var false i) s = 0 := by
+  simp only [extCountResF, hget]
+
+theorem extCountResF_var_unbound {k i l : Nat} {s : Store}
+    (hget : dictGet s i = some (Binding.unbound l)) :
+    extCountResF (k + 1) (Ty.var false i) s = 0 := by
+  simp only [extCountResF, hget]
+
+theorem extCountResF_arrow {k : Nat} {a e r : Ty} {s : Store} :
+    extCountResF (k + 1) (Ty.arrow a e r) s =
+      extCountResF (k + 1) a s + extCountResF (k + 1) e s + extCountResF (k + 1) r s := by
+  simp only [extCountResF]
+
+theorem extCountResF_list {k : Nat} {a : Ty} {s : Store} :
+    extCountResF (k + 1) (Ty.list a) s = extCountResF (k + 1) a s := by simp only [extCountResF]
+
+theorem extCountResF_record {k : Nat} {r : Ty} {s : Store} :
+    extCountResF (k + 1) (Ty.record r) s = extCountResF (k + 1) r s := by simp only [extCountResF]
+
+theorem extCountResF_union {k : Nat} {r : Ty} {s : Store} :
+    extCountResF (k + 1) (Ty.union r) s = extCountResF (k + 1) r s := by simp only [extCountResF]
+
+theorem extCountResF_rowExtend {k : Nat} {l : String} {f r : Ty} {s : Store} :
+    extCountResF (k + 1) (Ty.rowExtend l f r) s =
+      1 + extCountResF (k + 1) f s + extCountResF (k + 1) r s := by simp only [extCountResF]
+
+theorem extCountResF_effectExtend {k : Nat} {l : String} {lift reply r : Ty} {s : Store} :
+    extCountResF (k + 1) (Ty.effectExtend l lift reply r) s =
+      1 + extCountResF (k + 1) lift s + extCountResF (k + 1) reply s + extCountResF (k + 1) r s := by
+  simp only [extCountResF]
+
+theorem extCountResF_promise {k : Nat} {a : Ty} {s : Store} :
+    extCountResF (k + 1) (Ty.promise a) s = extCountResF (k + 1) a s := by simp only [extCountResF]
+
+theorem extCountResF_leaf {k : Nat} {s : Store} :
+    extCountResF (k + 1) Ty.integer s = 0 ∧ extCountResF (k + 1) Ty.binary s = 0 ∧
+    extCountResF (k + 1) Ty.string s = 0 ∧ extCountResF (k + 1) Ty.empty s = 0 ∧
+    extCountResF (k + 1) Ty.never s = 0 := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> simp only [extCountResF]
+
+/-- `extCountResF` is monotone in the chase fuel. -/
+theorem extCountResF_mono_fuel : ∀ (k : Nat) (t : Ty) (s : Store),
+    extCountResF k t s ≤ extCountResF (k + 1) t s := by
+  intro k
+  induction k with
+  | zero =>
+      intro t s
+      have h0 : ∀ (u : Ty) (s' : Store), extCountResF 0 u s' = extCount u := fun u s' => by simp only [extCountResF]
+      induction t with
+      | var _ i =>
+          cases hget : dictGet s i with
+          | none => simp only [extCountResF, hget, extCount]; omega
+          | some b =>
+              cases b with
+              | unbound _ => simp only [extCountResF, hget, extCount]; omega
+              | bound t' => simp only [extCountResF, hget, extCount]; omega
+      | arrow a e r iha ihe ihr =>
+          rw [h0] at iha ihe ihr; simp only [extCountResF, extCount]; omega
+      | list a iha => rw [h0] at iha; simp only [extCountResF, extCount]; omega
+      | record r ihr => rw [h0] at ihr; simp only [extCountResF, extCount]; omega
+      | union r ihr => rw [h0] at ihr; simp only [extCountResF, extCount]; omega
+      | rowExtend _ f r ihf ihr => rw [h0] at ihf ihr; simp only [extCountResF, extCount]; omega
+      | effectExtend _ l rp r ihl ihrp ihr => rw [h0] at ihl ihrp ihr; simp only [extCountResF, extCount]; omega
+      | promise a iha => rw [h0] at iha; simp only [extCountResF, extCount]; omega
+      | binary => simp only [extCountResF, extCount]; omega
+      | integer => simp only [extCountResF, extCount]; omega
+      | string => simp only [extCountResF, extCount]; omega
+      | empty => simp only [extCountResF, extCount]; omega
+      | never => simp only [extCountResF, extCount]; omega
+  | succ k ih =>
+      intro t s
+      induction t with
+      | var _ i =>
+          cases hget : dictGet s i with
+          | none => simp only [extCountResF, hget]; omega
+          | some b =>
+              cases b with
+              | unbound _ => simp only [extCountResF, hget]; omega
+              | bound t' =>
+                  simp only [extCountResF, hget]
+                  exact ih t' s
+      | arrow a e r iha ihe ihr =>
+          simp only [extCountResF]; omega
+      | list a iha => simp only [extCountResF]; exact iha
+      | record r ihr => simp only [extCountResF]; exact ihr
+      | union r ihr => simp only [extCountResF]; exact ihr
+      | rowExtend _ f r ihf ihr => simp only [extCountResF]; omega
+      | effectExtend _ l rp r ihl ihrp ihr => simp only [extCountResF]; omega
+      | promise a iha => simp only [extCountResF]; exact iha
+      | binary => simp only [extCountResF]; omega
+      | integer => simp only [extCountResF]; omega
+      | string => simp only [extCountResF]; omega
+      | empty => simp only [extCountResF]; omega
+      | never => simp only [extCountResF]; omega
+
+/-- Occurrences of index `i` in a type. -/
+def count (i : Nat) : Ty -> Nat
+  | Ty.var _ j => if j == i then 1 else 0
+  | Ty.arrow a e r => count i a + count i e + count i r
+  | Ty.list a => count i a
+  | Ty.record r => count i r
+  | Ty.union r => count i r
+  | Ty.rowExtend _ f r => count i f + count i r
+  | Ty.effectExtend _ l rp r => count i l + count i rp + count i r
+  | Ty.promise a => count i a
+  | _ => 0
+
+theorem count_le_tySize (i : Nat) (t : Ty) : count i t ≤ tySize t := by
+  induction t with
+  | var _ j => simp only [count, tySize]; split <;> omega
+  | arrow a e r iha ihe ihr => simp only [count, tySize]; omega
+  | binary => simp only [count, tySize]; omega
+  | integer => simp only [count, tySize]; omega
+  | string => simp only [count, tySize]; omega
+  | empty => simp only [count, tySize]; omega
+  | list a iha => simp only [count, tySize]; omega
+  | record r ihr => simp only [count, tySize]; omega
+  | union r ihr => simp only [count, tySize]; omega
+  | rowExtend _ f r ihf ihr => simp only [count, tySize]; omega
+  | effectExtend _ l rp r ihl ihrp ihr => simp only [count, tySize]; omega
+  | never => simp only [count, tySize]; omega
+  | promise a iha => simp only [count, tySize]; omega
+
+/-- Number of `bound` entries in the store. -/
+def boundCount : Store -> Nat
+  | [] => 0
+  | (_, Binding.bound _) :: rest => 1 + boundCount rest
+  | (_, Binding.unbound _) :: rest => boundCount rest
+
+theorem boundCount_append (l1 l2 : Store) : boundCount (l1 ++ l2) = boundCount l1 + boundCount l2 := by
+  induction l1 with
+  | nil => simp [boundCount]
+  | cons a rest ih =>
+      cases a with
+      | mk _ b => cases b with
+        | bound _ => simp only [List.cons_append, boundCount, ih]; omega
+        | unbound _ => simp only [List.cons_append, boundCount, ih]
+
+theorem boundCount_filter_of_ne {s : Store} {i : Nat} (h : ∀ e ∈ s, e.1 ≠ i) :
+    boundCount (s.filter (fun e => e.1 != i)) = boundCount s := by
+  induction s with
+  | nil => simp [boundCount]
+  | cons a rest ih =>
+      cases a with
+      | mk k b =>
+          have hne : k ≠ i := h _ List.mem_cons_self
+          have hflt : ((k, b) :: rest).filter (fun e => e.1 != i) = (k, b) :: rest.filter (fun e => e.1 != i) := by
+            simp [hne, beq_iff_eq]
+          rw [hflt]
+          cases b with
+          | bound _ => simp only [boundCount, ih (fun e he => h e (by simp only [List.mem_cons]; exact Or.inr he))]
+          | unbound _ => simp only [boundCount, ih (fun e he => h e (by simp only [List.mem_cons]; exact Or.inr he))]
+
+
+/-- Contribution of one entry to `boundCount`. -/
+def boundCount1 : Binding -> Nat
+  | Binding.bound _ => 1
+  | Binding.unbound _ => 0
+
+theorem boundCount_singleton (i : Nat) (b : Binding) : boundCount [(i, b)] = boundCount1 b := by
+  cases b <;> simp [boundCount, boundCount1]
+
+theorem boundCount_dictInsert_of_mem {s : Store} {i : Nat} {bold bnew : Binding}
+    (hnd : List.Nodup (s.map Prod.fst))
+    (hmem : ∃ e ∈ s, e.1 = i ∧ e.2 = bold) :
+    boundCount (dictInsert s i bnew) + boundCount1 bold = boundCount s + boundCount1 bnew := by
+  induction s with
+  | nil => simp at hmem
+  | cons a rest ih =>
+      obtain ⟨e0, he0, h1', h2⟩ := hmem
+      simp only [List.mem_cons] at he0
+      cases a with
+      | mk k b =>
+          rcases he0 with h | h
+          · subst h
+            have hk : k = i := by simpa using h1'
+            have hb : b = bold := by simpa using h2
+            subst hb
+            have hrest : ∀ e ∈ rest, e.1 ≠ i := by
+              intro e he hne
+              have hmem2 : i ∈ rest.map Prod.fst := by rw [List.mem_map]; exact ⟨e, he, hne⟩
+              have hai' : (k, b).1 ∈ rest.map Prod.fst := hk ▸ hmem2
+              exact (List.nodup_cons.mp hnd).1 hai'
+            have hflt : ((k, b) :: rest).filter (fun e => e.1 != i) = rest := by
+              rw [show ((k, b) :: rest).filter (fun e => e.1 != i) = rest.filter (fun e => e.1 != i) from by simp [hk, beq_iff_eq]]
+              exact filter_eq_self_of_forall (fun e he => by simp [hrest e he, beq_iff_eq])
+            simp only [dictInsert, hflt, boundCount_append, boundCount_singleton]
+            cases b <;> cases bnew <;> simp [boundCount, boundCount1] <;> omega
+          · by_cases hai : k = i
+            · have hmem2 : i ∈ rest.map Prod.fst := by rw [List.mem_map]; exact ⟨e0, h, h1'⟩
+              have hai' : (k, b).1 ∈ rest.map Prod.fst := hai ▸ hmem2
+              exact absurd hai' (List.nodup_cons.mp hnd).1
+            · have hmem' : ∃ e ∈ rest, e.1 = i ∧ e.2 = bold := ⟨e0, h, h1', h2⟩
+              have hih := ih (List.nodup_cons.mp hnd).2 hmem'
+              have hbc : boundCount (rest.filter (fun e => e.1 != i)) + boundCount1 bold =
+                  boundCount rest := by
+                have hdict : dictInsert rest i bnew = rest.filter (fun e => e.1 != i) ++ [(i, bnew)] := rfl
+                rw [hdict, boundCount_append, boundCount_singleton] at hih
+                omega
+              have hflt : ((k, b) :: rest).filter (fun e => e.1 != i) =
+                  (k, b) :: rest.filter (fun e => e.1 != i) := by simp [hai, beq_iff_eq]
+              simp only [dictInsert, hflt, boundCount_append, boundCount_singleton]
+              cases b <;> cases bnew <;> cases bold <;>
+                simp only [boundCount, boundCount1] at hbc ⊢ <;> omega
+
+theorem boundCount_dictInsert_not_mem {s : Store} {i : Nat} {b : Binding}
+    (h : ∀ e ∈ s, e.1 ≠ i) :
+    boundCount (dictInsert s i b) = boundCount s + boundCount1 b := by
+  have hflt : s.filter (fun e => e.1 != i) = s :=
+    filter_eq_self_of_forall (fun e he => by simp [h e he, beq_iff_eq])
+  simp only [dictInsert, hflt, boundCount_append, boundCount_singleton]
+
+theorem boundCount_mono {lvl : Nat} {s : Store} (hkeys : ∀ e ∈ s, e.1 < dictSize s) :
+    boundCount (mono lvl s).2 = boundCount s := by
+  have hnot : ∀ e ∈ s, e.1 ≠ dictSize s := fun e he => by
+    have hlt := hkeys e he; omega
+  simp only [mono]
+  rw [boundCount_dictInsert_not_mem hnot]
+  simp [boundCount1]
+
+theorem dictInsert_boundCount1 {s : Store} {i : Nat} {b : Binding}
+    (hnd : List.Nodup (s.map Prod.fst)) (hmem : ∃ e ∈ s, e.1 = i ∧ ∃ t, e.2 = Binding.bound t) :
+    boundCount (dictInsert s i (Binding.bound (Ty.integer))) = boundCount s := by
+  obtain ⟨e0, he0, h1, h2⟩ := hmem
+  obtain ⟨t, ht⟩ := h2
+  have h := boundCount_dictInsert_of_mem (bnew := Binding.bound Ty.integer) hnd ⟨e0, he0, h1, ht⟩
+  simp only [boundCount1] at h
+  omega
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -14886,3 +15150,23 @@ theorem resTySize_promise_child_lt {s : Store} {a : Ty} :
 #print axioms resTySize_rowExtend_child_lt
 #print axioms resTySize_effectExtend_child_lt
 #print axioms resTySize_promise_child_lt
+#print axioms extCountResF_var_bound
+#print axioms extCountResF_var_none
+#print axioms extCountResF_var_unbound
+#print axioms extCountResF_arrow
+#print axioms extCountResF_list
+#print axioms extCountResF_record
+#print axioms extCountResF_union
+#print axioms extCountResF_rowExtend
+#print axioms extCountResF_effectExtend
+#print axioms extCountResF_promise
+#print axioms extCountResF_leaf
+#print axioms extCountResF_mono_fuel
+#print axioms count_le_tySize
+#print axioms boundCount_append
+#print axioms boundCount_filter_of_ne
+#print axioms boundCount_singleton
+#print axioms boundCount_dictInsert_of_mem
+#print axioms boundCount_dictInsert_not_mem
+#print axioms boundCount_mono
+#print axioms dictInsert_boundCount1
