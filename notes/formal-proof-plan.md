@@ -1,6 +1,6 @@
 ---
 name: formal-proof-plan
-description: The Lean 4 plan for machine-checking the metatheory of notes/metatheory-class-dictionaries.md, now paired with what was actually installed and proved — the candidate provers measured on this host, the chosen tool and why, the toolchain install under ~/.local and the measured glibc verdict, formal/lean/Theorems.lean (18371 lines, 436 theorems, one #print axioms each, 0 sorry/axiom/variable/native_decide/trust, 0 printed axiom set naming the unproved-goal marker), what that file does NOT check, and the gate that re-measures all of it (sh formal/lean/check.sh).
+description: The Lean 4 plan for machine-checking the metatheory of notes/metatheory-class-dictionaries.md, now paired with what was actually installed and proved — the candidate provers measured on this host, the chosen tool and why, the toolchain install under ~/.local and the measured glibc verdict, formal/lean/Theorems.lean (22319 lines, 446 theorems, one #print axioms each, 0 sorry/axiom/variable/native_decide/trust, 0 printed axiom set naming the unproved-goal marker), what that file does NOT check, and the gate that re-measures all of it (sh formal/lean/check.sh).
 date: 2026-11-24
 ---
 
@@ -1055,7 +1055,7 @@ lean stderr bytes                          0
   listing Lean's built-in axioms only      261
   naming the unproved-goal marker sorryAx  0
   naming any other axiom                   0
-OK formal/lean: 436 theorems, 436 #print axioms lines, 95 citation lines, 0 sorry/axiom/variable/native_decide/trust, 0 sorryAx
+OK formal/lean: 446 theorems, 446 #print axioms lines, 95 citation lines, 0 sorry/axiom/variable/native_decide/trust, 0 sorryAx
 ```
 
 Exit 0. Two details of the plan's gate turned out to need fixing, and the script is what
