@@ -36,11 +36,13 @@ fold() {
 pairs=$( { for f in $docs; do fold "$f"; done \
   | grep -ohE '`[A-Za-z_][A-Za-z0-9_.]*`[^0-9]{0,4}:[0-9]{3,4}' \
   | tr -d '`' | tr -s ' ' | sed 's/ :/:/'
-  # bracket-style citations carry no colon: `name` [`NNN`](./lean/Theorems.lean).
-  # Normalise them to the same name:NNN shape so the declaration lookup below
-  # checks them too (previously these were silently skipped).
+  # bracket-style citations carry no colon: `name [`NNN`](./lean/Theorems.lean)
+  # or `name` [`NNN`](./lean/Theorems.lean). The closing backtick after the
+  # name is optional; both forms normalise to the same name:NNN shape so the
+  # declaration lookup below checks them too (previously these were silently
+  # skipped, and the closing-backtick form still slipped through).
   for f in $docs; do fold "$f"; done \
-  | grep -ohE '`[A-Za-z_][A-Za-z0-9_.]* \[`[0-9]{3,4}`\]' \
+  | grep -ohE '`[A-Za-z_][A-Za-z0-9_.]*`? \[`[0-9]{3,4}`\]' \
   | tr -d '`[]' | sed 's/ /:/'; } | sort -u)
 
 bad=$(printf '%s\n' "$pairs" | awk -v lean="$lean" '
