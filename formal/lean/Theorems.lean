@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 387 theorems, and it ends with exactly one `#print axioms` line per
+The file states 405 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -14176,7 +14176,7 @@ theorem resTySizeF_eq_succ_of_reach_le {s : Store} (hs : StrongAcyclic s) :
         simp only [resTySizeF, resTySizeF_zero, tySize]
         rw [ihf (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl hj)),
             ihr (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
-      | effectExtend _ l rp r ihl ihrp ihr =>
+      | effectExtend lab l rp r ihl ihrp ihr =>
         intro ht
         rw [resTySizeF_zero] at ihl ihrp ihr
         simp only [resTySizeF, resTySizeF_zero, tySize]
@@ -14248,7 +14248,7 @@ theorem resTySizeF_eq_succ_of_reach_le {s : Store} (hs : StrongAcyclic s) :
         simp only [resTySizeF]
         rw [ihf (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl hj)),
             ihr (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
-      | effectExtend _ l rp r ihl ihrp ihr =>
+      | effectExtend lab l rp r ihl ihrp ihr =>
         intro ht
         simp only [resTySizeF]
         rw [ihl (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inl hj))),
@@ -14395,7 +14395,7 @@ theorem resTySizeF_dictInsert_bound_stable : ∀ (k : Nat) (s : Store) (i : Nat)
       simp only [resTySizeF]
       rw [ihf (fun j hj => hu j (by simp only [varsOf, List.mem_append]; exact Or.inl hj)),
         ihr (fun j hj => hu j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
-    | effectExtend _ l rp r ihl ihrp ihr =>
+    | effectExtend lab l rp r ihl ihrp ihr =>
       intro hu
       simp only [resTySizeF]
       rw [ihl (fun j hj => hu j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inl hj))),
@@ -14611,7 +14611,7 @@ theorem extCountResF_mono_fuel : ∀ (k : Nat) (t : Ty) (s : Store),
       | record r ihr => rw [h0] at ihr; simp only [extCountResF, extCount]; omega
       | union r ihr => rw [h0] at ihr; simp only [extCountResF, extCount]; omega
       | rowExtend _ f r ihf ihr => rw [h0] at ihf ihr; simp only [extCountResF, extCount]; omega
-      | effectExtend _ l rp r ihl ihrp ihr => rw [h0] at ihl ihrp ihr; simp only [extCountResF, extCount]; omega
+      | effectExtend lab l rp r ihl ihrp ihr => rw [h0] at ihl ihrp ihr; simp only [extCountResF, extCount]; omega
       | promise a iha => rw [h0] at iha; simp only [extCountResF, extCount]; omega
       | binary => simp only [extCountResF, extCount]; omega
       | integer => simp only [extCountResF, extCount]; omega
@@ -14636,7 +14636,7 @@ theorem extCountResF_mono_fuel : ∀ (k : Nat) (t : Ty) (s : Store),
       | record r ihr => simp only [extCountResF]; exact ihr
       | union r ihr => simp only [extCountResF]; exact ihr
       | rowExtend _ f r ihf ihr => simp only [extCountResF]; omega
-      | effectExtend _ l rp r ihl ihrp ihr => simp only [extCountResF]; omega
+      | effectExtend lab l rp r ihl ihrp ihr => simp only [extCountResF]; omega
       | promise a iha => simp only [extCountResF]; exact iha
       | binary => simp only [extCountResF]; omega
       | integer => simp only [extCountResF]; omega
@@ -14777,6 +14777,558 @@ theorem dictInsert_boundCount1 {s : Store} {i : Nat} {b : Binding}
   have h := boundCount_dictInsert_of_mem (bnew := Binding.bound Ty.integer) hnd ⟨e0, he0, h1, ht⟩
   simp only [boundCount1] at h
   omega
+
+theorem extCountResF_zero (t : Ty) (s : Store) : extCountResF 0 t s = extCount t := by
+  simp only [extCountResF]
+
+theorem extCountResF_eq_succ_of_reach_le {s : Store} (hs : StrongAcyclic s) :
+    ∀ (k : Nat) (t : Ty), (∀ j ∈ varsOf t, (unique (reachList (k + 1) s j)).length ≤ k) →
+      extCountResF k t s = extCountResF (k + 1) t s := by
+  intro k
+  induction k with
+  | zero =>
+      intro t
+      induction t with
+      | var _ i =>
+        intro ht
+        cases hget : dictGet s i with
+        | none => simp only [extCountResF, extCountResF_zero, extCount, hget]
+        | some b =>
+          cases b with
+          | unbound _ => simp only [extCountResF, extCountResF_zero, extCount, hget]
+          | bound t' =>
+            exfalso
+            have hi : i ∈ reachList 1 s i := by simp [reachList, hget]
+            have h1 : 1 ≤ (unique (reachList 1 s i)).length :=
+              List.length_pos_of_mem (mem_unique.mpr hi)
+            have h0 : (unique (reachList 1 s i)).length ≤ 0 := ht i (by simp [varsOf])
+            omega
+      | arrow a e r iha ihe ihr =>
+        intro ht
+        rw [extCountResF_zero] at iha ihe ihr
+        simp only [extCountResF, extCountResF_zero, extCount]
+        rw [iha (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inl hj))),
+            ihe (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inr hj))),
+            ihr (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
+      | list a iha =>
+        intro ht
+        rw [extCountResF_zero] at iha
+        simp only [extCountResF, extCountResF_zero, extCount]
+        rw [iha (fun j hj => ht j (by simpa [varsOf] using hj))]
+      | record r ihr =>
+        intro ht
+        rw [extCountResF_zero] at ihr
+        simp only [extCountResF, extCountResF_zero, extCount]
+        rw [ihr (fun j hj => ht j (by simpa [varsOf] using hj))]
+      | union r ihr =>
+        intro ht
+        rw [extCountResF_zero] at ihr
+        simp only [extCountResF, extCountResF_zero, extCount]
+        rw [ihr (fun j hj => ht j (by simpa [varsOf] using hj))]
+      | rowExtend _ f r ihf ihr =>
+        intro ht
+        rw [extCountResF_zero] at ihf ihr
+        simp only [extCountResF, extCountResF_zero, extCount]
+        rw [ihf (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl hj)),
+            ihr (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
+      | effectExtend lab l rp r ihl ihrp ihr =>
+        intro ht
+        rw [extCountResF_zero] at ihl ihrp ihr
+        simp only [extCountResF, extCountResF_zero, extCount]
+        rw [ihl (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inl hj))),
+            ihrp (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inr hj))),
+            ihr (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
+      | promise a iha =>
+        intro ht
+        rw [extCountResF_zero] at iha
+        simp only [extCountResF, extCountResF_zero, extCount]
+        rw [iha (fun j hj => ht j (by simpa [varsOf] using hj))]
+      | binary => intro _; simp only [extCountResF, extCountResF_zero, extCount]
+      | integer => intro _; simp only [extCountResF, extCountResF_zero, extCount]
+      | string => intro _; simp only [extCountResF, extCountResF_zero, extCount]
+      | empty => intro _; simp only [extCountResF, extCountResF_zero, extCount]
+      | never => intro _; simp only [extCountResF, extCountResF_zero, extCount]
+  | succ k ih =>
+      intro t
+      induction t with
+      | var _ i =>
+        intro ht
+        cases hget : dictGet s i with
+        | none => simp only [extCountResF, hget]
+        | some b =>
+          cases b with
+          | unbound _ => simp only [extCountResF, hget]
+          | bound t' =>
+            simp only [extCountResF, hget]
+            apply ih
+            intro j hj
+            have hstrict := unique_length_lt_of_subset_not_mem
+              (fun y hy => reachList_child_subset hget hj y hy) i
+              (by simp [reachList, hget])
+              (not_mem_reachList_of_acyclic hs (k + 1) i j t' hget hj)
+            have hmeas : (unique (reachList (k + 2) s i)).length ≤ k + 1 :=
+              ht i (by simp [varsOf])
+            omega
+      | arrow a e r iha ihe ihr =>
+        intro ht
+        simp only [extCountResF]
+        rw [iha (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inl hj))),
+            ihe (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inr hj))),
+            ihr (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
+      | list a iha =>
+        intro ht
+        simp only [extCountResF]
+        rw [iha (fun j hj => ht j (by simpa [varsOf] using hj))]
+      | record r ihr =>
+        intro ht
+        simp only [extCountResF]
+        rw [ihr (fun j hj => ht j (by simpa [varsOf] using hj))]
+      | union r ihr =>
+        intro ht
+        simp only [extCountResF]
+        rw [ihr (fun j hj => ht j (by simpa [varsOf] using hj))]
+      | rowExtend _ f r ihf ihr =>
+        intro ht
+        simp only [extCountResF]
+        rw [ihf (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl hj)),
+            ihr (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
+      | effectExtend lab l rp r ihl ihrp ihr =>
+        intro ht
+        simp only [extCountResF]
+        rw [ihl (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inl hj))),
+            ihrp (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inr hj))),
+            ihr (fun j hj => ht j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
+      | promise a iha =>
+        intro ht
+        simp only [extCountResF]
+        rw [iha (fun j hj => ht j (by simpa [varsOf] using hj))]
+      | binary => intro _; simp only [extCountResF]
+      | integer => intro _; simp only [extCountResF]
+      | string => intro _; simp only [extCountResF]
+      | empty => intro _; simp only [extCountResF]
+      | never => intro _; simp only [extCountResF]
+
+theorem extCountResF_dictSize {s : Store} (hs : StrongAcyclic s) (t : Ty) :
+    extCountResF (dictSize s) t s = extCountResF (dictSize s + 1) t s := by
+  apply extCountResF_eq_succ_of_reach_le hs
+  intro j hj
+  cases hget : dictGet s j with
+  | none => simp [reachList, hget, unique]
+  | some b =>
+    cases b with
+    | unbound _ => simp [reachList, hget, unique]
+    | bound u =>
+      have h1 := unique_reachList_length_le_of_bound (fuel := dictSize s + 1) (i := j) (t := u) hget
+      unfold dictSize at h1 ⊢
+      exact h1
+
+theorem extCountResF_eq_of_ge {s : Store} (hs : StrongAcyclic s) {k : Nat} (hk : dictSize s + 1 ≤ k)
+    (t : Ty) : extCountResF k t s = extCountResF (dictSize s + 1) t s := by
+  obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le hk
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have hreach : ∀ j ∈ varsOf t, (unique (reachList (dictSize s + 1 + n + 1) s j)).length ≤ dictSize s + 1 + n := by
+      intro j hj
+      cases hget : dictGet s j with
+      | none => simp [reachList, hget, unique]
+      | some b =>
+        cases b with
+        | unbound _ => simp [reachList, hget, unique]
+        | bound u =>
+          have h1 := unique_reachList_length_le_of_bound (fuel := dictSize s + 1 + n + 1) (i := j) (t := u) hget
+          unfold dictSize at h1 ⊢
+          omega
+    have hstep : extCountResF (dictSize s + 1 + (n + 1)) t s = extCountResF (dictSize s + 1 + n) t s :=
+      (extCountResF_eq_succ_of_reach_le hs (dictSize s + 1 + n) t hreach).symm
+    rw [hstep]
+    exact ih (by omega)
+
+/-- Resolved extension count at the saturated fuel. -/
+def extCountRes (s : Store) (t : Ty) : Nat := extCountResF (dictSize s + 1) t s
+
+theorem extCountResF_dictInsert_unbound : ∀ (k : Nat) (t : Ty) (s : Store) (i l : Nat),
+    (¬ ∃ t', dictGet s i = some (Binding.bound t')) →
+    extCountResF k t (dictInsert s i (Binding.unbound l)) = extCountResF k t s := by
+  intro k
+  induction k with
+  | zero => intro t s i l _; simp only [extCountResF]
+  | succ k ih =>
+    intro t s i l hnotbound
+    induction t with
+    | var _ j =>
+      cases hget : dictGet s j with
+      | none =>
+        by_cases hj : j = i
+        · subst hj
+          have h1 : dictGet (dictInsert s j (Binding.unbound l)) j = some (Binding.unbound l) := by
+            rw [dictGet_dictInsert_ne]; simp
+          simp only [extCountResF, hget, h1]
+        · simp only [extCountResF, hget, dictGet_dictInsert_ne, hj, if_false]
+      | some b =>
+        cases b with
+        | unbound _ =>
+          by_cases hj : j = i
+          · subst hj
+            have h1 : dictGet (dictInsert s j (Binding.unbound l)) j = some (Binding.unbound l) := by
+              rw [dictGet_dictInsert_ne]; simp
+            simp only [extCountResF, hget, h1]
+          · simp only [extCountResF, hget, dictGet_dictInsert_ne, hj, if_false]
+        | bound t' =>
+          by_cases hj : j = i
+          · subst hj; exact absurd ⟨t', hget⟩ hnotbound
+          · simp only [extCountResF, hget, dictGet_dictInsert_ne, hj]
+            exact ih t' s i l hnotbound
+    | arrow a e r iha ihe ihr =>
+      simp only [extCountResF]
+      rw [iha, ihe, ihr]
+    | list a iha => simp only [extCountResF]; exact iha
+    | record r ihr => simp only [extCountResF]; exact ihr
+    | union r ihr => simp only [extCountResF]; exact ihr
+    | rowExtend _ f r ihf ihr =>
+      simp only [extCountResF]
+      rw [ihf, ihr]
+    | effectExtend lab l rp r ihl ihrp ihr =>
+      simp only [extCountResF]
+      rw [ihl, ihrp, ihr]
+    | promise a iha => simp only [extCountResF]; exact iha
+    | binary => simp only [extCountResF]
+    | integer => simp only [extCountResF]
+    | string => simp only [extCountResF]
+    | empty => simp only [extCountResF]
+    | never => simp only [extCountResF]
+
+theorem dictGet_dictInsert_fresh {s : Store} {i : Nat} {b : Binding}
+    (hnd : List.Nodup (s.map Prod.fst)) (hfresh : ∀ e ∈ s, e.1 ≠ i) :
+    dictGet (dictInsert s i b) i = some b := by
+  rw [dictGet_dictInsert_ne]
+  simp
+
+theorem pow4_ge (n : Nat) : n ≤ 4 ^ n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have hpos : 0 < 4 ^ n := Nat.pow_pos (by decide)
+    rw [Nat.pow_succ]; omega
+
+theorem extCountResF_le_of_bounded : ∀ (k : Nat) (t : Ty) (s : Store) (M : Nat),
+    (∀ e ∈ s, ∀ t', e.2 = Binding.bound t' → tySize t' ≤ M) →
+    extCountResF k t s ≤ (4 ^ M * 2) ^ (k + 1) * 4 ^ (tySize t) := by
+  intro k
+  induction k with
+  | zero =>
+    intro t s M _
+    rw [extCountResF_zero]
+    have h2 : tySize t ≤ 4 ^ (tySize t) := pow4_ge _
+    have h3 : 1 ≤ 4 ^ M * 2 := by
+      have : 0 < 4 ^ M := Nat.pow_pos (by decide); omega
+    calc extCount t ≤ 4 ^ (tySize t) := Nat.le_trans (extCount_le_tySize t) h2
+      _ = 1 * 4 ^ (tySize t) := by rw [Nat.one_mul]
+      _ ≤ (4 ^ M * 2) ^ 1 * 4 ^ (tySize t) := by simp only [Nat.pow_one]; exact Nat.mul_le_mul_right _ h3
+  | succ k ih =>
+    intro t s M hsbound
+    induction t with
+    | var _ j =>
+      cases hget : dictGet s j with
+      | none => simp only [extCountResF, hget]; omega
+      | some b =>
+        cases b with
+        | unbound _ => simp only [extCountResF, hget]; omega
+        | bound t' =>
+          have ht' : tySize t' ≤ M := hsbound _ (mem_of_dictGet_bound hget) t' rfl
+          simp only [extCountResF, hget]
+          have hih := ih t' s M hsbound
+          have hpow : 4 ^ (tySize t') ≤ 4 ^ M := Nat.pow_le_pow_right (by decide) ht'
+          have hbase : 0 < 4 ^ M * 2 := by
+            have : 0 < 4 ^ M := Nat.pow_pos (by decide); omega
+          have hstep : (4 ^ M * 2) ^ (k + 1) * 4 ^ (tySize t')
+              ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ 1 := by
+            calc (4 ^ M * 2) ^ (k + 1) * 4 ^ (tySize t')
+                ≤ (4 ^ M * 2) ^ (k + 1) * (4 ^ M * 2) :=
+                  Nat.mul_le_mul_left ((4 ^ M * 2) ^ (k + 1)) (Nat.le_trans hpow (Nat.le_mul_of_pos_right (4 ^ M) (by decide : (0:Nat) < 2)))
+              _ = (4 ^ M * 2) ^ (k + 1 + 1) := (Nat.pow_succ _ _).symm
+              _ ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ 1 := by
+                  rw [Nat.pow_one]
+                  calc (4 ^ M * 2) ^ (k + 1 + 1)
+                      = (4 ^ M * 2) ^ (k + 1 + 1) * 1 := by rw [Nat.mul_one]
+                    _ ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 := Nat.mul_le_mul_left _ (by decide)
+          simp only [tySize]
+          exact Nat.le_trans hih hstep
+    | arrow a e r iha ihe ihr =>
+      simp only [extCountResF]
+      have ha := iha
+      have he := ihe
+      have hr := ihr
+      have h1 : (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize a)
+          ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize a + tySize e + tySize r) :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (by omega))
+      have h2 : (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize e)
+          ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize a + tySize e + tySize r) :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (by omega))
+      have h3 : (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize r)
+          ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize a + tySize e + tySize r) :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (by omega))
+      have hty : tySize (Ty.arrow a e r) = (tySize a + tySize e + tySize r) + 1 := by
+        simp [tySize]; omega
+      have e2 : 4 ^ (tySize (Ty.arrow a e r))
+          = 4 ^ (tySize a + tySize e + tySize r) * 4 := by
+        rw [hty]; exact Nat.pow_succ _ _
+      have h4 : (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize (Ty.arrow a e r))
+          = 4 * ((4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize a + tySize e + tySize r)) := by
+        rw [e2]; ac_rfl
+      show extCountResF (k + 1) a s + extCountResF (k + 1) e s + extCountResF (k + 1) r s
+          ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize (Ty.arrow a e r))
+      omega
+    | list a iha =>
+      simp only [extCountResF]
+      have h1 : (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize a)
+          ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize a + 1) :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (by omega))
+      have hty : tySize (Ty.list a) = tySize a + 1 := by simp only [tySize]; omega
+      rw [hty]
+      exact Nat.le_trans iha h1
+    | record r ihr =>
+      simp only [extCountResF]
+      have h1 : (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize r)
+          ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize r + 1) :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (by omega))
+      have hty : tySize (Ty.record r) = tySize r + 1 := by simp only [tySize]; omega
+      rw [hty]
+      exact Nat.le_trans ihr h1
+    | union r ihr =>
+      simp only [extCountResF]
+      have h1 : (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize r)
+          ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize r + 1) :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (by omega))
+      have hty : tySize (Ty.union r) = tySize r + 1 := by simp only [tySize]; omega
+      rw [hty]
+      exact Nat.le_trans ihr h1
+    | rowExtend lab f r ihf ihr =>
+      simp only [extCountResF]
+      have h1 : (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize f)
+          ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize f + tySize r) :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (by omega))
+      have h2 : (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize r)
+          ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize f + tySize r) :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (by omega))
+      have hpos : 0 < (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize f + tySize r) :=
+        Nat.mul_pos (Nat.pow_pos (by
+          have : 0 < 4 ^ M := Nat.pow_pos (by decide); omega)) (Nat.pow_pos (by decide))
+      have hty : tySize (Ty.rowExtend lab f r) = (tySize f + tySize r) + 1 := by
+        simp [tySize]; omega
+      have e2 : 4 ^ (tySize (Ty.rowExtend lab f r))
+          = 4 ^ (tySize f + tySize r) * 4 := by
+        rw [hty]; exact Nat.pow_succ _ _
+      have h4 : (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize (Ty.rowExtend lab f r))
+          = 4 * ((4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize f + tySize r)) := by
+        rw [e2]; ac_rfl
+      show 1 + extCountResF (k + 1) f s + extCountResF (k + 1) r s
+          ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize (Ty.rowExtend lab f r))
+      omega
+    | effectExtend lab l rp r ihl ihrp ihr =>
+      simp only [extCountResF]
+      have h1 : (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize l)
+          ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize l + tySize rp + tySize r) :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (by omega))
+      have h2 : (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize rp)
+          ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize l + tySize rp + tySize r) :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (by omega))
+      have h3 : (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize r)
+          ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize l + tySize rp + tySize r) :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (by omega))
+      have hpos : 0 < (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize l + tySize rp + tySize r) :=
+        Nat.mul_pos (Nat.pow_pos (by
+          have : 0 < 4 ^ M := Nat.pow_pos (by decide); omega)) (Nat.pow_pos (by decide))
+      have hty : tySize (Ty.effectExtend lab l rp r) = (tySize l + tySize rp + tySize r) + 1 := by
+        simp [tySize]; omega
+      have e2 : 4 ^ (tySize (Ty.effectExtend lab l rp r))
+          = 4 ^ (tySize l + tySize rp + tySize r) * 4 := by
+        rw [hty]; exact Nat.pow_succ _ _
+      have h4 : (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize (Ty.effectExtend lab l rp r))
+          = 4 * ((4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize l + tySize rp + tySize r)) := by
+        rw [e2]; ac_rfl
+      show 1 + extCountResF (k + 1) l s + extCountResF (k + 1) rp s + extCountResF (k + 1) r s
+          ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize (Ty.effectExtend lab l rp r))
+      omega
+    | promise a iha =>
+      simp only [extCountResF]
+      have h1 : (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize a)
+          ≤ (4 ^ M * 2) ^ (k + 1 + 1) * 4 ^ (tySize a + 1) :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (by omega))
+      have hty : tySize (Ty.promise a) = tySize a + 1 := by simp only [tySize]; omega
+      rw [hty]
+      exact Nat.le_trans iha h1
+    | binary => simp only [extCountResF]; omega
+    | integer => simp only [extCountResF]; omega
+    | string => simp only [extCountResF]; omega
+    | empty => simp only [extCountResF]; omega
+    | never => simp only [extCountResF]; omega
+
+theorem boundTySize_dictInsert {s : Store} {i : Nat} {b : Binding} {M : Nat}
+    (hs : ∀ e ∈ s, ∀ t', e.2 = Binding.bound t' → tySize t' ≤ M)
+    (hb : ∀ t', b = Binding.bound t' → tySize t' ≤ M) :
+    ∀ e ∈ dictInsert s i b, ∀ t', e.2 = Binding.bound t' → tySize t' ≤ M := by
+  intro e he t' he2
+  simp only [dictInsert, List.mem_append] at he
+  rcases he with he | he
+  · exact hs e (List.mem_filter.mp he).1 t' he2
+  · simp at he; obtain ⟨rfl, rfl⟩ := he; exact hb t' he2
+
+theorem extCountResF_dictInsert_bound_le {s : Store} {i : Nat} {u : Ty} {t : Ty} {k M : Nat}
+    (hs : ∀ e ∈ s, ∀ t', e.2 = Binding.bound t' → tySize t' ≤ M) (hu : tySize u ≤ M) :
+    extCountResF k t (dictInsert s i (Binding.bound u))
+      ≤ (4 ^ M * 2) ^ (k + 1) * 4 ^ (tySize t) := by
+  apply extCountResF_le_of_bounded
+  intro e he t' he2
+  exact boundTySize_dictInsert hs (fun t'' h => by
+    injection h with h'; rw [← h']; exact hu) e he t' he2
+
+theorem extCountRes_arrow {s : Store} {a e r : Ty} :
+    extCountRes s (Ty.arrow a e r) =
+      extCountResF (dictSize s + 1) a s + extCountResF (dictSize s + 1) e s
+        + extCountResF (dictSize s + 1) r s := by
+  simp only [extCountRes, extCountResF]
+
+theorem extCountRes_list {s : Store} {a : Ty} :
+    extCountRes s (Ty.list a) = extCountResF (dictSize s + 1) a s := by
+  simp only [extCountRes, extCountResF]
+
+theorem extCountRes_record {s : Store} {r : Ty} :
+    extCountRes s (Ty.record r) = extCountResF (dictSize s + 1) r s := by
+  simp only [extCountRes, extCountResF]
+
+theorem extCountRes_union {s : Store} {r : Ty} :
+    extCountRes s (Ty.union r) = extCountResF (dictSize s + 1) r s := by
+  simp only [extCountRes, extCountResF]
+
+theorem extCountRes_rowExtend {s : Store} {l : String} {f r : Ty} :
+    extCountRes s (Ty.rowExtend l f r) =
+      1 + extCountResF (dictSize s + 1) f s + extCountResF (dictSize s + 1) r s := by
+  simp only [extCountRes, extCountResF]
+
+theorem extCountRes_effectExtend {s : Store} {l : String} {lift reply r : Ty} :
+    extCountRes s (Ty.effectExtend l lift reply r) =
+      1 + extCountResF (dictSize s + 1) lift s + extCountResF (dictSize s + 1) reply s
+        + extCountResF (dictSize s + 1) r s := by
+  simp only [extCountRes, extCountResF]
+
+theorem extCountRes_promise {s : Store} {a : Ty} :
+    extCountRes s (Ty.promise a) = extCountResF (dictSize s + 1) a s := by
+  simp only [extCountRes, extCountResF]
+
+theorem occursF_ok_extCountResF : ∀ (k : Nat) (i lvl : Nat) (types : List Ty) (s s' : Store),
+    occursF k i lvl types s = URes.ok s' →
+    ∀ (m : Nat) (t : Ty), extCountResF m t s' = extCountResF m t s := by
+  intro k
+  induction k with
+  | zero => intro i lvl types s s' hout; simp [occursF] at hout
+  | succ k ih =>
+    intro i lvl types s s' hout m t
+    cases htypes : types with
+    | nil =>
+      rw [htypes] at hout
+      have hstep : occursStep i lvl [] s = OccStep.done s := rfl
+      simp only [occursF, hstep] at hout
+      rw [← URes.ok.inj hout]
+    | cons t0 rest =>
+      rw [htypes] at hout
+      cases ht : t0 with
+      | var vb j =>
+        subst ht
+        by_cases hij : (i == j) = true
+        · have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+              OccStep.fail Reason.recursive s := by simp [occursStep, hij]
+          simp only [occursF, hstep] at hout
+          cases hout
+        · cases hget : dictGet s j with
+          | some b =>
+            cases b with
+            | bound t' =>
+              have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+                  OccStep.cont (t' :: rest) s := by simp [occursStep, hij, hget]
+              simp only [occursF, hstep] at hout
+              exact ih i lvl (t' :: rest) s s' hout m t
+            | unbound l =>
+              have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+                  OccStep.cont rest (dictInsert s j (Binding.unbound (min l lvl))) := by
+                simp [occursStep, hij, hget]
+              simp only [occursF, hstep] at hout
+              have hrec := ih i lvl rest (dictInsert s j (Binding.unbound (min l lvl))) s' hout m t
+              rw [hrec]
+              exact extCountResF_dictInsert_unbound m t s j (min l lvl) (fun ⟨t'', ht⟩ => by
+                rw [hget] at ht; cases ht)
+          | none =>
+            have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+                OccStep.cont rest s := by simp [occursStep, hij, hget]
+            simp only [occursF, hstep] at hout
+            exact ih i lvl rest s s' hout m t
+      | arrow a e r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.arrow a e r :: rest) s =
+            OccStep.cont (a :: e :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (a :: e :: r :: rest) s s' hout m t
+      | list a =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.list a :: rest) s =
+            OccStep.cont (a :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (a :: rest) s s' hout m t
+      | record r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.record r :: rest) s =
+            OccStep.cont (r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (r :: rest) s s' hout m t
+      | union r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.union r :: rest) s =
+            OccStep.cont (r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (r :: rest) s s' hout m t
+      | rowExtend l f r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.rowExtend l f r :: rest) s =
+            OccStep.cont (f :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (f :: r :: rest) s s' hout m t
+      | effectExtend l lift rp r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.effectExtend l lift rp r :: rest) s =
+            OccStep.cont (lift :: rp :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (lift :: rp :: r :: rest) s s' hout m t
+      | promise a =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.promise a :: rest) s =
+            OccStep.cont (a :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (a :: rest) s s' hout m t
+      | binary =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.binary :: rest) s = OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl rest s s' hout m t
+      | integer =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.integer :: rest) s = OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl rest s s' hout m t
+      | string =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.string :: rest) s = OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl rest s s' hout m t
+      | empty =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.empty :: rest) s = OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl rest s s' hout m t
+      | never =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.never :: rest) s = OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl rest s s' hout m t
 
 /-! ### The audit block -/
 
@@ -15170,3 +15722,21 @@ theorem dictInsert_boundCount1 {s : Store} {i : Nat} {b : Binding}
 #print axioms boundCount_dictInsert_not_mem
 #print axioms boundCount_mono
 #print axioms dictInsert_boundCount1
+#print axioms extCountResF_zero
+#print axioms extCountResF_eq_succ_of_reach_le
+#print axioms extCountResF_dictSize
+#print axioms extCountResF_eq_of_ge
+#print axioms extCountResF_dictInsert_unbound
+#print axioms dictGet_dictInsert_fresh
+#print axioms pow4_ge
+#print axioms extCountResF_le_of_bounded
+#print axioms boundTySize_dictInsert
+#print axioms extCountResF_dictInsert_bound_le
+#print axioms extCountRes_arrow
+#print axioms extCountRes_list
+#print axioms extCountRes_record
+#print axioms extCountRes_union
+#print axioms extCountRes_rowExtend
+#print axioms extCountRes_effectExtend
+#print axioms extCountRes_promise
+#print axioms occursF_ok_extCountResF
