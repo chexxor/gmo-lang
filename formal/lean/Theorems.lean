@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 312 theorems, and it ends with exactly one `#print axioms` line per
+The file states 313 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -10402,6 +10402,24 @@ theorem step_phi_lt_of_not_rewriteHead {ρ : Nat -> Nat} {B M fuel lvl : Nat}
       | none => simp [step, step.bindPair, step.structural, findBinding, hget2] at hstep
     | _ => simp [step, step.bindPair, step.structural, findBinding, ht2] at hstep
 
+/-- Step-level Φ decrease, combined: every `cont` step drops
+    `pairPot ρ B ws - psi ρ B s` by at least 1, whether or not the head pair
+    is a `RewriteHead` pair. The two halves are
+    `step_phi_lt_of_rewriteHead` and `step_phi_lt_of_not_rewriteHead`.
+    This alone does not bound the number of steps: `psi` grows on binding and
+    on rewrites, so Φ has no lower bound from this statement alone. -/
+theorem step_phi_lt {ρ : Nat -> Nat} {B M fuel lvl : Nat}
+    {t1 t2 : Ty} {rest : List (Ty × Ty)} {s : Store} {ws' : List (Ty × Ty)} {s' : Store}
+    (hB : 1 ≤ B) (hρ : ∀ i, ρ i ≤ M) (hs : StratifiedStore ρ s)
+    (hmax : maxBoundTySize s < B) (hpot1 : pot ρ B t1 < fuel) (hpot2 : pot ρ B t2 < fuel)
+    (hkeys : ∀ e ∈ s, e.1 < dictSize s) (hnd : List.Nodup (s.map Prod.fst))
+    (hstep : step fuel ((t1, t2) :: rest) lvl s = .cont ws' s') :
+    (pairPot ρ B ws' : Int) - (psi ρ B s' : Int) ≤
+      (pairPot ρ B ((t1, t2) :: rest) : Int) - (psi ρ B s : Int) - 1 := by
+  by_cases hhead : RewriteHead (t1, t2)
+  · exact step_phi_lt_of_rewriteHead hB hρ hs hmax hpot1 hpot2 hkeys hnd hstep hhead
+  · exact step_phi_lt_of_not_rewriteHead hB hρ hs hmax hpot1 hpot2 hkeys hnd hstep hhead
+
 /-- A `step` whose head pair has `pairPot < fuel + 1` never gets stuck: every
     `occursF` / `rewriteRowF` / `rewriteEffectF` subcall is fuelled by the
     `pot` of one side of the pair, which is strictly below `fuel`, and the
@@ -11086,5 +11104,6 @@ theorem occursF_ok_preserves {ρ : Nat -> Nat} {B : Nat} (hB : 1 ≤ B) :
 #print axioms RewriteHead_effectExtend_left
 #print axioms RewriteHead_effectExtend_right
 #print axioms step_phi_lt_of_not_rewriteHead
+#print axioms step_phi_lt
 #print axioms step_ne_stuck
 #print axioms occursF_ok_preserves
