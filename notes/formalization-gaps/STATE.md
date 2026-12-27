@@ -1,9 +1,9 @@
 # Formalization gaps — state (updated 2026-12-27)
 
-Goal: my59o2ib-pjkhk7. Second auditor rejection reworked: stale count prose
-fixed everywhere and a fragment `doUnifyF`/`unifyWithBindingsF` bound proved;
-both gates pass at 239 theorems (rankF/reachList core landed 2026-12-27). The general `unifyWithBindingsF`/`doUnifyF`
-bound remains blocker FUEL-GENERAL (see below).
+Goal: my59o2ib-pjkhk7. FUEL-GENERAL is closed (see "Landed since" below):
+`doUnifyF_ne_outOfFuel` and `unifyWithBindingsF_ne_outOfFuel` prove no
+`.outOfFuel` under `StrongAcyclic` at 446 theorems, both gates exit 0.
+The remaining named blocker is P9-APPLY (see below).
 
 ## Done (committed)
 - 7c81c0f9: rebuilt 10 theorems (195 total, 4901 lines), counts re-derived.
@@ -22,7 +22,8 @@ bound remains blocker FUEL-GENERAL (see below).
    preserved by `dictInsert` unbound and bound inserts, and a `B ^ (ρ k + 1)`
    potential (`pot`/`potList`) that every `occursStep` strictly decreases
    (`occursStep_pot_lt`). The empty-store bound remains as the special case.
-   `unifyWithBindingsF`/`doUnifyF` stay blocker FUEL-GENERAL.
+   `unifyWithBindingsF`/`doUnifyF` stayed blocker FUEL-GENERAL at this
+   rework — superseded by the `Ppot` assembly in eb45c82c (see Blockers).
 3. `p9_restricted_lambda` ignored its hypothesis — superseded by
    `p9_restricted_lambda_derivation` (derivation's body type is the arrow's
    result type, via `ValTy.closureTyGen`, and the lambda derivation is also a
@@ -47,6 +48,12 @@ bound remains blocker FUEL-GENERAL (see below).
   `[propext, Quot.sound]` / 129 all three / 1 `[Quot.sound]` (223 named).
 
 ## Landed since (2026-12-27, Option B funded)
+- `Ppot` fuel-bound assembly (eb45c82c): `step_cont_shape`, `step_cont_ws_le`,
+  `growM` bounds, `BoundsM_mono_M`, `step_cont_P_lt` (strict `Ppot` decrease
+  across a `.cont` step) and `doUnifyF_ne_outOfFuel` /
+  `unifyWithBindingsF_ne_outOfFuel` — no `.outOfFuel` under `StrongAcyclic`.
+  Counts re-derived everywhere: 446 theorems, 22319 lines, last block 261,
+  axiom distribution 8/66/131/241. Both gates exit 0.
 - `rankF` stability + `stratified_via_rankF` (cd42a296): the deduplicated
   reach-set length bound, rank stability at fuel `>= dictSize s + 1`, and
   `StratifiedStore (fun i => rankF (dictSize s + 1) s i) s`. Tech-debt item 1 closed.
@@ -59,20 +66,16 @@ bound remains blocker FUEL-GENERAL (see below).
   increases `pot`, so a single pot-decrease claim is false). Tech-debt item 2 closed.
 
 ## Blockers (named)
-- FUEL-GENERAL: fuel bound for `unifyWithBindingsF`/`doUnifyF` under a general
-  acyclic store. Proved slices: `occursF` (stratified-store bound above) and
-  `doUnifyF`/`unifyWithBindingsF` on the empty store with no tail/var types.
-  Remaining obstruction: binding/expanding store entries needs a chain-rank
-  potential through `rewriteRowF`/`rewriteEffectF`, whose `mono` fresh
-  bindings are not rank-preserving for a fixed rank function; not attempted
-  beyond the fragment above. Re-examined 2026-12-27 (commit 53c89afe): the
-  general proof reduces to a well-founded rank on the binding graph — bound
-  expansion replaces a var by its binding, whose bound vars must have
-  strictly smaller rank under acyclicity; structural splits decrease the
-  sum of resolved type sizes. Needs an inductive acyclicity predicate plus
-  a rank function defined by well-founded recursion, then a lexicographic
-  measure on (unbound vars, resolved-size sum, rank multiset). Not a
-  local fix; scoped as its own milestone or out of scope by /goal-tweak.
+- FUEL-GENERAL: CLOSED 2026-12-27 (commit eb45c82c). The general bound is
+  proved via a decreasing `Ppot` potential (per-step rank
+  `rankF (dictSize s + 1) s`, re-derived per store, with a `psi` store term
+  and a `C * (D - boundCount s)` slack term), `step_cont_P_lt` decreasing it
+  across a `.cont` step, and induction on fuel with `growM` type-size
+  bounds: `doUnifyF_ne_outOfFuel` and `unifyWithBindingsF_ne_outOfFuel`.
+  The `(pairPot, extCount)` impossibility below was circumvented, not
+  refuted: `Ppot` charges rewrite growth against the `boundCount` slack
+  (a binding step increments `boundCount`) and the `psi` term, instead of
+  trading `pairPot` against `extCount`.
 - P9-APPLY: restricted P9 `apply` case needs the closure's body typing and
   captured env consistency, which `ValTy` does not record.
 - Pre-existing concurrent WIP in the working tree (guides, packages) is not part of
@@ -116,7 +119,7 @@ via `B ^ (ρ k + 1)` weights. Remaining debt, in dependency order:
    `rewriteRowF`/`rewriteEffectF` cases need `maxBoundTySize` preservation
    under `mono` fresh `unbound` inserts plus a potential statement for the
    rebuilt tails. Trigger: after (1).
-3. **Fuel-bound assembly (remaining; task `fuel-bound-assembly`).** Induction
+3. **Fuel-bound assembly (DONE 2026-12-27, commit eb45c82c).** Induction
    on fuel from `step_pot_lt` (the `occursF_fuel_bound_stratified` pattern,
    `pairPot < k` hypothesis), then `unifyWithBindingsF` via `doUnifyF` on a
    singleton worklist. Sub-problem (a) - fuel-bounded rewrites - is closed
@@ -136,8 +139,9 @@ via `B ^ (ρ k + 1)` weights. Remaining debt, in dependency order:
    bound, or `/goal-tweak` criterion 4 (only the user can amend the
    objective). Status after b0bca8b3: both gates exit 0 in a clean worktree
    at cd42a296 plus the change (first `check_citations.sh` run in a fresh
-   worktree fails on the corpus build cache; a re-run passes); this task is
-   the last open one. Attempted 2026-12-27 (checkpoint) and rejected with a
+   worktree fails on the corpus build cache; a re-run passes); this task was
+   then closed by the `Ppot`/`growM` assembly in eb45c82c. The checkpoint
+   attempt below was rejected with a
    reason, so the next milestone starts from the failure: a `DomUnbound`
    invariant - every unbound index `i` dominates (`rho k < rho i` for) every
    index occurring in a bound type or in the worklist - is exactly what
@@ -186,5 +190,7 @@ that fresh steps consume and bound expansions do not replenish (e.g. a
 count of bound entries / var occurrences that a bound expansion removes
 from the worklist), or a `ρ` re-derived per step via `rankF` stability
 plus an accounting that charges rewrite fuel separately from `doUnifyF`
-fuel. Neither is built; `fuel-bound-assembly` stays open on this, not on
-the rewrite bounds (landed, `8c2cec25`).
+fuel. Neither was built; `fuel-bound-assembly` was closed instead by the
+`Ppot` potential of commit eb45c82c (per-step `rankF` re-derivation plus
+`psi` and `boundCount` slack), not on the rewrite bounds (landed,
+`8c2cec25`).
