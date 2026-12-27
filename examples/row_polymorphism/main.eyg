@@ -1,41 +1,39 @@
-// Row polymorphism (Tier 1): rest patterns and extension spread.
+// Row polymorphism (Tier 1): named-field destructuring and
+// extension spread.
 //
-// One function can be written for "any record with these fields,
-// plus rest". The functions below name the fields they care about
-// and work on every shape that has them, whatever else it carries.
-// These helpers name fields, so they are defined here, in user
-// code: the pantry stays app-agnostic (bin/agent/audit.sh enforces
-// this). Only `records.equal` and `records.identity` are pantry
-// functions; the pantry is bound with a relative import of the
-// same source the published packet carries.
+// A function written against a subset of fields works on any
+// record carrying those fields, whatever else it carries. There
+// is no `..rest` binding and no type annotation: unlisted fields
+// are not read by a pattern, and a spread carries them forward
+// without naming them. These helpers name fields, so they are
+// defined here, in user code: the pantry stays app-agnostic
+// (bin/agent/audit.sh enforces this). Only `records.equal` and
+// `records.identity` are pantry functions; the pantry is bound
+// with a relative import of the same source the published
+// packet carries.
 
 let pantry = import "../../eyg_packages/pantry/index.eyg"
 let {records, integer, string} = pantry
 
-// Rest pattern in a let: `name` is bound and `rest` is the record
-// minus the named fields.
-let {name, ..rest} = {name: "Ada", age: 36, admin: True({})}
-let split = {name: name, rest: rest}
-
-// Rest pattern in a parameter: hide_password works on any record
-// that has a password, whatever else it carries.
-let hide_password = (record) -> {
-  let {password, ..safe} = record
-  let _ = password
-  safe
+// Destructuring in a parameter: `describe` names only `name`
+// and `age`. It works on every shape that has those two fields
+// — the unlisted fields are simply not read.
+let describe = ({name, age}) -> {
+  string.append(string.append(name, " is "), integer.to_string(age))
 }
 
-// Extension spread: promote adds `admin` to any record, and
-// overwrites an existing `admin` field if there is one.
+// Extension spread: `promote` adds `admin` to any record, and
+// carries every other field forward without naming it. An
+// existing `admin` field is overwritten.
 let promote = (record) -> {
-  let extended = {admin: True({}), ..record}
-  extended
+  {admin: True({}), ..record}
 }
 
-// Overwrite spread: birthday sets `age`, keeping every other field.
+// Destructuring plus spread: `birthday` reads `age`, writes it
+// back one higher, and keeps every other field untouched.
 let birthday = (record) -> {
-  let updated = {age: 37, ..record}
-  updated
+  let {age} = record
+  {age: integer.add(age, 1), ..record}
 }
 
 let show_bool = (flag) -> {
@@ -51,17 +49,22 @@ let line = (label, value) -> {
 
 {
   script: (_) -> {
+    // Three shapes: `ada` and `bob` differ by `admin`, `carol`
+    // by `city` instead of `password`. The same functions run
+    // on all three.
     let ada = {name: "Ada", age: 36, password: "secret"}
     let bob = {name: "Bob", age: 41, password: "hunter2", admin: False({})}
-    let promoted = promote({name: "Ada"})
-    let _ = perform StandardOut(string.append(line("rest split name", split.name), "\n"))
-    let _ = perform StandardOut(string.append(line("rest split rest.age", integer.to_string(split.rest.age)), "\n"))
-    let _ = perform StandardOut(string.append(line("hide_password(ada).name", hide_password(ada).name), "\n"))
-    let _ = perform StandardOut(string.append(line("hide_password(bob).name", hide_password(bob).name), "\n"))
-    let _ = perform StandardOut(string.append(line("promote({name: Ada}).admin", show_bool(promoted.admin)), "\n"))
+    let carol = {name: "Carol", age: 29, city: "Lisbon"}
+    let _ = perform StandardOut(string.append(line("describe(ada)", describe(ada)), "\n"))
+    let _ = perform StandardOut(string.append(line("describe(bob)", describe(bob)), "\n"))
+    let _ = perform StandardOut(string.append(line("describe(carol)", describe(carol)), "\n"))
     let _ = perform StandardOut(string.append(line("promote(bob).admin", show_bool(promote(bob).admin)), "\n"))
+    let _ = perform StandardOut(string.append(line("promote(bob).password", promote(bob).password), "\n"))
+    let _ = perform StandardOut(string.append(line("promote(carol).city", promote(carol).city), "\n"))
     let _ = perform StandardOut(string.append(line("birthday(ada).age", integer.to_string(birthday(ada).age)), "\n"))
-    let _ = perform StandardOut(string.append(line("records.equal(ada, ada)", show_bool(records.equal(ada, ada))), "\n"))
+    let _ = perform StandardOut(string.append(line("birthday(bob).password", birthday(bob).password), "\n"))
+    // Exactly one field changed: everything else is carried.
+    let _ = perform StandardOut(string.append(line("birthday(ada) is ada aged", show_bool(records.equal(birthday(ada), {name: "Ada", age: 37, password: "secret"}))), "\n"))
     0
   },
   shell: (_) -> { perform Break({}) }

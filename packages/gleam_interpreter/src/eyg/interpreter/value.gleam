@@ -21,7 +21,6 @@ pub type Switch(context) {
   Cons
   Extend(label: String)
   Overwrite(label: String)
-  Remove(label: String)
   Select(label: String)
   Tag(label: String)
   Match(label: String)

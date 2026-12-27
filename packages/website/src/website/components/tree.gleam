@@ -63,7 +63,6 @@ fn do_print(source) {
     ir.Extend(label) -> #(string.concat(["extend(", label, ")"]), [])
     ir.Select(label) -> #(string.concat(["select(", label, ")"]), [])
     ir.Overwrite(label) -> #(string.concat(["overwrite(", label, ")"]), [])
-    ir.Remove(label) -> #(string.concat(["remove(", label, ")"]), [])
     ir.Tag(label) -> #(string.concat(["tag(", label, ")"]), [])
     ir.Case(label) -> #(string.concat(["case(", label, ")"]), [])
     ir.NoCases -> #("no cases", [])

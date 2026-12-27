@@ -21,7 +21,6 @@ pub type Expression {
   List(List(Expression), Option(Expression))
   Record(List(#(String, Expression)), Option(Expression))
   Select(Expression, String)
-  Remove(Expression, String)
   Tag(String)
   Case(
     top: Expression,
@@ -76,9 +75,6 @@ pub fn open_all(source) {
     Select(from, label) -> {
       Select(open_all(from), label)
     }
-    Remove(from, label) -> {
-      Remove(open_all(from), label)
-    }
     Case(value, matches, otherwise) -> {
       let value = open_all(value)
       let matches =
@@ -127,10 +123,6 @@ pub fn from_annotated(node) {
     ir.Apply(#(ir.Select(label), _), from) ->
       Select(from_annotated(from), label)
     ir.Select(label) -> Function([Bind("$")], Select(Variable("$"), label))
-
-    ir.Apply(#(ir.Remove(label), _), from) ->
-      Remove(from_annotated(from), label)
-    ir.Remove(label) -> Function([Bind("$")], Remove(Variable("$"), label))
 
     ir.Apply(
       #(ir.Apply(#(ir.Apply(#(ir.Case(l), _), branch), _), otherwise), _),
@@ -398,16 +390,6 @@ pub fn to_annotated(source, rev) {
         rev,
       )
     }
-    Remove(from, label) -> {
-      #(
-        ir.Apply(
-          #(ir.Remove(label), [1, ..rev]),
-          to_annotated(from, [0, ..rev]),
-        ),
-        rev,
-      )
-    }
-
     Case(top, matches, otherwise) -> {
       let len = list.length(matches)
       let otherwise = case otherwise {

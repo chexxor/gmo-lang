@@ -33,10 +33,10 @@ and the runtime does not preserve field order, so `{a: 1, b: 2}` and
 | Class dictionaries (a class name standing for its dictionary record) | Covered, experimental and opt-in | [Class dictionaries](/guides/class-dictionaries) |
 | Merging two records of a fixed, known shape | Workaround only — a macro example, limited to `{x, y, z}` taken from the second record | [`examples/macros/merge_macros.eyg`](https://github.com/CrowdHailer/eyg-lang/blob/main/examples/macros/merge_macros.eyg) |
 | Merging two records of arbitrary shape | Not covered — no builtin; see the `record-merge` proposal | — |
-| Rest patterns (bind the fields not named) | Covered — `let {name, ..rest} = person` and parameter patterns | [Syntax: Destructuring Records](/guides/eyg-syntax-guide) |
+| Rest patterns (bind the fields not named) | Not covered — `..rest` in a pattern is a parse error; destructure named fields only | [Syntax: Destructuring Records](/guides/eyg-syntax-guide) |
 | Enumerating fields (labels, or label/value pairs) | Not covered | — |
 | Dynamic-label get (field name as a value) | Not covered | — |
-| Delete or omit a named field | Covered — a rest pattern binds the record minus the named fields | [Syntax: Destructuring Records](/guides/eyg-syntax-guide) |
+| Delete or omit a named field | Not covered — no field-deletion primitive in the IR | — |
 | Rename a field | Not covered | — |
 | Fold or map over fields | Not covered | — |
 | Defaults / patches (fill missing fields, keep the rest) | Not covered | — |
@@ -53,12 +53,12 @@ and `records.identity`. Field-naming helpers such as `add_admin`,
 `set_age`, `omit_password` and `name_and_rest` are deliberately *not* in
 the pantry: the pantry is app-agnostic, so a helper that hard-codes
 a domain field belongs in user code, where the field means something.
-Rest patterns and extension spread are language features, not pantry
-functions; define the field-naming helper where you need it, as
+Extension spread is a language feature, not a pantry function;
+define the field-naming helper where you need it, as
 [`examples/row_polymorphism/`](https://github.com/CrowdHailer/eyg-lang/tree/main/examples/row_polymorphism)
-does. Merging two records of arbitrary shape, renaming, and
-enumerating, folding or mapping over the fields of an arbitrary record
-still need Tier 2 or new builtins; see
+does. Merging two records of arbitrary shape, renaming, deleting a
+field, and enumerating, folding or mapping over the fields of an
+arbitrary record still need Tier 2 or new builtins; see
 [`docs/world/proposed/row-polymorphism.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/proposed/row-polymorphism.md).
 
 ## What "not covered" means
@@ -73,9 +73,10 @@ field. The proposals that would add them are tracked separately:
 - [`docs/world/proposed/record-merge.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/proposed/record-merge.md) — build one record from two.
 - [`docs/world/proposed/row-polymorphism.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/proposed/row-polymorphism.md) and [`docs/world/proposed/scoped-labels.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/proposed/scoped-labels.md) — type-level directions that would make some of these operations expressible without new builtins.
 
-Tier 1 of the row-polymorphism proposal has landed: rest patterns and
-extension spread are inference-only, with no new builtins and no type
-annotation syntax. The honest advice is now: use `..rest` to pull fields
-apart and carry the rest, and use a spread to add or overwrite fields
-without listing the others. What is still missing is the Tier 2 record
-algebra (merging arbitrary records, renaming, enumerating fields).
+Tier 1 of the row-polymorphism proposal has landed as extension
+spread: inference-only, with no new builtins and no type annotation
+syntax. The honest advice is now: destructure the named fields you
+need, and use a spread to add or overwrite fields without listing
+the others. What is still missing is the Tier 2 record algebra
+(rest patterns, merging arbitrary records, renaming, enumerating
+fields).

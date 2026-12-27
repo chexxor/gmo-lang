@@ -446,33 +446,26 @@ pub fn record_trailing_comma_test() {
 }
 
 pub fn destructuring_rest_pattern_test() {
-  // `..rest` desugars to a `let` binding the subject with one
-  // `Remove` per named field, wrapping the field `Select` lets.
-  let assert Ok(source) =
+  // `..rest` bindings are not supported: the IR has no field-deletion
+  // node, and no composition of Extend/Select/Overwrite materialises
+  // "all other fields". Destructure named fields only.
+  let assert Error(_) =
     parser.all_from_string("let {name, ..rest} = rec\n  rest")
+  let assert Error(_) =
+    parser.all_from_string("let {..rest} = rec\n  rest")
+
+  // Named-field destructuring still binds each field from the subject.
+  let assert Ok(source) =
+    parser.all_from_string("let {name} = rec\n  name")
   let expected =
     ir.let_(
       "$",
       ir.variable("rec"),
       ir.let_(
-        "rest",
-        ir.apply(ir.remove("name"), ir.variable("$")),
-        ir.let_(
-          "name",
-          ir.apply(ir.select("name"), ir.variable("$")),
-          ir.variable("rest"),
-        ),
+        "name",
+        ir.apply(ir.select("name"), ir.variable("$")),
+        ir.variable("name"),
       ),
-    )
-  assert expected == ir.clear_annotation(source)
-
-  // `..rest` alone binds the record unchanged (no named fields to remove).
-  let assert Ok(source) = parser.all_from_string("let {..rest} = rec\n  rest")
-  let expected =
-    ir.let_(
-      "$",
-      ir.variable("rec"),
-      ir.let_("rest", ir.variable("$"), ir.variable("rest")),
     )
   assert expected == ir.clear_annotation(source)
 }

@@ -548,21 +548,22 @@ pub fn select_test() {
 }
 
 pub fn rest_pattern_test() {
-  // The rest binding is the input row minus the named fields, so a
-  // function using it works for any record with the named field.
-  let source = parse("(r) -> { let {name, ..rest} = r\n  rest }")
-  let assert j.Done(_) = j.check(j.pure(), source)
+  // There is no rest binding: `..rest` is a parse error, so a record
+  // pattern binds named fields only and unlisted fields are ignored.
+  // A function destructuring one field works for any record with it.
+  let source = parse("(r) -> { let {name} = r\n  name }")
+  let assert j.Done(analysis) = j.check(j.pure(), source)
+  j.all_errors(analysis) |> should.equal([])
 
   // A named field that is absent from the record is a missing row.
-  let source = parse("let {name, ..rest} = {age: 36}\n  rest")
+  let source = parse("let {name} = {age: 36}\n  name")
   let assert j.Done(analysis) = j.check(j.pure(), source)
   let errors = j.all_errors(analysis)
-  // Both the `Select` and the `Remove` report the absent field.
   list.each(errors, fn(pair) {
     let #(_, reason) = pair
     reason |> should.equal(error.MissingRow("name"))
   })
-  list.length(errors) |> should.equal(2)
+  list.length(errors) |> should.equal(1)
 }
 
 pub fn extension_spread_test() {

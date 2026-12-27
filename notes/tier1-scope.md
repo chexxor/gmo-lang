@@ -84,3 +84,15 @@ Rest patterns add an IR constructor, so `spec/ir_suite.json` and
 `spec/evaluation/` change. The runbook prescribes both; the change
 is mechanical (new code, new entry, new case), not a language-contract
 decision, and follows from the user-approved Tier 1 goal.
+
+**Removed 2026-12-27.** The `Remove` node and rest patterns were
+reverted: the IR is upstream and stable, so no new node may be added
+locally. No composition of `Extend`/`Select`/`Overwrite` materialises
+"all other fields"; a builtin with a runtime label would lose the
+row-minus type guarantee. What remains is named-field destructuring
+plus extension spread (carry unlisted fields by spreading the whole
+record). Gates: gleam_ir, gleam_parser, gleam_analysis,
+gleam_interpreter, gleam_compiler, touch_grass, morph, website,
+gleam_cli PASS; loam 366 passed (gate-uncovered, run manually);
+`eyg script entry.eyg` 253 passed; `examples/row_polymorphism`
+runs.

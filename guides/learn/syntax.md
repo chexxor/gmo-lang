@@ -176,19 +176,13 @@ let {name: first, age: n} = {name: "Bob", age: 25, admin: True({})}
 first
 ```
 
-Any unlisted fields in the pattern are ignored. A rest pattern binds
-them instead: `..rest` (always last) is bound to the record with the
-named fields removed:
-
-```eyg
-let {name, ..rest} = {name: "Bob", age: 25, admin: True({})}
-rest
-```
-
-`rest` has the input record's type minus `name`, so a function using
-it works for any record that has `name`, whatever else it carries.
-A rest pattern on its own binds the whole record. A named field
-that is absent from the record is an error.
+Any unlisted fields in the pattern are ignored. There is no rest
+binding: `..rest` in a pattern is a parse error, because binding
+"all other fields" would need a field-deletion primitive the IR
+does not have. To carry the unlisted fields forward, spread the
+original record (see Record Update below) and overwrite the fields
+you change. A named field that is absent from the record is an
+error.
 
 If the variable name matches the field name, the `: variable` part can be omitted:
 
@@ -245,7 +239,7 @@ pattern, so one function works for any record with the named
 fields:
 
 ```eyg
-({name, ..rest}) -> { name }
+({name}) -> { name }
 ```
 
 ### Zero-Argument Functions

@@ -195,7 +195,6 @@ fn skeleton(node: ir.Node(a)) -> List(String) {
     ir.Extend(label) -> "Extend " <> label
     ir.Select(label) -> "Select " <> label
     ir.Overwrite(label) -> "Overwrite " <> label
-    ir.Remove(label) -> "Remove " <> label
     ir.Tag(label) -> "Tag " <> label
     ir.Case(label) -> "Case " <> label
     ir.NoCases -> "NoCases"

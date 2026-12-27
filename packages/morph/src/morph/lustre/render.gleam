@@ -235,12 +235,6 @@ pub fn expression(exp, rev, errors) {
         frame.span(frame.Plain, None, "."),
         frame.span(frame.Plain, exp_key([1, ..rev]), label),
       ])
-    e.Remove(from, label) ->
-      expression(from, [0, ..rev], errors)
-      |> frame.append_spans([
-        frame.span(frame.Plain, None, " remove "),
-        frame.span(frame.Plain, exp_key([1, ..rev]), label),
-      ])
     e.Tag(label) ->
       frame.Inline([frame.span(frame.ClassName, exp_key(rev), label)])
     e.Case(top, matches, otherwise) -> {

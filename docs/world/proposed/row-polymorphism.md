@@ -4,7 +4,7 @@ type: adr
 owner: delegate
 status: suspect
 verified_at: 2026-12-27
-verify: "grep -q 'ir.Remove' packages/gleam_parser/src/eyg/parser/parser.gleam && grep -q 'fn remove' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && grep -q 'Record Update (Extension Spread)' guides/learn/syntax.md && grep -q 'Rest patterns' guides/use/records.md && grep -q 'equal: (a, b)' eyg_packages/pantry/index.eyg && ! grep -qE 'add_admin|set_age|omit_password|name_and_rest' eyg_packages/pantry/index.eyg"
+verify: "! grep -rq 'ir\.Remove' packages/*/src --include='*.gleam' && grep -q 'Record Update (Extension Spread)' guides/learn/syntax.md && grep -q 'Rest patterns.*Not covered' guides/use/records.md && grep -q 'equal: (a, b)' eyg_packages/pantry/index.eyg && ! grep -qE 'add_admin|set_age|omit_password|name_and_rest' eyg_packages/pantry/index.eyg"
 confidence: medium
 sources: [guides/learn/syntax.md, guides/learn/writing_scripts.md, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_parser/src/eyg/parser/lexer.gleam, packages/gleam_ir/src/eyg/ir/tree.gleam, eyg_packages/json/index.eyg, docs/world/proposed/scoped-labels.md, docs/world/proposed/record-reflection.md]
 supersedes: null
@@ -18,13 +18,13 @@ and optional fields — a tiered alternative to both the
 `record-reflection.md` builtin family and the
 `scoped-labels.md` re-founding, digested from a second expert
 sketch. Tier 1 is partially implemented (2026-12-27, inference-only,
-no new builtins): rest patterns, extension spread and named-field
-removal via a new `Remove` IR node. The `\ field` absence syntax and
-the `Lacks` constraint remain unimplemented and are deferred —
-removal of a named field needs neither, because the `remove` prim
-subtracts a required label through `rewrite_row`. The no-new-builtins
-goal (operator, 2026-12-26) applies throughout: Tiers 1–3 are syntax
-and inference, not `!name` entries.
+no new builtins): extension spread and named-field destructuring.
+Rest patterns landed the same day via a new `Remove` IR node and
+were removed again the same day: the IR is upstream and stable, and
+no composition of the remaining nodes materialises "all other fields"
+(a runtime-label builtin would lose the row-minus type guarantee).
+The `\ field` absence syntax and the `Lacks` constraint are deferred.
+The no-new-builtins goal (operator, 2026-12-26) applies throughout.
 
 ## Why
 
@@ -164,7 +164,7 @@ the type checker, erased from the runtime".
 
 ## Suggested MVP order
 
-1. Rest patterns + row variables — smallest change, biggest payoff. **Done 2026-12-27.**
+1. Rest patterns + row variables — smallest change, biggest payoff. **Done 2026-12-27, then removed the same day with the `Remove` IR node (IR is upstream/stable); rest patterns need a field-deletion primitive no remaining node provides.**
 2. Extension spread — right-biased, field order as written. **Done 2026-12-27.**
 3. `omit` / `rename` with literal key arguments — redaction/patching.
 4. Optional fields with defaults — most merge call sites disappear.

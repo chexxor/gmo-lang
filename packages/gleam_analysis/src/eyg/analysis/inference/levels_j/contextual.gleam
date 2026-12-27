@@ -992,8 +992,6 @@ pub fn do_infer(
         builtins,
         ir.Overwrite(label),
       )
-    ir.Remove(label) ->
-      prim(remove(label), env, eff, level, bindings, builtins, ir.Remove(label))
     ir.Select(label) ->
       prim(select(label), env, eff, level, bindings, builtins, ir.Select(label))
     ir.Tag(label) ->
@@ -1119,14 +1117,6 @@ fn overwrite(l) {
 
 fn select(l) {
   pure1(t.Record(t.RowExtend(l, q(0), q(1))), q(0))
-}
-
-// Removing a field requires it to be present: unifying the input
-// row against RowExtend(l, _, rest) makes rewrite_row walk the
-// chain to the label, and bind an unbound tail var to a row that
-// contains it. The result is the input row minus the label.
-fn remove(l) {
-  pure1(t.Record(t.RowExtend(l, q(0), q(1))), t.Record(q(1)))
 }
 
 fn tag(l) {
