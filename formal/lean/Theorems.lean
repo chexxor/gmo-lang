@@ -8799,6 +8799,108 @@ theorem step_ne_stuck {ρ : Nat -> Nat} {B fuel lvl : Nat} {ws : List (Ty × Ty)
             simp [step, step.bindPair, step.structural, findBinding, h1, hget2] at hstuck
           | _ => rw [ht2] at hstuck; simp [step, step.bindPair, step.structural, findBinding, h1, h2, ht1] at hstuck
 
+/-- The `occursF` subcall only ever lowers `unbound` levels (`dictInsert` of an
+    `unbound` binding); every other `occursStep` leaves the store unchanged.
+    So an `occursF` `ok` preserves both store hypotheses the `doUnifyF` fuel
+    bound needs: stratification and the bound on bound-type sizes. The final
+    `dictInsert` of the bound variable itself is the step's own, and is not
+    covered here. -/
+theorem occursF_ok_preserves {ρ : Nat -> Nat} {B : Nat} (hB : 1 ≤ B) :
+    ∀ (k : Nat) (i lvl : Nat) (types : List Ty) (s s' : Store),
+      StratifiedStore ρ s → maxBoundTySize s < B →
+      occursF k i lvl types s = URes.ok s' →
+      StratifiedStore ρ s' ∧ maxBoundTySize s' < B := by
+  intro k
+  induction k with
+  | zero => intro i lvl types s s' _ _ hout; simp [occursF] at hout
+  | succ k ih =>
+    intro i lvl types s s' hs hmax hout
+    cases htypes : types with
+    | nil =>
+      rw [htypes] at hout
+      have hstep : occursStep i lvl [] s = OccStep.done s := rfl
+      simp only [occursF, hstep] at hout
+      injection hout with h; subst h
+      exact ⟨hs, hmax⟩
+    | cons t rest =>
+      rw [htypes] at hout
+      cases ht : t with
+      | var vb j =>
+        subst ht
+        by_cases hij : (i == j) = true
+        · have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+              OccStep.fail Reason.recursive s := by simp [occursStep, hij]
+          simp [occursF, hstep] at hout
+        · cases hget : dictGet s j with
+          | some b =>
+            cases b with
+            | bound t' =>
+              have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+                  OccStep.cont (t' :: rest) s := by
+                simp [occursStep, hij, hget]
+              simp only [occursF, hstep] at hout
+              exact ih i lvl (t' :: rest) s s' hs hmax hout
+            | unbound l =>
+              have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+                  OccStep.cont rest (dictInsert s j (Binding.unbound (min l lvl))) := by
+                simp [occursStep, hij, hget]
+              simp only [occursF, hstep] at hout
+              exact ih i lvl rest (dictInsert s j (Binding.unbound (min l lvl))) s'
+                (stratified_dictInsert_unbound s j (min l lvl) hs)
+                (by have hle := maxBoundTySize_dictInsert_unbound_le s j (min l lvl); omega)
+                hout
+          | none =>
+            have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+                OccStep.cont rest s := by simp [occursStep, hij, hget]
+            simp only [occursF, hstep] at hout
+            exact ih i lvl rest s s' hs hmax hout
+      | arrow a e r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.arrow a e r :: rest) s =
+            OccStep.cont (a :: e :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (a :: e :: r :: rest) s s' hs hmax hout
+      | list a =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.list a :: rest) s =
+            OccStep.cont (a :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (a :: rest) s s' hs hmax hout
+      | record r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.record r :: rest) s =
+            OccStep.cont (r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (r :: rest) s s' hs hmax hout
+      | union r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.union r :: rest) s =
+            OccStep.cont (r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (r :: rest) s s' hs hmax hout
+      | rowExtend l f r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.rowExtend l f r :: rest) s =
+            OccStep.cont (f :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (f :: r :: rest) s s' hs hmax hout
+      | effectExtend l lift reply r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.effectExtend l lift reply r :: rest) s =
+            OccStep.cont (lift :: reply :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (lift :: reply :: r :: rest) s s' hs hmax hout
+      | promise a =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.promise a :: rest) s =
+            OccStep.cont (a :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        exact ih i lvl (a :: rest) s s' hs hmax hout
+      | _ =>
+        subst ht
+        simp only [occursF, occursStep] at hout
+        exact ih i lvl rest s s' hs hmax hout
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -9084,3 +9186,4 @@ theorem step_ne_stuck {ρ : Nat -> Nat} {B fuel lvl : Nat} {ws : List (Ty × Ty)
 #print axioms extBudget_le
 #print axioms step_rewrite_accounting
 #print axioms step_ne_stuck
+#print axioms occursF_ok_preserves
