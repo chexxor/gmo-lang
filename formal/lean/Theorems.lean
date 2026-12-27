@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 318 theorems, and it ends with exactly one `#print axioms` line per
+The file states 321 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -9163,6 +9163,214 @@ theorem Reach_bound {s : Store} : ∀ {j i : Nat}, Reach s j i → ∃ t, dictGe
   | step hj _ => exact ⟨_, hj⟩
   | trans _ _ ih1 _ => exact ih1
 
+/-- The first step of a `Reach` from a `bound` index lands in the bound
+    type: either it is the target itself, or it reaches the target through
+    one of the bound type's indices. -/
+theorem Reach_from_bound {s : Store} {j y : Nat} {t : Ty}
+    (hj : dictGet s j = some (Binding.bound t)) (h : Reach s j y) :
+    ∃ x ∈ varsOf t, x = y ∨ Reach s x y := by
+  induction h with
+  | step hj' hy =>
+    have h2 := hj.symm.trans hj'
+    simp only [Option.some.injEq, Binding.bound.injEq] at h2
+    subst h2
+    exact ⟨_, hy, Or.inl rfl⟩
+  | trans h1 h2 ih1 _ =>
+    obtain ⟨x, hmem, hcase | hcase⟩ := ih1 hj
+    · exact ⟨x, hmem, Or.inr (hcase ▸ h2)⟩
+    · exact ⟨x, hmem, Or.inr (Reach.trans hcase h2)⟩
+
+/-- Inserting an `unbound` entry for a key whose old binding was already
+    `unbound` adds no edge, so reachability is preserved. -/
+theorem Reach_dictInsert_unbound_of_get_unbound {s : Store} {k j i : Nat} {l l' : Nat}
+    (hk : dictGet s k = some (Binding.unbound l)) :
+    Reach s j i → Reach (dictInsert s k (Binding.unbound l')) j i := by
+  intro h
+  induction h with
+  | step hj hi =>
+    rename_i j0 i0 t0
+    have hjk : j0 ≠ k := by
+      intro h
+      rw [h] at hj
+      rw [hj] at hk
+      simp at hk
+    have hj' : dictGet (dictInsert s k (Binding.unbound l')) j0 = some (Binding.bound t0) := by
+      rw [dictGet_dictInsert_ne, if_neg hjk]
+      exact hj
+    exact Reach.step hj' hi
+  | trans _ _ ih1 ih2 => exact Reach.trans ih1 ih2
+
+/-- `occursF` succeeding means it never popped the checked index `i`:
+    every index in the input types (and in every bound type it expanded)
+    differs from `i` and does not reach `i` in the starting store. -/
+theorem occursF_ok_not_reach : ∀ (k : Nat) (i lvl : Nat) (types : List Ty) (s s' : Store),
+    occursF k i lvl types s = URes.ok s' →
+    ∀ j ∈ types.flatMap varsOf, j ≠ i ∧ ¬ Reach s j i := by
+  intro k
+  induction k with
+  | zero => intro i lvl types s s' hout; simp [occursF] at hout
+  | succ k ih =>
+    intro i lvl types s s' hout
+    cases htypes : types with
+    | nil => intro j hj; simp [htypes] at hj
+    | cons t rest =>
+      rw [htypes] at hout
+      cases ht : t with
+      | var vb j0 =>
+        subst ht
+        by_cases hij : (i == j0) = true
+        · have hstep : occursStep i lvl (Ty.var vb j0 :: rest) s =
+              OccStep.fail Reason.recursive s := by simp [occursStep, hij]
+          simp only [occursF, hstep] at hout
+          cases hout
+        · have hne : i ≠ j0 := by
+            intro h
+            rw [h] at hij
+            simp at hij
+          cases hget : dictGet s j0 with
+          | some b =>
+            cases b with
+            | bound t' =>
+              have hstep : occursStep i lvl (Ty.var vb j0 :: rest) s =
+                  OccStep.cont (t' :: rest) s := by simp [occursStep, hij, hget]
+              simp only [occursF, hstep] at hout
+              intro j hj
+              simp only [List.flatMap_cons, varsOf, List.mem_append, List.mem_singleton] at hj
+              rcases hj with rfl | hj
+              · refine ⟨fun h => hne h.symm, ?_⟩
+                intro hreach
+                obtain ⟨x, hmem, hcase | hcase⟩ := Reach_from_bound hget hreach
+                · have hmem' : x ∈ List.flatMap varsOf (t' :: rest) := by
+                    rw [List.flatMap_cons]
+                    exact List.mem_append_left _ hmem
+                  exact (ih i lvl (t' :: rest) s s' hout x hmem').1 hcase
+                · have hmem' : x ∈ List.flatMap varsOf (t' :: rest) := by
+                    rw [List.flatMap_cons]
+                    exact List.mem_append_left _ hmem
+                  exact (ih i lvl (t' :: rest) s s' hout x hmem').2 hcase
+              · exact ih i lvl (t' :: rest) s s' hout j (by
+                  rw [List.flatMap_cons]
+                  exact List.mem_append_right _ hj)
+            | unbound l =>
+              have hstep : occursStep i lvl (Ty.var vb j0 :: rest) s =
+                  OccStep.cont rest (dictInsert s j0 (Binding.unbound (min l lvl))) := by
+                simp [occursStep, hij, hget]
+              simp only [occursF, hstep] at hout
+              intro j hj
+              simp only [List.flatMap_cons, varsOf, List.mem_append, List.mem_singleton] at hj
+              rcases hj with rfl | hj
+              · refine ⟨fun h => hne h.symm, ?_⟩
+                intro hreach
+                obtain ⟨t'', ht''⟩ := Reach_bound hreach
+                rw [ht''] at hget
+                simp at hget
+              · have hrest := ih i lvl rest (dictInsert s j0 (Binding.unbound (min l lvl))) s' hout j (by simpa using hj)
+                refine ⟨hrest.1, ?_⟩
+                intro hreach
+                exact hrest.2 (Reach_dictInsert_unbound_of_get_unbound hget hreach)
+          | none =>
+            have hstep : occursStep i lvl (Ty.var vb j0 :: rest) s =
+                OccStep.cont rest s := by simp [occursStep, hij, hget]
+            simp only [occursF, hstep] at hout
+            intro j hj
+            simp only [List.flatMap_cons, varsOf, List.mem_append, List.mem_singleton] at hj
+            rcases hj with rfl | hj
+            · refine ⟨fun h => hne h.symm, ?_⟩
+              intro hreach
+              obtain ⟨t'', ht''⟩ := Reach_bound hreach
+              rw [ht''] at hget
+              simp at hget
+            · exact ih i lvl rest s s' hout j hj
+      | arrow a e r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.arrow a e r :: rest) s =
+            OccStep.cont (a :: e :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        intro j hj
+        exact ih i lvl (a :: e :: r :: rest) s s' hout j (by simpa [varsOf] using hj)
+      | list a =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.list a :: rest) s =
+            OccStep.cont (a :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        intro j hj
+        exact ih i lvl (a :: rest) s s' hout j (by simpa [varsOf] using hj)
+      | record r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.record r :: rest) s =
+            OccStep.cont (r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        intro j hj
+        exact ih i lvl (r :: rest) s s' hout j (by simpa [varsOf] using hj)
+      | union r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.union r :: rest) s =
+            OccStep.cont (r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        intro j hj
+        exact ih i lvl (r :: rest) s s' hout j (by simpa [varsOf] using hj)
+      | rowExtend l f r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.rowExtend l f r :: rest) s =
+            OccStep.cont (f :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        intro j hj
+        exact ih i lvl (f :: r :: rest) s s' hout j (by simpa [varsOf] using hj)
+      | effectExtend l lift reply r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.effectExtend l lift reply r :: rest) s =
+            OccStep.cont (lift :: reply :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        intro j hj
+        exact ih i lvl (lift :: reply :: r :: rest) s s' hout j (by simpa [varsOf] using hj)
+      | promise a =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.promise a :: rest) s =
+            OccStep.cont (a :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        intro j hj
+        exact ih i lvl (a :: rest) s s' hout j (by simpa [varsOf] using hj)
+      | binary =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.binary :: rest) s =
+            OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        intro j hj
+        simp only [List.flatMap_cons, varsOf, List.nil_append] at hj
+        exact ih i lvl rest s s' hout j hj
+      | integer =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.integer :: rest) s =
+            OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        intro j hj
+        simp only [List.flatMap_cons, varsOf, List.nil_append] at hj
+        exact ih i lvl rest s s' hout j hj
+      | string =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.string :: rest) s =
+            OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        intro j hj
+        simp only [List.flatMap_cons, varsOf, List.nil_append] at hj
+        exact ih i lvl rest s s' hout j hj
+      | empty =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.empty :: rest) s =
+            OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        intro j hj
+        simp only [List.flatMap_cons, varsOf, List.nil_append] at hj
+        exact ih i lvl rest s s' hout j hj
+      | never =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.never :: rest) s =
+            OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        intro j hj
+        simp only [List.flatMap_cons, varsOf, List.nil_append] at hj
+        exact ih i lvl rest s s' hout j hj
+
 theorem occursStep_psi_eq_and_nodup {ρ : Nat -> Nat} {B i lvl : Nat} {types : List Ty}
     {s : Store} (hnd : List.Nodup (s.map Prod.fst)) :
     match occursStep i lvl types s with
@@ -11242,6 +11450,9 @@ theorem occursF_ok_preserves {ρ : Nat -> Nat} {B : Nat} (hB : 1 ≤ B) :
 #print axioms strongAcyclic_dictInsert_unbound
 #print axioms occursF_ok_strongAcyclic
 #print axioms Reach_bound
+#print axioms Reach_from_bound
+#print axioms Reach_dictInsert_unbound_of_get_unbound
+#print axioms occursF_ok_not_reach
 #print axioms occursStep_psi_eq_and_nodup
 #print axioms occursF_ok_psi_eq_and_nodup
 #print axioms occursStep_dictGet_unbound
