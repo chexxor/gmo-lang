@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 205 theorems, and it ends with exactly one `#print axioms` line per
+The file states 227 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -4886,6 +4886,529 @@ theorem p9_restricted_lambda (k : Nat) (x : String) (body : Expr) {ty : Ty}
   refine ⟨Val.closure x body env, [], evalF_lambda k x body env, ?_⟩
   exact Canonical.closure x body env
 
+/-- Flattening head-field agreement: the head node `annotateInferE` puts on
+    the flattened tree is `inferE`'s own output for the whole expression -
+    outcome and type read off `(inferE e ...).out`, effect and scope the
+    arguments handed to the pass - not merely the same `expr`.
+    Strengthens `annotateInferE_head` (which states only `a.expr = e`). -/
+theorem annotateInferE_head_fields (e : Expr) (env : List (String × Poly))
+    (eff : Mono) (lvl : Nat) (s : Store) (uf : Nat) :
+    ∃ rest a, annotateInferE e env eff lvl s uf = a :: rest ∧
+      a.expr = e ∧ a.outcome = (inferE e env eff lvl s uf).out.outcome ∧
+      a.type_ = (inferE e env eff lvl s uf).out.ty ∧ a.effect = eff ∧
+      a.scope = env := by
+  cases e <;> simp only [annotateInferE] <;>
+    refine ⟨_, _, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Restricted P9, lambda case, stated over the derivation: the lambda's
+    arrow type is the derivation's own body type `ty`, and the theorem
+    carries the derivation as a conclusion as well as a hypothesis, so
+    neither is decorative. The value typing uses `ValTy.closureTyGen` at
+    exactly that `ty`. -/
+theorem p9_restricted_lambda_derivation (k : Nat) (x : String) (body : Expr) {ty : Ty}
+    (Γ : List (String × Ty)) (env : List (String × Val))
+    (h : RestrictedTyping body ((x, Ty.var false 0) :: Γ) ty) :
+    RestrictedTyping (Expr.lambda x body) Γ (Ty.arrow (Ty.var false 0) Ty.empty ty) ∧
+      ∃ v t, evalF (k + 1) (Expr.lambda x body) env = some (v, t) ∧
+        ValTy v (Ty.arrow (Ty.var false 0) Ty.empty ty) :=
+  ⟨RestrictedTyping.lambda h,
+   Val.closure x body env, [], evalF_lambda k x body env, ValTy.closureTyGen⟩
+
+/-- Environment consistency between a type environment and a value
+    environment: a name looked up in both gets a value of the type. -/
+def EnvCons (Γ : List (String × Ty)) (env : List (String × Val)) : Prop :=
+  ∀ x ty v, findFirst Γ (fun e => e.1 == x) = some (x, ty) →
+    findFirst env (fun e => e.1 == x) = some (x, v) → ValTy v ty
+
+/-- The core fragment of `RestrictedTyping`: `var`, `lambda` and `let_` only.
+    The `apply` case is blocker P9-APPLY in notes/formalization-gaps/STATE.md:
+    `ValTy` records no body typing or captured-environment consistency for a
+    closure, so an `apply` step cannot be discharged from `ValTy` alone. -/
+inductive CoreTyping : Expr -> List (String × Ty) -> Ty -> Prop
+  | var : ∀ {Γ : List (String × Ty)} {x : String} {ty : Ty},
+      findFirst Γ (fun e => e.1 == x) = some (x, ty) → CoreTyping (Expr.var x) Γ ty
+  | lambda : ∀ {Γ : List (String × Ty)} {x : String} {body : Expr} {ty : Ty},
+      CoreTyping body ((x, Ty.var false 0) :: Γ) ty →
+        CoreTyping (Expr.lambda x body) Γ (Ty.arrow (Ty.var false 0) Ty.empty ty)
+  | let_ : ∀ {Γ : List (String × Ty)} {x : String} {value body : Expr} {ty1 ty : Ty},
+      CoreTyping value Γ ty1 → CoreTyping body ((x, ty1) :: Γ) ty →
+        CoreTyping (Expr.let_ x value body) Γ ty
+
+/-- Core-fragment restricted P9 soundness: by induction on the `CoreTyping`
+    derivation, generalizing fuel, value environment and result. -/
+theorem p9_restricted_core_sound : ∀ {e : Expr} {Γ : List (String × Ty)} {ty : Ty},
+    CoreTyping e Γ ty →
+    ∀ (n : Nat) (env : List (String × Val)) {v : Val} {t : List (String × Val)},
+      evalF n e env = some (v, t) → EnvCons Γ env → ValTy v ty := by
+  intro e Γ ty h
+  induction h with
+  | var hLookup =>
+    intro n env v t hEval hCons
+    rename_i Γ' x ty'
+    cases n with
+    | zero => simp [evalF] at hEval
+    | succ n =>
+      cases hf : findFirst env (fun e => e.1 == x) with
+      | none => simp [evalF, hf] at hEval
+      | some entry =>
+        have hEntry : entry.1 = x := by
+          have hmem := findFirst_some_mem env _ entry hf
+          have hsome := findFirst_some env (fun e => e.1 == x) entry hmem hf
+          simpa [beq_iff_eq] using hsome
+        subst hEntry
+        simp only [evalF, hf] at hEval
+        obtain ⟨rfl, rfl⟩ := hEval
+        exact hCons _ _ _ hLookup hf
+  | lambda _hBody =>
+    intro n env v t hEval _hCons
+    rename_i Γ' x body ty
+    cases n with
+    | zero => simp [evalF] at hEval
+    | succ n =>
+      simp only [evalF] at hEval
+      obtain ⟨rfl, rfl⟩ := hEval
+      exact ValTy.closureTyGen
+  | let_ hv hb ihv ihb =>
+    intro n env v t hEval hCons
+    rename_i Γ' x value body ty1 ty
+    cases n with
+    | zero => simp [evalF] at hEval
+    | succ n =>
+      simp only [evalF] at hEval
+      cases hvEval : evalF n value env with
+      | none => simp [hvEval] at hEval
+      | some p =>
+        obtain ⟨v1, t1⟩ := p
+        have hvTy : ValTy v1 ty1 := ihv n env hvEval hCons
+        cases hbEval : evalF n body ((x, v1) :: env) with
+        | none => simp [hvEval, hbEval] at hEval
+        | some q =>
+          obtain ⟨v2, t2⟩ := q
+          have hbCons : EnvCons ((x, ty1) :: Γ') ((x, v1) :: env) := by
+            intro y ty w hLookup hFind
+            by_cases hyx : y = x
+            · subst hyx
+              simp only [findFirst, beq_self_eq_true, ite_true] at hLookup hFind
+              obtain ⟨rfl, rfl⟩ := hLookup
+              obtain ⟨rfl, rfl⟩ := hFind
+              exact hvTy
+            · have hne : ¬ x = y := fun h => hyx h.symm
+              simp only [findFirst, beq_iff_eq, hne, ite_false] at hLookup hFind
+              exact hCons y ty w hLookup hFind
+          have hbTy : ValTy v2 ty := ihb n ((x, v1) :: env) hbEval hbCons
+          simp [hvEval, hbEval] at hEval
+          obtain ⟨rfl, rfl⟩ := hEval
+          exact hbTy
+
+-- Variable indices occurring in a type, with duplicates (the potential
+-- below sums over occurrences, so duplicates are wanted).
+def varsOf : Ty -> List Nat
+  | Ty.var _ i => [i]
+  | Ty.arrow a e r => varsOf a ++ varsOf e ++ varsOf r
+  | Ty.list a => varsOf a
+  | Ty.record r => varsOf r
+  | Ty.union r => varsOf r
+  | Ty.rowExtend _ f r => varsOf f ++ varsOf r
+  | Ty.effectExtend _ l rp r => varsOf l ++ varsOf rp ++ varsOf r
+  | Ty.promise a => varsOf a
+  | _ => []
+
+/-- Stratified store: a rank function `ρ` strictly decreases along every
+    bound edge - every index occurring in a bound type has smaller rank
+    than the bound index itself. This is the invariant that makes
+    `occursF`'s bound-expansion step decrease the potential below. -/
+def StratifiedStore (ρ : Nat -> Nat) (s : Store) : Prop :=
+  ∀ e ∈ s, match e.2 with
+    | Binding.bound t => ∀ k ∈ varsOf t, ρ k < ρ e.1
+    | Binding.unbound _ => True
+
+def maxBoundTySize : Store -> Nat
+  | [] => 0
+  | (_, Binding.bound t) :: rest => max (tySize t) (maxBoundTySize rest)
+  | (_, Binding.unbound _) :: rest => maxBoundTySize rest
+
+/-- The `occursF` potential: type size plus a `B ^ (ρ k + 1)` weight per
+    index occurrence. Expanding a bound index trades its weight
+    for the bound type's size and strictly smaller-rank weights. -/
+def pot (ρ : Nat -> Nat) (B : Nat) (t : Ty) : Nat :=
+  tySize t + List.sum ((varsOf t).map (fun k => B ^ (ρ k + 1)))
+
+def potList (ρ : Nat -> Nat) (B : Nat) : List Ty -> Nat
+  | [] => 0
+  | t :: rest => pot ρ B t + potList ρ B rest
+
+theorem varsOf_length_le (t : Ty) : (varsOf t).length ≤ tySize t := by
+  induction t with
+  | var b i => simp [varsOf, tySize]
+  | arrow a e r ih1 ih2 ih3 => simp [varsOf, tySize]; omega
+  | binary => simp [varsOf, tySize]
+  | integer => simp [varsOf, tySize]
+  | string => simp [varsOf, tySize]
+  | empty => simp [varsOf, tySize]
+  | list a ih => simp [varsOf, tySize]; omega
+  | record r ih => simp [varsOf, tySize]; omega
+  | union r ih => simp [varsOf, tySize]; omega
+  | rowExtend l f r ih1 ih2 => simp [varsOf, tySize]; omega
+  | effectExtend l l' rp r ih1 ih2 ih3 => simp [varsOf, tySize]; omega
+  | never => simp [varsOf, tySize]
+  | promise a ih => simp [varsOf, tySize]; omega
+
+theorem sum_pow_le {ρ : Nat -> Nat} {B m : Nat} {l : List Nat}
+    (hB : 1 ≤ B) (h : ∀ k ∈ l, ρ k ≤ m) :
+    (l.map (fun k => B ^ (ρ k + 1))).sum ≤ l.length * B ^ (m + 1) := by
+  induction l with
+  | nil => simp
+  | cons k rest ih =>
+    simp only [List.map_cons, List.sum_cons, List.length_cons]
+    have hkρ : ρ k ≤ m := h k (by simp)
+    have hk : B ^ (ρ k + 1) ≤ B ^ (m + 1) := Nat.pow_le_pow_right hB (by omega)
+    have hrest := ih (fun k' hk' => h k' (by simp [hk']))
+    have hsplit : (rest.length + 1) * B ^ (m + 1) =
+        rest.length * B ^ (m + 1) + B ^ (m + 1) := by
+      rw [Nat.add_mul, Nat.one_mul]
+    omega
+
+theorem dictGet_mem {s : Store} {i : Nat} {b : Binding}
+    (h : dictGet s i = some b) : ∃ e ∈ s, e.1 = i ∧ e.2 = b := by
+  induction s with
+  | nil => simp [dictGet] at h
+  | cons a rest ih =>
+    simp only [dictGet] at h
+    by_cases hki : a.1 == i
+    · simp only [hki, ite_true] at h
+      have hi : a.1 = i := by simpa [beq_iff_eq] using hki
+      have hb : a.2 = b := Option.some.inj h
+      exact ⟨a, by simp, hi, hb⟩
+    · simp only [hki] at h
+      obtain ⟨e, he, h1, h2⟩ := ih h
+      exact ⟨e, by simp [he], h1, h2⟩
+
+theorem tySize_le_maxBoundTySize {s : Store} {i : Nat} {t : Ty}
+    (h : (i, Binding.bound t) ∈ s) : tySize t ≤ maxBoundTySize s := by
+  induction s with
+  | nil => simp at h
+  | cons a rest ih =>
+    simp only [List.mem_cons] at h
+    cases h with
+    | inl he =>
+      subst he
+      exact Nat.le_max_left _ _
+    | inr hr =>
+      have := ih hr
+      cases a with
+      | mk k b => cases b with
+        | bound t' => simp only [maxBoundTySize]; omega
+        | unbound _ => simp only [maxBoundTySize]; exact this
+
+theorem maxBoundTySize_append (l1 l2 : Store) :
+    maxBoundTySize (l1 ++ l2) = max (maxBoundTySize l1) (maxBoundTySize l2) := by
+  induction l1 with
+  | nil => simp [maxBoundTySize]
+  | cons a rest ih =>
+    cases a with
+    | mk k b => cases b with
+      | bound t => simp only [List.cons_append, maxBoundTySize, ih]; omega
+      | unbound _ => simp only [List.cons_append, maxBoundTySize, ih]
+
+theorem maxBoundTySize_filter_le (p : Nat × Binding -> Bool) (s : Store) :
+    maxBoundTySize (s.filter p) ≤ maxBoundTySize s := by
+  induction s with
+  | nil => simp [maxBoundTySize]
+  | cons a rest ih =>
+    by_cases hp : p a = true
+    · have hflt : List.filter p (a :: rest) = a :: List.filter p rest := by
+        simp [List.filter, hp]
+      rw [hflt]
+      cases a with
+      | mk k b => cases b with
+        | bound t => simp only [maxBoundTySize]; omega
+        | unbound _ => simp only [maxBoundTySize]; exact ih
+    · have hflt : List.filter p (a :: rest) = List.filter p rest := by
+        simp [List.filter, hp]
+      rw [hflt]
+      cases a with
+      | mk k b => cases b with
+        | bound t => simp only [maxBoundTySize]; omega
+        | unbound _ => simp only [maxBoundTySize]; exact ih
+
+theorem maxBoundTySize_dictInsert_unbound_le (s : Store) (i l : Nat) :
+    maxBoundTySize (dictInsert s i (Binding.unbound l)) ≤ maxBoundTySize s := by
+  rw [dictInsert, maxBoundTySize_append]
+  simp only [maxBoundTySize]
+  have h := maxBoundTySize_filter_le (fun e => e.1 != i) s
+  omega
+
+theorem stratified_dictInsert_unbound {ρ : Nat -> Nat} (s : Store) (i l : Nat)
+    (hs : StratifiedStore ρ s) : StratifiedStore ρ (dictInsert s i (Binding.unbound l)) := by
+  intro e he
+  rw [dictInsert, List.mem_append] at he
+  rcases he with h | h
+  · have hemem : e ∈ s := (List.mem_filter.mp h).1
+    exact hs e hemem
+  · rw [List.mem_singleton] at h; subst h; trivial
+
+theorem stratified_dictInsert_bound {ρ : Nat -> Nat} (s : Store) (i : Nat) (t : Ty)
+    (hvars : ∀ k ∈ varsOf t, ρ k < ρ i) (hs : StratifiedStore ρ s) :
+    StratifiedStore ρ (dictInsert s i (Binding.bound t)) := by
+  intro e he
+  rw [dictInsert, List.mem_append] at he
+  rcases he with h | h
+  · have hemem : e ∈ s := (List.mem_filter.mp h).1
+    exact hs e hemem
+  · rw [List.mem_singleton] at h; subst h; exact hvars
+
+theorem pot_arrow (ρ : Nat -> Nat) (B : Nat) (a e r : Ty) :
+    pot ρ B (Ty.arrow a e r) = 1 + pot ρ B a + pot ρ B e + pot ρ B r := by
+  simp only [pot, varsOf, tySize, List.map_append, List.sum_append]
+  omega
+
+theorem pot_list (ρ : Nat -> Nat) (B : Nat) (a : Ty) :
+    pot ρ B (Ty.list a) = 1 + pot ρ B a := by
+  simp only [pot, varsOf, tySize]
+  omega
+
+theorem pot_record (ρ : Nat -> Nat) (B : Nat) (r : Ty) :
+    pot ρ B (Ty.record r) = 1 + pot ρ B r := by
+  simp only [pot, varsOf, tySize]
+  omega
+
+theorem pot_union (ρ : Nat -> Nat) (B : Nat) (r : Ty) :
+    pot ρ B (Ty.union r) = 1 + pot ρ B r := by
+  simp only [pot, varsOf, tySize]
+  omega
+
+theorem pot_rowExtend (ρ : Nat -> Nat) (B : Nat) (l : String) (f r : Ty) :
+    pot ρ B (Ty.rowExtend l f r) = 1 + pot ρ B f + pot ρ B r := by
+  simp only [pot, varsOf, tySize, List.map_append, List.sum_append]
+  omega
+
+theorem pot_effectExtend (ρ : Nat -> Nat) (B : Nat) (l : String) (lift rp r : Ty) :
+    pot ρ B (Ty.effectExtend l lift rp r) = 1 + pot ρ B lift + pot ρ B rp + pot ρ B r := by
+  simp only [pot, varsOf, tySize, List.map_append, List.sum_append]
+  omega
+
+theorem pot_promise (ρ : Nat -> Nat) (B : Nat) (a : Ty) :
+    pot ρ B (Ty.promise a) = 1 + pot ρ B a := by
+  simp only [pot, varsOf, tySize]
+  omega
+
+theorem pot_leaf (ρ : Nat -> Nat) (B : Nat) (t : Ty)
+    (h : t = Ty.binary ∨ t = Ty.integer ∨ t = Ty.string ∨ t = Ty.empty ∨ t = Ty.never) :
+    pot ρ B t = 1 := by
+  rcases h with rfl | rfl | rfl | rfl | rfl <;> simp [pot, varsOf, tySize]
+
+theorem occursStep_pot_lt {ρ : Nat -> Nat} {B i lvl : Nat} {types : List Ty} {s : Store}
+    (hB : 1 ≤ B) (hs : StratifiedStore ρ s) (hmax : maxBoundTySize s < B)
+    (h : types ≠ []) :
+    match occursStep i lvl types s with
+    | .cont ts' s' => potList ρ B ts' < potList ρ B types ∧
+        StratifiedStore ρ s' ∧ maxBoundTySize s' ≤ maxBoundTySize s
+    | _ => True := by
+  cases htypes : types with
+  | nil => exact absurd htypes h
+  | cons t rest =>
+    cases t with
+    | var b j =>
+      by_cases hij : i == j
+      · have hstep : occursStep i lvl (Ty.var b j :: rest) s = .fail Reason.recursive s :=
+          by simp [occursStep, hij]
+        rw [hstep]; trivial
+      · have hpotvar : 1 ≤ pot ρ B (Ty.var b j) := by
+          simp only [pot, varsOf, tySize, List.map_cons, List.sum_cons, List.sum_nil]
+          have hpow : 0 < B ^ (ρ j + 1) := Nat.pow_pos (by omega)
+          omega
+        cases hget : dictGet s j with
+        | none =>
+          have hstep : occursStep i lvl (Ty.var b j :: rest) s = .cont rest s :=
+            by simp [occursStep, hij, hget]
+          rw [hstep]
+          refine ⟨?_, hs, Nat.le_refl _⟩
+          simp only [potList]; omega
+        | some bnd =>
+          cases bnd with
+          | unbound l =>
+            have hstep : occursStep i lvl (Ty.var b j :: rest) s =
+                .cont rest (dictInsert s j (Binding.unbound (min l lvl))) :=
+              by simp [occursStep, hij, hget]
+            rw [hstep]
+            refine ⟨?_, stratified_dictInsert_unbound s j _ hs,
+              maxBoundTySize_dictInsert_unbound_le s j _⟩
+            simp only [potList]; omega
+          | bound t' =>
+            obtain ⟨e, hemem, he1, he2⟩ := dictGet_mem hget
+            obtain ⟨ej, eb⟩ := e
+            simp only at he1 he2
+            subst he1; subst he2
+            have hstrat_t : ∀ k ∈ varsOf t', ρ k < ρ ej := by
+              have hh := hs (ej, Binding.bound t') hemem
+              exact hh
+            have ht'le : tySize t' ≤ maxBoundTySize s :=
+              tySize_le_maxBoundTySize (i := ej) (t := t') hemem
+            have hstep : occursStep i lvl (Ty.var b ej :: rest) s = .cont (t' :: rest) s :=
+              by simp [occursStep, hij, hget]
+            rw [hstep]
+            refine ⟨?_, hs, Nat.le_refl _⟩
+            have hpot : pot ρ B t' < pot ρ B (Ty.var b ej) := by
+              simp only [pot, varsOf, tySize, List.map_cons, List.sum_cons, List.sum_nil]
+              cases hrj : ρ ej with
+              | zero =>
+                have hvars : varsOf t' = [] := by
+                  cases hv : varsOf t' with
+                  | nil => rfl
+                  | cons k ks =>
+                    exfalso
+                    have hk := hstrat_t k (by simp [hv])
+                    simp [hrj] at hk
+                rw [hvars]
+                simp only [List.map_nil, List.sum_nil, Nat.add_zero]
+                have hB1 : B ^ (0 + 1) = B := by simp
+                rw [hB1]
+                have h1 : 1 ≤ tySize t' := sizeList_pos
+                omega
+              | succ m =>
+                have hsum : List.sum ((varsOf t').map (fun k => B ^ (ρ k + 1))) ≤
+                    tySize t' * B ^ (ρ ej) := by
+                  have hle := sum_pow_le (ρ := ρ) hB (l := varsOf t') (m := m)
+                    (fun k hk => by have hk2 := hstrat_t k hk; omega)
+                  have hlen := varsOf_length_le t'
+                  calc List.sum ((varsOf t').map (fun k => B ^ (ρ k + 1)))
+                      ≤ (varsOf t').length * B ^ (m + 1) := hle
+                    _ ≤ tySize t' * B ^ (m + 1) := Nat.mul_le_mul_right _ hlen
+                    _ = tySize t' * B ^ (ρ ej) := by rw [hrj]
+                have hP : B ≤ B ^ (ρ ej) := by
+                  rw [hrj]
+                  exact Nat.le_self_pow (by simp) B
+                have hB2 : 2 ≤ B := by
+                  have h1 : 1 ≤ tySize t' := sizeList_pos
+                  omega
+                have hmul : tySize t' * B ^ (ρ ej) ≤ (B - 1) * B ^ (ρ ej) :=
+                  Nat.mul_le_mul_right _ (by omega)
+                rw [Nat.sub_mul, Nat.one_mul] at hmul
+                have hpowpos : 0 < B ^ (ρ ej) := Nat.pow_pos (by omega)
+                have hcomm : B * B ^ (ρ ej) = B ^ (ρ ej) * B := Nat.mul_comm _ _
+                rw [hrj] at hsum hmul hP
+                have hcomm2 : B * B ^ (m + 1) = B ^ (m + 1) * B := Nat.mul_comm _ _
+                have hp0 : List.sum (List.map (fun k => B ^ (ρ k + 1)) ([] : List Nat)) = 0 := rfl
+                have hPpos : 0 < B ^ (m + 1) := Nat.pow_pos (by omega)
+                have hBo : B ^ (m + 1) ≤ B ^ (m + 1) * B := by
+                  calc B ^ (m + 1) = B ^ (m + 1) * 1 := by rw [Nat.mul_one]
+                    _ ≤ B ^ (m + 1) * B := Nat.mul_le_mul_left _ (by omega)
+                rw [Nat.pow_succ]
+                omega
+            simp only [potList]; omega
+    | arrow a e r =>
+      have hstep : occursStep i lvl (Ty.arrow a e r :: rest) s =
+          .cont (a :: e :: r :: rest) s := rfl
+      rw [hstep]
+      refine ⟨?_, hs, Nat.le_refl _⟩
+      simp only [potList]
+      rw [pot_arrow]
+      omega
+    | list a =>
+      have hstep : occursStep i lvl (Ty.list a :: rest) s = .cont (a :: rest) s := rfl
+      rw [hstep]
+      refine ⟨?_, hs, Nat.le_refl _⟩
+      simp only [potList]
+      rw [pot_list]
+      omega
+    | record r =>
+      have hstep : occursStep i lvl (Ty.record r :: rest) s = .cont (r :: rest) s := rfl
+      rw [hstep]
+      refine ⟨?_, hs, Nat.le_refl _⟩
+      simp only [potList]
+      rw [pot_record]
+      omega
+    | union r =>
+      have hstep : occursStep i lvl (Ty.union r :: rest) s = .cont (r :: rest) s := rfl
+      rw [hstep]
+      refine ⟨?_, hs, Nat.le_refl _⟩
+      simp only [potList]
+      rw [pot_union]
+      omega
+    | rowExtend l f r =>
+      have hstep : occursStep i lvl (Ty.rowExtend l f r :: rest) s =
+          .cont (f :: r :: rest) s := rfl
+      rw [hstep]
+      refine ⟨?_, hs, Nat.le_refl _⟩
+      simp only [potList]
+      rw [pot_rowExtend]
+      omega
+    | effectExtend l lift rp r =>
+      have hstep : occursStep i lvl (Ty.effectExtend l lift rp r :: rest) s =
+          .cont (lift :: rp :: r :: rest) s := rfl
+      rw [hstep]
+      refine ⟨?_, hs, Nat.le_refl _⟩
+      simp only [potList]
+      rw [pot_effectExtend]
+      omega
+    | promise a =>
+      have hstep : occursStep i lvl (Ty.promise a :: rest) s = .cont (a :: rest) s := rfl
+      rw [hstep]
+      refine ⟨?_, hs, Nat.le_refl _⟩
+      simp only [potList]
+      rw [pot_promise]
+      omega
+    | binary =>
+      have hstep : occursStep i lvl (Ty.binary :: rest) s = .cont rest s := rfl
+      rw [hstep]
+      refine ⟨?_, hs, Nat.le_refl _⟩
+      simp only [potList]
+      rw [pot_leaf ρ B Ty.binary (Or.inl rfl)]
+      omega
+    | integer =>
+      have hstep : occursStep i lvl (Ty.integer :: rest) s = .cont rest s := rfl
+      rw [hstep]
+      refine ⟨?_, hs, Nat.le_refl _⟩
+      simp only [potList]
+      rw [pot_leaf ρ B Ty.integer (Or.inr (Or.inl rfl))]
+      omega
+    | string =>
+      have hstep : occursStep i lvl (Ty.string :: rest) s = .cont rest s := rfl
+      rw [hstep]
+      refine ⟨?_, hs, Nat.le_refl _⟩
+      simp only [potList]
+      rw [pot_leaf ρ B Ty.string (Or.inr (Or.inr (Or.inl rfl)))]
+      omega
+    | empty =>
+      have hstep : occursStep i lvl (Ty.empty :: rest) s = .cont rest s := rfl
+      rw [hstep]
+      refine ⟨?_, hs, Nat.le_refl _⟩
+      simp only [potList]
+      rw [pot_leaf ρ B Ty.empty (Or.inr (Or.inr (Or.inr (Or.inl rfl))))]
+      omega
+    | never =>
+      have hstep : occursStep i lvl (Ty.never :: rest) s = .cont rest s := rfl
+      rw [hstep]
+      refine ⟨?_, hs, Nat.le_refl _⟩
+      simp only [potList]
+      rw [pot_leaf ρ B Ty.never (Or.inr (Or.inr (Or.inr (Or.inr rfl))))]
+      omega
+
+theorem occursF_fuel_bound_stratified : ∀ (k : Nat) (ρ : Nat -> Nat) (B i lvl : Nat)
+    (types : List Ty) (s : Store),
+    1 ≤ B → StratifiedStore ρ s → maxBoundTySize s < B → potList ρ B types < k →
+      occursF k i lvl types s ≠ URes.outOfFuel := by
+  intro k
+  induction k with
+  | zero => intro ρ B i lvl types s _ _ _ hk; omega
+  | succ k ih =>
+    intro ρ B i lvl types s hB hs hmax hk hres
+    cases htypes : types with
+    | nil => simp [occursF, occursStep, htypes] at hres
+    | cons t rest =>
+      rw [htypes] at hres hk
+      cases hstep : occursStep i lvl (t :: rest) s with
+      | done s' => simp [occursF, hstep] at hres
+      | fail r s' => simp [occursF, hstep] at hres
+      | cont ts' s' =>
+        have hlt := occursStep_pot_lt (i := i) (lvl := lvl) hB hs hmax
+          (show (t :: rest) ≠ [] by simp)
+        simp only [hstep] at hlt
+        obtain ⟨hlt, hs', hmax'⟩ := hlt
+        have hB' : maxBoundTySize s' < B := by omega
+        exact ih ρ B i lvl ts' s' hB hs' hB' (by omega)
+          (by simpa [occursF, hstep] using hres)
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -5095,3 +5618,25 @@ theorem p9_restricted_lambda (k : Nat) (x : String) (body : Expr) {ty : Ty}
 #print axioms p9_not_universal_over_other
 #print axioms restrictedTyping_no_other
 #print axioms p9_restricted_lambda
+#print axioms annotateInferE_head_fields
+#print axioms p9_restricted_lambda_derivation
+#print axioms p9_restricted_core_sound
+#print axioms varsOf_length_le
+#print axioms sum_pow_le
+#print axioms dictGet_mem
+#print axioms tySize_le_maxBoundTySize
+#print axioms maxBoundTySize_append
+#print axioms maxBoundTySize_filter_le
+#print axioms maxBoundTySize_dictInsert_unbound_le
+#print axioms stratified_dictInsert_unbound
+#print axioms stratified_dictInsert_bound
+#print axioms pot_arrow
+#print axioms pot_list
+#print axioms pot_record
+#print axioms pot_union
+#print axioms pot_rowExtend
+#print axioms pot_effectExtend
+#print axioms pot_promise
+#print axioms pot_leaf
+#print axioms occursStep_pot_lt
+#print axioms occursF_fuel_bound_stratified

@@ -40,7 +40,7 @@ pairs=$( { for f in $docs; do fold "$f"; done \
   # Normalise them to the same name:NNN shape so the declaration lookup below
   # checks them too (previously these were silently skipped).
   for f in $docs; do fold "$f"; done \
-  | grep -ohE '`[A-Za-z_][A-Za-z0-9_.]*[ ]\[`[0-9]{3,4}`\]' \
+  | grep -ohE '`[A-Za-z_][A-Za-z0-9_.]* \[`[0-9]{3,4}`\]' \
   | tr -d '`[]' | sed 's/ /:/'; } | sort -u)
 
 bad=$(printf '%s\n' "$pairs" | awk -v lean="$lean" '
