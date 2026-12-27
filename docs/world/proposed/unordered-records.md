@@ -3,7 +3,7 @@ id: unordered-records
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-26
+verified_at: 2026-12-27
 verify: "! grep -rq 'MapEmpty\\|MapInsert' packages/gleam_ir/src/eyg/ir/tree.gleam && ! grep -Eq '\"name\": \"(map|dict)[^\"]*\"' spec/builtins.json && grep -q 'Record(fields: Dict' packages/gleam_interpreter/src/eyg/interpreter/value.gleam && grep -q 'fn rewrite_row' packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam"
 confidence: medium
 sources: [packages/gleam_interpreter/src/eyg/interpreter/value.gleam, packages/gleam_compiler/src/eyg/compiler/js.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_ir/src/eyg/ir/tree.gleam, spec/README.md, spec/builtins.json, guides/learn/writing_scripts.md, eyg_packages/json/index.eyg, docs/world/proposed/scoped-labels.md, docs/world/proposed/row-polymorphism.md]
@@ -127,6 +127,24 @@ existing record type, needing no new value form.
   spread; step 3's `Map` is orthogonal to the tiers, and Tier 5's
   boundary decode is where the "unordered at boundaries" intuition
   is honoured.
+
+## Tradeoffs
+
+The only proposal that keeps the current `Dict` runtime and IR
+node set. It buys determinism and no new value forms; it does
+not buy field-level polymorphism.
+
+| Alternative | Gain | Lose |
+| --- | --- | --- |
+| `scoped-labels.md` | No ordered-association-list representation, no `eq-swap`, no witness | No duplicate labels; absence must be stated, not shadowed |
+| `row-polymorphism.md` | No annotation syntax, no negative constraints, no defaults machinery | No rest patterns, spread, or `omit`/`rename`; merge is a bare operator, not an algebra |
+| `record-reflection.md` | No `!name` entries, no closed-row rule, no `Dynamic` question | No enumeration (`record_fields`) or literal-label `record_get` |
+| `record-merge.md` | Step 1 (canonical identity) is cheaper than any new typing rule; step 3's `Map` is a distinct, honest type | Step 2's merge operator still needs the closed-row typing rule; `Map` iteration order must be specified |
+
+What it does not buy: a generic `merge : (a, b) -> a+b`, field
+enumeration, or defaults. Step 1 is already largely true in
+unification, so the real work is step 2 — the same rule
+`record-merge.md` option A needs.
 
 ## Verification performed
 

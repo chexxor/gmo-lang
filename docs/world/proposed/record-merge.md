@@ -3,7 +3,7 @@ id: record-merge
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-26
+verified_at: 2026-12-27
 verify: "eyg eval -c 'let p = {name: \"a\", age: 1} {age: 2, ..p}' | grep -q 'age: 2' && ! eyg eval -c 'let p = {name: \"a\"} {age: 2, ..p}' >/dev/null 2>&1 && ! grep -rq 'record_merge' packages/gleam_analysis/src spec/evaluation/builtins_suite.json"
 confidence: high
 sources: [guides/learn/syntax.md, guides/use/builtins_reference.md, guides/internals/class_dictionaries.md, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_compiler/src/eyg/compiler/js.gleam, spec/evaluation/builtins_suite.json, notes/classes-as-records.md]
@@ -89,6 +89,22 @@ can follow it.
   order may not matter; confirm before promising anything.
 - Whether the result row stays open when the base row is open.
 - Whether merge is allowed on union rows (tagged values) as well as record rows.
+
+## Tradeoffs
+
+Narrowest of the five: one operation (merge), no enumeration, no
+new type machinery beyond a closed-row typing rule.
+
+| Alternative | Gain | Lose |
+| --- | --- | --- |
+| `record-reflection.md` | No bespoke rule to invent — this is its Phase 2 | No `record_fields`/`record_get`; no enumeration at all |
+| `row-polymorphism.md` | No annotation syntax, no row variables; works today | No rest patterns, spread, or defaults; merge is a builtin, not syntax |
+| `scoped-labels.md` | No representation change, no second kind, no witness | Merge stays closed-row; no generic `merge`, no duplicates |
+| `unordered-records.md` | Cheaper than step 3's `Map`; step 2 is exactly this | Adds a `!name` — under the 2026-12-26 no-new-builtins goal, option B (syntax) is the surviving form |
+
+What it does not buy: a reusable polymorphic `merge`, field
+enumeration, or defaults. Option A (builtin) is out under the
+no-new-builtins goal; option B (syntax) is the surviving form.
 
 ## Verification performed
 

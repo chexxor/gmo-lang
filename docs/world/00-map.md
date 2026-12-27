@@ -98,15 +98,15 @@ the command that re-checks each one. Task state and session narrative do not bel
 | publish-check-gate | Proposal: run the analysis pass locally, before any network call, when publishing. | delegate | 2026-12-26 |
 | publish-dialect-parity | Proposal: the publish path must run the same dialect and the same elaboration pass as `run`, `check` and `compile`, and ... | delegate | 2026-12-26 |
 | publish-local-gate | The concrete version of options A and B in [publish-check-gate](publish-check-gate.md): run the hub's gate in the CLI ... | delegate | 2026-12-26 |
-| record-merge | Proposal: build one record from two, the second record's fields winning. | delegate | 2026-12-26 |
-| record-reflection | Proposal: give EYG a record-reflection builtin family — enumerate, read, and rebuild records by label at run time — so ... | delegate | 2026-12-26 |
+| record-merge | Proposal: build one record from two, the second record's fields winning. | delegate | 2026-12-27 |
+| record-reflection | Proposal: give EYG a record-reflection builtin family — enumerate, read, and rebuild records by label at run time — so ... | delegate | 2026-12-27 |
 | release-attestation | Proposal: record *what was checked* about a published module, next to the module, so a consumer does not have to re-run ... | delegate | 2026-12-26 |
 | repository-architecture | **Prediction, stated as a proposal:** an EYG package repository needs four layers, and the line between them should be ... | delegate | 2026-12-26 |
-| row-polymorphism | Proposal: row polymorphism first, then a term-level record algebra and optional fields — a tiered alternative to both ... | delegate | 2026-12-26 |
-| scoped-labels | Proposal: re-found EYG records on **scoped labels** (Leijen, *Extensible records with scoped labels*, TFP 2005) instead ... | delegate | 2026-12-26 |
+| row-polymorphism | Proposal: row polymorphism first, then a term-level record algebra and optional fields — a tiered alternative to both ... | delegate | 2026-12-27 |
+| scoped-labels | Proposal: re-found EYG records on **scoped labels** (Leijen, *Extensible records with scoped labels*, TFP 2005) instead ... | delegate | 2026-12-27 |
 | surface-envelope | **Claim:** the effect surface - which effects a program may perform and under which policy fields - can be declared in ... | delegate | 2026-12-26 |
 | surface-ir-bridge | **Claim, not proved:** no theorem in `formal/lean/Theorems.lean` connects EYG source text to the IR, and no theorem in ... | delegate | 2026-12-26 |
-| unordered-records | Proposal: do **not** add a second kind of record (an "unordered record"). | delegate | 2026-12-26 |
+| unordered-records | Proposal: do **not** add a second kind of record (an "unordered record"). | delegate | 2026-12-27 |
 | codemode-effect-surface | ## Why A session that asks "which effects can I perform here?" currently derives the answer from three places: the ... | delegate | 2026-12-26 |
 | adding-a-backend | A backend reads `Node(Expression, meta)` and produces something that runs. | human | 2026-12-26 |
 | adding-an-ir-node | A new node is not a syntax change. | human | 2026-12-26 |

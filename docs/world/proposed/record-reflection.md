@@ -3,7 +3,7 @@ id: record-reflection
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-26
+verified_at: 2026-12-27
 verify: "! grep -Eq '\"name\": \"record_(fields|get|set|to_pairs|fold|merge)\"' spec/builtins.json && ! grep -rq 'record_fields\\|record_get\\|record_set\\|record_to_pairs\\|record_fold\\|record_merge' packages/gleam_analysis/src packages/gleam_interpreter/src packages/gleam_compiler/src && grep -q 'Record(fields: Dict' packages/gleam_interpreter/src/eyg/interpreter/value.gleam && grep -q '\"t\": \"record\"' spec/builtins.json"
 confidence: medium
 sources: [spec/builtins.json, spec/evaluation/builtins_suite.json, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_interpreter/src/eyg/interpreter/value.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_compiler/src/eyg/compiler/js.gleam, packages/gleam_cli/src/eyg/cli/internal/contract.gleam, guides/learn/syntax.md, guides/use/builtins_reference.md, examples/macros/merge_macros.eyg, notes/classes-as-records.md, docs/world/proposed/record-merge.md]
@@ -31,15 +31,11 @@ let merge_records = (a, b) -> { {x: b.x, y: b.y, z: b.z} }
 ```
 
 `a` is never read; the result is always exactly `{x, y, z}` from `b`. Any other label set fails at run time (`record {p: 10, q: 20,
-r: 30} has no field: x`) or silently drops fields. The same shape-dependence recurs wherever records carry configuration: class
-dictionaries (`notes/classes-as-records.md`), handler sets, test doubles, defaults-plus-override. Workarounds: repeat every
-field of the base record, a macro inspecting literal arguments, or accept the fixed-shape function.
+r: 30} has no field: x`) or silently drops fields. The same shape-dependence recurs wherever records carry configuration: class dictionaries (`notes/classes-as-records.md`), handler sets, test doubles, defaults-plus-override. Workarounds: repeat every field of the base record, a macro inspecting literal arguments, or accept the fixed-shape function.
 
 Corrected goal sentence (round 2): `merge` becomes a **builtin with a closed-row rule** — a real improvement over the macro
 (it works through variables and fails at the call site with a named diagnostic instead of at run time) — but it is *not*
-ordinary library EYG, and a reusable polymorphic `merge` cannot be written in this design (see Phase 0b). The cost line runs
-between *structural* operations (labels, merge, get) and *quantity* operations (fold, map, pairs), the latter of which cannot
-be typed on heterogeneous records without the erased type rejected below.
+ordinary library EYG, and a reusable polymorphic `merge` cannot be written in this design (see Phase 0b). The cost line runs between *structural* operations (labels, merge, get) and *quantity* operations (fold, map, pairs), the latter of which cannot be typed on heterogeneous records without the erased type rejected below.
 
 ## Organising principle
 
@@ -72,21 +68,20 @@ Quantity operations are a boundary of the design, not a gate that can be deferre
   `spec/builtins.json`'s `type_grammar` defines `record` as a closed list of `rows` — no way to declare "any record" or a free
   tail; every existing builtin returning a record returns a closed shape (e.g. `!string_split` → `{head, tail}`). The open-row
   form is the real deliverable of Phase 0: a contract change consumed by three tables with parity tests.
-- **Record update is overwrite-only; the type system is kindless.** `{age: 2, ..person}` works; `{new_field: 1, ..person}` fails
-  with `missing record field` (`syntax.md:356-367`), the typing rule is fixed-shape (`overwrite(l)`, `contextual.gleam`), and
-  `isomorphic.gleam:1-6` gives one kind for all types. A builtin's declared type is a scheme over quantified variables;
+- **Record update is overwrite-only; the type system is kindless.** `{age: 2, ..person}` works; `{new_field: 1, ..person}`
+  fails with `missing record field` (`syntax.md:356-367`); the typing rule is fixed-shape (`overwrite(l)`, `contextual.gleam`)
+  and `isomorphic.gleam:1-6` gives one kind for all types. A builtin's declared type is a scheme over quantified variables;
   `merge(r1, r2)` is a type-level function of two rows, which no `tail: var` form creates.
 - **No reflection exists; `!capture` is not a precedent.** `contract.gleam` reads `spec/builtins.json`; the analysis and
-  interpreter tables must agree with it, and the JS backend builds plain objects via `Object.entries(value.record)`
-  (`js.gleam:189`). No `record_*` name appears in `spec/builtins.json` or any runtime package (the only `record_fields` is an
-  IR-node helper in `macro_expand.gleam:206`). The earlier draft's `!capture` precedent was wrong: no `capture` entry, only a
+  interpreter tables must agree, and the JS backend builds plain objects via `Object.entries(value.record)` (`js.gleam:189`).
+  No `record_*` name appears in `spec/builtins.json` or any runtime package (the only `record_fields` is an IR-node helper
+  in `macro_expand.gleam:206`). The earlier draft's `!capture` precedent was wrong: no `capture` entry, only a
   commented-out line at `contextual.gleam:1284`.
 
 ## Candidate surface
 
-Split by `kind`: `pure` means "takes no EYG function argument"; any member taking a reducer is `reentrant` with
-`callbacks: "all"` (the row in scope at the call site), like `fix`, `list_fold` and `binary_fold`. The pure members imply no
-policy or effect-system change; reentrant ones do.
+Split by `kind`: `pure` means "takes no EYG function argument"; any member taking a reducer is `reentrant` with `callbacks: "all"`
+(the row in scope at the call site), like `fix`, `list_fold` and `binary_fold`. The pure members imply no policy or effect-system change; reentrant ones do.
 
 | Candidate | Kind | Shape | Purpose |
 | --- | --- | --- | --- |
@@ -100,20 +95,18 @@ policy or effect-system change; reentrant ones do.
 
 ## The crux: heterogeneous values
 
-`!record_fields` is easy to type — its result mentions no field type. Structural operations determine field types without a
-new type. Everything else hands a value of *unknown static type* to user code: `record_fold`'s `f` receives
-`(String, <value>, Acc)`; `record_set`'s result row depends on whether `label` was already present. Candidate answers:
+`!record_fields` is easy to type — its result mentions no field type. Structural operations determine field types without a new
+type. Everything else hands a value of *unknown static type* to user code: `record_fold`'s `f` receives `(String, <value>, Acc)`;
+`record_set`'s result row depends on whether `label` was already present. Candidate answers:
 
 1. **Closed rows only.** Require the argument's row to be fully known at the call site. This is what `record_merge` and
    `record_get` adopt (Phase 0b).
 2. **An erased dynamic value.** A new `Dynamic` (or "any") type with casts or `Result`-returning accessors. The only design
    making `record_fold`/`record_get` fully general, and the most invasive: type grammar, unification, printer, error messages,
-   JS value representation, every "does this unify" rule. **Rejected for this ADR** — a hole inside the checked region of a
-   language whose pitch is safe embedding.
+   JS value representation, every "does this unify" rule. **Rejected for this ADR** — a hole inside the checked region of a language whose pitch is safe embedding.
 3. **Homogeneous records only.** Fold/pairs only records whose fields share one type — narrow, not the motivating case.
    `record_to_pairs` adopts this; `record_fold` remains gated.
-4. **Do not reflect; merge only.** The `record-merge.md` proposal. **Dominant**, not a fallback: it needs the same row-union
-   rule as (2), so it does not avoid the typing work — it just avoids the soundness cost.
+4. **Do not reflect; merge only.** The `record-merge.md` proposal. **Dominant**, not a fallback: it needs the same row-union rule as (2), so it does not avoid the typing work — it just avoids the soundness cost.
 5. **Literal-label typing for `record_get`.** The analysis rule inspects the term, not only its type: the second argument must
    be a string literal term (`{tag: "string", …}`); `let k = "x"` does **not** count. Anything else →
    `RECORD_GET_LABEL_NOT_LITERAL`, naming the expression. Zero new type machinery, at the cost of a non-uniform typing rule
@@ -126,34 +119,30 @@ Union reflection: **no** — a union *value* is a tag with a payload and no sibl
 
 ## Revised plan (phased; stop after any phase if the previous one changes the answer)
 
-**Phase 0a — answered.** Unification is order-insensitive (`rewrite_row`); no canonical/sorted-rows rule needed. Remaining:
-confirm the open-row form maps to a fresh quantified row var (`q(key)`).
+**Phase 0a — answered.** Unification is order-insensitive (`rewrite_row`); no canonical/sorted-rows rule needed. Remaining: confirm the open-row form maps to a fresh quantified row var (`q(key)`).
 
 **Phase 0b — contract fix plus the merge rule.** Add the open-row form to `type_grammar`: a `record` entry with
-`"rows": [...]` plus an optional `"tail": { "t": "var", "key": N }` (omitted = closed). Split `kind`/`callbacks`. Then the
-bespoke `record_merge` analysis rule (not a declared scheme, not an open-row result — a duplicate surfacing lines away
-from the merge is a diagnostic at the wrong stage):
+`"rows": [...]` plus an optional `"tail": { "t": "var", "key": N }` (omitted = closed). Split `kind`/`callbacks`. Then the bespoke
+`record_merge` analysis rule (not a declared scheme, not an open-row result — a duplicate surfacing lines away from the
+merge is a diagnostic at the wrong stage):
 
 1. Infer `ta = Record(r1)`, `tb = Record(r2)`.
 2. Require `r1`, `r2` ground: walk each `RowExtend` chain; its tail must be `Empty`. Any unbound `Var` tail → diagnostic
-   `RECORD_MERGE_OPEN_ROW` naming `a` and `b`: "`!record_merge` needs both records' field sets known at this call site; `a`
-   has an undetermined row (it is still a parameter of the enclosing function)".
+   `RECORD_MERGE_OPEN_ROW` naming `a` and `b`: "`!record_merge` needs both records' field sets known at this call site; `a` has an undetermined row (it is still a parameter of the enclosing function)".
 3. Result: for each label in `labels r1 ∪ labels r2`, `type(l)` is `type_in_r2(l)` if `l ∈ r2` else `type_in_r1(l)`.
 4. Return `Record(r)`, chain built in sorted label order.
 
 Properties: no new unification rule, no new kind, no constraint store, deterministic, closed result. Cost, stated plainly:
 `let m = (a, b) -> !record_merge(a, b)` is rejected — both parameters are fresh vars when the body is checked, so there is no
-reusable polymorphic `merge`; merges happen at call sites, through variables whose rows are pinned by unification.
+reusable polymorphic `merge`; merges happen at call sites through variables whose rows are pinned by unification.
 
 **Phase 1 — `record_fields` only** (pure, total, arity 1), sorted by code point, no duplicates, documented as "order not
-preserved at run time". A contract de-risk, not a typing de-risk: it exercises the wildcard form, the `kind` split, both
-backends' parity, and diagnostic plumbing. Suite: empty, unit (`record_fields(())` is `[]`), one-field, many-field, open-row.
+preserved at run time". A contract de-risk, not a typing de-risk: it exercises the wildcard form, the `kind` split, both backends'
+parity, and diagnostic plumbing. Suite: empty, unit, one-field, many-field, open-row.
 
-**Phase 2 — `record_merge`** with the bespoke rule from 0b; rewrite the `merge_records` example. Do not start until the
-rule replaces "the row rule from 0a".
+**Phase 2 — `record_merge`** with the bespoke rule from 0b; rewrite the `merge_records` example. Do not start until the rule replaces "the row rule from 0a".
 
-**Phase 3 — `record_get`** with literal-only typing (option 5); variable labels rejected with a named diagnostic. Plus the
-`record_get((), "x")` unit case (ground row, label absent → `Result(Never, String)`).
+**Phase 3 — `record_get`** with literal-only typing (option 5); variable labels rejected with a named diagnostic. Plus the `record_get((), "x")` unit case (ground row, label absent → `Result(Never, String)`).
 
 **Phase 4 (gated) — `record_fold` (reentrant, `callbacks: "all"`), `record_set`, homogeneous `record_to_pairs`.** Only if a
 second and third caller exist that are not `merge`. **Phase 5 (deferred) — surface sugar:** `{..a, ..b}` / `{..base}` reusing the
@@ -161,11 +150,8 @@ Phase 2 rule and the record-literal grammar (`parser.gleam`). Never before Phase
 ## Who is served, who flips the coin
 
 - **Served by Phases 1–3, no `Dynamic` needed — class dictionaries.** A record of operations with different signatures that
-  never needs a fold: read with literal labels, merged at concrete call sites (ground rows), enumerated. This removes the
-  most plausible reason to reopen `Dynamic`.
-- **Flips the coin: serialization.** `encode`/`decode`, JSON-out, snapshotting, or any generic "print this record" traverses
-  a record whose field types are genuinely unknown and puts each in a term position — the second caller that would justify
-  `Dynamic`. **Also flips it: heterogeneous fold for validation** (walk a record and check every field satisfies a predicate).
+  never needs a fold: read with literal labels, merged at concrete call sites (ground rows), enumerated. This removes the most plausible reason to reopen `Dynamic`.
+- **Flips the coin: serialization.** `encode`/`decode`, JSON-out, snapshotting, or any generic "print this record" traverses a record whose field types are genuinely unknown and puts each in a term position — the second caller that would justify `Dynamic`. **Also flips it: heterogeneous fold for validation** (walk a record and check every field satisfies a predicate).
 
 ## Scope and cost by package
 
@@ -179,14 +165,28 @@ Phase 2 rule and the record-literal grammar (`parser.gleam`). Never before Phase
 
 ## Risks and open questions
 
-- **Non-identifier labels, decided asymmetric (round 2).** Create paths reject (`record_set`); read paths accept
-  (`record_get`, `record_fields`, `record_merge`) — a host record may legitimately carry `"a-b"`. Print with quoting and
-  escaping in diagnostics regardless.
+- **Non-identifier labels, decided asymmetric (round 2).** Create paths reject (`record_set`); read paths accept (`record_get`,
+  `record_fields`, `record_merge`) — a host record may legitimately carry `"a-b"`. Print with quoting and escaping in diagnostics regardless.
 - **Cross-runtime parity.** Integer-like keys (`"0"`, `"12"`) enumerate first, numerically, in `Object.keys`; Gleam's `Dict`
   order is unspecified too. Sort at the API boundary in both backends by code point; `!equal` structural-by-sorted-labels.
 - **`record_merge` row union.** Phase 2 does not start until the bespoke Phase 0b rule is paper-checked.
-- **Non-uniform `record_get` typing** (option 5): a literal-only rule that inspects the term is a precedent the checker lacks.
-  Keep it scoped to `record_get`.
+- **Non-uniform `record_get` typing** (option 5): a literal-only rule that inspects the term is a precedent the checker lacks. Keep it scoped to `record_get`.
+
+## Tradeoffs
+
+The only proposal that works on the current `Dict` runtime and IR
+with no representation change — and the only one that adds builtins,
+which the 2026-12-26 no-new-builtins goal rules out.
+
+| Alternative | Gain | Lose |
+| --- | --- | --- |
+| `scoped-labels.md` | No witness layer, no second kind, no order-observability | Bespoke closed-row rule and literal-only `record_get`; no generic `merge` |
+| `row-polymorphism.md` | No annotation syntax, no row variables; enumeration comes for free | No rest patterns, spread, or defaults |
+| `unordered-records.md` | Step 1 is already largely true; enumeration and `record_get` are extra, not a rewrite | Adds `!name` entries to `spec/builtins.json` and every runtime table |
+| `record-merge.md` | Same closed-row cost, plus enumeration and `record_get` | The bespoke rule is still needed — this is `record-merge` plus reflection, not a different typing story |
+
+What it does not buy: a polymorphic `merge`, payload-aware fold, or
+defaults. Phases 1–3 are on hold under the no-new-builtins goal.
 
 ## Verification performed
 

@@ -3,7 +3,7 @@ id: row-polymorphism
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-26
+verified_at: 2026-12-27
 verify: "! grep -rq 'Lacks\\|RowVar' packages/gleam_analysis/src packages/gleam_parser/src && grep -q 'Only fields already in the record can be overwritten' guides/learn/syntax.md && grep -q 'there is no rest or spread syntax' guides/learn/syntax.md && grep -q 'fn overwrite' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam"
 confidence: medium
 sources: [guides/learn/syntax.md, guides/learn/writing_scripts.md, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_parser/src/eyg/parser/lexer.gleam, packages/gleam_ir/src/eyg/ir/tree.gleam, eyg_packages/json/index.eyg, docs/world/proposed/scoped-labels.md, docs/world/proposed/record-reflection.md]
@@ -181,6 +181,23 @@ names visible to the type checker, erased from the runtime".
   defaults-plus-override case that plan motivates. That plan's
   Phases 1–3 (builtin family) remain on hold under the
   no-new-builtins goal. `unordered-records.md` argues against a second record kind and that step 1 (canonical type identity) is already largely true in unification.
+
+## Tradeoffs
+
+The only proposal that keeps distinct labels *and* gives a
+reusable, write-once update helper, without changing the runtime
+representation. It pays in syntax and constraint machinery.
+
+| Alternative | Gain | Lose |
+| --- | --- | --- |
+| `scoped-labels.md` | Keeps `Dict`, no duplicate labels to print or canonicalise, no second kind | Needs negative constraints (`\ field`) where scoped labels need none; no `concat` constructor |
+| `record-reflection.md` | No `!name` entries; operations are structural, not builtins | Needs annotation syntax or inference-only row variables — neither exists yet |
+| `unordered-records.md` | Rest patterns, spread and defaults, not just canonical identity + a bare merge operator | Pays for negative constraints and (Tier 1) annotation syntax; `Map` is orthogonal, not included |
+| `record-merge.md` | Merge is syntax over existing IR nodes, not a builtin; rest patterns unlock per-shape helpers | Tier 4 (type-level field lists) is the only route to a truly generic `merge`, and it is the layering risk |
+
+What it does not buy: duplicate labels, a witness eliminator, or
+a `Map`. Tier 4's generic `merge` is the one part that can
+compromise the minimal-IR layering.
 
 ## Verification performed
 
