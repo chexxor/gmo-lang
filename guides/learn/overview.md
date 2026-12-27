@@ -7,11 +7,10 @@ order: 5
 
 # EYG overview
 
-This page is an explanation: it says what EYG is and why it is shaped the way it
-is. It is neither a tutorial nor a reference. To build something, follow the
-[reading order](#reading-order) below; for precise answers, use the reference
-pages it names. This page is also the hub: it links every other guide, each
-with a one-line purpose.
+What EYG is and why it is shaped the way it is. This is neither a tutorial
+nor a reference. To build something, follow the [reading order](#reading-order)
+below; for precise answers, use the reference pages it names. This guide is
+also the hub: it links every other guide, each with a one-line purpose.
 
 ## What EYG is
 

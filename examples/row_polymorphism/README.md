@@ -11,10 +11,11 @@ record with these fields, plus rest" and reused across shapes:
 - `hide_password` drops a named field with a rest pattern, so a
   record can be sanitised whatever else it carries.
 
-`main.eyg` is a script that demonstrates each form, including the
-pantry `records.add_admin` and `records.omit_password` helpers built
-on them. The pantry is bound with a relative import of the same
-source the published packet carries.
+`main.eyg` is a script that demonstrates each form with helpers
+(`hide_password`, `promote`, `birthday`) defined in user code:
+field-naming helpers belong there, not in the app-agnostic pantry.
+The pantry is bound with a relative import of the same source the
+published packet carries, for `records.equal`.
 
 ## Run it
 
@@ -30,6 +31,5 @@ hide_password(bob).name: Bob
 promote({name: Ada}).admin: True
 promote(bob).admin: True
 birthday(ada).age: 37
-records.add_admin({name: Ada}).admin: True
-records.omit_password(ada).name: Ada
+records.equal(ada, ada): True
 ```

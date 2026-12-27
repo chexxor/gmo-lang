@@ -173,7 +173,37 @@ if [ -f docs/world/00-map.md ]; then
   done < <(awk -F'|' 'NF >= 5 { id = $2; gsub(/^[ 	]+|[ 	]+$/, "", id); if (id != "id" && id ~ /^[a-z][a-z0-9.-]*$/) print id }' docs/world/00-map.md | sort -u)
 fi
 
-# 5. the command reference is generated, not hand-maintained: regenerate
+# ---- 5. the pantry is app-agnostic ----------------------------------------
+# A pantry function that hard-codes a domain field (admin, age, password,
+# name) assumes a shape a real application gives its records; it belongs
+# in user code, not the standard library. The deny-list below is the
+# policy's teeth: re-adding one of these names to the pantry fails here.
+if [ -f eyg_packages/pantry/index.eyg ]; then
+  for banned in add_admin set_age omit_password name_and_rest; do
+    grep -qE "(^|[^A-Za-z0-9_])${banned}([^A-Za-z0-9_]|$)" eyg_packages/pantry/index.eyg \
+      && fail "eyg_packages/pantry/index.eyg defines '${banned}' - pantry functions must not hard-code domain field names; put field-naming helpers in user code"
+  done
+fi
+
+# ---- 6. guide voice --------------------------------------------------------
+# Guides address the reader directly. A guide whose first body paragraph
+# opens with "This page" or "This document" speaks about itself in the
+# third person instead of telling the reader what the guide is for.
+# The check looks at the first non-empty line after the first `# ` heading
+# only; mid-text references are prose, not an opening.
+for file in $(find guides -name '*.md' -o -name '*.lit' | sort); do
+  opening=$(awk '
+    /^# / { in_head = 1; next }
+    in_head && NF { print; exit }
+  ' "$file")
+  case "$opening" in
+    "This page"*|"This document"*)
+      fail "$file opens with third-person self-reference ('${opening%% *}...') - address the reader directly: say what the guide is for"
+      ;;
+  esac
+done
+
+# ---- 7. the command reference is generated, not hand-maintained: regenerate
 #    guides/use/commands.md from args.gleam's help_text and diff.
 node scripts/gen-commands.mjs --check || fail "guides/use/commands.md is stale - regenerate with node scripts/gen-commands.mjs"
 

@@ -7,11 +7,11 @@ order: 610
 
 # Implementing EYG
 
-This page is a how-to: it guides you through building a new implementation -
-an interpreter, a compiler, a runtime with its own effects, or an editor that
-works structurally - against EYG's stable interface. It assumes the
-[IR semantics reference](/guides/ir-semantics-reference) is open next to you; this page
-does not repeat the evaluation rules.
+Build a new implementation - an interpreter, a compiler, a runtime with its
+own effects, or an editor that works structurally - against EYG's stable
+interface. Keep the
+[IR semantics reference](/guides/ir-semantics-reference) open next to you;
+this guide does not repeat the evaluation rules.
 
 EYG's premise is that the IR is the interface: EYG has no official syntax, and
 any implementation that evaluates the IR correctly and passes the suites is a

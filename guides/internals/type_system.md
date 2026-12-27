@@ -7,12 +7,11 @@ order: 605
 
 # EYG type system reference
 
-This page is a reference: it describes what the type checker knows - the type
+Use this reference to look up what the type checker knows - the type
 taxonomy, how inference names types, what a mismatch means, and how effects are
-typed - and it is meant for looking things up, not for reading end to end. It
-is written the way the TypeScript handbook's *Everyday Types* is: for readers
-who can already write the language, stating what it covers and what it does
-not.
+typed - not to read end to end. It is written the way the TypeScript handbook's
+*Everyday Types* is: for readers who can already write the language, stating
+what it covers and what it does not.
 
 **Assumes** you can write EYG: the [syntax
 guide](/guides/eyg-syntax-guide) covers the text form, the tutorial is

@@ -7,13 +7,12 @@ order: 600
 
 # IR semantics reference
 
-This page is a reference: it describes the language's evaluation rules
-precisely, and it is meant for looking things up, not for reading end to end.
-It is informal but comprehensive, the way the
+Use this reference to look up the language's evaluation rules precisely,
+not to read end to end. It is informal but comprehensive, the way the
 [Rust Reference](https://doc.rust-lang.org/reference/) is; the tutorial is
 [first program](/guides/first-program).
 
-**Normative status.** The suites are the contract; this page explains them.
+**Normative status.** The suites are the contract; this reference explains them.
 Where prose and suite disagree, the suite is right:
 
 - [`spec/ir_suite.json`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec/ir_suite.json)

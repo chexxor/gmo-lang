@@ -7,13 +7,13 @@ order: 22
 
 # EYG grammar
 
-This page exists because the syntax guide teaches EYG by example, and
-examples leave the shape implicit: what may follow what, what is a call and
-what is a grouping, which productions exist at all. The grammar below is
-derived from the parser in
+The syntax guide teaches EYG by example, and examples leave the shape
+implicit: what may follow what, what is a call and what is a grouping,
+which productions exist at all. The grammar below is derived from the
+parser in
 `packages/gleam_parser/src/eyg/parser/` (`parser.gleam` for productions,
 `lexer.gleam` for tokens) — where the two disagree, the parser is right and
-this page is the bug. Each production carries a one-line semantics note; the
+this guide is the bug. Each production carries a one-line semantics note; the
 full semantics live in the [IR semantics reference](/guides/ir-semantics-reference)
 and the teaching guide is the [EYG syntax guide](/guides/eyg-syntax-guide).
 

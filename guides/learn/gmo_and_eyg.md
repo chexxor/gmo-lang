@@ -7,9 +7,8 @@ order: 10
 
 # GMO and EYG
 
-This page is an explanation: it says what GMO is, how it relates to EYG,
-and what that relationship means in practice. For the representation that
-makes the relationship work, see
+What GMO is, how it relates to EYG, and what that relationship means in
+practice. For the representation that makes the relationship work, see
 [the EYG intermediate representation](/guides/the-eyg-intermediate-representation);
 for the text syntax, see [the EYG syntax guide](/guides/eyg-syntax-guide).
 

@@ -3,8 +3,11 @@
 // One function can be written for "any record with these fields,
 // plus rest". The functions below name the fields they care about
 // and work on every shape that has them, whatever else it carries.
-// The pantry is bound with a relative import of the same source
-// the published packet carries.
+// These helpers name fields, so they are defined here, in user
+// code: the pantry stays app-agnostic (bin/agent/audit.sh enforces
+// this). Only `records.equal` and `records.identity` are pantry
+// functions; the pantry is bound with a relative import of the
+// same source the published packet carries.
 
 let pantry = import "../../eyg_packages/pantry/index.eyg"
 let {records, integer, string} = pantry
@@ -58,8 +61,7 @@ let line = (label, value) -> {
     let _ = perform StandardOut(string.append(line("promote({name: Ada}).admin", show_bool(promoted.admin)), "\n"))
     let _ = perform StandardOut(string.append(line("promote(bob).admin", show_bool(promote(bob).admin)), "\n"))
     let _ = perform StandardOut(string.append(line("birthday(ada).age", integer.to_string(birthday(ada).age)), "\n"))
-    let _ = perform StandardOut(string.append(line("records.add_admin({name: Ada}).admin", show_bool(records.add_admin({name: "Ada"}).admin)), "\n"))
-    let _ = perform StandardOut(string.append(line("records.omit_password(ada).name", records.omit_password(ada).name), "\n"))
+    let _ = perform StandardOut(string.append(line("records.equal(ada, ada)", show_bool(records.equal(ada, ada))), "\n"))
     0
   },
   shell: (_) -> { perform Break({}) }

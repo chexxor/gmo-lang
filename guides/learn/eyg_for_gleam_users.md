@@ -7,10 +7,10 @@ order: 25
 
 # EYG for Gleam users
 
-This page is a delta, not a tutorial. If you write Gleam, you already know
-the shape of most of EYG: static types, expressions everywhere, immutable
+If you write Gleam, this is a delta, not a tutorial: you already know
+the shape of most of EYG - static types, expressions everywhere, immutable
 data. Start with [first program](/guides/first-program) for the mechanics, then use
-this page to unlearn the few things that differ.
+this guide to unlearn the few things that differ.
 
 ## There is no official syntax
 

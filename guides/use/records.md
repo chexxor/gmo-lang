@@ -7,11 +7,11 @@ order: 130
 
 # Records
 
-This page inventories the operations on records that a real user reaches
-for, and says plainly which of them EYG can do today, which have a worked
-example, and which are gaps. The surface syntax itself — literals, field
-access, the `..` overwrite, shorthand, destructuring — is in
-[Syntax: Records](/guides/eyg-syntax-guide); this page is the map of
+Use this guide to see which operations on records a real user reaches for
+EYG can do today, which have a worked example, and which are gaps. The
+surface syntax itself — literals, field access, the `..` overwrite,
+shorthand, destructuring — is in
+[Syntax: Records](/guides/eyg-syntax-guide); this guide is the map of
 what exists beyond that, and of what does not.
 
 A record is a collection of named fields written with `{}`. Field order is
@@ -49,14 +49,18 @@ and the runtime does not preserve field order, so `{a: 1, b: 2}` and
 
 ## In pantry today
 
-The `records` sub-record of the pantry standard library provides
-shape-agnostic functions built on Tier 1: `records.equal` (order-
-insensitive) and `records.identity`, plus `records.add_admin` (extension
-spread), `records.set_age` (overwrite spread), `records.omit_password`
-and `records.name_and_rest` (rest patterns). Each names its fields but
-works on any record shape. Merging two records of arbitrary shape,
-renaming, and enumerating, folding or mapping over the fields of an
-arbitrary record still need Tier 2 or new builtins; see
+The `records` sub-record of the pantry standard library provides only
+the two field-name-free functions: `records.equal` (order-insensitive)
+and `records.identity`. Field-naming helpers such as `add_admin`,
+`set_age`, `omit_password` and `name_and_rest` are deliberately *not* in
+the pantry: the pantry is app-agnostic, so a helper that hard-codes
+a domain field belongs in user code, where the field means something.
+Rest patterns and extension spread are language features, not pantry
+functions; define the field-naming helper where you need it, as
+[`examples/row_polymorphism/`](https://github.com/CrowdHailer/eyg-lang/tree/main/examples/row_polymorphism)
+does. Merging two records of arbitrary shape, renaming, and
+enumerating, folding or mapping over the fields of an arbitrary record
+still need Tier 2 or new builtins; see
 [`docs/world/proposed/row-polymorphism.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/proposed/row-polymorphism.md).
 
 ## What "not covered" means
@@ -73,8 +77,7 @@ field. The proposals that would add them are tracked separately:
 
 Tier 1 of the row-polymorphism proposal has landed: rest patterns and
 extension spread are inference-only, with no new builtins and no type
-annotation syntax, and the pantry `records` helpers above are built on
-them. The honest advice is now: use `..rest` to pull fields apart and
-carry the rest, and use a spread to add or overwrite fields without
-listing the others. What is still missing is the Tier 2 record algebra
-(merging arbitrary records, renaming, enumerating fields).
+annotation syntax. The honest advice is now: use `..rest` to pull fields
+apart and carry the rest, and use a spread to add or overwrite fields
+without listing the others. What is still missing is the Tier 2 record
+algebra (merging arbitrary records, renaming, enumerating fields).

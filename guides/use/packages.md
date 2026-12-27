@@ -7,9 +7,9 @@ order: 275
 
 # Packets and names
 
-This page exists because a program that imports another module by path breaks the moment the file
+A program that imports another module by path breaks the moment the file
 moves: the path no longer resolves. EYG gives a module two durable identities - a **name** a human
-chooses and a **CID** its bytes hash to - and this page covers the whole journey: what a reference
+chooses and a **CID** its bytes hash to - and this guide covers the whole journey: what a reference
 is, how a name resolves, how to move a module to another machine (`bundle`, `add`), how to source
 a name from a directory (`packet procure`), and how to pin
 what a resolution means (`lock`).

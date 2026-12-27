@@ -7,11 +7,11 @@ order: 270
 
 # Class dictionaries
 
-This page exists because a class dictionary lets one call site serve several
-kinds of value without naming the dictionary at every use: write the class
-name, and the type at the call site picks the dictionary. It is the user-facing
-half of the feature; the internals — the pass, the naming convention, the
-failure modes — are in
+A class dictionary lets one call site serve several kinds of value without
+naming the dictionary at every use: write the class name, and the type at
+the call site picks the dictionary. This is the user-facing half of the
+feature; the internals — the pass, the naming convention, the failure modes
+— are in
 [`guides/internals/class_dictionaries.md`](/guides/class-dictionaries).
 
 **Status: experimental and opt-in.** Nothing changes unless you pass a class

@@ -92,44 +92,15 @@
     // pipelines that need a record-shaped value in a position
     // where a function is expected.
     identity: (record) -> { record },
-    // Row polymorphism (Tier 1 of the row-polymorphism proposal)
-    // makes the rest general: a spread adds a field the record
-    // does not have as well as overwriting one it does, and a
-    // rest pattern binds the input row minus the named fields.
-    // The functions below name their fields, but work on any
-    // record shape, whatever else it carries. Merging two
-    // arbitrary records, renaming, and enumerating, folding or
-    // mapping over the fields of an arbitrary record still
-    // need Tier 2 (and, for enumeration, new builtins); see
-    // guides/use/records.md.
-    // `add_admin` extends any record with `admin: True`,
-    // overwriting an existing `admin` field if there is one.
-    add_admin: (record) -> {
-      let extended = {admin: True({}), ..record}
-      extended
-    },
-    // `set_age` writes `age` into any record, adding the field
-    // when the record does not have one and overwriting it
-    // when it does; every other field is carried over.
-    set_age: (record, age) -> {
-      let updated = {age: age, ..record}
-      updated
-    },
-    // `omit_password` returns any record with its `password`
-    // field removed. The record must have a `password` field;
-    // removing an absent field is an error, as with any
-    // field access.
-    omit_password: (record) -> {
-      let {password, ..rest} = record
-      let _ = password
-      rest
-    },
-    // `name_and_rest` splits any record with a `name` field
-    // into the name and the record of every other field.
-    name_and_rest: (record) -> {
-      let {name, ..rest} = record
-      {name: name, rest: rest}
-    },
+    // Policy: the pantry is app-agnostic. Functions here may not
+    // hard-code domain field names (admin, age, password, name)
+    // or otherwise assume a shape a real application gives its
+    // records; helpers that name fields belong in user code.
+    // `bin/agent/audit.sh` enforces this. Row polymorphism
+    // (Tier 1 of the row-polymorphism proposal) is a language
+    // feature - rest patterns and extension spread - not a
+    // pantry helper; see guides/use/records.md and
+    // examples/row_polymorphism/.
   },
 
   string: {

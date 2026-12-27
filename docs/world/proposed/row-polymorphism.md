@@ -2,9 +2,9 @@
 id: row-polymorphism
 type: adr
 owner: delegate
-status: accepted
+status: suspect
 verified_at: 2026-12-27
-verify: "grep -q 'ir.Remove' packages/gleam_parser/src/eyg/parser/parser.gleam && grep -q 'fn remove' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && grep -q 'Record Update (Extension Spread)' guides/learn/syntax.md && grep -q 'add_admin' eyg_packages/pantry/index.eyg"
+verify: "grep -q 'ir.Remove' packages/gleam_parser/src/eyg/parser/parser.gleam && grep -q 'fn remove' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && grep -q 'Record Update (Extension Spread)' guides/learn/syntax.md && grep -q 'Rest patterns' guides/use/records.md && grep -q 'equal: (a, b)' eyg_packages/pantry/index.eyg && ! grep -qE 'add_admin|set_age|omit_password|name_and_rest' eyg_packages/pantry/index.eyg"
 confidence: medium
 sources: [guides/learn/syntax.md, guides/learn/writing_scripts.md, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_parser/src/eyg/parser/lexer.gleam, packages/gleam_ir/src/eyg/ir/tree.gleam, eyg_packages/json/index.eyg, docs/world/proposed/scoped-labels.md, docs/world/proposed/record-reflection.md]
 supersedes: null

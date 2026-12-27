@@ -7,12 +7,11 @@ order: 268
 
 # Compiling to JavaScript
 
-This page exists because `eyg compile` is the one command that takes a
-program *out* of the EYG runtime: it writes JavaScript to standard output, and
-that JavaScript has no host under it. What it can do, and what it refuses to
-do, is decided before any code is emitted — so a program that cannot compile
-fails with a diagnostic at the bytes that caused it, and standard output
-stays empty.
+`eyg compile` is the one command that takes a program *out* of the EYG
+runtime: it writes JavaScript to standard output, and that JavaScript
+has no host under it. What it can do, and what it refuses to do, is decided
+before any code is emitted — so a program that cannot compile fails with
+a diagnostic at the bytes that caused it, and standard output stays empty.
 
 ## Where compilation sits: the IR first
 

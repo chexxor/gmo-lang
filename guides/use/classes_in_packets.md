@@ -7,11 +7,11 @@ order: 275
 
 # Classes in packets
 
-This page exists because class dictionaries are where packets stop being
-independent: one packet declares the instances, another packet's program
-uses them through a hole, and the two only meet at run time, through a
-class table. The page works one small project end to end - a pantry
-ledger - so you can see each role in the same program, and it is written
+Class dictionaries are where packets stop being independent: one packet
+declares the instances, another packet's program uses them through a hole,
+and the two only meet at run time, through a class table. This guide
+works one small project end to end - a pantry ledger - so you can see
+each role in the same program, and it is written
 as a literate program: the code below is not copied into prose, it is
 tangled out of this file, and the repository suite checks that the
 tangling still matches.
