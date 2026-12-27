@@ -14804,8 +14804,8 @@ theorem resTySize_promise_child_lt {s : Store} {a : Ty} :
 #print axioms rankF_le_fuel
 #print axioms distTy_le_dictSize
 #print axioms distTy_var
-#print axioms rankF_dictInsert_bound_stable
 #print axioms resTySize_var_bound_drop
+#print axioms rankF_dictInsert_bound_stable
 #print axioms distTy_le_of_varsOf_subset
 #print axioms resTySize_child_lt
 #print axioms resTySize_list_child_lt
