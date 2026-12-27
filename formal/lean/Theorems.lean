@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 430 theorems, and it ends with exactly one `#print axioms` line per
+The file states 436 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -17568,6 +17568,366 @@ theorem rewriteEffectF_ok_boundCount_succ_of_ne : ∀ (k : Nat) (req : String)
       | none => simp [rewriteEffectF, hget] at hout
     | _ => simp [rewriteEffectF] at hout
 
+/-- Unresolved size never exceeds resolved size: every constructor
+    contributes its `1` and recurses, and a bound var resolves to at
+    least `1`. -/
+theorem resTySizeF_ge_tySize : ∀ (k : Nat) (t : Ty) (s : Store),
+    tySize t ≤ resTySizeF k t s := by
+  intro k t s
+  induction t generalizing k with
+  | var _ i =>
+    cases k with
+    | zero => simp [resTySizeF, tySize]
+    | succ k =>
+      cases hget : dictGet s i with
+      | none => simp [resTySizeF, hget, tySize]
+      | some b =>
+        cases b with
+        | unbound _ => simp [resTySizeF, hget, tySize]
+        | bound _ => simp [resTySizeF, hget, tySize]
+  | arrow a e r iha ihe ihr =>
+    cases k with
+    | zero => simp [resTySizeF, tySize]
+    | succ k =>
+      simp only [resTySizeF, tySize]
+      have ha := iha (k := k + 1)
+      have he := ihe (k := k + 1)
+      have hr := ihr (k := k + 1)
+      omega
+  | list a iha =>
+    cases k with
+    | zero => simp [resTySizeF, tySize]
+    | succ k => simp only [resTySizeF, tySize]; have h := iha (k := k + 1); omega
+  | record r ihr =>
+    cases k with
+    | zero => simp [resTySizeF, tySize]
+    | succ k => simp only [resTySizeF, tySize]; have h := ihr (k := k + 1); omega
+  | union r ihr =>
+    cases k with
+    | zero => simp [resTySizeF, tySize]
+    | succ k => simp only [resTySizeF, tySize]; have h := ihr (k := k + 1); omega
+  | rowExtend _ f r ihf ihr =>
+    cases k with
+    | zero => simp [resTySizeF, tySize]
+    | succ k =>
+      simp only [resTySizeF, tySize]
+      have hf := ihf (k := k + 1)
+      have hr := ihr (k := k + 1)
+      omega
+  | effectExtend _ l rp r ihl ihrp ihr =>
+    cases k with
+    | zero => simp [resTySizeF, tySize]
+    | succ k =>
+      simp only [resTySizeF, tySize]
+      have hl := ihl (k := k + 1)
+      have hrp := ihrp (k := k + 1)
+      have hr := ihr (k := k + 1)
+      omega
+  | promise a iha =>
+    cases k with
+    | zero => simp [resTySizeF, tySize]
+    | succ k => simp only [resTySizeF, tySize]; have h := iha (k := k + 1); omega
+  | binary => cases k <;> simp [resTySizeF, tySize]
+  | integer => cases k <;> simp [resTySizeF, tySize]
+  | string => cases k <;> simp [resTySizeF, tySize]
+  | empty => cases k <;> simp [resTySizeF, tySize]
+  | never => cases k <;> simp [resTySizeF, tySize]
+
+/-- Resolved size grows at most by a factor of `(M + 1)` per unit of
+    fuel, under `BoundsM M`: a bound chase replaces a size-`1` var by a
+    type of size at most `M`, and every constructor is preserved. -/
+theorem resTySizeF_le {M : Nat} {s : Store} (hM : BoundsM M s) :
+    ∀ (k : Nat) (t : Ty), resTySizeF k t s ≤ (M + 1) ^ k * tySize t := by
+  intro k
+  induction k with
+  | zero => intro t; simp [resTySizeF]
+  | succ k ih =>
+    intro t
+    induction t with
+    | var _ i =>
+      have hpow : 1 ≤ (M + 1) ^ (k + 1) := Nat.one_le_pow _ _ (by omega)
+      cases hget : dictGet s i with
+      | none => simp only [resTySizeF, hget, tySize, Nat.mul_one]; exact hpow
+      | some b =>
+        cases b with
+        | unbound _ => simp only [resTySizeF, hget, tySize, Nat.mul_one]; exact hpow
+        | bound t' =>
+          have hbound : tySize t' ≤ M :=
+            hM.2 _ (mem_of_dictGet_bound hget) _ rfl
+          have hih := ih t'
+          have hmul : (M + 1) ^ k * tySize t' ≤ (M + 1) ^ k * M :=
+            Nat.mul_le_mul_left _ hbound
+          simp only [resTySizeF, hget, tySize]
+          rw [Nat.pow_succ]
+          have hsplit : (M + 1) ^ k * (M + 1) = (M + 1) ^ k * M + (M + 1) ^ k := by
+            rw [Nat.mul_add, Nat.mul_one]
+          have hpowk : 1 ≤ (M + 1) ^ k := Nat.one_le_pow k _ (by omega)
+          omega
+    | arrow a e r iha ihe ihr =>
+      have hpow : 1 ≤ (M + 1) ^ (k + 1) := Nat.one_le_pow _ _ (by omega)
+      simp only [resTySizeF, tySize]
+      have hsplit : (M + 1) ^ (k + 1) * (1 + tySize a + tySize e + tySize r)
+          = (M + 1) ^ (k + 1) + (M + 1) ^ (k + 1) * tySize a
+            + (M + 1) ^ (k + 1) * tySize e + (M + 1) ^ (k + 1) * tySize r := by
+        rw [Nat.mul_add, Nat.mul_add, Nat.mul_add, Nat.mul_one]
+      have ha := iha
+      have he := ihe
+      have hr := ihr
+      omega
+    | list a iha =>
+      have hpow : 1 ≤ (M + 1) ^ (k + 1) := Nat.one_le_pow _ _ (by omega)
+      simp only [resTySizeF, tySize]
+      have hsplit : (M + 1) ^ (k + 1) * (1 + tySize a)
+          = (M + 1) ^ (k + 1) + (M + 1) ^ (k + 1) * tySize a := by
+        rw [Nat.mul_add, Nat.mul_one]
+      have ha := iha
+      omega
+    | record r ihr =>
+      have hpow : 1 ≤ (M + 1) ^ (k + 1) := Nat.one_le_pow _ _ (by omega)
+      simp only [resTySizeF, tySize]
+      have hsplit : (M + 1) ^ (k + 1) * (1 + tySize r)
+          = (M + 1) ^ (k + 1) + (M + 1) ^ (k + 1) * tySize r := by
+        rw [Nat.mul_add, Nat.mul_one]
+      have hr := ihr
+      omega
+    | union r ihr =>
+      have hpow : 1 ≤ (M + 1) ^ (k + 1) := Nat.one_le_pow _ _ (by omega)
+      simp only [resTySizeF, tySize]
+      have hsplit : (M + 1) ^ (k + 1) * (1 + tySize r)
+          = (M + 1) ^ (k + 1) + (M + 1) ^ (k + 1) * tySize r := by
+        rw [Nat.mul_add, Nat.mul_one]
+      have hr := ihr
+      omega
+    | rowExtend _ f r ihf ihr =>
+      have hpow : 1 ≤ (M + 1) ^ (k + 1) := Nat.one_le_pow _ _ (by omega)
+      simp only [resTySizeF, tySize]
+      have hsplit : (M + 1) ^ (k + 1) * (1 + tySize f + tySize r)
+          = (M + 1) ^ (k + 1) + (M + 1) ^ (k + 1) * tySize f
+            + (M + 1) ^ (k + 1) * tySize r := by
+        rw [Nat.mul_add, Nat.mul_add, Nat.mul_one]
+      have hf := ihf
+      have hr := ihr
+      omega
+    | effectExtend _ l rp r ihl ihrp ihr =>
+      have hpow : 1 ≤ (M + 1) ^ (k + 1) := Nat.one_le_pow _ _ (by omega)
+      simp only [resTySizeF, tySize]
+      have hsplit : (M + 1) ^ (k + 1) * (1 + tySize l + tySize rp + tySize r)
+          = (M + 1) ^ (k + 1) + (M + 1) ^ (k + 1) * tySize l
+            + (M + 1) ^ (k + 1) * tySize rp + (M + 1) ^ (k + 1) * tySize r := by
+        rw [Nat.mul_add, Nat.mul_add, Nat.mul_add, Nat.mul_one]
+      have hl := ihl
+      have hrp := ihrp
+      have hr := ihr
+      omega
+    | promise a iha =>
+      have hpow : 1 ≤ (M + 1) ^ (k + 1) := Nat.one_le_pow _ _ (by omega)
+      simp only [resTySizeF, tySize]
+      have hsplit : (M + 1) ^ (k + 1) * (1 + tySize a)
+          = (M + 1) ^ (k + 1) + (M + 1) ^ (k + 1) * tySize a := by
+        rw [Nat.mul_add, Nat.mul_one]
+      have ha := iha
+      omega
+    | binary => have hpow : 1 ≤ (M + 1) ^ (k + 1) := Nat.one_le_pow _ _ (by omega); simp only [resTySizeF, tySize, Nat.mul_one]; exact hpow
+    | integer => have hpow : 1 ≤ (M + 1) ^ (k + 1) := Nat.one_le_pow _ _ (by omega); simp only [resTySizeF, tySize, Nat.mul_one]; exact hpow
+    | string => have hpow : 1 ≤ (M + 1) ^ (k + 1) := Nat.one_le_pow _ _ (by omega); simp only [resTySizeF, tySize, Nat.mul_one]; exact hpow
+    | empty => have hpow : 1 ≤ (M + 1) ^ (k + 1) := Nat.one_le_pow _ _ (by omega); simp only [resTySizeF, tySize, Nat.mul_one]; exact hpow
+    | never => have hpow : 1 ≤ (M + 1) ^ (k + 1) := Nat.one_le_pow _ _ (by omega); simp only [resTySizeF, tySize, Nat.mul_one]; exact hpow
+
+/-- The naive `tySize r2 ≤ M` bound for a rewrite result is false:
+    re-wrapping a found rest under the original prefixes exceeds `M`, and
+    a bound chase replaces a size-`1` var with a size-`M` type. The bound
+    that survives is the saturated resolved size: both components of a
+    successful `rewriteRowF` are no larger, unresolved, than the input
+    type is resolved. -/
+theorem rewriteRowF_ok_resTySize : ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat)
+    (s : Store), StrongAcyclic s → ∀ f2 r2 s',
+      rewriteRowF k req ty lvl s check = RowRes.ok f2 r2 s' →
+        tySize f2 ≤ resTySizeF (dictSize s + 1) ty s
+          ∧ tySize r2 ≤ resTySizeF (dictSize s + 1) ty s := by
+  intro k
+  induction k with
+  | zero => intro req ty lvl s _ f2 r2 s' hout; simp [rewriteRowF] at hout
+  | succ k ih =>
+    intro req ty lvl s hs f2 r2 s' hout
+    cases ty with
+    | empty => simp [rewriteRowF] at hout
+    | rowExtend l f rest =>
+      by_cases hname : nameEq l req = true
+      · simp [rewriteRowF, hname] at hout
+        obtain ⟨h1, h2, h3⟩ := hout
+        subst h1; subst h2; subst h3
+        rw [resTySizeF_rowExtend]
+        have hf := resTySizeF_ge_tySize (dictSize s + 1) f s
+        have hr := resTySizeF_ge_tySize (dictSize s + 1) rest s
+        omega
+      · simp only [rewriteRowF, hname] at hout
+        cases hrec : rewriteRowF k req rest lvl s check with
+        | ok f' rest' s'' =>
+          obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+          subst h1; subst h2
+          have hind := ih req rest lvl s hs f' rest' s'' hrec
+          subst h3
+          rw [resTySizeF_rowExtend]
+          simp only [tySize]
+          have hf := resTySizeF_ge_tySize (dictSize s + 1) f s
+          omega
+        | fail r s'' => simp [hrec] at hout
+        | outOfFuel => simp [hrec] at hout
+    | var vb i =>
+      cases hget : dictGet s i with
+      | some b =>
+        cases b with
+        | unbound rlvl =>
+          cases check with
+          | var a j =>
+            by_cases hij : i = j
+            · have hbeq : (i == j) = true := by simp [hij]
+              simp only [rewriteRowF, hget, hbeq, if_true] at hout
+              cases hout
+            · simp [rewriteRowF, hget, hij, beq_iff_eq] at hout
+              obtain ⟨h1, h2, h3⟩ := hout
+              subst h1; subst h2; subst h3
+              have hres : resTySizeF (dictSize s + 1) (Ty.var vb i) s = 1 := by
+                simp only [resTySizeF, hget]
+              rw [hres]
+              constructor <;> simp [mono, tySize]
+          | _ =>
+            simp [rewriteRowF, hget] at hout
+            obtain ⟨h1, h2, h3⟩ := hout
+            subst h1; subst h2; subst h3
+            have hres : resTySizeF (dictSize s + 1) (Ty.var vb i) s = 1 := by
+              simp only [resTySizeF, hget]
+            rw [hres]
+            constructor <;> simp [mono, tySize]
+        | bound ty' =>
+          simp only [rewriteRowF, hget] at hout
+          cases hrec : rewriteRowF k req ty' lvl s check with
+          | ok f' r' s'' =>
+            obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+            subst h1; subst h2
+            have hind := ih req ty' lvl s hs f' r' s'' hrec
+            subst h3
+            have hres : resTySizeF (dictSize s + 1) (Ty.var vb i) s
+                = 1 + resTySizeF (dictSize s) ty' s := by
+              simp only [resTySizeF, hget]
+            rw [hres, resTySizeF_dictSize hs ty']
+            omega
+          | fail r s'' => simp [hrec] at hout
+          | outOfFuel => simp [hrec] at hout
+      | none => simp [rewriteRowF, hget] at hout
+    | _ => simp [rewriteRowF] at hout
+
+/-- The effect analogue: all three components of a successful
+    `rewriteEffectF` are bounded by the saturated resolved size of the
+    input type. -/
+theorem rewriteEffectF_ok_resTySize : ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat)
+    (s : Store), StrongAcyclic s → ∀ eff r2 s',
+      rewriteEffectF k req ty lvl s check = EffRes.ok eff r2 s' →
+        tySize eff.1 ≤ resTySizeF (dictSize s + 1) ty s
+          ∧ tySize eff.2 ≤ resTySizeF (dictSize s + 1) ty s
+          ∧ tySize r2 ≤ resTySizeF (dictSize s + 1) ty s := by
+  intro k
+  induction k with
+  | zero => intro req ty lvl s _ eff r2 s' hout; simp [rewriteEffectF] at hout
+  | succ k ih =>
+    intro req ty lvl s hs eff r2 s' hout
+    cases ty with
+    | empty => simp [rewriteEffectF] at hout
+    | effectExtend l lift reply rest =>
+      by_cases hname : nameEq l req = true
+      · simp [rewriteEffectF, hname] at hout
+        obtain ⟨h1, h2, h3⟩ := hout
+        subst h1; subst h2; subst h3
+        rw [resTySizeF_effectExtend]
+        simp only [Prod.fst, Prod.snd]
+        have hl := resTySizeF_ge_tySize (dictSize s + 1) lift s
+        have hrp := resTySizeF_ge_tySize (dictSize s + 1) reply s
+        have hr := resTySizeF_ge_tySize (dictSize s + 1) rest s
+        omega
+      · simp only [rewriteEffectF, hname] at hout
+        cases hrec : rewriteEffectF k req rest lvl s check with
+        | ok eff' rest' s'' =>
+          obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+          subst h1; subst h2
+          have hind := ih req rest lvl s hs eff' rest' s'' hrec
+          subst h3
+          rw [resTySizeF_effectExtend]
+          simp only [tySize]
+          have hl := resTySizeF_ge_tySize (dictSize s + 1) lift s
+          have hrp := resTySizeF_ge_tySize (dictSize s + 1) reply s
+          omega
+        | fail r s'' => simp [hrec] at hout
+        | outOfFuel => simp [hrec] at hout
+    | var vb i =>
+      cases hget : dictGet s i with
+      | some b =>
+        cases b with
+        | unbound rlvl =>
+          cases check with
+          | var a j =>
+            by_cases hij : i = j
+            · have hbeq : (i == j) = true := by simp [hij]
+              simp only [rewriteEffectF, hget, hbeq, if_true] at hout
+              cases hout
+            · simp [rewriteEffectF, hget, hij, beq_iff_eq] at hout
+              obtain ⟨h1, h2, h3⟩ := hout
+              subst h1; subst h2; subst h3
+              have hres : resTySizeF (dictSize s + 1) (Ty.var vb i) s = 1 := by
+                simp only [resTySizeF, hget]
+              rw [hres]
+              constructor <;> (constructor <;> simp [mono, tySize])
+          | _ =>
+            simp [rewriteEffectF, hget] at hout
+            obtain ⟨h1, h2, h3⟩ := hout
+            subst h1; subst h2; subst h3
+            have hres : resTySizeF (dictSize s + 1) (Ty.var vb i) s = 1 := by
+              simp only [resTySizeF, hget]
+            rw [hres]
+            constructor <;> (constructor <;> simp [mono, tySize])
+        | bound ty' =>
+          simp only [rewriteEffectF, hget] at hout
+          cases hrec : rewriteEffectF k req ty' lvl s check with
+          | ok eff' r' s'' =>
+            obtain ⟨h1, h2, h3⟩ := by simpa [hrec] using hout
+            subst h1; subst h2
+            have hind := ih req ty' lvl s hs eff' r' s'' hrec
+            subst h3
+            have hres : resTySizeF (dictSize s + 1) (Ty.var vb i) s
+                = 1 + resTySizeF (dictSize s) ty' s := by
+              simp only [resTySizeF, hget]
+            rw [hres, resTySizeF_dictSize hs ty']
+            omega
+          | fail r s'' => simp [hrec] at hout
+          | outOfFuel => simp [hrec] at hout
+      | none => simp [rewriteEffectF, hget] at hout
+    | _ => simp [rewriteEffectF] at hout
+
+/-- Crude form of the row bound: the saturated resolved size is at most
+    `(M + 1) ^ (dictSize s + 1)` times the unresolved size. -/
+theorem rewriteRowF_ok_tySize_le_bound {M : Nat} {s : Store} (hM : BoundsM M s)
+    (hs : StrongAcyclic s) : ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat)
+    (f2 r2 : Ty) (s' : Store),
+      rewriteRowF k req ty lvl s check = RowRes.ok f2 r2 s' →
+        tySize f2 ≤ (M + 1) ^ (dictSize s + 1) * tySize ty
+          ∧ tySize r2 ≤ (M + 1) ^ (dictSize s + 1) * tySize ty := by
+  intro k req ty lvl f2 r2 s' hout
+  have hb := rewriteRowF_ok_resTySize k req ty lvl s hs f2 r2 s' hout
+  have hle := resTySizeF_le hM (dictSize s + 1) ty
+  exact ⟨Nat.le_trans hb.1 hle, Nat.le_trans hb.2 hle⟩
+
+/-- Crude form of the effect bound. -/
+theorem rewriteEffectF_ok_tySize_le_bound {M : Nat} {s : Store} (hM : BoundsM M s)
+    (hs : StrongAcyclic s) : ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat)
+    (eff : Ty × Ty) (r2 : Ty) (s' : Store),
+      rewriteEffectF k req ty lvl s check = EffRes.ok eff r2 s' →
+        tySize eff.1 ≤ (M + 1) ^ (dictSize s + 1) * tySize ty
+          ∧ tySize eff.2 ≤ (M + 1) ^ (dictSize s + 1) * tySize ty
+          ∧ tySize r2 ≤ (M + 1) ^ (dictSize s + 1) * tySize ty := by
+  intro k req ty lvl eff r2 s' hout
+  have hb := rewriteEffectF_ok_resTySize k req ty lvl s hs eff r2 s' hout
+  have hle := resTySizeF_le hM (dictSize s + 1) ty
+  exact ⟨Nat.le_trans hb.1 hle, Nat.le_trans hb.2.1 hle, Nat.le_trans hb.2.2 hle⟩
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -18003,3 +18363,9 @@ theorem rewriteEffectF_ok_boundCount_succ_of_ne : ∀ (k : Nat) (req : String)
 #print axioms mem_binding_mono
 #print axioms rewriteRowF_ok_boundCount_succ_of_ne
 #print axioms rewriteEffectF_ok_boundCount_succ_of_ne
+#print axioms resTySizeF_ge_tySize
+#print axioms resTySizeF_le
+#print axioms rewriteRowF_ok_resTySize
+#print axioms rewriteEffectF_ok_resTySize
+#print axioms rewriteRowF_ok_tySize_le_bound
+#print axioms rewriteEffectF_ok_tySize_le_bound
