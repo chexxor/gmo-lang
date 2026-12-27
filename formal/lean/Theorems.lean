@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 366 theorems, and it ends with exactly one `#print axioms` line per
+The file states 367 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -14340,6 +14340,77 @@ theorem resTySize_var_bound_drop {s : Store} (hs : StrongAcyclic s) {i : Nat} {t
   rw [resTySizeF_var_bound hget, resTySizeF_dictSize hs t']
   omega
 
+/-- `resTySizeF` is stable under a bound insert at `i` for a type whose
+    indices neither are `i` nor reach `i`: the new edge cannot change how
+    the type resolves. This bounds the `T` increase on a bind step to the
+    occurrences of `i` in the worklist, each charged once. -/
+theorem resTySizeF_dictInsert_bound_stable : ∀ (k : Nat) (s : Store) (i : Nat) (t u : Ty),
+    (∀ j ∈ varsOf u, j ≠ i ∧ ¬ Reach s j i) →
+      resTySizeF k u (dictInsert s i (Binding.bound t)) = resTySizeF k u s := by
+  intro k
+  induction k with
+  | zero => intro s i t u _; simp [resTySizeF]
+  | succ k ih =>
+    intro s i t u
+    induction u with
+    | var _ j =>
+      intro hu
+      have hj := hu j (by simp [varsOf])
+      have hdi : dictGet (dictInsert s i (Binding.bound t)) j = dictGet s j := by
+        rw [dictGet_dictInsert_ne, if_neg hj.1]
+      cases hget : dictGet s j with
+      | none => simp [resTySizeF, hdi, hget]
+      | some b =>
+        cases b with
+        | unbound _ => simp [resTySizeF, hdi, hget]
+        | bound t' =>
+          simp only [resTySizeF, hdi, hget]
+          rw [ih s i t t' (by
+            intro m hm
+            constructor
+            · intro hmi
+              exact hj.2 (hmi ▸ Reach.step hget hm)
+            · intro hreach
+              exact hj.2 (Reach.trans (Reach.step hget hm) hreach))]
+    | arrow a e r iha ihe ihr =>
+      intro hu
+      simp only [resTySizeF]
+      rw [iha (fun j hj => hu j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inl hj))),
+        ihe (fun j hj => hu j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inr hj))),
+        ihr (fun j hj => hu j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
+    | list a iha =>
+      intro hu
+      simp only [resTySizeF]
+      rw [iha (fun j hj => hu j (by simpa [varsOf] using hj))]
+    | record r ihr =>
+      intro hu
+      simp only [resTySizeF]
+      rw [ihr (fun j hj => hu j (by simpa [varsOf] using hj))]
+    | union r ihr =>
+      intro hu
+      simp only [resTySizeF]
+      rw [ihr (fun j hj => hu j (by simpa [varsOf] using hj))]
+    | rowExtend _ f r ihf ihr =>
+      intro hu
+      simp only [resTySizeF]
+      rw [ihf (fun j hj => hu j (by simp only [varsOf, List.mem_append]; exact Or.inl hj)),
+        ihr (fun j hj => hu j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
+    | effectExtend _ l rp r ihl ihrp ihr =>
+      intro hu
+      simp only [resTySizeF]
+      rw [ihl (fun j hj => hu j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inl hj))),
+        ihrp (fun j hj => hu j (by simp only [varsOf, List.mem_append]; exact Or.inl (Or.inr hj))),
+        ihr (fun j hj => hu j (by simp only [varsOf, List.mem_append]; exact Or.inr hj))]
+    | promise a iha =>
+      intro hu
+      simp only [resTySizeF]
+      rw [iha (fun j hj => hu j (by simpa [varsOf] using hj))]
+    | binary => intro _; simp [resTySizeF]
+    | integer => intro _; simp [resTySizeF]
+    | string => intro _; simp [resTySizeF]
+    | empty => intro _; simp [resTySizeF]
+    | never => intro _; simp [resTySizeF]
+
 /-- `rankF` is stable under a bound insert at `i` for every index that does
     not reach `i`: the new edge `i ↦ t` cannot shorten or lengthen a chain
     that never went through `i`. This is the charging fact the step
@@ -14805,6 +14876,7 @@ theorem resTySize_promise_child_lt {s : Store} {a : Ty} :
 #print axioms distTy_le_dictSize
 #print axioms distTy_var
 #print axioms resTySize_var_bound_drop
+#print axioms resTySizeF_dictInsert_bound_stable
 #print axioms rankF_dictInsert_bound_stable
 #print axioms distTy_le_of_varsOf_subset
 #print axioms resTySize_child_lt
