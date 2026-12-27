@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 321 theorems, and it ends with exactly one `#print axioms` line per
+The file states 324 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -9157,12 +9157,304 @@ theorem occursF_ok_strongAcyclic : ∀ (k : Nat) (i lvl : Nat) (types : List Ty)
         simp only [occursF, hstep] at hout
         exact ih i lvl rest s s' hs hout
 
+/-- `occursF` only lowers the levels of `unbound` entries, so a `Reach`
+    in the resulting store was already a `Reach` in the starting store. -/
+theorem Reach_occursF_ok : ∀ (k : Nat) (i lvl : Nat) (types : List Ty) (s s' : Store),
+    occursF k i lvl types s = URes.ok s' → ∀ {j n : Nat}, Reach s' j n → Reach s j n := by
+  intro k
+  induction k with
+  | zero => intro i lvl types s s' hout; simp [occursF] at hout
+  | succ k ih =>
+    intro i lvl types s s' hout
+    cases htypes : types with
+    | nil =>
+      rw [htypes] at hout
+      have hstep : occursStep i lvl [] s = OccStep.done s := rfl
+      simp only [occursF, hstep] at hout
+      rw [← URes.ok.inj hout]
+      intro j n h
+      exact h
+    | cons t rest =>
+      rw [htypes] at hout
+      cases ht : t with
+      | var vb j =>
+        subst ht
+        intro j0 n0 hreach
+        by_cases hij : (i == j) = true
+        · have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+              OccStep.fail Reason.recursive s := by simp [occursStep, hij]
+          simp only [occursF, hstep] at hout
+          cases hout
+        · cases hget : dictGet s j with
+          | some b =>
+            cases b with
+            | bound t' =>
+              have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+                  OccStep.cont (t' :: rest) s := by simp [occursStep, hij, hget]
+              simp only [occursF, hstep] at hout
+              exact ih i lvl (t' :: rest) s s' hout hreach
+            | unbound l =>
+              have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+                  OccStep.cont rest (dictInsert s j (Binding.unbound (min l lvl))) := by
+                simp [occursStep, hij, hget]
+              simp only [occursF, hstep] at hout
+              exact Reach_mono_dictInsert_unbound
+                (ih i lvl rest (dictInsert s j (Binding.unbound (min l lvl))) s' hout hreach)
+          | none =>
+            have hstep : occursStep i lvl (Ty.var vb j :: rest) s =
+                OccStep.cont rest s := by simp [occursStep, hij, hget]
+            simp only [occursF, hstep] at hout
+            exact ih i lvl rest s s' hout hreach
+      | arrow a e r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.arrow a e r :: rest) s =
+            OccStep.cont (a :: e :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        intro j n h
+        exact ih i lvl (a :: e :: r :: rest) s s' hout h
+      | list a =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.list a :: rest) s =
+            OccStep.cont (a :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        intro j n h
+        exact ih i lvl (a :: rest) s s' hout h
+      | record r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.record r :: rest) s =
+            OccStep.cont (r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        intro j n h
+        exact ih i lvl (r :: rest) s s' hout h
+      | union r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.union r :: rest) s =
+            OccStep.cont (r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        intro j n h
+        exact ih i lvl (r :: rest) s s' hout h
+      | rowExtend l f r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.rowExtend l f r :: rest) s =
+            OccStep.cont (f :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        intro j n h
+        exact ih i lvl (f :: r :: rest) s s' hout h
+      | effectExtend l lift reply r =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.effectExtend l lift reply r :: rest) s =
+            OccStep.cont (lift :: reply :: r :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        intro j n h
+        exact ih i lvl (lift :: reply :: r :: rest) s s' hout h
+      | promise a =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.promise a :: rest) s =
+            OccStep.cont (a :: rest) s := rfl
+        simp only [occursF, hstep] at hout
+        intro j n h
+        exact ih i lvl (a :: rest) s s' hout h
+      | binary =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.binary :: rest) s =
+            OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        intro j n h
+        exact ih i lvl rest s s' hout h
+      | integer =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.integer :: rest) s =
+            OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        intro j n h
+        exact ih i lvl rest s s' hout h
+      | string =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.string :: rest) s =
+            OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        intro j n h
+        exact ih i lvl rest s s' hout h
+      | empty =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.empty :: rest) s =
+            OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        intro j n h
+        exact ih i lvl rest s s' hout h
+      | never =>
+        subst ht
+        have hstep : occursStep i lvl (Ty.never :: rest) s =
+            OccStep.cont rest s := rfl
+        simp only [occursF, hstep] at hout
+        intro j n h
+        exact ih i lvl rest s s' hout h
+
 theorem Reach_bound {s : Store} : ∀ {j i : Nat}, Reach s j i → ∃ t, dictGet s j = some (Binding.bound t) := by
   intro j i h
   induction h with
   | step hj _ => exact ⟨_, hj⟩
   | trans _ _ ih1 _ => exact ih1
 
+/-- A `Reach` into a store extended by one `bound` entry either was
+    already a `Reach` in the old store, or uses the new edge from `i`
+    into `varsOf t` (in one of the nine shapes the first use can take).
+    The nine shapes are exactly the ones a cycle through the new edge
+    can take, so the acyclicity preservation below is a case split on
+    this statement. -/
+theorem Reach_dictInsert_bound {s : Store} {i : Nat} {t : Ty} {m n : Nat} :
+    Reach (dictInsert s i (Binding.bound t)) m n →
+    Reach s m n ∨
+      (m = i ∧ n ∈ varsOf t) ∨
+      (∃ x ∈ varsOf t, Reach s m x ∧ Reach s x n) ∨
+      (∃ x ∈ varsOf t, Reach s x i) ∨
+      (Reach s m i ∧ n ∈ varsOf t) ∨
+      (i ∈ varsOf t ∧ n ∈ varsOf t) ∨
+      (∃ x ∈ varsOf t, Reach s x n ∧ Reach s m i) ∨
+      (∃ x ∈ varsOf t, Reach s x n ∧ (m = i ∨ Reach s m x)) ∨
+      (∃ x ∈ varsOf t, Reach s x n ∧ i ∈ varsOf t) := by
+  intro h
+  induction h with
+  | step hj hi =>
+    rename_i m0 n0 t0
+    by_cases hmi : m0 = i
+    · subst hmi
+      have hdi : dictGet (dictInsert s m0 (Binding.bound t)) m0 =
+          some (Binding.bound t) := by
+        rw [dictGet_dictInsert_ne, if_pos rfl]
+      rw [hdi] at hj
+      simp only [Option.some.injEq, Binding.bound.injEq] at hj
+      subst hj
+      exact Or.inr (Or.inl ⟨rfl, hi⟩)
+    · have hj' : dictGet s m0 = some (Binding.bound t0) := by
+        rw [dictGet_dictInsert_ne, if_neg hmi] at hj
+        exact hj
+      exact Or.inl (Reach.step hj' hi)
+  | trans h1 h2 ih1 ih2 =>
+    rename_i m0 k0 n0
+    rcases ih1 with h1r | ⟨rfl, h1k⟩ | ⟨x, hx, h1mx, h1xk⟩ | ⟨x, hx, h1xi⟩ |
+        ⟨h1mi, h1k⟩ | ⟨h1i, h1k⟩ | ⟨x, hx, h1xk, h1mi2⟩ | ⟨x, hx, h1xk, h1cond⟩ |
+        ⟨x, hx, h1xk, h1i⟩
+    · rcases ih2 with h2r | ⟨rfl, h2n⟩ | ⟨y, hy, h2ky, h2yn⟩ | ⟨y, hy, h2yi⟩ |
+        ⟨h2ki, h2n⟩ | ⟨h2i, h2n⟩ | ⟨y, hy, h2yn, h2ki2⟩ | ⟨y, hy, h2yn, h2cond⟩ |
+        ⟨y, hy, h2yn, h2i⟩
+      · exact Or.inl (Reach.trans h1r h2r)
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h1r, h2n⟩))))
+      · exact Or.inr (Or.inr (Or.inl ⟨y, hy, Reach.trans h1r h2ky, h2yn⟩))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yi⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨Reach.trans h1r h2ki, h2n⟩))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h2i, h2n⟩)))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yn, Reach.trans h1r h2ki2⟩))))))
+      · rcases h2cond with rfl | h2ky
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yn, h1r⟩))))))
+        · exact Or.inr (Or.inr (Or.inl ⟨y, hy, Reach.trans h1r h2ky, h2yn⟩))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨y, hy, h2yn, h2i⟩))))))))
+    · rcases ih2 with h2r | ⟨rfl, h2n⟩ | ⟨y, hy, h2ky, h2yn⟩ | ⟨y, hy, h2yi⟩ |
+        ⟨h2ki, h2n⟩ | ⟨h2i, h2n⟩ | ⟨y, hy, h2yn, h2ki2⟩ | ⟨y, hy, h2yn, h2cond⟩ |
+        ⟨y, hy, h2yn, h2i⟩
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨k0, h1k, h2r, Or.inl rfl⟩)))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h1k, h2n⟩)))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yn, Or.inl rfl⟩)))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yi⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨k0, h1k, h2ki⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h2i, h2n⟩)))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yn, Or.inl rfl⟩)))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yn, Or.inl rfl⟩)))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨y, hy, h2yn, h2i⟩))))))))
+    · rcases ih2 with h2r | ⟨rfl, h2n⟩ | ⟨y, hy, h2ky, h2yn⟩ | ⟨y, hy, h2yi⟩ |
+        ⟨h2ki, h2n⟩ | ⟨h2i, h2n⟩ | ⟨y, hy, h2yn, h2ki2⟩ | ⟨y, hy, h2yn, h2cond⟩ |
+        ⟨y, hy, h2yn, h2i⟩
+      · exact Or.inr (Or.inr (Or.inl ⟨x, hx, h1mx, Reach.trans h1xk h2r⟩))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, h1xk⟩)))
+      · exact Or.inr (Or.inr (Or.inl ⟨y, hy, Reach.trans (Reach.trans h1mx h1xk) h2ky, h2yn⟩))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yi⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, Reach.trans h1xk h2ki⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h2i, h2n⟩)))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yn, Reach.trans (Reach.trans h1mx h1xk) h2ki2⟩))))))
+      · rcases h2cond with rfl | h2ky
+        · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, h1xk⟩)))
+        · exact Or.inr (Or.inr (Or.inl ⟨y, hy, Reach.trans (Reach.trans h1mx h1xk) h2ky, h2yn⟩))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨y, hy, h2yn, h2i⟩))))))))
+    · rcases ih2 with h2r | ⟨rfl, h2n⟩ | ⟨y, hy, h2ky, h2yn⟩ | ⟨y, hy, h2yi⟩ |
+        ⟨h2ki, h2n⟩ | ⟨h2i, h2n⟩ | ⟨y, hy, h2yn, h2ki2⟩ | ⟨y, hy, h2yn, h2cond⟩ |
+        ⟨y, hy, h2yn, h2i⟩
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, h1xi⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, h1xi⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, h1xi⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, h1xi⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, h1xi⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, h1xi⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, h1xi⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, h1xi⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, h1xi⟩)))
+    · rcases ih2 with h2r | ⟨rfl, h2n⟩ | ⟨y, hy, h2ky, h2yn⟩ | ⟨y, hy, h2yi⟩ |
+        ⟨h2ki, h2n⟩ | ⟨h2i, h2n⟩ | ⟨y, hy, h2yn, h2ki2⟩ | ⟨y, hy, h2yn, h2cond⟩ |
+        ⟨y, hy, h2yn, h2i⟩
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨k0, h1k, h2r, h1mi⟩))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h1k, h2n⟩)))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yn, h1mi⟩))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yi⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h1mi, h2n⟩))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h2i, h2n⟩)))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yn, h1mi⟩))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yn, h1mi⟩))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨y, hy, h2yn, h2i⟩))))))))
+    · rcases ih2 with h2r | ⟨rfl, h2n⟩ | ⟨y, hy, h2ky, h2yn⟩ | ⟨y, hy, h2yi⟩ |
+        ⟨h2ki, h2n⟩ | ⟨h2i, h2n⟩ | ⟨y, hy, h2yn, h2ki2⟩ | ⟨y, hy, h2yn, h2cond⟩ |
+        ⟨y, hy, h2yn, h2i⟩
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨k0, h1k, h2r, h1i⟩))))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h1i, h2n⟩)))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨y, hy, h2yn, h1i⟩))))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yi⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨k0, h1k, h2ki⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h2i, h2n⟩)))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨y, hy, h2yn, h1i⟩))))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨y, hy, h2yn, h1i⟩))))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨y, hy, h2yn, h2i⟩))))))))
+    · rcases ih2 with h2r | ⟨rfl, h2n⟩ | ⟨y, hy, h2ky, h2yn⟩ | ⟨y, hy, h2yi⟩ |
+        ⟨h2ki, h2n⟩ | ⟨h2i, h2n⟩ | ⟨y, hy, h2yn, h2ki2⟩ | ⟨y, hy, h2yn, h2cond⟩ |
+        ⟨y, hy, h2yn, h2i⟩
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, Reach.trans h1xk h2r, h1mi2⟩))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h1mi2, h2n⟩))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yn, h1mi2⟩))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yi⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h1mi2, h2n⟩))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h2i, h2n⟩)))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yn, h1mi2⟩))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yn, h1mi2⟩))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨y, hy, h2yn, h2i⟩))))))))
+    · rcases ih2 with h2r | ⟨rfl, h2n⟩ | ⟨y, hy, h2ky, h2yn⟩ | ⟨y, hy, h2yi⟩ |
+        ⟨h2ki, h2n⟩ | ⟨h2i, h2n⟩ | ⟨y, hy, h2yn, h2ki2⟩ | ⟨y, hy, h2yn, h2cond⟩ |
+        ⟨y, hy, h2yn, h2i⟩
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, Reach.trans h1xk h2r, h1cond⟩)))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, h1xk⟩)))
+      · rcases h1cond with rfl | h1mx
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yn, Or.inl rfl⟩)))))))
+        · exact Or.inr (Or.inr (Or.inl ⟨y, hy, Reach.trans (Reach.trans h1mx h1xk) h2ky, h2yn⟩))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yi⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, Reach.trans h1xk h2ki⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h2i, h2n⟩)))))
+      · rcases h1cond with rfl | h1mx
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yn, Or.inl rfl⟩)))))))
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yn, Reach.trans (Reach.trans h1mx h1xk) h2ki2⟩))))))
+      · rcases h1cond with rfl | h1mx
+        · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yn, Or.inl rfl⟩)))))))
+        · rcases h2cond with rfl | h2ky
+          · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, h1xk⟩)))
+          · exact Or.inr (Or.inr (Or.inl ⟨y, hy, Reach.trans (Reach.trans h1mx h1xk) h2ky, h2yn⟩))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨y, hy, h2yn, h2i⟩))))))))
+    · rcases ih2 with h2r | ⟨rfl, h2n⟩ | ⟨y, hy, h2ky, h2yn⟩ | ⟨y, hy, h2yi⟩ |
+        ⟨h2ki, h2n⟩ | ⟨h2i, h2n⟩ | ⟨y, hy, h2yn, h2ki2⟩ | ⟨y, hy, h2yn, h2cond⟩ |
+        ⟨y, hy, h2yn, h2i⟩
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨x, hx, Reach.trans h1xk h2r, h1i⟩))))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h1i, h2n⟩)))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨y, hy, h2yn, h1i⟩))))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨y, hy, h2yi⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨x, hx, Reach.trans h1xk h2ki⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h2i, h2n⟩)))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨y, hy, h2yn, h1i⟩))))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨y, hy, h2yn, h1i⟩))))))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (⟨y, hy, h2yn, h2i⟩))))))))
 /-- The first step of a `Reach` from a `bound` index lands in the bound
     type: either it is the target itself, or it reaches the target through
     one of the bound type's indices. -/
@@ -9370,6 +9662,44 @@ theorem occursF_ok_not_reach : ∀ (k : Nat) (i lvl : Nat) (types : List Ty) (s 
         intro j hj
         simp only [List.flatMap_cons, varsOf, List.nil_append] at hj
         exact ih i lvl rest s s' hout j hj
+
+/-- `bindPair`'s binding step preserves `StrongAcyclic`: `occursF` succeeding
+    on `[t]` means no index of `t` is `i` or reaches `i`, and `occursF` itself
+    preserves `StrongAcyclic`, so every shape a cycle through the new edge
+    could take is ruled out by one of those two facts. -/
+theorem strongAcyclic_dictInsert_bound_of_occursF_ok {k i lvl : Nat} {t : Ty}
+    {s s' : Store} (hs : StrongAcyclic s)
+    (hocc : occursF k i lvl [t] s = URes.ok s') :
+    StrongAcyclic (dictInsert s' i (Binding.bound t)) := by
+  intro m hm
+  have hs' := occursF_ok_strongAcyclic k i lvl [t] s s' hs hocc
+  have htr : ∀ {j n : Nat}, Reach s' j n → Reach s j n :=
+    fun h => Reach_occursF_ok k i lvl [t] s s' hocc h
+  have hmem : ∀ j ∈ varsOf t, j ≠ i ∧ ¬ Reach s j i := by
+    intro j hj
+    exact occursF_ok_not_reach k i lvl [t] s s' hocc j (by
+      rw [List.flatMap_cons]
+      exact List.mem_append_left _ hj)
+  rcases Reach_dictInsert_bound hm with h | ⟨rfl, hmi⟩ | ⟨x, hx, hmx, hxn⟩ |
+      ⟨x, hx, hxi⟩ | ⟨hmi, hmi'⟩ | ⟨hi, _⟩ | ⟨x, hx, hxn, hmi2⟩ |
+      ⟨x, hx, hxn, hcond⟩ | ⟨x, hx, _, hi⟩
+  · exact hs' m h
+  · exact (hmem m hmi).1 rfl
+  · have h1' := htr (j := m) (n := x) hmx
+    have h2' := htr (j := x) (n := m) hxn
+    exact hs m (Reach.trans h1' h2')
+  · exact (hmem x hx).2 (htr (j := x) (n := i) hxi)
+  · exact (hmem m hmi').2 (htr (j := m) (n := i) hmi)
+  · exact (hmem i hi).1 rfl
+  · have h1' := htr (j := x) (n := m) hxn
+    have h2' := htr (j := m) (n := i) hmi2
+    exact (hmem x hx).2 (Reach.trans h1' h2')
+  · rcases hcond with rfl | hmx
+    · exact (hmem x hx).2 (htr hxn)
+    · have h1' := htr (j := m) (n := x) hmx
+      have h2' := htr (j := x) (n := m) hxn
+      exact hs m (Reach.trans h1' h2')
+  · exact (hmem i hi).1 rfl
 
 theorem occursStep_psi_eq_and_nodup {ρ : Nat -> Nat} {B i lvl : Nat} {types : List Ty}
     {s : Store} (hnd : List.Nodup (s.map Prod.fst)) :
@@ -11449,10 +11779,13 @@ theorem occursF_ok_preserves {ρ : Nat -> Nat} {B : Nat} (hB : 1 ≤ B) :
 #print axioms Reach_mono_dictInsert_unbound
 #print axioms strongAcyclic_dictInsert_unbound
 #print axioms occursF_ok_strongAcyclic
+#print axioms Reach_occursF_ok
 #print axioms Reach_bound
 #print axioms Reach_from_bound
+#print axioms Reach_dictInsert_bound
 #print axioms Reach_dictInsert_unbound_of_get_unbound
 #print axioms occursF_ok_not_reach
+#print axioms strongAcyclic_dictInsert_bound_of_occursF_ok
 #print axioms occursStep_psi_eq_and_nodup
 #print axioms occursF_ok_psi_eq_and_nodup
 #print axioms occursStep_dictGet_unbound
