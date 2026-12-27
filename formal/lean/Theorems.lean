@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 317 theorems, and it ends with exactly one `#print axioms` line per
+The file states 318 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -9157,6 +9157,12 @@ theorem occursF_ok_strongAcyclic : ∀ (k : Nat) (i lvl : Nat) (types : List Ty)
         simp only [occursF, hstep] at hout
         exact ih i lvl rest s s' hs hout
 
+theorem Reach_bound {s : Store} : ∀ {j i : Nat}, Reach s j i → ∃ t, dictGet s j = some (Binding.bound t) := by
+  intro j i h
+  induction h with
+  | step hj _ => exact ⟨_, hj⟩
+  | trans _ _ ih1 _ => exact ih1
+
 theorem occursStep_psi_eq_and_nodup {ρ : Nat -> Nat} {B i lvl : Nat} {types : List Ty}
     {s : Store} (hnd : List.Nodup (s.map Prod.fst)) :
     match occursStep i lvl types s with
@@ -11235,6 +11241,7 @@ theorem occursF_ok_preserves {ρ : Nat -> Nat} {B : Nat} (hB : 1 ≤ B) :
 #print axioms Reach_mono_dictInsert_unbound
 #print axioms strongAcyclic_dictInsert_unbound
 #print axioms occursF_ok_strongAcyclic
+#print axioms Reach_bound
 #print axioms occursStep_psi_eq_and_nodup
 #print axioms occursF_ok_psi_eq_and_nodup
 #print axioms occursStep_dictGet_unbound
