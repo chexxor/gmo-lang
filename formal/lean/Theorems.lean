@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 271 theorems, and it ends with exactly one `#print axioms` line per
+The file states 277 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -7784,6 +7784,257 @@ theorem rewriteEffectF_ok_pot_bound {ρ : Nat -> Nat} {B M : Nat}
       | none => simp [rewriteEffectF, hget] at hout
     | _ => simp [rewriteEffectF] at hout
 
+/-- Number of `rowExtend`/`effectExtend` constructors in a type. -/
+def extCount : Ty -> Nat
+  | Ty.rowExtend _ f r => 1 + extCount f + extCount r
+  | Ty.effectExtend _ l rp r => 1 + extCount l + extCount rp + extCount r
+  | Ty.arrow a e r => extCount a + extCount e + extCount r
+  | Ty.list a => extCount a
+  | Ty.record r => extCount r
+  | Ty.union r => extCount r
+  | Ty.promise a => extCount a
+  | _ => 0
+
+/-- Maximum `ρ`-rank of any index occurring in a type (`0` if none). -/
+def maxRank (ρ : Nat -> Nat) : Ty -> Nat
+  | Ty.var _ i => ρ i
+  | Ty.arrow a e r => max (maxRank ρ a) (max (maxRank ρ e) (maxRank ρ r))
+  | Ty.list a => maxRank ρ a
+  | Ty.record r => maxRank ρ r
+  | Ty.union r => maxRank ρ r
+  | Ty.rowExtend _ f r => max (maxRank ρ f) (maxRank ρ r)
+  | Ty.effectExtend _ l rp r => max (maxRank ρ l) (max (maxRank ρ rp) (maxRank ρ r))
+  | Ty.promise a => maxRank ρ a
+  | _ => 0
+
+/-- Ext-growth budget for a rewrite of `ty`: zero when `ty` is var-free
+    (a rewrite never expands a bound, so it cannot add constructors),
+    else `(maxRank + 1) * (B - 1)` - one `B - 1` per rank level a bound
+    expansion can descend through. -/
+def extBudget (ρ : Nat -> Nat) (B : Nat) (t : Ty) : Nat :=
+  if (varsOf t).isEmpty then 0 else (maxRank ρ t + 1) * (B - 1)
+
+theorem extCount_le_tySize (t : Ty) : extCount t ≤ tySize t := by
+  induction t with
+  | var => simp [extCount, tySize]
+  | arrow a e r ih1 ih2 ih3 => simp only [extCount, tySize]; omega
+  | binary => simp [extCount, tySize]
+  | integer => simp [extCount, tySize]
+  | string => simp [extCount, tySize]
+  | empty => simp [extCount, tySize]
+  | list a ih => simp only [extCount, tySize]; omega
+  | record r ih => simp only [extCount, tySize]; omega
+  | union r ih => simp only [extCount, tySize]; omega
+  | rowExtend l f r ih1 ih2 => simp only [extCount, tySize]; omega
+  | effectExtend l l' rp r ih1 ih2 ih3 => simp only [extCount, tySize]; omega
+  | never => simp [extCount, tySize]
+  | promise a ih => simp only [extCount, tySize]; omega
+
+theorem varsOf_mem_maxRank {ρ : Nat -> Nat} {t : Ty} {k : Nat}
+    (hk : k ∈ varsOf t) : ρ k ≤ maxRank ρ t := by
+  induction t with
+  | var b i =>
+      have hki : k = i := by simpa [varsOf] using hk
+      subst hki; simp [maxRank]
+  | arrow a e r ih1 ih2 ih3 =>
+      have hk2 : k ∈ varsOf a ++ varsOf e ++ varsOf r := hk
+      rcases List.mem_append.mp hk2 with hk | hk
+      · rcases List.mem_append.mp hk with hk | hk
+        · have h1 := ih1 hk; simp only [maxRank]; omega
+        · have h1 := ih2 hk; simp only [maxRank]; omega
+      · have h1 := ih3 hk; simp only [maxRank]; omega
+  | binary => simp [varsOf] at hk
+  | integer => simp [varsOf] at hk
+  | string => simp [varsOf] at hk
+  | empty => simp [varsOf] at hk
+  | list a ih => have h1 := ih hk; simp only [maxRank]; omega
+  | record r ih => have h1 := ih hk; simp only [maxRank]; omega
+  | union r ih => have h1 := ih hk; simp only [maxRank]; omega
+  | rowExtend l f r ih1 ih2 =>
+      have hk2 : k ∈ varsOf f ++ varsOf r := hk
+      rcases List.mem_append.mp hk2 with hk | hk
+      · have h1 := ih1 hk; simp only [maxRank]; omega
+      · have h1 := ih2 hk; simp only [maxRank]; omega
+  | effectExtend l l' rp r ih1 ih2 ih3 =>
+      have hk2 : k ∈ varsOf l' ++ varsOf rp ++ varsOf r := hk
+      rcases List.mem_append.mp hk2 with hk | hk
+      · rcases List.mem_append.mp hk with hk | hk
+        · have h1 := ih1 hk; simp only [maxRank]; omega
+        · have h1 := ih2 hk; simp only [maxRank]; omega
+      · have h1 := ih3 hk; simp only [maxRank]; omega
+  | never => simp [varsOf] at hk
+  | promise a ih => have h1 := ih hk; simp only [maxRank]; omega
+
+theorem maxRank_le {ρ : Nat -> Nat} {t : Ty} {m : Nat}
+    (h : ∀ k ∈ varsOf t, ρ k ≤ m) : maxRank ρ t ≤ m := by
+  induction t with
+  | var b i => simp only [maxRank, varsOf] at *; exact h i (by simp)
+  | arrow a e r ih1 ih2 ih3 =>
+      simp only [maxRank, varsOf] at *
+      have h1 := ih1 (fun k hk => h k (by simp [hk]))
+      have h2 := ih2 (fun k hk => h k (by simp [hk]))
+      have h3 := ih3 (fun k hk => h k (by simp [hk])); omega
+  | binary => simp [maxRank]
+  | integer => simp [maxRank]
+  | string => simp [maxRank]
+  | empty => simp [maxRank]
+  | list a ih => simp only [maxRank, varsOf] at *; exact ih (fun k hk => h k (by simpa using hk))
+  | record r ih => simp only [maxRank, varsOf] at *; exact ih (fun k hk => h k (by simpa using hk))
+  | union r ih => simp only [maxRank, varsOf] at *; exact ih (fun k hk => h k (by simpa using hk))
+  | rowExtend l f r ih1 ih2 =>
+      simp only [maxRank, varsOf] at *
+      have h1 := ih1 (fun k hk => h k (by simp [hk]))
+      have h2 := ih2 (fun k hk => h k (by simp [hk])); omega
+  | effectExtend l l' rp r ih1 ih2 ih3 =>
+      simp only [maxRank, varsOf] at *
+      have h1 := ih1 (fun k hk => h k (by simp [hk]))
+      have h2 := ih2 (fun k hk => h k (by simp [hk]))
+      have h3 := ih3 (fun k hk => h k (by simp [hk])); omega
+  | never => simp [maxRank]
+  | promise a ih => simp only [maxRank, varsOf] at *; exact ih (fun k hk => h k (by simpa using hk))
+
+theorem maxRank_mono_vars {ρ : Nat -> Nat} {s t : Ty}
+    (h : ∀ k ∈ varsOf s, k ∈ varsOf t) : maxRank ρ s ≤ maxRank ρ t := by
+  apply maxRank_le
+  intro k hk; exact varsOf_mem_maxRank (h k hk)
+
+theorem extBudget_mono {ρ : Nat -> Nat} {B : Nat} {s t : Ty}
+    (h : ∀ k ∈ varsOf s, k ∈ varsOf t) : extBudget ρ B s ≤ extBudget ρ B t := by
+  by_cases h1 : (varsOf s).isEmpty
+  · simp [extBudget, h1]
+  · by_cases h2 : (varsOf t).isEmpty
+    · exfalso
+      have htn : varsOf t = [] := by simpa using h2
+      cases hv : varsOf s with
+      | nil => simp [hv] at h1
+      | cons k ks =>
+          have htk := h k (by simp [hv]); rw [htn] at htk; simp at htk
+    · have hm := maxRank_mono_vars (ρ := ρ) h
+      have hmul : (maxRank ρ s + 1) * (B - 1) ≤ (maxRank ρ t + 1) * (B - 1) :=
+        Nat.mul_le_mul_right _ (by omega)
+      have hs_eq : extBudget ρ B s = (maxRank ρ s + 1) * (B - 1) := by
+        unfold extBudget; rw [if_neg h1]
+      have ht_eq : extBudget ρ B t = (maxRank ρ t + 1) * (B - 1) := by
+        unfold extBudget; rw [if_neg h2]
+      rw [hs_eq, ht_eq]; exact hmul
+
+theorem rewriteRowF_ok_extCount_bound {ρ : Nat -> Nat} {B : Nat}
+    (hmax : ∀ s : Store, maxBoundTySize s < B) :
+    ∀ (k : Nat) (req : String) (ty : Ty) (lvl : Nat) (s : Store),
+      StratifiedStore ρ s → maxBoundTySize s < B →
+        ∀ f2 r2 s', rewriteRowF k req ty lvl s check = RowRes.ok f2 r2 s' →
+          extCount f2 + extCount r2 ≤ extCount ty + extBudget ρ B ty := by
+  intro k
+  induction k with
+  | zero => intro req ty lvl s _ _ f2 r2 s' hout; simp [rewriteRowF] at hout
+  | succ k ih =>
+    intro req ty lvl s hs hmaxs f2 r2 s' hout
+    cases ty with
+    | empty => simp [rewriteRowF] at hout
+    | rowExtend l f rest =>
+      by_cases hname : nameEq l req = true
+      · simp [rewriteRowF, hname] at hout
+        obtain ⟨h1, h2, -⟩ := hout; rw [← h1, ← h2]
+        simp only [extCount]; omega
+      · simp only [rewriteRowF, hname] at hout
+        cases hrec : rewriteRowF k req rest lvl s check with
+        | ok f' rest' s'' =>
+          obtain ⟨h1, h2, -⟩ := by simpa [hrec] using hout
+          rw [← h1, ← h2]
+          have hind := ih req rest lvl s hs hmaxs f' rest' s'' hrec
+          have hmono : extBudget ρ B rest ≤ extBudget ρ B (Ty.rowExtend l f rest) := by
+            apply extBudget_mono
+            intro k hk; simp only [varsOf] at hk ⊢; simp [hk]
+          simp only [extCount] at *
+          omega
+        | fail r s'' => simp [hrec] at hout
+        | outOfFuel => simp [hrec] at hout
+    | var vb i =>
+      cases hget : dictGet s i with
+      | some b =>
+        cases b with
+        | unbound rlvl =>
+          simp only [rewriteRowF, hget] at hout
+          cases check with
+          | var a j =>
+            by_cases hij : i = j
+            · simp [rewriteRowF, hget, hij, beq_iff_eq] at hout
+            · simp [rewriteRowF, hget, hij, beq_iff_eq] at hout
+              obtain ⟨h1, h2, -⟩ := hout; rw [← h1, ← h2]
+              have hm1 : (mono (min lvl rlvl) s).fst = Ty.var false (dictSize s) := rfl
+              have hm2 : (mono (min lvl rlvl) (mono (min lvl rlvl) s).snd).fst =
+                  Ty.var false (dictSize (mono (min lvl rlvl) s).snd) := rfl
+              rw [hm1, hm2]; simp [extCount, extBudget]
+          | _ =>
+            simp [rewriteRowF, hget] at hout
+            obtain ⟨h1, h2, -⟩ := hout; rw [← h1, ← h2]
+            have hm1 : (mono (min lvl rlvl) s).fst = Ty.var false (dictSize s) := rfl
+            have hm2 : (mono (min lvl rlvl) (mono (min lvl rlvl) s).snd).fst =
+                Ty.var false (dictSize (mono (min lvl rlvl) s).snd) := rfl
+            rw [hm1, hm2]; simp [extCount, extBudget]
+        | bound ty' =>
+          have hlt : (varsOf ty').isEmpty ∨ maxRank ρ ty' + 1 ≤ ρ i := by
+            by_cases hv : (varsOf ty').isEmpty
+            · exact Or.inl hv
+            · right
+              have hemem := mem_of_dictGet_bound hget
+              have hstrat : ∀ k ∈ varsOf ty', ρ k < ρ i := hs (i, Binding.bound ty') hemem
+              have hm : maxRank ρ ty' ≤ ρ i - 1 := by
+                apply maxRank_le
+                intro k hk; have := hstrat k hk; omega
+              obtain ⟨k0, hk0⟩ : ∃ k, k ∈ varsOf ty' := by
+                cases hv' : varsOf ty' with
+                | nil => exact (hv (by simp [hv'])).elim
+                | cons k ks => exact ⟨k, by simp [hv']⟩
+              have := hstrat k0 hk0; omega
+          simp only [rewriteRowF, hget] at hout
+          cases hrec : rewriteRowF k req ty' lvl s check with
+          | ok f' rest' s'' =>
+            obtain ⟨h1, h2, -⟩ := by simpa [hrec] using hout
+            have hind := ih req ty' lvl s hs hmaxs f' rest' s'' hrec
+            rw [← h1, ← h2]
+            have hty'le : tySize ty' ≤ B - 1 := by
+              have hle := tySize_le_maxBoundTySize (s := s) (i := i) (t := ty')
+                (mem_of_dictGet_bound hget)
+              omega
+            have hcle : extCount ty' ≤ B - 1 := by have h1 := extCount_le_tySize ty'; omega
+            have hbudget_var : extBudget ρ B (Ty.var vb i) = (ρ i + 1) * (B - 1) := by
+              rfl
+            cases hlt with
+            | inl hempty =>
+                have hb : extBudget ρ B ty' = 0 := by unfold extBudget; rw [if_pos hempty]
+                have hv0 : extCount (Ty.var vb i) = 0 := rfl
+                have hge : B - 1 ≤ (ρ i + 1) * (B - 1) :=
+                  Nat.le_mul_of_pos_left _ (by omega)
+                rw [hb] at hind; rw [hbudget_var, hv0]; omega
+            | inr hmr =>
+                rw [hbudget_var]
+                by_cases he : (varsOf ty').isEmpty
+                · have hb : extBudget ρ B ty' = 0 := by unfold extBudget; rw [if_pos he]
+                  have hv0 : extCount (Ty.var vb i) = 0 := rfl
+                  have hge : B - 1 ≤ (ρ i + 1) * (B - 1) :=
+                    Nat.le_mul_of_pos_left _ (by omega)
+                  rw [hv0] at *; rw [hb] at hind; omega
+                · have hb : extBudget ρ B ty' = (maxRank ρ ty' + 1) * (B - 1) := by
+                    unfold extBudget; rw [if_neg he]
+                  have hmul2 : (maxRank ρ ty' + 1) * (B - 1) ≤ (ρ i + 1) * (B - 1) :=
+                    Nat.mul_le_mul_right _ (by omega)
+                  have hv0 : extCount (Ty.var vb i) = 0 := rfl
+                  have hind2 : extCount f' + extCount rest' ≤ extCount ty' + (maxRank ρ ty' + 1) * (B - 1) := by
+                    rw [← hb]; exact hind
+                  have key : extCount f' + extCount rest' ≤ (maxRank ρ ty' + 2) * (B - 1) := by
+                    have hsplit : (maxRank ρ ty' + 2) * (B - 1) =
+                        (maxRank ρ ty' + 1) * (B - 1) + (B - 1) := by
+                      rw [show maxRank ρ ty' + 2 = (maxRank ρ ty' + 1) + 1 from rfl, Nat.add_mul, Nat.one_mul]
+                    rw [hsplit]; omega
+                  have hmul3 : (maxRank ρ ty' + 2) * (B - 1) ≤ (ρ i + 1) * (B - 1) :=
+                    Nat.mul_le_mul_right _ (by omega)
+                  rw [hv0]; omega
+          | fail r s'' => simp [hrec] at hout
+          | outOfFuel => simp [hrec] at hout
+      | none => simp [rewriteRowF, hget] at hout
+    | _ => simp [rewriteRowF] at hout
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -8059,3 +8310,9 @@ theorem rewriteEffectF_ok_pot_bound {ρ : Nat -> Nat} {B M : Nat}
 #print axioms rewriteEffectF_ne_outOfFuel
 #print axioms rewriteRowF_ok_pot_bound
 #print axioms rewriteEffectF_ok_pot_bound
+#print axioms extCount_le_tySize
+#print axioms varsOf_mem_maxRank
+#print axioms maxRank_le
+#print axioms maxRank_mono_vars
+#print axioms extBudget_mono
+#print axioms rewriteRowF_ok_extCount_bound
