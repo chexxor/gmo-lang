@@ -1,7 +1,7 @@
 let {assert} = @aok
 let pantry = import "./index.eyg"
 
-let {integer, list, boolean, equality, string, result} = pantry
+let {integer, list, boolean, equality, string, result, records} = pantry
 
 [
   {name: "integer.add adds",
@@ -58,6 +58,21 @@ let {integer, list, boolean, equality, string, result} = pantry
      let _ = assert.true(equality.equal("all", "all"))
      let _ = assert.false(equality.equal("all", "active"))
      {}
+   }},
+  {name: "records.equal ignores field order",
+   test: (_) -> {
+     let _ = assert.true(records.equal({a: 1, b: 2}, {b: 2, a: 1}))
+     assert.false(records.equal({a: 1, b: 2}, {a: 1, b: 3}))
+   }},
+  {name: "records.equal is false for different shapes",
+   test: (_) -> {
+     assert.false(records.equal({a: 1}, {a: 1, b: 2}))
+   }},
+  {name: "records.identity returns any record unchanged",
+   test: (_) -> {
+     let _ = assert.equal(records.identity({name: "Ada", age: 36}), {name: "Ada", age: 36})
+     let _ = assert.equal(records.identity({}), {})
+     assert.equal(records.identity({x: 1}), {x: 1})
    }},
   {name: "integer.to_string renders",
    test: (_) -> { assert.equal(integer.to_string(42), "42") }},

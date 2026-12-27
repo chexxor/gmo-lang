@@ -45,6 +45,20 @@ and the runtime does not preserve field order, so `{a: 1, b: 2}` and
 | Deep update (nested field inside a field) | Not covered — overwrite the whole nested record | — |
 | Equality / order-insensitivity | Covered — `!equal` ignores field order | The check above |
 
+## In pantry today
+
+The `records` sub-record of the pantry standard library provides the two
+record operations that are expressible as general (shape-agnostic)
+functions in pure EYG: `records.equal`, which is order-insensitive, and
+`records.identity`, which returns its argument unchanged. Everything
+else in the table above was attempted and ruled out: a function body
+must name every field it produces, `..` is overwrite-only, there is no
+rest pattern, `match` deconstructs tagged values only, and there is no
+`record_*` builtin or `Dynamic` type to enumerate or index by label.
+Those operations need row variables in inference (Tier 1 of the
+row-polymorphism proposal) or new builtins; see
+[`docs/world/proposed/row-polymorphism.md`](../../docs/world/proposed/row-polymorphism.md).
+
 ## What "not covered" means
 
 "Not covered" does not mean "impossible to write": anything that can be

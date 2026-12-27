@@ -14,6 +14,8 @@ list.map((x) -> { integer.add(x, 1) })([1, 2, 3])
 
 Sub-records: `integer` (add, subtract, to_string), `list` (pop, map,
 filter, fold), `boolean` (is_true, is_false, negate), `equality` (equal),
+`records` (equal, identity — the only two record operations expressible
+as general functions today; see the note in `index.eyg`),
 `string` (append, length, uppercase, lowercase, starts_with, ends_with,
 replace, split, split_once, to_binary, from_binary), `result` (ok, error,
 is_ok, is_error, map, unwrap_or).

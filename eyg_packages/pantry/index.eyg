@@ -80,6 +80,28 @@
     equal: (a, b) -> { !equal(a, b) },
   },
 
+  records: {
+    // `equal` is order-insensitive: `{a: 1, b: 2}` and
+    // `{b: 2, a: 1}` are the same record, because the runtime
+    // does not preserve field order. This is the same check as
+    // `equality.equal`, under the name a record consumer looks
+    // for.
+    equal: (a, b) -> { !equal(a, b) },
+    // `identity` returns its argument unchanged, whatever shape
+    // of record it is. It exists as a named placeholder for
+    // pipelines that need a record-shaped value in a position
+    // where a function is expected.
+    identity: (record) -> { record },
+    // Only these two are general. A function body must name
+    // every field it produces, so no pantry function can add a
+    // field, merge two records, delete or rename a field, or
+    // enumerate, fold or map over fields of an arbitrary record:
+    // `..` is overwrite-only, there is no rest pattern and no
+    // `record_*` builtin. Those operations need row variables
+    // in inference (Tier 1 of the row-polymorphism proposal) or
+    // new builtins; see guides/use/records.md.
+  },
+
   string: {
     append: (a, b) -> { !string_append(a, b) },
     length: (value) -> { !string_length(value) },
