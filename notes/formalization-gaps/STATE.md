@@ -1,6 +1,9 @@
 # Formalization gaps — state (updated 2026-12-27)
 
-Goal: my59o2ib-pjkhk7. Auditor rejection reworked; both gates pass at 227 theorems.
+Goal: my59o2ib-pjkhk7. Second auditor rejection reworked: stale count prose
+fixed everywhere and a fragment `doUnifyF`/`unifyWithBindingsF` bound proved;
+both gates pass at 230 theorems. The general `unifyWithBindingsF`/`doUnifyF`
+bound remains blocker FUEL-GENERAL (see below).
 
 ## Done (committed)
 - 7c81c0f9: rebuilt 10 theorems (195 total, 4901 lines), counts re-derived.
@@ -34,9 +37,23 @@ Goal: my59o2ib-pjkhk7. Auditor rejection reworked; both gates pass at 227 theore
 - Counts re-derived everywhere: 5642 lines, 227 theorems, 144 defs, 31
   inductives; axiom distribution 8/48/44/126/1.
 
+## Proved since (2026-12-27, second rework)
+- `doUnifyF_fuel_bound_empty_noTail` / `unifyWithBindingsF_fuel_bound_empty_noTail`:
+  fuel `> pairSize` suffices on the empty store for worklists with no
+  `var`/`rowExtend`/`effectExtend` types (every step is a structural split
+  or a failure; `step_empty_noTail` rules out `stuck`).
+- All stale count prose re-derived: 6220 lines, 230 theorems, 146 defs,
+  31 inductives; axiom distribution 8 none / 48 `[propext]` / 44
+  `[propext, Quot.sound]` / 129 all three / 1 `[Quot.sound]` (222 named).
+
 ## Blockers (named)
 - FUEL-GENERAL: fuel bound for `unifyWithBindingsF`/`doUnifyF` under a general
-  acyclic store (only `occursF` — stratified-store bound proved above).
+  acyclic store. Proved slices: `occursF` (stratified-store bound above) and
+  `doUnifyF`/`unifyWithBindingsF` on the empty store with no tail/var types.
+  Remaining obstruction: binding/expanding store entries needs a chain-rank
+  potential through `rewriteRowF`/`rewriteEffectF`, whose `mono` fresh
+  bindings are not rank-preserving for a fixed rank function; not attempted
+  beyond the fragment above.
 - P9-APPLY: restricted P9 `apply` case needs the closure's body typing and
   captured env consistency, which `ValTy` does not record.
 - Pre-existing concurrent WIP in the working tree (guides, packages) is not part of

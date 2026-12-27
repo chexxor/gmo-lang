@@ -64,6 +64,12 @@ bad=$(printf '%s\n' "$pairs" | awk -v lean="$lean" '
     print name " cites :" line ", declared at :" decl[name]
   }' | sort -u)
 
+if [ -n "$bad" ]; then
+  printf '%s\n' "$bad"
+  echo "STALE: a name citation no longer points at its declaration"
+  exit 1
+fi
+
 # the two notes quote the Lean file's own size in their prose and frontmatter. Those numbers are
 # as stale-prone as a line citation, and nothing else reads them:
 counts=$(sed -nE 's/.*Theorems\.lean \(([0-9]+) lines, ([0-9]+) theorems.*/\1 \2/p; s/.*lines and ([0-9]+) theorems.*/0 \1/p' \

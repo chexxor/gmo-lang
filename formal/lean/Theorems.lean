@@ -94,19 +94,19 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 227 theorems, and it ends with exactly one `#print axioms` line per
+The file states 230 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
-    grep -c '^theorem ' Theorems.lean        # -> 205
-    grep -c '^#print axioms' Theorems.lean   # -> 205
+    grep -c '^theorem ' Theorems.lean        # -> 230
+    grep -c '^#print axioms' Theorems.lean   # -> 230
 
-Elaborating the file prints those 205 lines and exits 0:
+Elaborating the file prints those 230 lines and exits 0:
 
     ELAN_HOME=$HOME/.local/share/elan ~/.local/share/elan/bin/lean Theorems.lean
 
-Measured at this revision, of those 205 printed lines: 8 say `does not depend on any
-axioms`, the other 197 list some subset of Lean's three built-in logical axioms
+Measured at this revision, of those 230 printed lines: 8 say `does not depend on any
+axioms`, the other 222 list some subset of Lean's three built-in logical axioms
 (`propext`, `Quot.sound`, `Classical.choice`), and none of them names Lean's
 unproved-goal marker - the count of lines naming it is 0.  So nothing here is
 postulated and nothing is left unproved: the only axioms any proof leans on are the
@@ -5409,6 +5409,581 @@ theorem occursF_fuel_bound_stratified : ∀ (k : Nat) (ρ : Nat -> Nat) (B i lvl
         exact ih ρ B i lvl ts' s' hB hs' hB' (by omega)
           (by simpa [occursF, hstep] using hres)
 
+/-- Types with no `var`, `rowExtend` or `effectExtend`: the fragment of the
+    worklist on which `step` never expands a binding, binds a fresh name or
+    calls `rewriteRowF`/`rewriteEffectF` (all of which need a store entry
+    or a tail), so every step is a structural split or a failure. -/
+def NoTailTy : Ty -> Prop
+  | Ty.var _ _ => False
+  | Ty.arrow a e r => NoTailTy a ∧ NoTailTy e ∧ NoTailTy r
+  | Ty.list a => NoTailTy a
+  | Ty.record r => NoTailTy r
+  | Ty.union r => NoTailTy r
+  | Ty.rowExtend _ _ _ => False
+  | Ty.effectExtend _ _ _ _ => False
+  | Ty.promise a => NoTailTy a
+  | _ => True
+
+def pairSize : List (Ty × Ty) -> Nat
+  | [] => 0
+  | p :: rest => tySize p.1 + tySize p.2 + pairSize rest
+
+/-- One `step` on the empty store over `NoTailTy` worklist entries strictly
+    decreases `pairSize` and keeps the store empty and the worklist
+    tail-free. -/
+theorem step_empty_noTail {fuel lvl : Nat} {ws : List (Ty × Ty)} (hws : ws ≠ [])
+    (hNoTail : ∀ p ∈ ws, NoTailTy p.1 ∧ NoTailTy p.2) :
+    match step fuel ws lvl [] with
+    | .cont ws' s' => pairSize ws' < pairSize ws ∧ s' = [] ∧
+        ∀ p ∈ ws', NoTailTy p.1 ∧ NoTailTy p.2
+    | .done s' => True
+    | .fail r s' => True
+    | .stuck => False := by
+  cases hws' : ws with
+  | nil => exact absurd hws' hws
+  | cons p rest =>
+    obtain ⟨t1, t2⟩ := p
+    have hpair := hNoTail (t1, t2) (by rw [hws']; simp)
+    obtain ⟨h1, h2⟩ := hpair
+    cases t1 with
+      | var b i => exact absurd h1 (by simp [NoTailTy])
+      | arrow a1 e1 r1 =>
+        cases t2 with
+        | var b j => exact absurd h2 (by simp [NoTailTy])
+        | arrow a2 e2 r2 =>
+          have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.arrow a2 e2 r2) :: rest) lvl [] =
+              .cont ((a1, a2) :: (e1, e2) :: (r1, r2) :: rest) [] := rfl
+          rw [hstep]
+          refine ⟨?_, rfl, ?_⟩
+          · simp only [pairSize, tySize]; omega
+          · intro q hq
+            simp only [List.mem_cons] at hq
+            rcases hq with rfl | rfl | rfl | hq
+            · exact ⟨h1.1, h2.1⟩
+            · exact ⟨h1.2.1, h2.2.1⟩
+            · exact ⟨h1.2.2, h2.2.2⟩
+            · exact hNoTail _ (by rw [hws']; simp [hq])
+        | binary =>
+          have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.binary) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.arrow a1 e1 r1) Ty.binary) [] := rfl
+          rw [hstep]; trivial
+        | integer =>
+          have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.integer) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.arrow a1 e1 r1) Ty.integer) [] := rfl
+          rw [hstep]; trivial
+        | string =>
+          have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.string) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.arrow a1 e1 r1) Ty.string) [] := rfl
+          rw [hstep]; trivial
+        | empty =>
+          have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.empty) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.arrow a1 e1 r1) Ty.empty) [] := rfl
+          rw [hstep]; trivial
+        | list a2 =>
+          have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.list a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.arrow a1 e1 r1) (Ty.list a2)) [] := rfl
+          rw [hstep]; trivial
+        | record r2 =>
+          have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.record r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.arrow a1 e1 r1) (Ty.record r2)) [] := rfl
+          rw [hstep]; trivial
+        | union r2 =>
+          have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.union r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.arrow a1 e1 r1) (Ty.union r2)) [] := rfl
+          rw [hstep]; trivial
+        | rowExtend l f r => exact absurd h2 (by simp [NoTailTy])
+        | effectExtend l lift rp r => exact absurd h2 (by simp [NoTailTy])
+        | never =>
+          have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.never) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.arrow a1 e1 r1) Ty.never) [] := rfl
+          rw [hstep]; trivial
+        | promise a2 =>
+          have hstep : step fuel ((Ty.arrow a1 e1 r1, Ty.promise a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.arrow a1 e1 r1) (Ty.promise a2)) [] := rfl
+          rw [hstep]; trivial
+      | binary =>
+        cases t2 with
+        | var b j => exact absurd h2 (by simp [NoTailTy])
+        | arrow a2 e2 r2 =>
+          have hstep : step fuel ((Ty.binary, Ty.arrow a2 e2 r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.binary (Ty.arrow a2 e2 r2)) [] := rfl
+          rw [hstep]; trivial
+        | binary =>
+          have hstep : step fuel ((Ty.binary, Ty.binary) :: rest) lvl [] = .cont rest [] := rfl
+          rw [hstep]
+          refine ⟨?_, rfl, ?_⟩
+          · simp only [pairSize, tySize]; omega
+          · intro q hq; exact hNoTail _ (by rw [hws']; simp [hq])
+        | integer =>
+          have hstep : step fuel ((Ty.binary, Ty.integer) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.binary Ty.integer) [] := rfl
+          rw [hstep]; trivial
+        | string =>
+          have hstep : step fuel ((Ty.binary, Ty.string) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.binary Ty.string) [] := rfl
+          rw [hstep]; trivial
+        | empty =>
+          have hstep : step fuel ((Ty.binary, Ty.empty) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.binary Ty.empty) [] := rfl
+          rw [hstep]; trivial
+        | list a2 =>
+          have hstep : step fuel ((Ty.binary, Ty.list a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.binary (Ty.list a2)) [] := rfl
+          rw [hstep]; trivial
+        | record r2 =>
+          have hstep : step fuel ((Ty.binary, Ty.record r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.binary (Ty.record r2)) [] := rfl
+          rw [hstep]; trivial
+        | union r2 =>
+          have hstep : step fuel ((Ty.binary, Ty.union r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.binary (Ty.union r2)) [] := rfl
+          rw [hstep]; trivial
+        | rowExtend l f r => exact absurd h2 (by simp [NoTailTy])
+        | effectExtend l lift rp r => exact absurd h2 (by simp [NoTailTy])
+        | never =>
+          have hstep : step fuel ((Ty.binary, Ty.never) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.binary Ty.never) [] := rfl
+          rw [hstep]; trivial
+        | promise a2 =>
+          have hstep : step fuel ((Ty.binary, Ty.promise a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.binary (Ty.promise a2)) [] := rfl
+          rw [hstep]; trivial
+      | integer =>
+        cases t2 with
+        | var b j => exact absurd h2 (by simp [NoTailTy])
+        | arrow a2 e2 r2 =>
+          have hstep : step fuel ((Ty.integer, Ty.arrow a2 e2 r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.integer (Ty.arrow a2 e2 r2)) [] := rfl
+          rw [hstep]; trivial
+        | binary =>
+          have hstep : step fuel ((Ty.integer, Ty.binary) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.integer Ty.binary) [] := rfl
+          rw [hstep]; trivial
+        | integer =>
+          have hstep : step fuel ((Ty.integer, Ty.integer) :: rest) lvl [] = .cont rest [] := rfl
+          rw [hstep]
+          refine ⟨?_, rfl, ?_⟩
+          · simp only [pairSize, tySize]; omega
+          · intro q hq; exact hNoTail _ (by rw [hws']; simp [hq])
+        | string =>
+          have hstep : step fuel ((Ty.integer, Ty.string) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.integer Ty.string) [] := rfl
+          rw [hstep]; trivial
+        | empty =>
+          have hstep : step fuel ((Ty.integer, Ty.empty) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.integer Ty.empty) [] := rfl
+          rw [hstep]; trivial
+        | list a2 =>
+          have hstep : step fuel ((Ty.integer, Ty.list a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.integer (Ty.list a2)) [] := rfl
+          rw [hstep]; trivial
+        | record r2 =>
+          have hstep : step fuel ((Ty.integer, Ty.record r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.integer (Ty.record r2)) [] := rfl
+          rw [hstep]; trivial
+        | union r2 =>
+          have hstep : step fuel ((Ty.integer, Ty.union r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.integer (Ty.union r2)) [] := rfl
+          rw [hstep]; trivial
+        | rowExtend l f r => exact absurd h2 (by simp [NoTailTy])
+        | effectExtend l lift rp r => exact absurd h2 (by simp [NoTailTy])
+        | never =>
+          have hstep : step fuel ((Ty.integer, Ty.never) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.integer Ty.never) [] := rfl
+          rw [hstep]; trivial
+        | promise a2 =>
+          have hstep : step fuel ((Ty.integer, Ty.promise a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.integer (Ty.promise a2)) [] := rfl
+          rw [hstep]; trivial
+      | string =>
+        cases t2 with
+        | var b j => exact absurd h2 (by simp [NoTailTy])
+        | arrow a2 e2 r2 =>
+          have hstep : step fuel ((Ty.string, Ty.arrow a2 e2 r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.string (Ty.arrow a2 e2 r2)) [] := rfl
+          rw [hstep]; trivial
+        | binary =>
+          have hstep : step fuel ((Ty.string, Ty.binary) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.string Ty.binary) [] := rfl
+          rw [hstep]; trivial
+        | integer =>
+          have hstep : step fuel ((Ty.string, Ty.integer) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.string Ty.integer) [] := rfl
+          rw [hstep]; trivial
+        | string =>
+          have hstep : step fuel ((Ty.string, Ty.string) :: rest) lvl [] = .cont rest [] := rfl
+          rw [hstep]
+          refine ⟨?_, rfl, ?_⟩
+          · simp only [pairSize, tySize]; omega
+          · intro q hq; exact hNoTail _ (by rw [hws']; simp [hq])
+        | empty =>
+          have hstep : step fuel ((Ty.string, Ty.empty) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.string Ty.empty) [] := rfl
+          rw [hstep]; trivial
+        | list a2 =>
+          have hstep : step fuel ((Ty.string, Ty.list a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.string (Ty.list a2)) [] := rfl
+          rw [hstep]; trivial
+        | record r2 =>
+          have hstep : step fuel ((Ty.string, Ty.record r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.string (Ty.record r2)) [] := rfl
+          rw [hstep]; trivial
+        | union r2 =>
+          have hstep : step fuel ((Ty.string, Ty.union r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.string (Ty.union r2)) [] := rfl
+          rw [hstep]; trivial
+        | rowExtend l f r => exact absurd h2 (by simp [NoTailTy])
+        | effectExtend l lift rp r => exact absurd h2 (by simp [NoTailTy])
+        | never =>
+          have hstep : step fuel ((Ty.string, Ty.never) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.string Ty.never) [] := rfl
+          rw [hstep]; trivial
+        | promise a2 =>
+          have hstep : step fuel ((Ty.string, Ty.promise a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.string (Ty.promise a2)) [] := rfl
+          rw [hstep]; trivial
+      | empty =>
+        cases t2 with
+        | var b j => exact absurd h2 (by simp [NoTailTy])
+        | arrow a2 e2 r2 =>
+          have hstep : step fuel ((Ty.empty, Ty.arrow a2 e2 r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.empty (Ty.arrow a2 e2 r2)) [] := rfl
+          rw [hstep]; trivial
+        | binary =>
+          have hstep : step fuel ((Ty.empty, Ty.binary) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.empty Ty.binary) [] := rfl
+          rw [hstep]; trivial
+        | integer =>
+          have hstep : step fuel ((Ty.empty, Ty.integer) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.empty Ty.integer) [] := rfl
+          rw [hstep]; trivial
+        | string =>
+          have hstep : step fuel ((Ty.empty, Ty.string) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.empty Ty.string) [] := rfl
+          rw [hstep]; trivial
+        | empty =>
+          have hstep : step fuel ((Ty.empty, Ty.empty) :: rest) lvl [] = .cont rest [] := rfl
+          rw [hstep]
+          refine ⟨?_, rfl, ?_⟩
+          · simp only [pairSize, tySize]; omega
+          · intro q hq; exact hNoTail _ (by rw [hws']; simp [hq])
+        | list a2 =>
+          have hstep : step fuel ((Ty.empty, Ty.list a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.empty (Ty.list a2)) [] := rfl
+          rw [hstep]; trivial
+        | record r2 =>
+          have hstep : step fuel ((Ty.empty, Ty.record r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.empty (Ty.record r2)) [] := rfl
+          rw [hstep]; trivial
+        | union r2 =>
+          have hstep : step fuel ((Ty.empty, Ty.union r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.empty (Ty.union r2)) [] := rfl
+          rw [hstep]; trivial
+        | rowExtend l f r => exact absurd h2 (by simp [NoTailTy])
+        | effectExtend l lift rp r => exact absurd h2 (by simp [NoTailTy])
+        | never =>
+          have hstep : step fuel ((Ty.empty, Ty.never) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.empty Ty.never) [] := rfl
+          rw [hstep]; trivial
+        | promise a2 =>
+          have hstep : step fuel ((Ty.empty, Ty.promise a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.empty (Ty.promise a2)) [] := rfl
+          rw [hstep]; trivial
+      | list a1 =>
+        cases t2 with
+        | var b j => exact absurd h2 (by simp [NoTailTy])
+        | arrow a2 e2 r2 =>
+          have hstep : step fuel ((Ty.list a1, Ty.arrow a2 e2 r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.list a1) (Ty.arrow a2 e2 r2)) [] := rfl
+          rw [hstep]; trivial
+        | binary =>
+          have hstep : step fuel ((Ty.list a1, Ty.binary) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.list a1) Ty.binary) [] := rfl
+          rw [hstep]; trivial
+        | integer =>
+          have hstep : step fuel ((Ty.list a1, Ty.integer) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.list a1) Ty.integer) [] := rfl
+          rw [hstep]; trivial
+        | string =>
+          have hstep : step fuel ((Ty.list a1, Ty.string) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.list a1) Ty.string) [] := rfl
+          rw [hstep]; trivial
+        | empty =>
+          have hstep : step fuel ((Ty.list a1, Ty.empty) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.list a1) Ty.empty) [] := rfl
+          rw [hstep]; trivial
+        | list a2 =>
+          have hstep : step fuel ((Ty.list a1, Ty.list a2) :: rest) lvl [] =
+              .cont ((a1, a2) :: rest) [] := rfl
+          rw [hstep]
+          refine ⟨?_, rfl, ?_⟩
+          · simp only [pairSize, tySize]; omega
+          · intro q hq
+            simp only [List.mem_cons] at hq
+            rcases hq with rfl | hq
+            · exact ⟨h1, h2⟩
+            · exact hNoTail _ (by rw [hws']; simp [hq])
+        | record r2 =>
+          have hstep : step fuel ((Ty.list a1, Ty.record r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.list a1) (Ty.record r2)) [] := rfl
+          rw [hstep]; trivial
+        | union r2 =>
+          have hstep : step fuel ((Ty.list a1, Ty.union r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.list a1) (Ty.union r2)) [] := rfl
+          rw [hstep]; trivial
+        | rowExtend l f r => exact absurd h2 (by simp [NoTailTy])
+        | effectExtend l lift rp r => exact absurd h2 (by simp [NoTailTy])
+        | never =>
+          have hstep : step fuel ((Ty.list a1, Ty.never) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.list a1) Ty.never) [] := rfl
+          rw [hstep]; trivial
+        | promise a2 =>
+          have hstep : step fuel ((Ty.list a1, Ty.promise a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.list a1) (Ty.promise a2)) [] := rfl
+          rw [hstep]; trivial
+      | record r1 =>
+        cases t2 with
+        | var b j => exact absurd h2 (by simp [NoTailTy])
+        | arrow a2 e2 r2 =>
+          have hstep : step fuel ((Ty.record r1, Ty.arrow a2 e2 r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.record r1) (Ty.arrow a2 e2 r2)) [] := rfl
+          rw [hstep]; trivial
+        | binary =>
+          have hstep : step fuel ((Ty.record r1, Ty.binary) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.record r1) Ty.binary) [] := rfl
+          rw [hstep]; trivial
+        | integer =>
+          have hstep : step fuel ((Ty.record r1, Ty.integer) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.record r1) Ty.integer) [] := rfl
+          rw [hstep]; trivial
+        | string =>
+          have hstep : step fuel ((Ty.record r1, Ty.string) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.record r1) Ty.string) [] := rfl
+          rw [hstep]; trivial
+        | empty =>
+          have hstep : step fuel ((Ty.record r1, Ty.empty) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.record r1) Ty.empty) [] := rfl
+          rw [hstep]; trivial
+        | list a2 =>
+          have hstep : step fuel ((Ty.record r1, Ty.list a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.record r1) (Ty.list a2)) [] := rfl
+          rw [hstep]; trivial
+        | record r2 =>
+          have hstep : step fuel ((Ty.record r1, Ty.record r2) :: rest) lvl [] =
+              .cont ((r1, r2) :: rest) [] := rfl
+          rw [hstep]
+          refine ⟨?_, rfl, ?_⟩
+          · simp only [pairSize, tySize]; omega
+          · intro q hq
+            simp only [List.mem_cons] at hq
+            rcases hq with rfl | hq
+            · exact ⟨h1, h2⟩
+            · exact hNoTail _ (by rw [hws']; simp [hq])
+        | union r2 =>
+          have hstep : step fuel ((Ty.record r1, Ty.union r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.record r1) (Ty.union r2)) [] := rfl
+          rw [hstep]; trivial
+        | rowExtend l f r => exact absurd h2 (by simp [NoTailTy])
+        | effectExtend l lift rp r => exact absurd h2 (by simp [NoTailTy])
+        | never =>
+          have hstep : step fuel ((Ty.record r1, Ty.never) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.record r1) Ty.never) [] := rfl
+          rw [hstep]; trivial
+        | promise a2 =>
+          have hstep : step fuel ((Ty.record r1, Ty.promise a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.record r1) (Ty.promise a2)) [] := rfl
+          rw [hstep]; trivial
+      | union r1 =>
+        cases t2 with
+        | var b j => exact absurd h2 (by simp [NoTailTy])
+        | arrow a2 e2 r2 =>
+          have hstep : step fuel ((Ty.union r1, Ty.arrow a2 e2 r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.union r1) (Ty.arrow a2 e2 r2)) [] := rfl
+          rw [hstep]; trivial
+        | binary =>
+          have hstep : step fuel ((Ty.union r1, Ty.binary) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.union r1) Ty.binary) [] := rfl
+          rw [hstep]; trivial
+        | integer =>
+          have hstep : step fuel ((Ty.union r1, Ty.integer) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.union r1) Ty.integer) [] := rfl
+          rw [hstep]; trivial
+        | string =>
+          have hstep : step fuel ((Ty.union r1, Ty.string) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.union r1) Ty.string) [] := rfl
+          rw [hstep]; trivial
+        | empty =>
+          have hstep : step fuel ((Ty.union r1, Ty.empty) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.union r1) Ty.empty) [] := rfl
+          rw [hstep]; trivial
+        | list a2 =>
+          have hstep : step fuel ((Ty.union r1, Ty.list a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.union r1) (Ty.list a2)) [] := rfl
+          rw [hstep]; trivial
+        | record r2 =>
+          have hstep : step fuel ((Ty.union r1, Ty.record r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.union r1) (Ty.record r2)) [] := rfl
+          rw [hstep]; trivial
+        | union r2 =>
+          have hstep : step fuel ((Ty.union r1, Ty.union r2) :: rest) lvl [] =
+              .cont ((r1, r2) :: rest) [] := rfl
+          rw [hstep]
+          refine ⟨?_, rfl, ?_⟩
+          · simp only [pairSize, tySize]; omega
+          · intro q hq
+            simp only [List.mem_cons] at hq
+            rcases hq with rfl | hq
+            · exact ⟨h1, h2⟩
+            · exact hNoTail _ (by rw [hws']; simp [hq])
+        | rowExtend l f r => exact absurd h2 (by simp [NoTailTy])
+        | effectExtend l lift rp r => exact absurd h2 (by simp [NoTailTy])
+        | never =>
+          have hstep : step fuel ((Ty.union r1, Ty.never) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.union r1) Ty.never) [] := rfl
+          rw [hstep]; trivial
+        | promise a2 =>
+          have hstep : step fuel ((Ty.union r1, Ty.promise a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.union r1) (Ty.promise a2)) [] := rfl
+          rw [hstep]; trivial
+      | rowExtend l f r => exact absurd h1 (by simp [NoTailTy])
+      | effectExtend l lift rp r => exact absurd h1 (by simp [NoTailTy])
+      | never =>
+        cases t2 with
+        | var b j => exact absurd h2 (by simp [NoTailTy])
+        | arrow a2 e2 r2 =>
+          have hstep : step fuel ((Ty.never, Ty.arrow a2 e2 r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.never (Ty.arrow a2 e2 r2)) [] := rfl
+          rw [hstep]; trivial
+        | binary =>
+          have hstep : step fuel ((Ty.never, Ty.binary) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.never Ty.binary) [] := rfl
+          rw [hstep]; trivial
+        | integer =>
+          have hstep : step fuel ((Ty.never, Ty.integer) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.never Ty.integer) [] := rfl
+          rw [hstep]; trivial
+        | string =>
+          have hstep : step fuel ((Ty.never, Ty.string) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.never Ty.string) [] := rfl
+          rw [hstep]; trivial
+        | empty =>
+          have hstep : step fuel ((Ty.never, Ty.empty) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.never Ty.empty) [] := rfl
+          rw [hstep]; trivial
+        | list a2 =>
+          have hstep : step fuel ((Ty.never, Ty.list a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.never (Ty.list a2)) [] := rfl
+          rw [hstep]; trivial
+        | record r2 =>
+          have hstep : step fuel ((Ty.never, Ty.record r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.never (Ty.record r2)) [] := rfl
+          rw [hstep]; trivial
+        | union r2 =>
+          have hstep : step fuel ((Ty.never, Ty.union r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.never (Ty.union r2)) [] := rfl
+          rw [hstep]; trivial
+        | rowExtend l f r => exact absurd h2 (by simp [NoTailTy])
+        | effectExtend l lift rp r => exact absurd h2 (by simp [NoTailTy])
+        | never =>
+          have hstep : step fuel ((Ty.never, Ty.never) :: rest) lvl [] = .cont rest [] := rfl
+          rw [hstep]
+          refine ⟨?_, rfl, ?_⟩
+          · simp only [pairSize, tySize]; omega
+          · intro q hq; exact hNoTail _ (by rw [hws']; simp [hq])
+        | promise a2 =>
+          have hstep : step fuel ((Ty.never, Ty.promise a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch Ty.never (Ty.promise a2)) [] := rfl
+          rw [hstep]; trivial
+      | promise a1 =>
+        cases t2 with
+        | var b j => exact absurd h2 (by simp [NoTailTy])
+        | arrow a2 e2 r2 =>
+          have hstep : step fuel ((Ty.promise a1, Ty.arrow a2 e2 r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.promise a1) (Ty.arrow a2 e2 r2)) [] := rfl
+          rw [hstep]; trivial
+        | binary =>
+          have hstep : step fuel ((Ty.promise a1, Ty.binary) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.promise a1) Ty.binary) [] := rfl
+          rw [hstep]; trivial
+        | integer =>
+          have hstep : step fuel ((Ty.promise a1, Ty.integer) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.promise a1) Ty.integer) [] := rfl
+          rw [hstep]; trivial
+        | string =>
+          have hstep : step fuel ((Ty.promise a1, Ty.string) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.promise a1) Ty.string) [] := rfl
+          rw [hstep]; trivial
+        | empty =>
+          have hstep : step fuel ((Ty.promise a1, Ty.empty) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.promise a1) Ty.empty) [] := rfl
+          rw [hstep]; trivial
+        | list a2 =>
+          have hstep : step fuel ((Ty.promise a1, Ty.list a2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.promise a1) (Ty.list a2)) [] := rfl
+          rw [hstep]; trivial
+        | record r2 =>
+          have hstep : step fuel ((Ty.promise a1, Ty.record r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.promise a1) (Ty.record r2)) [] := rfl
+          rw [hstep]; trivial
+        | union r2 =>
+          have hstep : step fuel ((Ty.promise a1, Ty.union r2) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.promise a1) (Ty.union r2)) [] := rfl
+          rw [hstep]; trivial
+        | rowExtend l f r => exact absurd h2 (by simp [NoTailTy])
+        | effectExtend l lift rp r => exact absurd h2 (by simp [NoTailTy])
+        | never =>
+          have hstep : step fuel ((Ty.promise a1, Ty.never) :: rest) lvl [] =
+              .fail (Reason.typeMismatch (Ty.promise a1) Ty.never) [] := rfl
+          rw [hstep]; trivial
+        | promise a2 =>
+          have hstep : step fuel ((Ty.promise a1, Ty.promise a2) :: rest) lvl [] =
+              .cont ((a1, a2) :: rest) [] := rfl
+          rw [hstep]
+          refine ⟨?_, rfl, ?_⟩
+          · simp only [pairSize, tySize]; omega
+          · intro q hq
+            simp only [List.mem_cons] at hq
+            rcases hq with rfl | hq
+            · exact ⟨h1, h2⟩
+            · exact hNoTail _ (by rw [hws']; simp [hq])
+
+theorem doUnifyF_fuel_bound_empty_noTail : ∀ (k : Nat) (ws : List (Ty × Ty)) (lvl : Nat),
+    pairSize ws < k → (∀ p ∈ ws, NoTailTy p.1 ∧ NoTailTy p.2) →
+      doUnifyF k ws lvl [] ≠ URes.outOfFuel := by
+  intro k
+  induction k with
+  | zero => intro ws lvl _ _; omega
+  | succ k ih =>
+    intro ws lvl hk hNoTail hres
+    cases hws : ws with
+    | nil => simp [doUnifyF, step, hws] at hres
+    | cons p rest =>
+      cases hstep : step k ws lvl [] with
+      | done s' => simp [doUnifyF, hstep] at hres
+      | fail r s' => simp [doUnifyF, hstep] at hres
+      | stuck =>
+        have hlt := step_empty_noTail (fuel := k) (lvl := lvl) (ws := ws) (by rw [hws]; simp) hNoTail
+        simp only [hstep] at hlt
+      | cont ws' s' =>
+        have hlt := step_empty_noTail (fuel := k) (lvl := lvl) (ws := ws) (by rw [hws]; simp) hNoTail
+        simp only [hstep] at hlt
+        obtain ⟨hlt, hs', hNoTail'⟩ := hlt
+        rw [hs'] at hstep
+        exact ih ws' lvl (by omega) hNoTail' (by simpa [doUnifyF, hstep] using hres)
+
+theorem unifyWithBindingsF_fuel_bound_empty_noTail (k : Nat) (t1 t2 : Ty) (lvl : Nat)
+    (hk : tySize t1 + tySize t2 < k) (h1 : NoTailTy t1) (h2 : NoTailTy t2) :
+    unifyWithBindingsF k t1 t2 lvl [] ≠ URes.outOfFuel := by
+  have hbound := doUnifyF_fuel_bound_empty_noTail k [(t1, t2)] lvl
+    (by simpa [pairSize] using hk) (fun q hq => by simp at hq; subst hq; exact ⟨h1, h2⟩)
+  cases hres : doUnifyF k [(t1, t2)] lvl [] with
+  | ok s => simp [unifyWithBindingsF, hres]
+  | error r s =>
+    cases r with
+    | typeMismatch a b => cases a <;> cases b <;> simp [unifyWithBindingsF, hres]
+    | _ => simp [unifyWithBindingsF, hres]
+  | outOfFuel => exact absurd hres hbound
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -5640,3 +6215,6 @@ theorem occursF_fuel_bound_stratified : ∀ (k : Nat) (ρ : Nat -> Nat) (B i lvl
 #print axioms pot_leaf
 #print axioms occursStep_pot_lt
 #print axioms occursF_fuel_bound_stratified
+#print axioms step_empty_noTail
+#print axioms doUnifyF_fuel_bound_empty_noTail
+#print axioms unifyWithBindingsF_fuel_bound_empty_noTail
