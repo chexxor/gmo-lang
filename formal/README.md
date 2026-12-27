@@ -16,7 +16,7 @@ re-asserts all of it.
 
 | path | what it is |
 | --- | --- |
-| [`lean/Theorems.lean`](./lean/Theorems.lean) | the whole development: 8318 lines, 277 theorems, one `#print axioms` line per theorem, 95 `Mirrors <file>#<fn>` citations — one per *mirrored Gleam function*, not one per Lean declaration (151 `def`s, 7 `abbrev`s, 32 `inductive`s, 11 `structure`s and 269 `theorem`s); the guide gives the census — and 6 `Rules notes/metatheory-class-dictionaries.md:NNN (RuleName)` citation lines, one per judgement relation (`Index`'s line names two rules, `(Index)` and `(Specificity)`, so the six lines carry seven rule citations) |
+| [`lean/Theorems.lean`](./lean/Theorems.lean) | the whole development: 8447 lines, 278 theorems, one `#print axioms` line per theorem, 95 `Mirrors <file>#<fn>` citations — one per *mirrored Gleam function*, not one per Lean declaration (151 `def`s, 7 `abbrev`s, 32 `inductive`s, 11 `structure`s and 269 `theorem`s); the guide gives the census — and 6 `Rules notes/metatheory-class-dictionaries.md:NNN (RuleName)` citation lines, one per judgement relation (`Index`'s line names two rules, `(Index)` and `(Specificity)`, so the six lines carry seven rule citations) |
 | [`lean/check.sh`](./lean/check.sh) | the gate. Re-runs the counts, the discipline patterns, `lake build`, `lean` and the axiom audit; fails loudly with the line that disagreed |
 | [`lean/check_audit.sh`](./lean/check_audit.sh) | the audit-trail gate: the transcripts, the digest that indexes them, the packet coverage and the findings register must all still agree; called by `check.sh` |
 | [`lean/audit/`](./lean/audit/) | the audit trail itself: the 20 packet transcripts, the two prompts, the calibration transcripts and planted diff, and `digest.tsv` |
@@ -43,7 +43,7 @@ the rewritten tree reported these errors" ([`Theorems.lean:1061-1062`](./lean/Th
 Neither is an `axiom` or a `variable`; they are arguments, which is what makes every theorem
 here conditional on a base system rather than assuming one.
 
-277 theorems, in the blocks the file itself is written in
+278 theorems, in the blocks the file itself is written in
 (the boundaries are the `/-! ###` section headers of the file, so this awk is a re-derivation, not
 a remembered count:
 `awk '/^theorem /{ if (NR<1156) a++; else if (NR<1295) b++; else if (NR<1485) c++; else if (NR<1598) d++; else if (NR<1820) e++; else if (NR<1881) f++; else if (NR<1942) g++; else if (NR<2044) h++; else if (NR<2312) i++; else if (NR<2990) j++; else if (NR<3048) k++; else if (NR<3554) l++; else m++ } END{print a+0,b+0,c+0,d+0,e+0,f+0,g+0,h+0,i+0,j+0,k+0,l+0,m+0,a+b+c+d+e+f+g+h+i+j+k+l+m}' formal/lean/Theorems.lean` → `0 15 14 0 11 4 8 4 8 24 4 31 146 269`):
@@ -69,7 +69,7 @@ a remembered count:
 | The parser bridge: tokens | [`:4429`](./lean/Theorems.lean) | 0 | the minimal `Tok` mirror of `token.gleam`, fragment forms only |
 | The parser bridge: lexer | [`:4472`](./lean/Theorems.lean) | 6 | `lexCharsF`, the fuelled lexer over `List Char`: whitespace dropped, digit and lowercase runs collected by `lexRun` (`lexChars_name [`4517`](./lean/Theorems.lean), `lexChars_invalid [`4520`](./lean/Theorems.lean)) |
 | The parser bridge: parser | [`:4524`](./lean/Theorems.lean) | 10 | `parsePrimary`/`parseApply`/`parseExpr` for the fragment (variable, integer, string, lambda, `let`, `f(arg)` apply): `parseExpr_var [`4578`](./lean/Theorems.lean), `parseAll_trailing [`4599`](./lean/Theorems.lean)) |
-| Rebuilt results | [`:4602`](./lean/Theorems.lean) | 92 | candidates/holes/solve bounds, `annotateInferE` flattening, `occursF` cyclic case, lambda canonicality and the `other` P9 counterexample, plus `pot_bound_expansion`, and the fuelled binding-graph rank core (`rankF`, `reachList`) |
+| Rebuilt results | [`:4602`](./lean/Theorems.lean) | 93 | candidates/holes/solve bounds, `annotateInferE` flattening, `occursF` cyclic case, lambda canonicality and the `other` P9 counterexample, plus `pot_bound_expansion`, and the fuelled binding-graph rank core (`rankF`, `reachList`) |
 
 Two numberings are in use in this repository, and mixing them up is the easiest way to misread
 a theorem name. The file uses the objective's: thesis **0** selection by fit, **1** exact beats
@@ -363,7 +363,7 @@ lean stderr bytes                          0
   listing Lean's built-in axioms only      140
   naming the unproved-goal marker sorryAx  0
   naming any other axiom                   0
-OK formal/lean: 277 theorems, 277 #print axioms lines, 95 citation lines, 0 sorry/axiom/variable/native_decide/trust, 0 sorryAx
+OK formal/lean: 278 theorems, 278 #print axioms lines, 95 citation lines, 0 sorry/axiom/variable/native_decide/trust, 0 sorryAx
 ```
 
 Reading that block: the six `blob sha current` lines are the gate resolving each
@@ -421,7 +421,7 @@ Rocq, Agda and Isabelle, is in
   where that name is declared (a citation that points at a section header naming the name is
   allowed, because the reading order cites headers). It folds a citation wrapped across two lines
   first, since a line-based grep would otherwise never see it. At this revision it prints
-  `OK citations: 116 name citations checked, 0 stale, 8318 lines / 277 theorems quoted by the notes and confirmed, 58 gate-script pointers landing on their @gate line, 4 guide line citations anchored to a named section header, 28 coverage-boundary lines quoted verbatim by both reader documents, 6 corpus output lines quoted verbatim by both reader documents, 1 audit-trail line quoted verbatim by formal/README.md, 1 quoted Gleam source lines re-read from the file, 30 Gleam path citations resolved in range, 9 commands that reach the class pass named in the guide`, and the `formal.proof-guide` claim runs it. It also re-reads the Lean counts the two notes quote in prose and frontmatter, because those went stale once and nothing else read them, re-reads every count of the mirror stated in the reader documents ("the whole development: 8318 lines, 277 theorems", the block table's per-block counts, the `OK formal/lean:` line it reproduces), re-checks the block table's boundaries against the file's `/-!` section headers, and compares the coverage-boundary block quoted in item 9 and in the guide against what `formal/lean/census.sh` prints right now, in both directions.
+  `OK citations: 116 name citations checked, 0 stale, 8447 lines / 278 theorems quoted by the notes and confirmed, 58 gate-script pointers landing on their @gate line, 4 guide line citations anchored to a named section header, 28 coverage-boundary lines quoted verbatim by both reader documents, 6 corpus output lines quoted verbatim by both reader documents, 1 audit-trail line quoted verbatim by formal/README.md, 1 quoted Gleam source lines re-read from the file, 30 Gleam path citations resolved in range, 9 commands that reach the class pass named in the guide`, and the `formal.proof-guide` claim runs it. It also re-reads the Lean counts the two notes quote in prose and frontmatter, because those went stale once and nothing else read them, re-reads every count of the mirror stated in the reader documents ("the whole development: 8447 lines, 278 theorems", the block table's per-block counts, the `OK formal/lean:` line it reproduces), re-checks the block table's boundaries against the file's `/-!` section headers, and compares the coverage-boundary block quoted in item 9 and in the guide against what `formal/lean/census.sh` prints right now, in both directions.
 - When a reader document points at a line **of a gate script** — the guide cites `check.sh:86` for the
   citation count and `check.sh:153` for the forbidden-pattern grep — the cited line must carry a
   trailing `# @gate <name>` mark, and every mark in `check.sh` and `census.sh` must be cited by some
