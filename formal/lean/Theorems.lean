@@ -94,7 +94,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 239 theorems, and it ends with exactly one `#print axioms` line per
+The file states 260 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -6210,6 +6210,388 @@ theorem rankF_edge : ∀ k (s : Store) (i j : Nat) (t : Ty),
   omega
 
 
+
+theorem mem_unique {α : Type} [BEq α] [LawfulBEq α] {l : List α} {x : α} :
+    x ∈ unique l ↔ x ∈ l := by
+  rw [unique_eq_uniqueFrom, mem_uniqueFrom]
+  simp
+
+theorem mem_erase_ne_of_nodup {l : List Nat} {a z : Nat} (hb : List.Nodup l) :
+    z ∈ l.erase a → z ∈ l ∧ z ≠ a := by
+  induction l with
+  | nil => intro hz; simp [List.erase] at hz
+  | cons y ys ih =>
+    rw [List.erase_cons]
+    have hys : List.Nodup ys := (List.nodup_cons.mp hb).2
+    have hy_not : y ∉ ys := (List.nodup_cons.mp hb).1
+    by_cases hy : (y == a) = true
+    · have hy_eq : y = a := by simpa [beq_iff_eq] using hy
+      rw [ite_eq_left hy]
+      intro hz
+      refine ⟨List.mem_cons_of_mem y hz, ?_⟩
+      intro hza
+      apply hy_not
+      have hzy : y = z := hy_eq.trans hza.symm
+      rw [hzy]; exact hz
+    · have hy_ne : y ≠ a := by
+        intro h; apply hy; rw [h]; simp
+      rw [ite_eq_right hy]
+      intro hz
+      rcases List.mem_cons.mp hz with rfl | hz
+      · exact ⟨List.mem_cons_self, hy_ne⟩
+      · obtain ⟨hz1, hz2⟩ := ih hys hz
+        exact ⟨List.mem_cons_of_mem y hz1, hz2⟩
+
+theorem mem_erase_of_mem_ne {l : List Nat} {a z : Nat} (h : z ∈ l) (hne : z ≠ a) :
+    z ∈ l.erase a := by
+  induction l with
+  | nil => simp at h
+  | cons y ys ih =>
+    rw [List.erase_cons]
+    by_cases hy : (y == a) = true
+    · have hy_eq : y = a := by simpa [beq_iff_eq] using hy
+      rw [ite_eq_left hy]
+      rcases List.mem_cons.mp h with rfl | h1
+      · exact absurd hy_eq hne
+      · exact h1
+    · rw [ite_eq_right hy]
+      rcases List.mem_cons.mp h with rfl | h1
+      · exact List.mem_cons_self
+      · exact List.mem_cons_of_mem y (ih h1)
+
+theorem nodup_subset_length_le {a b : List Nat} (ha : List.Nodup a) (hb : List.Nodup b)
+    (h : a ⊆ b) : a.length ≤ b.length := by
+  induction a generalizing b with
+  | nil => simp
+  | cons x xs ih =>
+    have hx : x ∈ b := h List.mem_cons_self
+    have hxs : xs ⊆ b.erase x := by
+      intro z hz
+      exact mem_erase_of_mem_ne (h (List.mem_cons_of_mem x hz))
+        (fun hzx => (List.nodup_cons.mp ha).1 (hzx.symm ▸ hz))
+    have hlen := ih ((List.nodup_cons.mp ha).2) (hb.erase x) hxs
+    rw [List.length_erase_of_mem hx] at hlen
+    simp only [List.length_cons]
+    have hbpos : 1 ≤ b.length := by
+      cases b with
+      | nil => simp at hx
+      | cons y ys => simp
+    omega
+
+theorem nodup_subset_length_lt {a b : List Nat} (ha : List.Nodup a) (hb : List.Nodup b)
+    (h : a ⊆ b) (x : Nat) (hx : x ∈ b) (hxn : x ∉ a) : a.length < b.length := by
+  have hsub : a ⊆ b.erase x := by
+    intro z hz
+    exact mem_erase_of_mem_ne (h hz) (fun hzx => hxn (hzx ▸ hz))
+  have hlen := nodup_subset_length_le ha (hb.erase x) hsub
+  rw [List.length_erase_of_mem hx] at hlen
+  have hbpos : 1 ≤ b.length := by
+    cases b with
+    | nil => simp at hx
+    | cons y ys => simp
+  omega
+
+theorem unique_length_le_of_subset {l1 l2 : List Nat} (h : l1 ⊆ l2) :
+    (unique l1).length ≤ (unique l2).length :=
+  nodup_subset_length_le (nodup_unique l1) (nodup_unique l2)
+    (fun x hx => mem_unique.mpr (h (mem_unique.mp hx)))
+
+theorem unique_length_lt_of_subset_not_mem {l1 l2 : List Nat} (h : l1 ⊆ l2)
+    (x : Nat) (hx : x ∈ l2) (hxn : x ∉ l1) :
+    (unique l1).length < (unique l2).length :=
+  nodup_subset_length_lt (nodup_unique l1) (nodup_unique l2)
+    (fun y hy => mem_unique.mpr (h (mem_unique.mp hy))) x
+    (mem_unique.mpr hx) (fun hxm => hxn (mem_unique.mp hxm))
+
+
+theorem uniqueFrom_length_le {α : Type} [BEq α] [LawfulBEq α] :
+    ∀ (l : List α) (acc : List α), (uniqueFrom acc l).length ≤ acc.length + l.length := by
+  intro l
+  induction l with
+  | nil => intro acc; simp [uniqueFrom]
+  | cons x xs ih =>
+    intro acc
+    rw [uniqueFrom]
+    by_cases hb : elemB acc x = true
+    · rw [if_pos hb]; have := ih acc; simp only [List.length_cons]; omega
+    · rw [if_neg hb]; have hih := ih (acc ++ [x]); simp only [List.length_append, List.length_singleton] at hih; simp only [List.length_cons]; omega
+
+theorem unique_length_le {l : List Nat} : (unique l).length ≤ l.length := by
+  rw [unique_eq_uniqueFrom]
+  have := uniqueFrom_length_le l []
+  simpa using this
+
+theorem reachList_nonempty_dictGet_bound {s : Store} {fuel i : Nat} :
+    reachList fuel s i ≠ [] → ∃ t, dictGet s i = some (Binding.bound t) := by
+  induction fuel with
+  | zero => intro h; simp [reachList] at h
+  | succ k ih =>
+    intro h
+    cases hget : dictGet s i with
+    | none => simp [reachList, hget] at h
+    | some b =>
+      cases b with
+      | unbound _ => simp [reachList, hget] at h
+      | bound t => exact ⟨t, rfl⟩
+
+theorem reachList_eq_or_bound {s : Store} :
+    ∀ (fuel i x : Nat), x ∈ reachList fuel s i →
+      x = i ∨ ∃ e ∈ s, e.1 = x ∧ ∃ t, e.2 = Binding.bound t := by
+  intro fuel
+  induction fuel with
+  | zero => intro i x h; simp [reachList] at h
+  | succ k ih =>
+    intro i x h
+    cases hget : dictGet s i with
+    | none => simp [reachList, hget] at h
+    | some b =>
+      cases b with
+      | unbound _ => simp [reachList, hget] at h
+      | bound t =>
+        simp only [reachList, hget] at h
+        rcases List.mem_cons.mp h with rfl | h
+        · exact Or.inl rfl
+        · rw [List.mem_flatMap] at h
+          obtain ⟨j, hj, hx⟩ := h
+          cases k with
+          | zero => simp [reachList] at hx
+          | succ k' =>
+            rcases ih j x hx with heq | hbound
+            · subst heq
+              obtain ⟨u, hu⟩ := reachList_nonempty_dictGet_bound (i := x) (fuel := k' + 1)
+                (by intro hnil; rw [hnil] at hx; simp at hx)
+              obtain ⟨e, he, h1, h2⟩ := dictGet_mem hu
+              exact Or.inr ⟨e, he, h1, ⟨u, by rw [h2]⟩⟩
+            · exact Or.inr hbound
+
+theorem reachList_bound_keys_of_bound {s : Store} :
+    ∀ (fuel i : Nat) {t : Ty}, dictGet s i = some (Binding.bound t) →
+      ∀ x ∈ reachList fuel s i, ∃ e ∈ s, e.1 = x ∧ ∃ u, e.2 = Binding.bound u := by
+  intro fuel
+  induction fuel with
+  | zero => intro i t hi x h; simp [reachList] at h
+  | succ k ih =>
+    intro i t hi x h
+    simp only [reachList, hi] at h
+    rcases List.mem_cons.mp h with rfl | h
+    · obtain ⟨e, he, h1, h2⟩ := dictGet_mem hi
+      exact ⟨e, he, h1, ⟨t, by rw [h2]⟩⟩
+    · rw [List.mem_flatMap] at h
+      obtain ⟨j, hj, hx⟩ := h
+      rcases reachList_eq_or_bound (s := s) k j x hx with heq | hbound
+      · subst heq
+        obtain ⟨u, hu⟩ := reachList_nonempty_dictGet_bound (i := x) (fuel := k)
+          (by intro hnil; rw [hnil] at hx; simp at hx)
+        obtain ⟨e, he, h1, h2⟩ := dictGet_mem hu
+        exact ⟨e, he, h1, ⟨u, by rw [h2]⟩⟩
+      · exact hbound
+
+theorem unique_reachList_length_le {s : Store} (fuel i : Nat) :
+    (unique (reachList fuel s i)).length ≤ s.length + 1 := by
+  have hsub : unique (reachList fuel s i) ⊆ unique (i :: s.map Prod.fst) := by
+    intro x hx
+    rw [mem_unique] at hx ⊢
+    rcases reachList_eq_or_bound (s := s) fuel i x hx with rfl | hbound
+    · exact List.mem_cons_self
+    · obtain ⟨e, he, h1, -⟩ := hbound
+      apply List.mem_cons_of_mem i
+      rw [List.mem_map]
+      exact ⟨e, he, h1⟩
+  have h1 := nodup_subset_length_le (nodup_unique _) (nodup_unique _) hsub
+  have h2 := unique_length_le (l := i :: s.map Prod.fst)
+  simp only [List.length_cons, List.length_map] at h2
+  omega
+
+theorem maxList_le_of_forall {xs : List Nat} {N : Nat} (h : ∀ x ∈ xs, x ≤ N) :
+    maxList xs ≤ N := by
+  induction xs with
+  | nil => simp [maxList]
+  | cons x xs ih =>
+    simp only [maxList]
+    have hx := h x (by simp)
+    have hrest := ih (fun y hy => h y (by simp [hy]))
+    omega
+
+theorem rankF_le_unique_reachList {s : Store} (hs : StrongAcyclic s) :
+    ∀ (k i : Nat), rankF k s i ≤ (unique (reachList k s i)).length := by
+  intro k
+  induction k with
+  | zero => intro i; simp [rankF]
+  | succ k ih =>
+    intro i
+    cases hget : dictGet s i with
+    | none => simp [rankF, reachList, hget]
+    | some b =>
+      cases b with
+      | unbound _ => simp [rankF, reachList, hget]
+      | bound t =>
+        simp only [rankF, hget]
+        have hA : (unique ((varsOf t).flatMap (reachList k s))).length <
+            (unique (reachList (k + 1) s i)).length := by
+          refine unique_length_lt_of_subset_not_mem ?_ i ?_ ?_
+          · intro y hy
+            simp only [reachList, hget]
+            exact List.mem_cons_of_mem i hy
+          · simp only [reachList, hget]
+            exact List.mem_cons_self
+          · intro him
+            rw [List.mem_flatMap] at him
+            obtain ⟨j, hj, hij⟩ := him
+            exact not_mem_reachList_of_acyclic hs k i j t hget hj hij
+        have hmax : maxList (List.map (rankF k s) (varsOf t)) ≤
+            (unique ((varsOf t).flatMap (reachList k s))).length := by
+          apply maxList_le_of_forall
+          intro x hx
+          rw [List.mem_map] at hx
+          obtain ⟨j, hj, rfl⟩ := hx
+          have h1 := ih j
+          have h2 := unique_length_le_of_subset (l1 := reachList k s j)
+            (l2 := (varsOf t).flatMap (reachList k s))
+            (fun y hy => List.mem_flatMap.mpr ⟨j, hj, hy⟩)
+          omega
+        omega
+
+
+theorem unique_reachList_length_le_of_bound {s : Store} {fuel i : Nat} {t : Ty}
+    (hi : dictGet s i = some (Binding.bound t)) :
+    (unique (reachList fuel s i)).length ≤ s.length := by
+  have hsub : unique (reachList fuel s i) ⊆ unique (s.map Prod.fst) := by
+    intro x hx
+    rw [mem_unique] at hx ⊢
+    obtain ⟨e, he, h1, -⟩ := reachList_bound_keys_of_bound fuel i hi x hx
+    rw [List.mem_map]
+    exact ⟨e, he, h1⟩
+  have h1 := nodup_subset_length_le (nodup_unique _) (nodup_unique _) hsub
+  have h2 := unique_length_le (l := s.map Prod.fst)
+  rw [List.length_map] at h2
+  omega
+
+theorem rankF_eq_zero_of_not_bound {s : Store} :
+    ∀ (m i : Nat), (dictGet s i = none ∨ ∃ l, dictGet s i = some (Binding.unbound l)) →
+      rankF m s i = 0 := by
+  intro m i h
+  cases hget : dictGet s i with
+  | none => cases m <;> simp [rankF, hget]
+  | some b =>
+    cases b with
+    | unbound _ => cases m <;> simp [rankF, hget]
+    | bound t => rcases h with h1 | ⟨l, hl⟩ <;> simp_all [hget]
+
+theorem rankF_eq_succ_of_unique_le {s : Store} (hs : StrongAcyclic s) :
+    ∀ (m i : Nat), (unique (reachList (m + 1) s i)).length ≤ m →
+      rankF m s i = rankF (m + 1) s i := by
+  intro m
+  induction m with
+  | zero =>
+    intro i hmeas
+    cases hget : dictGet s i with
+    | none => simp [rankF, hget]
+    | some b =>
+      cases b with
+      | unbound _ => simp [rankF, hget]
+      | bound t =>
+        have hi_mem : i ∈ reachList 1 s i := by simp [reachList, hget]
+        have h1 : 1 ≤ (unique (reachList 1 s i)).length :=
+          List.length_pos_of_mem (mem_unique.mpr hi_mem)
+        have hmeas1 : (unique (reachList 1 s i)).length ≤ 0 := hmeas
+        simp only [rankF, hget]
+        omega
+  | succ m ih =>
+    intro i hmeas
+    cases hget : dictGet s i with
+    | none => rw [rankF_eq_zero_of_not_bound (s := s) (m + 1) i (Or.inl hget), rankF_eq_zero_of_not_bound (s := s) (m + 2) i (Or.inl hget)]
+    | some b =>
+      cases b with
+      | unbound l => rw [rankF_eq_zero_of_not_bound (s := s) (m + 1) i (Or.inr ⟨l, hget⟩), rankF_eq_zero_of_not_bound (s := s) (m + 2) i (Or.inr ⟨l, hget⟩)]
+      | bound t =>
+        have e1 : rankF (m + 1) s i = 1 + maxList (List.map (rankF m s) (varsOf t)) := by simp only [rankF, hget]
+        have e2 : rankF (m + 2) s i = 1 + maxList (List.map (rankF (m + 1) s) (varsOf t)) := by simp only [rankF, hget]
+        have hchild : ∀ j ∈ varsOf t, rankF m s j = rankF (m + 1) s j := by
+          intro j hj
+          cases hjget : dictGet s j with
+          | none => rw [rankF_eq_zero_of_not_bound (s := s) m j (Or.inl hjget), rankF_eq_zero_of_not_bound (s := s) (m + 1) j (Or.inl hjget)]
+          | some b2 =>
+            cases b2 with
+            | unbound l => rw [rankF_eq_zero_of_not_bound (s := s) m j (Or.inr ⟨l, hjget⟩), rankF_eq_zero_of_not_bound (s := s) (m + 1) j (Or.inr ⟨l, hjget⟩)]
+            | bound u =>
+              have hstrict : (unique (reachList (m + 1) s j)).length <
+                  (unique (reachList (m + 2) s i)).length :=
+                unique_length_lt_of_subset_not_mem
+                  (fun y hy => reachList_child_subset hget hj y hy) i
+                  (by simp [reachList, hget])
+                  (not_mem_reachList_of_acyclic hs (m + 1) i j t hget hj)
+              have hmeas2 : (unique (reachList (m + 2) s i)).length ≤ m + 1 := hmeas
+              have hle : (unique (reachList (m + 1) s j)).length ≤ m := by omega
+              exact ih j hle
+        have hle1 : maxList (List.map (rankF m s) (varsOf t)) ≤
+            maxList (List.map (rankF (m + 1) s) (varsOf t)) := by
+          apply maxList_le_of_forall
+          intro x hx
+          rw [List.mem_map] at hx
+          obtain ⟨j, hj, rfl⟩ := hx
+          rw [hchild j hj]
+          exact maxList_mem_le (by rw [List.mem_map]; exact ⟨j, hj, rfl⟩)
+        have hle2 : maxList (List.map (rankF (m + 1) s) (varsOf t)) ≤
+            maxList (List.map (rankF m s) (varsOf t)) := by
+          apply maxList_le_of_forall
+          intro x hx
+          rw [List.mem_map] at hx
+          obtain ⟨j, hj, rfl⟩ := hx
+          rw [← hchild j hj]
+          exact maxList_mem_le (by rw [List.mem_map]; exact ⟨j, hj, rfl⟩)
+        rw [e1, e2]
+        omega
+
+
+theorem dictGet_of_mem_nodup {s : Store} {i : Nat} {b : Binding}
+    (hnd : List.Nodup (s.map Prod.fst)) (hmem : (i, b) ∈ s) :
+    dictGet s i = some b := by
+  induction s with
+  | nil => simp at hmem
+  | cons e es ih =>
+    simp only [List.map_cons, List.mem_cons] at hmem
+    rcases hmem with h | h
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.injEq _ _ _ _ |>.mp h
+      simp [dictGet]
+    · have hnd' : List.Nodup (es.map Prod.fst) := (List.nodup_cons.mp hnd).2
+      have hne : e.1 ≠ i := by
+        intro hcontra
+        have : e.1 ∈ es.map Prod.fst := by rw [List.mem_map]; exact ⟨(i, b), h, hcontra ▸ rfl⟩
+        exact (List.nodup_cons.mp hnd).1 this
+      have hih := ih hnd' h
+      simp only [dictGet]
+      rw [if_neg (by simp [hne])]
+      exact hih
+
+theorem rankF_dictSize {s : Store} (hs : StrongAcyclic s) (i : Nat) :
+    rankF (dictSize s) s i = rankF (dictSize s + 1) s i := by
+  apply rankF_eq_succ_of_unique_le hs (dictSize s) i
+  cases hget : dictGet s i with
+  | none => simp [reachList, hget, dictSize, unique]
+  | some b =>
+    cases b with
+    | unbound _ => simp [reachList, hget, dictSize, unique]
+    | bound t =>
+      have h1 := unique_reachList_length_le_of_bound (fuel := dictSize s + 1) (i := i) hget
+      unfold dictSize at h1 ⊢
+      exact h1
+
+theorem stratified_via_rankF {s : Store} (hs : StrongAcyclic s)
+    (hnd : List.Nodup (s.map Prod.fst)) :
+    StratifiedStore (fun i => rankF (dictSize s + 1) s i) s := by
+  intro e hemem
+  cases hb : e.2 with
+  | unbound _ => trivial
+  | bound t =>
+    have hget : dictGet s e.1 = some (Binding.bound t) := by
+      have hmem : (e.1, Binding.bound t) ∈ s := by rw [← hb]; exact hemem
+      exact dictGet_of_mem_nodup hnd hmem
+    intro k hk
+    have hedge := rankF_edge (dictSize s) s e.1 k t hget hk
+    have hstab := rankF_dictSize hs k
+    rw [hstab] at hedge
+    exact hedge
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -6453,3 +6835,24 @@ theorem rankF_edge : ∀ k (s : Store) (i j : Nat) (t : Ty),
 #print axioms maxList_mono
 #print axioms rankF_mono
 #print axioms rankF_edge
+#print axioms mem_unique
+#print axioms mem_erase_ne_of_nodup
+#print axioms mem_erase_of_mem_ne
+#print axioms nodup_subset_length_le
+#print axioms nodup_subset_length_lt
+#print axioms unique_length_le_of_subset
+#print axioms unique_length_lt_of_subset_not_mem
+#print axioms uniqueFrom_length_le
+#print axioms unique_length_le
+#print axioms reachList_nonempty_dictGet_bound
+#print axioms reachList_eq_or_bound
+#print axioms reachList_bound_keys_of_bound
+#print axioms unique_reachList_length_le
+#print axioms maxList_le_of_forall
+#print axioms rankF_le_unique_reachList
+#print axioms unique_reachList_length_le_of_bound
+#print axioms rankF_eq_zero_of_not_bound
+#print axioms rankF_eq_succ_of_unique_le
+#print axioms dictGet_of_mem_nodup
+#print axioms rankF_dictSize
+#print axioms stratified_via_rankF
