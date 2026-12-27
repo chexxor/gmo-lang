@@ -410,7 +410,7 @@ prints the axiom audit.
 ```
 export ELAN_HOME=$HOME/.local/share/elan
 sh formal/lean/check.sh
-# OK formal/lean: 324 theorems, 324 #print axioms lines, 95 citation lines,
+# OK formal/lean: 336 theorems, 336 #print axioms lines, 95 citation lines,
 #   0 sorry/axiom/variable/native_decide/trust, 0 sorryAx
 ```
 
@@ -419,7 +419,7 @@ build directory was already warm; a cold build (after clearing `LEAN_CACHE_DIR`)
 150–240 s ([`notes/formal-proof-plan.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/formal-proof-plan.md)). Lean was chosen over
 Rocq, Agda and Isabelle for a practical reason rather than a logical one: the pass is written in
 a style that ports to plain Lean 4 with no library at all, and the comparison itself is in the
-same note. The file is 11802 lines and holds 158 `def`s, 7 `abbrev`s, 32 `inductive` declarations, 11 `structure`s and 324 `theorem`s
+same note. The file is 14342 lines and holds 158 `def`s, 7 `abbrev`s, 32 `inductive` declarations, 11 `structure`s and 336 `theorem`s
 (`wc -l < Theorems.lean`, `grep -c '^def '`, `grep -c '^inductive '`, `grep -c '^theorem '`).
 It depends on nothing: the header says "plain Lean 4 (no mathlib)"
 ([`Theorems.lean:4`](https://github.com/CrowdHailer/eyg-lang/blob/main/formal/lean/Theorems.lean)), and `grep -c '^require' lakefile.lean`
@@ -761,19 +761,19 @@ under the heading "Faithfulness obligations (NOT machine-checked)" ([`Theorems.l
 eleven numbered items, `:10-64`), each ending with a `[discharged: kind name]` tag, and they are re-listed in
 [`notes/formal-proof-plan.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/notes/formal-proof-plan.md).
 
-### How the 324 theorems group
+### How the 336 theorems group
 
-The same 324 theorems are cut three ways on this page: by file block (16/13/0/11/4/8/4/8/24/4/31/8/38/0/6/10/139),
+The same 336 theorems are cut three ways on this page: by file block (16/13/0/11/4/8/4/8/24/4/31/8/38/0/6/10/151),
 by name family (16/21/27/6/26/27) and by the property they serve in the catalogue. Whenever a
 number like 16 or 31 appears, check which cut it is; the cuts overlap and none of them is a
 thesis.
 
 The file's own section headers divide it, and the count of `^theorem ` lines inside each
-header is 16 + 13 + 0 + 11 + 4 + 8 + 4 + 8 + 24 + 4 + 31 + 8 + 38 + 0 + 6 + 10 + 139 = 324:
+header is 16 + 13 + 0 + 11 + 4 + 8 + 4 + 8 + 24 + 4 + 31 + 8 + 38 + 0 + 6 + 10 + 151 = 336:
 
 | block | header at | what is in it | theorems |
 | --- | --- | --- | --- |
-| the mirror: helpers, types, store, `binding`, `canonical`, `ir/tree`, `error`, `unify`, `elaborate`, `nodes`/`rewrite`, the pass | `:125`, `:188`, `:243`, `:346`, `:379`, `:402`, `:416`, `:659`, `:970`, `:1043` | definitions only - lines 125-1158 of 11802, about a tenth of the file | 0 |
+| the mirror: helpers, types, store, `binding`, `canonical`, `ir/tree`, `error`, `unify`, `elaborate`, `nodes`/`rewrite`, the pass | `:125`, `:188`, `:243`, `:346`, `:379`, `:402`, `:416`, `:659`, `:970`, `:1043` | definitions only - lines 125-1158 of 14342, under a tenth of the file | 0 |
 | "The list lemmas the theses lean on" | `:1159` | list, membership and `unique` facts the later proofs call | 16 |
 | "Group A - the candidate list: names, origins, specificity, coherence" | `:1298` | thesis 0 (the observable half), thesis 1, thesis 2 | 13 |
 | "The judgement layer: the sequent relations" | `:1488` | six `inductive ... -> Prop` relations, no theorems | 0 |
@@ -785,16 +785,16 @@ header is 16 + 13 + 0 + 11 + 4 + 8 + 4 + 8 + 24 + 4 + 31 + 8 + 38 + 0 + 6 + 10 +
 | "Group C: the rewrite pass (theses 5 and 6) and the naming index (thesis 7)" | `:2315` | shape/hygiene, fuel, the IR tree itself, and selection-by-fit | 24 |
 | "Idempotence: running the pass on its own output changes nothing" | `:2993` | `rewrite` with no picks is the identity, and elaborating an already-elaborated program returns it with no selections | 4 |
 | "`inference/levels_j/contextual.gleam` - the report side of inference" | `:3051` | the context and analysis records, the reason resolver, the report builder, the expected-type check and the reference loop, plus progress and preservation over derivations for that half | 31 |
-| "What the obligations leave to a theorem" | `:3557` | the eight header obligations whose claim could be written inside the mirror instead of in prose | 3 |
+| "What the obligations leave to a theorem" | `:3557` | the eight header obligations whose claim could be written inside the mirror instead of in prose | 8 |
 | "The parser bridge: parser" | `:4524` | `parsePrimary`/`parseApply`/`parseExpr` for the fragment | 10 |
-| "Rebuilt results: candidates, holes, solve, flattening, occurs, P9" | `:4602` | flattening (`annotateInferE_head`, `annotateInferE_head_fields`, `firstPassInferE_map`), the stratified-store fuel bound (`occursF_fuel_bound_stratified`, with `occursF_fuel_bound_empty` as its empty-store special case), the empty-store no-tail fragment bound (`doUnifyF_fuel_bound_empty_noTail`, `unifyWithBindingsF_fuel_bound_empty_noTail`), restricted P9 (`p9_restricted_lambda_derivation`, `p9_restricted_core_sound`) and the step-level rewrite accounting (`step_rewrite_accounting`) and the subcall fuel sufficiency (`step_ne_stuck`) and the occursF preservation (`occursF_ok_preserves`), the store potential `psi` and its insert lemmas, and the rewrite-Phi bound (`rewriteRowF_ok_phi`), the StrongAcyclic preservation by `occursF` and the no-reach characterisation (`occursF_ok_not_reach`), the `Reach` transport through `occursF` and the bound-insert characterisation (`Reach_dictInsert_bound`) and the `bindPair` preservation (`strongAcyclic_dictInsert_bound_of_occursF_ok`) | 139 |
-| "The audit block" | `:11475` | one `#print axioms` line per theorem, in the order the theorems are stated | - |
+| "Rebuilt results: candidates, holes, solve, flattening, occurs, P9" | `:4602` | flattening (`annotateInferE_head`, `annotateInferE_head_fields`, `firstPassInferE_map`), the stratified-store fuel bound (`occursF_fuel_bound_stratified`, with `occursF_fuel_bound_empty` as its empty-store special case), the empty-store no-tail fragment bound (`doUnifyF_fuel_bound_empty_noTail`, `unifyWithBindingsF_fuel_bound_empty_noTail`), restricted P9 (`p9_restricted_lambda_derivation`, `p9_restricted_core_sound`) and the step-level rewrite accounting (`step_rewrite_accounting`) and the subcall fuel sufficiency (`step_ne_stuck`) and the occursF preservation (`occursF_ok_preserves`), the store potential `psi` and its insert lemmas, and the rewrite-Phi bound (`rewriteRowF_ok_phi`), the StrongAcyclic preservation by `occursF` and the no-reach characterisation (`occursF_ok_not_reach`), the `Reach` transport through `occursF` and the bound-insert characterisation (`Reach_dictInsert_bound`) and the `bindPair` preservation (`strongAcyclic_dictInsert_bound_of_occursF_ok`) | 151 |
+| "The audit block" | `:14003` | one `#print axioms` line per theorem, in the order the theorems are stated | - |
 
 The counting command, run here:
 
 ```
 awk '/^theorem /{ if (NR<1159) a++; else if (NR<1298) b++; else if (NR<1488) c++; else if (NR<1601) d++; else if (NR<1823) e++; else if (NR<1884) f++; else if (NR<1945) g++; else if (NR<2047) h++; else if (NR<2315) i++; else if (NR<2993) j++; else if (NR<3051) k++; else if (NR<3557) l++; else if (NR<3735) m++; else if (NR<4429) n++; else if (NR<4472) o++; else if (NR<4524) p++; else if (NR<4602) q++; else r++ } END{print a+0,b+0,c+0,d+0,e+0,f+0,g+0,h+0,i+0,j+0,k+0,l+0,m+0,n+0,o+0,p+0,q+0,r+0,a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+r}' Theorems.lean
-# 0 16 13 0 11 4 8 4 8 24 4 31 8 38 0 6 10 139  324   (the first column is the definitions blocks)
+# 0 16 13 0 11 4 8 4 8 24 4 31 8 38 0 6 10 151  336   (the first column is the definitions blocks)
 ```
 
 The same theorems, split a second way, by what the *names* are for. This family cut is frozen at the 126-theorem revision: the interpreter, parser-bridge and `inferE` blocks are not yet classified into families. The seven families below cover
@@ -825,25 +825,25 @@ uniq -d /tmp/families.txt      # -> prints nothing
 The trailing `[a-zA-Z0-9_]*` is not decoration: without it `grep -o` prints only the matched
 prefix, so the five `t0_` theorems collapse to one line and the count is wrong.
 
-### What `#print axioms` audits, and why 259 of 267 name one, two or three of Lean's axioms
+### What `#print axioms` audits, and why 328 of 336 name one, two or three of Lean's axioms
 
 `#print axioms <name>` is a Lean command that prints which axioms that theorem's proof depends
-on. The file ends with 270 of them, one per theorem, in the order the theorems are stated (:7599
+on. The file ends with 336 of them, one per theorem, in the order the theorems are stated (:14003
 to the end) - and `check.sh:103` compares the two lists position by position, so an audit line
 attached to the wrong theorem is a gate failure rather than a prose claim. Elaborating the file
-prints 270 lines; counted at this revision:
+prints 336 lines; counted at this revision:
 
 | axiom set printed | how many theorems |
 | --- | --- |
 | `does not depend on any axioms` | 8 |
-| `[propext, Classical.choice, Quot.sound]` | 148 |
-| `[propext, Quot.sound]` | 60 |
-| `[propext]` | 50 |
+| `[propext, Classical.choice, Quot.sound]` | 196 |
+| `[propext, Quot.sound]` | 73 |
+| `[propext]` | 58 |
 | `[Quot.sound]` | 1 |
 | anything else, including `sorryAx` | **0** |
 
-Read the counts as a distribution: 51 theorems name exactly one axiom (50 `[propext]`, one
-`[Quot.sound]`), 60 name two, 148 name all three, 8 name none — 259 of the 267 name something, and
+Read the counts as a distribution: 59 theorems name exactly one axiom (58 `[propext]`, one
+`[Quot.sound]`), 73 name two, 196 name all three, 8 name none — 328 of the 336 name something, and
 the only things they can name are those three.
 
 Lean's logic has exactly three built-in axioms, and those are their names: `propext`
@@ -1563,18 +1563,18 @@ re-derived from the live Gleam sources on every run. Measured 2026-11-26 on `mod
 ```text
 mirrored Gleam files, each blob sha equal to git hash-object 14
 distinct blob shas cited in the file       14
-ir/tree.gleam#Expression constructors, live 22
+ir/tree.gleam#Expression constructors, live 21
   Lean Expr constructors standing for them 6 (one is the other catch-all: obligation 8)
 ir/tree.gleam#Reference constructors, live vs Lean Ref 5 vs 5 (Cid stands as Nat: obligation 2)
 type_/binding/error.gleam#Reason constructors, live vs Lean Reason 17 vs 6 (obligation 1)
 class_/elaborate.gleam#Failure constructors, live vs Lean Failure 8 vs 9 (stuck is mirror-only: obligation 3)
-packages/gleam_ir (files, lines)           9 1870
+packages/gleam_ir (files, lines)           9 1860
   of those, mirrored by this file          1
-packages/gleam_parser (files, lines)       10 2927
+packages/gleam_parser (files, lines)       10 2909
   of those, mirrored by this file          3 (no surface-syntax theorem: the gap claim docs/world/proposed/surface-ir-bridge.md)
-packages/gleam_analysis (files, lines)     13 5181
+packages/gleam_analysis (files, lines)     13 5170
   of those, mirrored by this file          6
-inference/levels_j/contextual.gleam, report side and do_infer first slice mirrored, not whole (obligation 9) 14 of 80 definitions cited here, 1390 lines
+inference/levels_j/contextual.gleam, report side and do_infer first slice mirrored, not whole (obligation 9) 14 of 79 definitions cited here, 1380 lines
 unifier probes in corpus/unify/            23
   distinct unify.gleam functions pinned by a probe 5 of 6 unify definitions cited in the mirror
   distinct unifier arms exercised          23
@@ -1773,23 +1773,23 @@ prints a different number from the prose above, the page is stale: fix the page 
 
 ```sh
 export ELAN_HOME=$HOME/.local/share/elan
-sh formal/lean/check.sh                       # the gate; prints the 270/270/95 line
+sh formal/lean/check.sh                       # the gate; prints the 336/336/95 line
 
 # the Lean file's own structure
-wc -l < formal/lean/Theorems.lean             # 11802
-grep -c '^theorem ' formal/lean/Theorems.lean # 270
-grep -c '^#print axioms' formal/lean/Theorems.lean # 270
+wc -l < formal/lean/Theorems.lean             # 14342
+grep -c '^theorem ' formal/lean/Theorems.lean # 336
+grep -c '^#print axioms' formal/lean/Theorems.lean # 336
 grep -c 'Mirrors ' formal/lean/Theorems.lean  # 95
 grep -c 'Measures ' formal/lean/Theorems.lean # 3
 grep -c 'Rules notes/metatheory-class-dictionaries.md:' formal/lean/Theorems.lean   # 6
 grep -cE '^inductive (WellFormed|Pin|Index|Select|Fits|Elab) :' formal/lean/Theorems.lean  # 6 — the judgement relations
-grep -cE '^def |^inductive |^structure |^abbrev ' formal/lean/Theorems.lean   # 146 + 31 + 11 + 7 = 195
+grep -cE '^def |^inductive |^structure |^abbrev ' formal/lean/Theorems.lean   # 158 + 32 + 11 + 7 = 208
 grep -cE '^theorem t[0-9]_' formal/lean/Theorems.lean                         # 16
-awk '/^theorem /{ if (NR<1159) a++; else if (NR<1298) b++; else if (NR<1488) c++; else if (NR<1601) d++; else if (NR<1823) e++; else if (NR<1884) f++; else if (NR<1945) g++; else if (NR<2047) h++; else if (NR<2315) i++; else if (NR<2993) j++; else if (NR<3051) k++; else if (NR<3557) l++; else if (NR<3735) m++; else if (NR<4429) n++; else if (NR<4472) o++; else if (NR<4524) p++; else if (NR<4602) q++; else r++ } END{print a+0,b+0,c+0,d+0,e+0,f+0,g+0,h+0,i+0,j+0,k+0,l+0,m+0,n+0,o+0,p+0,q+0,r+0,a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+r}' formal/lean/Theorems.lean   # 0 16 13 0 11 4 8 4 8 24 4 31 8 38 0 6 10 85  270
+awk '/^theorem /{ if (NR<1159) a++; else if (NR<1298) b++; else if (NR<1488) c++; else if (NR<1601) d++; else if (NR<1823) e++; else if (NR<1884) f++; else if (NR<1945) g++; else if (NR<2047) h++; else if (NR<2315) i++; else if (NR<2993) j++; else if (NR<3051) k++; else if (NR<3557) l++; else if (NR<3735) m++; else if (NR<4429) n++; else if (NR<4472) o++; else if (NR<4524) p++; else if (NR<4602) q++; else r++ } END{print a+0,b+0,c+0,d+0,e+0,f+0,g+0,h+0,i+0,j+0,k+0,l+0,m+0,n+0,o+0,p+0,q+0,r+0,a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+r}' formal/lean/Theorems.lean   # 0 16 13 0 11 4 8 4 8 24 4 31 8 38 0 6 10 151  336
 grep -nE '^theorem (wellFormed_iff|pin_iff|fits_iff|index_iff_candidates|candidates_already_unique|choose_iff_select|elab_iff)\b' formal/lean/Theorems.lean   # 1612, 1634, 1647, 1674, 1694, 1706, 1797
 grep -nE '^theorem (candidates_eq|t2_missing_shape|rewrite_pos)\b' formal/lean/Theorems.lean   # 1332, 2115, 2553
 grep -n ':= rfl' formal/lean/Theorems.lean    # 1336, 1820, 2308, 2313, 3459, 3462, 3494, 3579, 3783, 4052, 4058, 4187, 4517-4522, 4579, 4581 — and many more in the parser-bridge block
-sh formal/lean/check_citations.sh               # every `name` :NNNN citation in this page, formal/README.md and notes/formal-proof-plan.md re-derived against the file; the pointers those three documents make into the gate scripts (`check.sh:86`, `check.sh:103`, `check.sh:120`, `check.sh:153`, `check.sh:177`, `check.sh:198`, `check.sh:208`, `check_obligations.sh:301`, `check_corpus.sh:51`, `check_corpus.sh:95`, `check_corpus.sh:115`, `check_corpus.sh:127`, `check_corpus.sh:151`, `check_corpus.sh:161`, `check_corpus.sh:172`, `check_corpus.sh:225`, `check_corpus.sh:240`, `check_corpus.sh:248`, `check_corpus.sh:268`, `check_corpus.sh:277`, `check_corpus.sh:293`, `check_corpus.sh:296`, `census.sh:47`, `census.sh:48`) landing on a line marked `# @gate`, and every `# @gate` mark being cited by at least one of the three documents; the Lean counts the two notes quote (11802 lines, 324 theorems) confirmed against the file; every summary line the corpus gate prints quoted verbatim by both reader documents; the obligation gate's summary line quoted verbatim by both reader documents; and the coverage-boundary lines of "The coverage boundary, printed by the gate" compared line-for-line with `sh formal/lean/census.sh`
+sh formal/lean/check_citations.sh               # every `name` :NNNN citation in this page, formal/README.md and notes/formal-proof-plan.md re-derived against the file; the pointers those three documents make into the gate scripts (`check.sh:86`, `check.sh:103`, `check.sh:120`, `check.sh:153`, `check.sh:177`, `check.sh:198`, `check.sh:208`, `check_obligations.sh:301`, `check_corpus.sh:51`, `check_corpus.sh:95`, `check_corpus.sh:115`, `check_corpus.sh:127`, `check_corpus.sh:151`, `check_corpus.sh:161`, `check_corpus.sh:172`, `check_corpus.sh:225`, `check_corpus.sh:240`, `check_corpus.sh:248`, `check_corpus.sh:268`, `check_corpus.sh:277`, `check_corpus.sh:293`, `check_corpus.sh:296`, `census.sh:47`, `census.sh:48`) landing on a line marked `# @gate`, and every `# @gate` mark being cited by at least one of the three documents; the Lean counts the two notes quote (14342 lines, 336 theorems) confirmed against the file; every summary line the corpus gate prints quoted verbatim by both reader documents; the obligation gate's summary line quoted verbatim by both reader documents; and the coverage-boundary lines of "The coverage boundary, printed by the gate" compared line-for-line with `sh formal/lean/census.sh`
 
 # the audit register ("The audit register: a finding is only finished when it is dispositioned")
 awk -F'|' '/^- `#[0-9]+ \|/ {n++; d=$4; gsub(/^[[:space:]]+|[[:space:]]+$/,"",d); if (d=="open") o++} END{print n" findings, "o+0" open"}' notes/mirror-seam-audit.md   # 9 findings, 0 open

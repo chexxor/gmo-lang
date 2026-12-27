@@ -15,8 +15,8 @@ layers that conditionality rests on, read off their implementations:
 - base inference: `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam`
   (blob `4965dbfe344d3f86ef819d15b8d7bb40730c938e`), `do_infer` at line 714;
 - IR interpreter evaluation: `packages/gleam_interpreter/src/eyg/interpreter/`
-  — `state.gleam` (blob `7835bcb65b0c9d426b716eef67adbf4c9dbb9a73`),
-  `value.gleam` (blob `fd03cd754dc5bf3930d424e4d8bf072376f85f06`),
+  — `state.gleam` (blob `3188c9a4ac1e66eaf1317b11c0223e36b4163267`),
+  `value.gleam` (blob `7e743e1214119e253add990c689b9ed825220bce`),
   `expression.gleam` (blob `4c575228829139e4f08a50ab84c3f1db11d5aa90`),
   `evaluation.gleam` (blob `2f4f3c2be4d2fc489caf4abec4b3553abe7986cc`);
 - the IR itself: `packages/gleam_ir/src/eyg/ir/tree.gleam` (blob
