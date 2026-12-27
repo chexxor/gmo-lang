@@ -46,6 +46,18 @@ bound remains blocker FUEL-GENERAL (see below).
   31 inductives; axiom distribution 8 none / 48 `[propext]` / 45
   `[propext, Quot.sound]` / 129 all three / 1 `[Quot.sound]` (223 named).
 
+## Landed since (2026-12-27, Option B funded)
+- `rankF` stability + `stratified_via_rankF` (cd42a296): the deduplicated
+  reach-set length bound, rank stability at fuel `>= dictSize s + 1`, and
+  `StratifiedStore (fun i => rankF (dictSize s + 1) s i) s`. Tech-debt item 1 closed.
+- `step_pot_lt` (8cc209f4): `pairPot`/`RewriteHead`, `pot_pos`,
+  `pairPot_cons_drop`/`replace_left`/`replace_right`, `mem_of_dictGet_bound`,
+  `step_unbound_nonvar` - 7 theorems, 260 -> 267, axiom-clean. Under `1 <= B`,
+  `StratifiedStore rho s`, `maxBoundTySize s < B`, a `.cont` step either
+  strictly decreases `pairPot rho B` or rewrites a row/effect head
+  (`RewriteHead` right disjunct - the rewrite fresh-extend case genuinely
+  increases `pot`, so a single pot-decrease claim is false). Tech-debt item 2 closed.
+
 ## Blockers (named)
 - FUEL-GENERAL: fuel bound for `unifyWithBindingsF`/`doUnifyF` under a general
   acyclic store. Proved slices: `occursF` (stratified-store bound above) and
@@ -104,10 +116,27 @@ via `B ^ (ρ k + 1)` weights. Remaining debt, in dependency order:
    `rewriteRowF`/`rewriteEffectF` cases need `maxBoundTySize` preservation
    under `mono` fresh `unbound` inserts plus a potential statement for the
    rebuilt tails. Trigger: after (1).
-3. **Fuel-bound assembly.** Induction on fuel from `step_pot_lt` (the
-   `occursF_fuel_bound_stratified` pattern, `pot < k` hypothesis), then
-   `unifyWithBindingsF` via `doUnifyF` on a singleton worklist. Trigger:
-   after (2).
+3. **Fuel-bound assembly (remaining; task `fuel-bound-assembly`).** Induction
+   on fuel from `step_pot_lt` (the `occursF_fuel_bound_stratified` pattern,
+   `pairPot < k` hypothesis), then `unifyWithBindingsF` via `doUnifyF` on a
+   singleton worklist. Two sub-problems block a direct lift, both named here
+   rather than hidden: (a) the `RewriteHead` disjunct - a rewrite step
+   consumes fuel inside `rewriteRowF`/`rewriteEffectF` and emits fresh
+   `mono` metas, so `pairPot` of the output needs a bound in terms of the
+   input plus a fuel-bounded rewrite lemma (fuel-bounded `rewriteRowF`/
+   `rewriteEffectF` under a stratified store, with `maxBoundTySize`
+   preservation under `mono` unbound inserts - that part is easy, unbound
+   entries do not move `maxBoundTySize`); (b) rank stability under *bound*
+   inserts: `step` binds `dictInsert s' i (Binding.bound t2)` only after
+   `occursF` succeeds, and `occursF` success does not give `rho k < rho i`
+   for `k in varsOf t2` under a fixed `rho`, so the `pairPot` comparison
+   across a binding step needs either a stronger invariant carried through
+   `step` (e.g. a bound on `rho` of unbound indices that may be bound) or a
+   `rho` re-derived from the new store with a stability lemma for the
+   indices that matter. Trigger: fund a new milestone for (a)+(b), or
+   `/goal-tweak` criterion 4 (only the user can amend the objective).
+   Status after 8cc209f4: both gates exit 0 in a clean worktree; this task is
+   the last open one.
 4. **P9-APPLY.** Needs closure body typing and captured-env consistency
    recorded in `ValTy` (currently absent); a mirror change, not just a
    theorem. Trigger: a session willing to extend `ValTy` and its
