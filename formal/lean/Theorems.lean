@@ -94,19 +94,19 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 185 theorems, and it ends with exactly one `#print axioms` line per
+The file states 195 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
-    grep -c '^theorem ' Theorems.lean        # -> 185
-    grep -c '^#print axioms' Theorems.lean   # -> 185
+    grep -c '^theorem ' Theorems.lean        # -> 195
+    grep -c '^#print axioms' Theorems.lean   # -> 195
 
-Elaborating the file prints those 185 lines and exits 0:
+Elaborating the file prints those 195 lines and exits 0:
 
     ELAN_HOME=$HOME/.local/share/elan ~/.local/share/elan/bin/lean Theorems.lean
 
-Measured at this revision, of those 185 printed lines: 8 say `does not depend on any
-axioms`, the other 177 list some subset of Lean's three built-in logical axioms
+Measured at this revision, of those 195 printed lines: 8 say `does not depend on any
+axioms`, the other 187 list some subset of Lean's three built-in logical axioms
 (`propext`, `Quot.sound`, `Classical.choice`), and none of them names Lean's
 unproved-goal marker - the count of lines naming it is 0.  So nothing here is
 postulated and nothing is left unproved: the only axioms any proof leans on are the
@@ -4599,6 +4599,107 @@ theorem parseAll_var (x : String) : parseAll 2 [Tok.name x] = some (Expr.var x) 
 theorem parseAll_trailing : parseAll 3 [Tok.name "x", Tok.name "y"] ≠ some (Expr.var "x") := by decide
 theorem parseExpr_empty : parseExpr 2 [] = none := rfl
 
+/-! ### Rebuilt results: candidates, holes, solve, flattening, occurs, P9 -/
+
+theorem candidates_nodup (cls head : String) (scope : List (String × Poly))
+    (exts : List External) : List.Nodup (candidates cls head scope exts) := by
+  rw [candidates_eq]
+  split
+  · exact nodup_filter _ (nodup_unique _)
+  · exact nodup_unique _
+
+theorem elaborate_idempotent_no_first_run {fuel : Nat} {classes : List Class}
+    {src : Expr} {first : FirstPass} {chk : Check} {refs : Refs} {exts : List External}
+    {pairs : List (ANode × Expr)} (hZip : strictZip first.tree first.original = some pairs)
+    (hHoles : holesWalk pairs classes = []) (hClean : chk.errorsOf src = []) :
+    elaborate src classes first chk refs exts fuel = Sum.inl (src, []) := by
+  simp [elaborate, hZip, hHoles, hClean, rewrite_no_picks, solve_no_holes]
+
+theorem holesWalk_length_le_aux : ∀ (pairs : List (ANode × Expr)) (classes : List Class)
+    (acc : Nat × List Hole),
+    ((pairs.foldl (fun acc pair =>
+      match hole pair.1 classes with
+      | some entry => (acc.1 + 1, acc.2 ++ [(acc.1, entry)])
+      | none => (acc.1 + 1, acc.2)) acc).2.length ≤ acc.2.length + pairs.length) := by
+  intro pairs
+  induction pairs with
+  | nil => intro _ acc; simp
+  | cons p ps ih =>
+    intro classes acc
+    cases h : hole p.1 classes with
+    | none =>
+      have hih := ih classes (acc.1 + 1, acc.2)
+      have ha : (acc.1 + 1, acc.2).2.length = acc.2.length := rfl
+      have hp : (p :: ps).length = ps.length + 1 := rfl
+      simp only [List.foldl_cons, h]
+      omega
+    | some entry =>
+      have hih := ih classes (acc.1 + 1, acc.2 ++ [(acc.1, entry)])
+      have ha : (acc.1 + 1, acc.2 ++ [(acc.1, entry)]).2.length = acc.2.length + 1 := by
+        simp [List.length_append]
+      have hp : (p :: ps).length = ps.length + 1 := rfl
+      simp only [List.foldl_cons, h, List.length_append, List.length_singleton]
+      omega
+
+theorem holesWalk_length_le (pairs : List (ANode × Expr)) (classes : List Class) :
+    (holesWalk pairs classes).length ≤ pairs.length := by
+  have h := holesWalk_length_le_aux pairs classes (0, [])
+  simpa [holesWalk] using h
+
+theorem solveStep_picks_length_le (h : Hole) (lvl : Nat) (s : Store) (refs : Refs)
+    (exts : List External) (uf : Nat) :
+    (solveStep h lvl s refs exts uf).2.1.length ≤ 1 := by
+  unfold solveStep
+  cases hC : chooseF uf h.2.1 h.2.2.1 h.2.2.2 lvl s refs exts <;> simp
+
+theorem solveWalk_picks_length_le : ∀ (holes : List Hole) (lvl : Nat) (s : Store)
+    (refs : Refs) (exts : List External) (uf : Nat),
+    (solveWalk holes lvl s refs exts uf).2.1.length ≤ holes.length := by
+  intro holes
+  induction holes with
+  | nil => intro _ _ _ _ _; simp [solveWalk]
+  | cons h hs ih =>
+    intro lvl s refs exts uf
+    simp only [solveWalk, List.length_append, List.length_cons]
+    have h1 := solveStep_picks_length_le h lvl s refs exts uf
+    have h2 := ih lvl (solveStep h lvl s refs exts uf).1 refs exts uf
+    omega
+
+theorem annotateInferE_map (e : Expr) (env : List (String × Poly))
+    (eff : Mono) (lvl : Nat) (s : Store) (uf : Nat) :
+    (annotateInferE e env eff lvl s uf).map (fun a => a.expr) = nodes e := by
+  induction e generalizing env eff lvl s with
+  | var x => rfl
+  | lambda x body ih => simp [annotateInferE, nodes, ih]
+  | apply f a ihf iha => simp [annotateInferE, nodes, ihf, iha, List.map_append]
+  | let_ x value body ihv ihb => simp [annotateInferE, nodes, ihv, ihb, List.map_append]
+  | reference r => rfl
+  | other n => rfl
+
+theorem occursF_self (i lvl : Nat) (s : Store) :
+    occursF 2 i lvl [Ty.var false i] s = URes.error Reason.recursive s := by
+  simp [occursF, occursStep]
+
+inductive Canonical : Val -> Ty -> Prop
+  | int : ∀ (n : Nat), Canonical (Val.int n) Ty.integer
+  | str : ∀ (s : String), Canonical (Val.str s) Ty.string
+  | closure : ∀ (x : String) (body : Expr) (env : List (String × Val)),
+      Canonical (Val.closure x body env) (Ty.arrow (Ty.var false 0) Ty.empty (Ty.var false 1))
+
+theorem evalF_lambda_canonical (k : Nat) (x : String) (body : Expr)
+    (env : List (String × Val)) :
+    ∃ v t, evalF (k + 1) (Expr.lambda x body) env = some (v, t) ∧
+      Canonical v (Ty.arrow (Ty.var false 0) Ty.empty (Ty.var false 1)) := by
+  refine ⟨Val.closure x body env, [], evalF_lambda k x body env, ?_⟩
+  exact Canonical.closure x body env
+
+theorem p9_not_universal_over_other :
+    ¬ ∀ (n : Nat) (Γ : List (String × Ty)), Typing (Expr.other n) Γ Ty.binary →
+      ∀ (v : Val), ValTy v Ty.binary := by
+  intro h
+  have h1 := h 0 [] (Typing.other (Γ := []) (n := 0)) (Val.int 0)
+  cases h1
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -4788,3 +4889,13 @@ theorem parseExpr_empty : parseExpr 2 [] = none := rfl
 #print axioms parseAll_var
 #print axioms parseAll_trailing
 #print axioms parseExpr_empty
+#print axioms candidates_nodup
+#print axioms elaborate_idempotent_no_first_run
+#print axioms holesWalk_length_le_aux
+#print axioms holesWalk_length_le
+#print axioms solveStep_picks_length_le
+#print axioms solveWalk_picks_length_le
+#print axioms annotateInferE_map
+#print axioms occursF_self
+#print axioms evalF_lambda_canonical
+#print axioms p9_not_universal_over_other
