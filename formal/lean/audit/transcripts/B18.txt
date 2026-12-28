@@ -1,0 +1,9 @@
+OBL #96 covered | source comment | `other` stands for every node kind outside the fragment and `Reference` renders by `Nat.toString`, both stated in the encode comment and the section header (obligation 12); the eight fragment arms are shape-identical.
+OBL #97 covered | source comment | `{bind}`/`{fresh}` records decode to none by missing `name` rather than by Gleam's kind-specific failure - the citation names only the plain-binder arm of `decode_binder`.
+OBL #98 covered | source obligation 12 | the scope stack, meta stamping and transformer naming of `decode` are Tier 2 machinery excluded by the citation's "Tier 1 (no hygiene)" wording and obligation 12; the fragment dispatch is the same function.
+OBL #99 covered | source comment | `bindersOf` is the fragment restriction of `tree_binders`, stated in the section header (obligation 12); the catch-all `_` branch is the same `other`.
+OBL #100 covered | source comment | `MSyn` has no LinkedList constructor, so list payloads do not occur in the fragment; the binder extraction and traversal are otherwise identical, as the citation states.
+OBL #101 covered | source comment | `list.find`'s first-bad-label versus an all-quantifier check agree on the Ok/Error outcome, and the Tier 2 `introduced` exemption is excluded by the citation's "(Tier 1)" wording.
+OBL #102 covered | source comment | no difference: the recursion is arm-for-arm identical.
+OBL #103 covered | source comment | mismatched-mark, fresh-binder and dangling failure distinctions collapse to none; the citation claims only the successful arm, and obligation 12 covers the Tier 2 scope-stack machinery around it.
+OBL #104 covered | source obligation 3 | the fuel bound `forb.length + 1` that Gleam's unbounded recursion lacks is stated in the Lean comment and proved sufficient by `macro_rename_fresh`, following obligation 3's fuel pattern; `Nat.toString` for `int.to_string` is obligation 7.

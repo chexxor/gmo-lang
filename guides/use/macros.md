@@ -397,13 +397,57 @@ the capability gate: with the flag off, a transformer
 definition is stripped and the program means what it
 always meant.
 
+## Field and record operations
+
+Transformers can also build *values*, not just rewrites:
+the bare nodes `Select`, `Overwrite`, `Extend`, `Tag`
+and `Case` evaluate to partial functions, so a
+transformer that takes a label string and returns the
+bare node encoding gives you an accessor you can bind
+and reuse. The same trick walks record-literal
+encodings (`Apply(Extend(label), value)` chains over
+`Empty`) to unroll `merge`, `pick` and `omit` — for
+record *literals* only, since a transformer sees
+syntax, never types. Non-literals are an error, never
+a guess. See `examples/macros/field_macros.eyg` and
+`examples/macros/record_ops_macros.eyg`, and
+`pantry.records.compose` / `pantry.records.when` for
+patch composition that needs no macros at all.
+
+```eyg
+let str_value = (value) -> {
+  match value {
+    Str(text) -> { Some(text) }
+    | (_) -> { None({}) }
+  }
+}
+let field_get = {transformer: (arg) -> {
+  match str_value(arg) {
+    Some(text) -> { Ok(Select(text)) }
+    | (_) -> { Error("field_get needs a string literal") }
+  }
+}, effects: []}
+let field_set = {transformer: (arg) -> {
+  match str_value(arg) {
+    Some(text) -> { Ok(Overwrite(text)) }
+    | (_) -> { Error("field_set needs a string literal") }
+  }
+}, effects: []}
+let get_age = field_get("age")
+let set_age = field_set("age")
+let person = {name: "Ada", age: 36}
+[get_age(person), set_age(37, person).age]
+```
+
 ## Further reading
 
 - `examples/macros/` — the examples above plus
-  `composition_macros.eyg`, `self_recursion_macros.eyg`
-  and `mutual_recursion_macros.eyg` (macros calling
-  macros, direct and mutual self-recursion), runnable
-  with and without the flag.
+  `composition_macros.eyg`, `self_recursion_macros.eyg`,
+  `mutual_recursion_macros.eyg` (macros calling
+  macros, direct and mutual self-recursion),
+  `field_macros.eyg` and `record_ops_macros.eyg`
+  (field accessors and closed-row record operations),
+  runnable with and without the flag.
 - `notes/macros-flag-design.md` — flag shape and pipeline.
 - `spike/implicits/docs/` — spike docpages for record
   merge and dictionary insertion.

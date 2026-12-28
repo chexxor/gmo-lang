@@ -1,0 +1,1 @@
+Language implementations as peers under one container: eyg/ holds the pristine upstream EYG component tree (byte-identical to origin/main at its pin), gmo/ holds the fork with the same packages/ layout. Each language keeps upstream's own packages/ structure; neither is vendored or upstream-of the other.

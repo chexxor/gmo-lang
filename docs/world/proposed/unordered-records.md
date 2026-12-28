@@ -3,7 +3,7 @@ id: unordered-records
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-27
+verified_at: 2026-12-28
 verify: "! grep -rq 'MapEmpty\\|MapInsert' packages/gleam_ir/src/eyg/ir/tree.gleam && ! grep -Eq '\"name\": \"(map|dict)[^\"]*\"' spec/builtins.json && grep -q 'Record(fields: Dict' packages/gleam_interpreter/src/eyg/interpreter/value.gleam && grep -q 'fn rewrite_row' packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam"
 confidence: medium
 sources: [packages/gleam_interpreter/src/eyg/interpreter/value.gleam, packages/gleam_compiler/src/eyg/compiler/js.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_ir/src/eyg/ir/tree.gleam, spec/README.md, spec/builtins.json, guides/learn/writing_scripts.md, eyg_packages/json/index.eyg, docs/world/proposed/scoped-labels.md, docs/world/proposed/row-polymorphism.md]

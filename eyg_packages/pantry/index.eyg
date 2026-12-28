@@ -17,10 +17,13 @@
 // This replaces the role of `standard` (a prebuilt IR blob whose source
 // is not in this repo) with source that is readable and testable here.
 //
-// The whole module is one record literal: the JS backend inlines an
-// imported module by splicing its body, and intermediate top-level
-// `let`s in an inlined body render as nested `let`s the backend cannot
-// emit. Keep it a single expression.
+// The module body is one record literal, except for the `records`
+// import: the JS backend inlines an imported module by splicing its
+// body, and intermediate top-level `let`s in an inlined body render
+// as nested `let`s the backend cannot emit. `records` lives in its
+// own single-expression module, `./records.eyg`, and is re-exported
+// here; keep every other namespace inline and let-free.
+let records = import "./records.eyg"
 
 {
   integer: {
@@ -80,28 +83,11 @@
     equal: (a, b) -> { !equal(a, b) },
   },
 
-  records: {
-    // `equal` is order-insensitive: `{a: 1, b: 2}` and
-    // `{b: 2, a: 1}` are the same record, because the runtime
-    // does not preserve field order. This is the same check as
-    // `equality.equal`, under the name a record consumer looks
-    // for.
-    equal: (a, b) -> { !equal(a, b) },
-    // `identity` returns its argument unchanged, whatever shape
-    // of record it is. It exists as a named placeholder for
-    // pipelines that need a record-shaped value in a position
-    // where a function is expected.
-    identity: (record) -> { record },
-    // Policy: the pantry is app-agnostic. Functions here may not
-    // hard-code domain field names (admin, age, password, name)
-    // or otherwise assume a shape a real application gives its
-    // records; helpers that name fields belong in user code.
-    // `bin/agent/audit.sh` enforces this. Row polymorphism
-    // (Tier 1 of the row-polymorphism proposal) is a language
-    // feature - rest patterns and extension spread - not a
-    // pantry helper; see guides/use/records.md and
-    // examples/row_polymorphism/.
-  },
+  // Records live in their own module; see ./records.eyg.
+  // The app-agnostic policy (no hard-coded domain field
+  // names) and the row-polymorphism note that used to sit
+  // here live at the top of that file.
+  records,
 
   string: {
     append: (a, b) -> { !string_append(a, b) },

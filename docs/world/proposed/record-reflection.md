@@ -3,7 +3,7 @@ id: record-reflection
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-27
+verified_at: 2026-12-28
 verify: "! grep -Eq '\"name\": \"record_(fields|get|set|to_pairs|fold|merge)\"' spec/builtins.json && ! grep -rq 'record_fields\\|record_get\\|record_set\\|record_to_pairs\\|record_fold\\|record_merge' packages/gleam_analysis/src packages/gleam_interpreter/src packages/gleam_compiler/src && grep -q 'Record(fields: Dict' packages/gleam_interpreter/src/eyg/interpreter/value.gleam && grep -q '\"t\": \"record\"' spec/builtins.json"
 confidence: medium
 sources: [spec/builtins.json, spec/evaluation/builtins_suite.json, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_interpreter/src/eyg/interpreter/value.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_compiler/src/eyg/compiler/js.gleam, packages/gleam_cli/src/eyg/cli/internal/contract.gleam, guides/learn/syntax.md, guides/use/builtins_reference.md, examples/macros/merge_macros.eyg, notes/classes-as-records.md, docs/world/proposed/record-merge.md]
@@ -14,12 +14,16 @@ superseded_by: null
 # record-reflection
 
 Proposal: give EYG a record-reflection builtin family — enumerate, read, and rebuild records by label at run time — so
-shape-dependent code can be written against records whose field sets are not fixed by a literal. Two critic rounds digested. **Related proposal:** [scoped-labels.md](scoped-labels.md) digests an alternative design (Leijen scoped labels, rows as a kind, a `RowList` witness) that would dissolve several of the costs recorded below; it is filed separately and leaves the Phases 0-5 plan in this page standing until a decision is made; the operator's 2026-12-26 goal of avoiding new builtins conflicts with the builtin family this page proposes, so Phases 1-3 as written are on hold pending that decision. `row-polymorphism.md` digests a tiered alternative (row variables, spread, defaults) that would deliver the structural subset without builtins.
+shape-dependent code can be written against records whose field sets are not fixed by a literal. Two critic rounds digested. **Related proposal:** [scoped-labels.md](scoped-labels.md) digests an alternative design (Leijen scoped labels, rows as a kind, a `RowList` witness) that would dissolve several of the costs recorded below; it is filed separately and leaves the Phases 0-5 plan standing until a decision is made; the operator's 2026-12-26 goal of avoiding new builtins conflicts with the builtin family this page proposes, so Phases 1-3 as written are on hold. `row-polymorphism.md` digests a tiered alternative (row variables, spread, defaults) that would deliver the structural subset without builtins.
 
 **Decisions recorded (round 1, 2026-12-26):** do not decide between an erased `Dynamic` type and a merge builtin. Do
-`record_fields` plus `record_merge`, refuse `Dynamic` for now. Both pay the row-typing cost; only the dynamic one pays the
-soundness cost. **Round 2:** Phase 0b is sound but *not sufficient for Phase 2* — start Phase 1; do not start Phase 2 until the
-bespoke `record_merge` rule replaces "the row rule from 0a".
+`record_fields` plus `record_merge`, refuse `Dynamic` for now; only the dynamic one pays the soundness cost. **Round 2:**
+Phase 0b is sound but *not sufficient for Phase 2* — start Phase 1; do not start Phase 2 until the bespoke `record_merge`
+rule replaces "the row rule from 0a" — see `record-update-elaboration.md` for the no-builtin digest.
+
+**Digest 2026-12-27:** see `record-update-elaboration.md` —
+`Remove` is implemented; enumeration/fold stay deferred and
+`k`/`L`+`O` are deferred, so Phases 1–3 remain on hold.
 
 ## Why
 
@@ -55,19 +59,15 @@ Quantity operations are a boundary of the design, not a gate that can be deferre
 ## What exists today
 
 - **Runtime values are dictionaries, and order is already gone.** `Value.Record(fields: Dict(String, Value(m, context)))`
-  (`value.gleam:10`): enumerating, reading, and rebuilding a record is a `dict` operation, but a `Dict` cannot carry row order
-  and `!equal` compares the whole `Value` (`builtin.gleam:17`), order-insensitively. Sorted field order for reflection is
-  therefore **forced**, not a convention; docs must say "field order is not preserved at run time". Sort by code point, and
-  state the result has no duplicates.
+  (`value.gleam:10`): `!equal` compares the whole `Value` order-insensitively, so sorted field order for reflection is
+  **forced**; docs must say "field order is not preserved at run time". Sort by code point, no duplicates.
 - **Row unification is order-insensitive.** `do_unify` handles `RowExtend` via `rewrite_row` (`binding/unify.gleam:72-82`),
   which walks the chain to the label it needs, reorders around it, and — for an unbound tail var — binds it to a fresh
-  `RowExtend` (`unify.gleam:157-196`). So `{a: 1, b: 2}` and `{b: 2, a: 1}` unify, and an open row can already be extended at
-  check time. Row order is a property of how the chain was built, not a semantic invariant.
+  `RowExtend` (`unify.gleam:157-196`). So `{a: 1, b: 2}` and `{b: 2, a: 1}` unify, and an open row can already be extended at check time.
 - **Rows are open internally, closed in the contract.** The analysis type is `Record(Type(var))` over a
   `RowExtend(label, Type, Type)` chain (`isomorphic.gleam:14-17`); an open row tail is just a `Var`. But
-  `spec/builtins.json`'s `type_grammar` defines `record` as a closed list of `rows` — no way to declare "any record" or a free
-  tail; every existing builtin returning a record returns a closed shape (e.g. `!string_split` → `{head, tail}`). The open-row
-  form is the real deliverable of Phase 0: a contract change consumed by three tables with parity tests.
+  `spec/builtins.json`'s `type_grammar` defines `record` as a closed list of `rows` — no free tail. The open-row form is the
+  real deliverable of Phase 0: a contract change consumed by three tables with parity tests.
 - **Record update is overwrite-only; the type system is kindless.** `{age: 2, ..person}` works; `{new_field: 1, ..person}`
   fails with `missing record field` (`syntax.md:356-367`); the typing rule is fixed-shape (`overwrite(l)`, `contextual.gleam`)
   and `isomorphic.gleam:1-6` gives one kind for all types. A builtin's declared type is a scheme over quantified variables;

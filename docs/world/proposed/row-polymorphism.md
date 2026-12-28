@@ -3,7 +3,7 @@ id: row-polymorphism
 type: adr
 owner: delegate
 status: suspect
-verified_at: 2026-12-27
+verified_at: 2026-12-28
 verify: "! grep -rq 'ir\.Remove' packages/*/src --include='*.gleam' && grep -q 'Record Update (Extension Spread)' guides/learn/syntax.md && grep -q 'Rest patterns.*Not covered' guides/use/records.md && grep -q 'equal: (a, b)' eyg_packages/pantry/index.eyg && ! grep -qE 'add_admin|set_age|omit_password|name_and_rest' eyg_packages/pantry/index.eyg"
 confidence: medium
 sources: [guides/learn/syntax.md, guides/learn/writing_scripts.md, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_parser/src/eyg/parser/lexer.gleam, packages/gleam_ir/src/eyg/ir/tree.gleam, eyg_packages/json/index.eyg, docs/world/proposed/scoped-labels.md, docs/world/proposed/record-reflection.md]
@@ -28,14 +28,12 @@ The no-new-builtins goal (operator, 2026-12-26) applies throughout.
 
 ## Why
 
-Three properties of today's records cause the merge problem, each
-aimed at by one tier:
+Three properties cause the merge problem:
 
 - **Ordered fields.** `{name, age}` and `{age, name}` are distinct
-  shapes: `do_unify` handles `RowExtend` via `rewrite_row`, which
-  walks the chain and binds unbound tails to a fresh `RowExtend`
-  (`binding/unify.gleam`). A merge still has to decide a result
-  order, so order must be *specified*, not incidental (Tier 2).
+  shapes: `rewrite_row` walks the chain and binds unbound tails to a
+  fresh `RowExtend`. A merge still has to decide a result order
+  (Tier 2).
 - **Open only at the type level, closed at the term level.** The
   analysis type is `Record(Type(var))` over a `RowExtend` chain
   (`isomorphic.gleam:14-17`) whose tail may be an unbound `Var` —
@@ -44,8 +42,7 @@ aimed at by one tier:
   At the term level, `{f: v, ..r}` was overwrite-only
   (`contextual.gleam:1110`, `syntax.md:356-366`): a named field
   had to already exist; `{new_field: 1, ..person}` failed.
-  Destructuring had no rest or spread syntax (`syntax.md:179`).
-  Both gaps closed in Tier 1 (see below).
+  Destructuring had no rest or spread syntax (`syntax.md:179`). Both gaps closed in Tier 1 (see below).
 - **No field-name polymorphism.** A function body must name every
   field it produces, so nothing is written once for "any record".
 
@@ -85,9 +82,12 @@ emits a new `Remove` IR node per named field of a rest pattern; the
 `rewrite_row`, so `rest` is the input row minus the named fields
 and no `Lacks` constraint was needed. Record literals desugar
 their `..` branch to `Extend`, adding as well as overwriting.
-Deferred: the `\ field` absence syntax and the negative constraint
-for stating a field must *not* be present. See
-`notes/tier1-scope.md` and `examples/row_polymorphism/`.
+Deferred: `\ field` absence syntax and the negative constraint.
+See `notes/tier1-scope.md` and `examples/row_polymorphism/`.
+
+**Digest 2026-12-27:** see `record-update-elaboration.md` —
+`Remove` is implemented, and removing `..` syntax is 2b +
+label sugar, no new IR node; `k`/`L`+`O` and `Lacks` deferred.
 
 ## Tier 2 — A real record algebra at the term level
 

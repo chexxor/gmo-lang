@@ -1,0 +1,26 @@
+# Vendored upstream EYG packages
+
+This tree is a byte-for-byte copy of the upstream `packages/` subtree at
+the commit pinned below, taken from `origin/main` with
+`git archive`. It exists so `dist/eyg` can be built inside this
+workspace from unmodified upstream code, as an untouched reference
+point for IR backwards-compat testing - no fork code is involved
+at any step.
+
+- Upstream ref: origin/main at gleam_cli-v0.3.2
+- Commit: 8da8eb6ef06e20aaab3aac1f893c656d14b61e32
+- Packages: gleam_cli, gleam_compiler, gleam_hub, gleam_x, loam,
+  gleam_interpreter, morph, overlay, overlay_llm, plinthx, touch_grass, untethered,
+  gleam_parser (the transitive path-dependency closure of gleam_cli)
+
+Rules:
+- Treat this tree as read-only. `bin/agent/check-vendored.sh`
+  verifies every tracked file against `origin/main` at the pinned
+  commit and fails on any difference.
+- To move to a newer upstream, re-archive the same package list at
+  the new commit and update the pin above in the same change.
+- The fork's own packages live in `../packages/`; the only shared
+  thing is the repository. Dialects are built on top of the fork's
+  tree (see `gmo_cli.gleam` and
+  `guides/internals/compilation_pipeline.md`), never by editing
+  this tree.

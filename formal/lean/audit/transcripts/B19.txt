@@ -1,0 +1,1 @@
+OBL #105 covered | source comment | `natStr` is a from-scratch decimal renderer where Gleam uses `int.to_string`; the comment states the scope ("on the values this mirror produces") and the injectivity needed downstream is proved (`natStr_inj`) rather than assumed, so no unstated difference remains.

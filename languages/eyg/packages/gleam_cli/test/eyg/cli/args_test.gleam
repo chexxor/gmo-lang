@@ -1,0 +1,97 @@
+import eyg/cli/args
+import gleam/string
+import touch_grass/source
+
+pub fn run_test() {
+  let file = "example.eyg.json"
+  assert args.Run(source.File(file)) == args.parse(["run", file])
+}
+
+pub fn run_code_test() {
+  let code = "!print(\"hello\")"
+  assert args.Run(source.Code(code)) == args.parse(["run", "-c", code])
+}
+
+pub fn run_code_long_flag_test() {
+  let code = "!print(\"hello\")"
+  assert args.Run(source.Code(code)) == args.parse(["run", "--code", code])
+}
+
+pub fn run_stdin_test() {
+  assert args.Run(source.Stdin) == args.parse(["run", "-"])
+}
+
+pub fn run_stdin_long_flag_test() {
+  assert args.Run(source.Stdin) == args.parse(["run", "--stdin"])
+}
+
+pub fn eval_code_test() {
+  let code = "!int_add(1, 1)"
+  assert args.Eval(source.Code(code)) == args.parse(["eval", "-c", code])
+}
+
+pub fn eval_stdin_test() {
+  assert args.Eval(source.Stdin) == args.parse(["eval", "-"])
+}
+
+pub fn eval_stdin_long_flag_test() {
+  assert args.Eval(source.Stdin) == args.parse(["eval", "--stdin"])
+}
+
+pub fn check_stdin_test() {
+  assert args.Check(source.Stdin) == args.parse(["check", "-"])
+}
+
+pub fn check_stdin_long_flag_test() {
+  assert args.Check(source.Stdin) == args.parse(["check", "--stdin"])
+}
+
+pub fn compile_code_test() {
+  let code = "!int_add(1, 1)"
+  assert args.Compile(source.Code(code)) == args.parse(["compile", "-c", code])
+}
+
+pub fn compile_stdin_test() {
+  assert args.Compile(source.Stdin) == args.parse(["compile", "-"])
+}
+
+pub fn compile_stdin_long_flag_test() {
+  assert args.Compile(source.Stdin) == args.parse(["compile", "--stdin"])
+}
+
+pub fn script_from_cid_test() {
+  let cid = "#baguqeerat6kjk2gjedpjcv4tuh5qiozijzgbhenep5cjfbe7vgc2ehjcqlma"
+  assert args.Script(source.Code(cid), []) == args.parse([cid])
+}
+
+pub fn script_from_cid_with_args_test() {
+  let cid = "#baguqeerat6kjk2gjedpjcv4tuh5qiozijzgbhenep5cjfbe7vgc2ehjcqlma"
+  assert args.Script(source.Code(cid), ["a", "b"])
+    == args.parse([cid, "a", "b"])
+}
+
+pub fn script_from_package_test() {
+  assert args.Script(source.Code("@standard"), []) == args.parse(["@standard"])
+}
+
+pub fn signatory_inspection_commands_test() {
+  assert args.parse(["signatory", "list"]) == args.SignatoryList
+  assert args.parse(["signatory", "show", "personal"])
+    == args.SignatoryShow("personal")
+  assert string.contains(args.help_text, "signatory list")
+  assert string.contains(args.help_text, "signatory show <name>")
+}
+
+pub fn malformed_signatory_commands_are_not_scripts_test() {
+  let assert args.InvalidArguments(message) = args.parse(["signatory", "show"])
+  assert string.starts_with(message, "usage: eyg signatory initial <name>")
+  assert args.parse(["script", "signatory", "list"])
+    == args.Script(source.File("signatory"), ["list"])
+}
+
+pub fn overlay_without_file_shows_usage_test() {
+  let assert args.InvalidArguments(message) = args.parse(["overlay"])
+  assert message
+    == "usage: eyg overlay <file> | eyg overlay -c <code> | eyg overlay -"
+  let assert args.InvalidArguments(_) = args.parse(["overlay", "--help"])
+}

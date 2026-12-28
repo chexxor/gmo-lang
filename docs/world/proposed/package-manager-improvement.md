@@ -3,7 +3,7 @@ id: package-manager-improvement
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-27
+verified_at: 2026-12-28
 verify: "grep -q 'pub type Anchor' packages/loam/src/loam/resolver.gleam && grep -q 'HttpsAnchor(origin.Origin)' packages/loam/src/loam/resolver.gleam && grep -q 'version B' packages/loam/src/loam/anchor.gleam && grep -q 'pub fn route' packages/hub/src/hub/router.gleam && test -f packages/gleam_hub/src/eyg/hub/publisher.gleam"
 confidence: medium
 sources: [packages/loam/src/loam/resolver.gleam, packages/loam/src/loam/anchor.gleam, packages/loam/src/loam/dns_anchor.gleam, packages/loam/src/loam/well_known.gleam, packages/gleam_cli/src/eyg/cli/resolve.gleam, packages/gleam_cli/src/eyg/cli/trust.gleam, packages/hub/src/hub/router.gleam, packages/gleam_hub/src/eyg/hub/publisher.gleam, docs/world/proposed/cloudflare-workers-hosting.md]

@@ -68,11 +68,66 @@ let {integer, list, boolean, equality, string, result, records} = pantry
    test: (_) -> {
      assert.false(records.equal({a: 1}, {a: 1, b: 2}))
    }},
+  {name: "records.insert adds a field through an extend partial",
+   test: (_) -> {
+     // An extend partial takes the value first, then the
+     // record: (value) -> (record) -> record.
+     let insert_nick = (value) -> { (r) -> { {nick: value, ..r} } }
+     let _ = assert.equal(
+       records.insert(insert_nick, "ada")({name: "Ada"}),
+       {name: "Ada", nick: "ada"})
+     assert.equal(
+       records.insert(insert_nick, "grace")({name: "Ada", nick: "ada"}),
+       {name: "Ada", nick: "grace"})
+   }},
+  {name: "records.modify transforms one field through partials",
+   test: (_) -> {
+     // Partials of the kind field transformers produce:
+     // get reads, set overwrites.
+     let get_n = (r) -> { r.n }
+     let set_n = (value, r) -> { {n: value, ..r} }
+     let bump = (n) -> { integer.add(n, 1) }
+     assert.equal(records.modify(get_n, set_n, bump)({n: 2}), {n: 3})
+   }},
   {name: "records.identity returns any record unchanged",
    test: (_) -> {
      let _ = assert.equal(records.identity({name: "Ada", age: 36}), {name: "Ada", age: 36})
      let _ = assert.equal(records.identity({}), {})
      assert.equal(records.identity({x: 1}), {x: 1})
+   }},
+  {name: "records.compose applies patches left to right",
+   test: (_) -> {
+     let bump_age = (r) -> { {age: integer.add(r.age, 1), ..r} }
+     let rename = (r) -> { {name: "Grace", ..r} }
+     let _ = assert.equal(
+       records.compose([bump_age, rename])({name: "Ada", age: 36}),
+       {name: "Grace", age: 37})
+     assert.equal(records.compose([])({x: 1}), {x: 1})
+   }},
+  {name: "records.when applies the patch only on True",
+   test: (_) -> {
+     let adult = (r) -> { {age: integer.add(r.age, 100), ..r} }
+     let over_18 = (r) -> {
+       match !int_compare(r.age, 18) {
+         Gt(_) -> { True({}) }
+         | (_) -> { False({}) }
+       }
+     }
+     let _ = assert.equal(
+       records.when(over_18, adult)({age: 20}), {age: 120})
+     assert.equal(records.when(over_18, adult)({age: 10}), {age: 10})
+   }},
+  {name: "records.str_value extracts Str encodings",
+   test: (_) -> {
+     let _ = assert.equal(records.str_value(Str("age")), Some("age"))
+     assert.equal(records.str_value(Empty({})), None({}))
+   }},
+  {name: "records.need_str rejects non-literal arguments",
+   test: (_) -> {
+     let _ = assert.equal(records.need_str("label", Str("age")), Ok("age"))
+     assert.equal(
+       records.need_str("label", Empty({})),
+       Error("label argument must be a string literal"))
    }},
   {name: "integer.to_string renders",
    test: (_) -> { assert.equal(integer.to_string(42), "42") }},

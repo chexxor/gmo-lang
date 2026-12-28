@@ -2,8 +2,8 @@
 id: world-model.package
 type: entity
 owner: delegate
-status: current
-verified_at: 2026-12-27
+status: suspect
+verified_at: 2026-12-28
 verify: "test -f pi-simple-world-model/bin/world_lint.mjs && grep -q pi-simple-world-model .pi/settings.json"
 confidence: high
 sources: [pi-simple-world-model/package.json, .pi/settings.json, pi-simple-world-model/README.md]

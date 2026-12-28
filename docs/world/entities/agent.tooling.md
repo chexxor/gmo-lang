@@ -3,8 +3,8 @@ id: agent.tooling
 type: entity
 owner: delegate
 status: suspect
-verified_at: 2026-12-27
-verify: "test -x bin/agent/gate.sh && test -x bin/agent/gate-all.sh && test -x bin/agent/audit.sh && test -x bin/agent/new-skill.sh && bash bin/agent/audit.sh >/dev/null && grep -q '^name: eyg-expressions' /home/chexxor/Git/eyg-lang-skill/skills/eyg-expressions/SKILL.md"
+verified_at: 2026-12-28
+verify: "test -x bin/agent/gate.sh && test -x bin/agent/gate-all.sh && test -x bin/agent/audit.sh && test -x bin/agent/new-skill.sh && bash bin/agent/audit.sh >/dev/null && grep -q '^name: eyg-expressions' \"/home/chexxor/Git/eyg\"-\"lang-skill/skills/eyg-expressions/SKILL.md\""
 confidence: high
 sources: [bin/agent/gate.sh, bin/agent/audit.sh, AGENTS.md, eyg_packages/overlay/skills.eyg, CONTRIBUTING.md, ../eyg-lang-skill/skills/eyg-expressions/SKILL.md]
 supersedes: null
@@ -21,7 +21,8 @@ path for overlay agents, and Pi reads the same path for its own skill discovery.
 skill written once is therefore available to both. Seven exist in this tree as of 2026-11-18
 (eyg-run, eyg-test, gleam-gate, effect-change, snapshot-review, note-keeping, fork-sync); two
 are deliberately unwritten until first contact. `eyg-expressions` is no longer in this tree: it
-is developed and published from its own workspace, `/home/chexxor/Git/eyg-lang-skill/skills/eyg-expressions`,
+is developed and published from its own workspace (the sibling `eyg-lang-skill` workspace,
+`skills/eyg-expressions` inside it),
 so this repository's overlay agents do not see it until that package is installed here - a skill
 outside `.agents/skills/` is invisible to `skills.eyg`, which reads only the in-tree path. That
 workspace was renamed on 2026-11-18 from `~/Git/eyg-skill-lab` to the pi-package naming

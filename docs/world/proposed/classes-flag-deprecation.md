@@ -3,7 +3,7 @@ id: classes-flag-deprecation
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-27
+verified_at: 2026-12-28
 verify: "grep -q 'pub fn take_classes' packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'pub fn with_classes' packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'pub fn blocks' packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'A class table written as JSON' packages/gleam_cli/src/eyg/cli/internal/class_table.gleam"
 confidence: high
 sources: [packages/gleam_cli/src/eyg/cli/args.gleam, packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam, packages/gleam_cli/src/eyg/cli/internal/class_table.gleam, guides/internals/class_dictionaries.md, guides/learn/syntax.md]

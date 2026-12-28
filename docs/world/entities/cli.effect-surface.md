@@ -3,7 +3,7 @@ id: cli.effect-surface
 type: entity
 owner: human
 status: suspect
-verified_at: 2026-12-27
+verified_at: 2026-12-28
 verify: "grep -c '^  [A-Z][A-Za-z]*' packages/touch_grass/src/touch_grass/harness/computer.gleam | grep -qx 23 && grep -oE '(packages|guides)/[A-Za-z0-9_./-]+\\.(gleam|md)' docs/world/entities/cli.effect-surface.md | sort -u | xargs -r -I{} test -f {}"
 confidence: high
 sources: [packages/touch_grass/src/touch_grass/harness/computer.gleam, packages/loam/src/loam/platform/computer.gleam, guides/use/cli_effects_reference.md, packages/touch_grass/src/touch_grass/policy.gleam, packages/gleam_cli/src/eyg/cli/overlay.gleam]

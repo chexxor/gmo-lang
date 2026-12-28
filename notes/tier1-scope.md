@@ -72,11 +72,29 @@ Removal of a *named* field is Tier 1; removal of a *list* of labels
 
 Implemented 2026-12-27 (commits `a0ae3830` rest patterns, `95f443fc`
 extension spread). Removal is satisfied by rest patterns + the `Remove`
-node: no `\ field` syntax and no `Lacks` constraint were added, because
-the `remove` prim's `rewrite_row` walk already subtracts a required
-label and errors with `MissingRow` when it is absent. The pantry
-`records` library (library task) exposes the named-field form as a
-function; a list-of-labels `omit` stays Tier 2.
+node (codec code `"r"`, not the `"d"` floated in the 2026-12-27
+report): no `\ field` syntax and no `Lacks` constraint were added,
+because the `remove` prim's `rewrite_row` walk already subtracts a
+required label and errors with `MissingRow` when it is absent. The
+pantry `records` library (library task) exposes the named-field
+form as a function; a list-of-labels `omit` stays Tier 2.
+
+Addendum 2026-12-27: the report digest
+(`docs/world/proposed/record-update-elaboration.md`) makes the
+`..` syntax itself removable by 2b elaboration plus `` `label ``
+sugar over the existing partials — no new IR node, no builtin.
+Open hardening: a `Lacks` constraint for `Extend`-then-`Remove`
+over duplicate-label rows, where the runtime holds one value
+but the type may still promise the hidden earlier entry. Verified
+2026-12-27: `let extended = {a: "x", ..r}` then
+`let {a, ..rest} = extended; rest.a` type-checks but fails at
+runtime with "record {} has no field: a" — `rewrite_row`
+subtracts the newest occurrence, `dict.delete` removes the only
+value. The marker alternative `{age: Removed({}), ..person}`
+was also verified: it changes the field type statically but
+leaves the label at runtime, so it is type-level hiding only;
+see `docs/world/proposed/record-update-elaboration.md`
+"Alternatives considered".
 
 ## Spec-touching note
 

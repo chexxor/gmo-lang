@@ -71,13 +71,17 @@ ones to open.
 
 ### 1. Arguments and config
 
-`packages/gleam_cli/src/eyg_cli.gleam` is the entry point: it parses argv, loads the config, and
-dispatches to one module per subcommand. Each subcommand lives in
-`packages/gleam_cli/src/eyg/cli/<command>.gleam`.
+This tree's entry point is `packages/gleam_cli/src/gmo_cli.gleam`: it parses argv, loads the
+config, and dispatches to one module per subcommand. Each subcommand lives in
+`packages/gleam_cli/src/eyg/cli/<command>.gleam`. Upstream's entry point is the same-shaped
+`eyg_cli.gleam`, but it exists only in the vendored tree at `upstream/packages/gleam_cli`
+(see [The GMO variant](#the-gmo-variant)) — the fork's `packages/` does not carry a copy.
 
-The only dialect switch the CLI carries is `--classes <table>`; it is pulled out of the argument
-list before the command is read and stamped onto the config
-(`packages/gleam_cli/src/eyg/cli/internal/config.gleam`).
+The fork's CLI carries four dialect switches, all pulled out of the argument list before the
+command is read and stamped onto the config
+(`packages/gleam_cli/src/eyg/cli/internal/config.gleam`): `--classes <table>`, `--macros`,
+`--macros-tier2` and `--policy <module>`. Upstream has none of them; its `args.gleam` reads the
+subcommand directly.
 
 | subcommand | what it does | source |
 | --- | --- | --- |
@@ -305,6 +309,81 @@ consequences for anyone editing the language:
 
 `eyg share` rewrites `import "relative/path"` into content references so a program can travel
 without the local filesystem. See [`guides/use/publishing_modules.md`](/guides/publishing-and-maintaining-modules).
+
+---
+
+## The GMO variant
+
+Everything above is the shared pipeline. Two binaries are built from it by
+`bin/agent/build-both.sh`, but from different source roots — deliberately:
+
+- `dist/eyg` is built from the vendored upstream tree at `upstream/packages/`: a
+  byte-for-byte copy of the upstream `packages/` path-dependency closure at
+  `origin/main` (currently tag `gleam_cli-v0.3.2`), pinned in `upstream/VENDORED` and
+  proven identical by `bin/agent/check-vendored.sh`. The tree is read-only; no fork
+  code is involved at any step. Upstream's `args.gleam` has no `--macros`, `--classes`
+  or `--policy` flags, so the GMO stages below cannot run through it, and `parse` JSON
+  for macro-free modules is exactly upstream's. It is the untouched reference point
+  for IR backwards-compat testing.
+- `dist/gmo` is built from this worktree (`packages/gleam_cli/src/gmo_cli.gleam`, the
+  fork's full dispatcher): the same pipeline with the stages below switched on by flags.
+
+Their agreement on macro-free programs is checked by `bin/agent/check-equivalence.sh`
+(behavioral corpus plus a byte-identical `parse` section), and macro interop by
+`examples/macros/interop.sh`.
+
+### The dialect architecture
+
+A dialect is a dispatcher plus opt-in stages over this one pipeline; it is never a
+fork of the pipeline itself. `upstream/` is the immutable base (vendored, pinned,
+byte-identical); `packages/` is the fork's dialect surface. GMO is the first dialect
+built on the base: `gmo_cli.gleam` dispatches through the fork's `args.gleam` and
+`opt_in.gleam`, which switch on `--macros` / `--macros-tier2` / `--classes` / `--policy`
+and compose the stages below before the shared command modules run. A future dialect
+follows the same shape: a new entrypoint (`<dialect>_cli.gleam`) and its own opt-in
+module, reusing `packages/*/src/eyg/*` as-is; upstream stays vendored and untouched,
+and a new upstream base is a re-archive at a new pinned commit, never an in-place edit.
+The fork's own packages are path dependencies of `gmo_cli.gleam`, so a dialect's
+stages live only in modules reachable from its entrypoint — the same property that
+keeps `dist/eyg` macro-free by construction.
+
+### Macro expansion (`--macros`)
+
+`--macros` is a runner-side flag, read in `cli/args.gleam` and stamped onto
+the config next to `--classes`. The phase is `with_macros` in
+`cli/internal/opt_in.gleam`, composed as
+`with_macros(tree) -> with_classes(tree) -> command`: expansion runs
+*upstream* of the class-dictionary pass, so a macro-introduced binding is an
+ordinary binding by the time the class pass sees the tree.
+
+1. **Collect.** `eyg/analysis/macro_/expand.gleam` collects the top-level
+   `{transformer: ..., effects: [...]}` records (and the helpers written
+   above them) before rewriting any call.
+2. **Expand.** `cli/internal/macro_expand.gleam` rewrites each call to a
+   collected transformer: the argument trees are encoded as syntax-as-data,
+   the transformer lambda is evaluated on them, and the returned `Ok(...)`
+   encoding is decoded back into a tree. There is no hard-coded rewrite per
+   macro; a transformer is ordinary code.
+3. **Fail closed.** A call that cannot be expanded, or a transformer whose
+   definition is malformed, prints `error:`/`hint:` and the command exits 1
+   without running anything — a half-expanded program is not a program.
+
+Without the flag, well-formed transformer definitions are *stripped* (they
+are never runnable code), so a call to a stripped name names `--macros`
+instead of failing with `variable undefined`. The shipped result is always
+plain IR: `eyg bundle` (the `eyg/pkg/1` form) carries the unexpanded tree,
+and a macros-off run consumes a packaged block exactly as it consumes
+source — see `examples/macros/interop.sh`.
+
+### Classes elaboration (`--classes`)
+
+The `--classes <table>` pass described in stage 4 is the GMO fork's
+class-dictionary elaboration (`eyg/analysis/class_/elaborate.gleam`): holes
+are inferred, pinned to a type, and rewritten to the dictionary the table
+selects for that use site. Upstream has no such pass and no `--classes` flag at all;
+`dist/gmo` enables it when the flag is given, including for `elaborate`,
+`bundle --classes` (elaborate before hashing, so the bundle carries the
+resolved selection) and `parse`/`check`/`compile`.
 
 ---
 

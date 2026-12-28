@@ -1,0 +1,594 @@
+import etui/backend
+import etui/buffer as etui_buffer
+import etui/geometry
+import eyg/cli/helpers
+import eyg/cli/overlay
+import eyg/cli/tui/agent
+import eyg/cli/tui/app
+import eyg/cli/tui/code
+import eyg/cli/tui/helpers as h
+import eyg/cli/tui/settings
+import eyg/cli/tui/state
+import eyg/cli/tui/view
+import eyg/cli/tui/view/agent as agent_view
+import gleam/bit_array
+import gleam/dict
+import gleam/http/response
+import gleam/int
+import gleam/list
+import gleam/option.{None, Some}
+import gleam/string
+import loam/platform/computer
+import loam/sandbox
+import loam/system
+import morph/terminal/textarea
+import overlay/agent as overlay_agent
+import overlay/chat
+import overlay/llm/chat as llm_chat
+import touch_grass/policy
+import touch_grass/source
+
+fn session() {
+  let input =
+    source.Code(
+      "{
+  llm: {provider: Mistral({api_key: \"misty_secret\"}), model: \"le-chonk\"},
+  policy: {
+    standard_out: (text) -> { Pass(!string_append(\"checked: \", text)) },
+    standard_in: Pass,
+    exit: Pass,
+    write_file: (_) -> { Mock(Error(\"writes disabled\")) }
+  }
+}",
+    )
+  let effects = computer.effects()
+  let rules =
+    policy.match_rules(effects, [
+      #("StandardOut", policy.PolicyField("standard_out")),
+      #("StandardIn", policy.PolicyField("standard_in")),
+      #("Exit", policy.PolicyField("exit")),
+      #("WriteFile", policy.PolicyField("write_file")),
+    ])
+  let assert #(sandbox.Returned(#(Ok(session), state)), _) =
+    overlay.setup(input, helpers.config, effects, rules, helpers.state())
+    |> sandbox.run(sandbox.sandbox())
+  #(session, state)
+}
+
+fn new() {
+  with_limits([])
+}
+
+fn with_limits(limits) {
+  let #(session, eyg_state) = session()
+  let config =
+    settings.Settings(..settings.defaults(), limits: dict.from_list(limits))
+  let agent = agent.new(session, eyg_state, config)
+  app.init(Ok(agent), state.init([], h.execute_state()))
+}
+
+fn input(app, event) {
+  let area = geometry.rect_new(0, 0, 80, 12)
+  let limit = agent_view.scroll_limit(area, agent_view.cache(), _)
+  app.update(app, app.Input(event, limit))
+}
+
+fn keys(app, keys) {
+  list.fold(keys, #(app, []), fn(acc, key) {
+    let #(app, effects) = input(acc.0, backend.KeyPress(key))
+    #(app, list.append(acc.1, effects))
+  })
+}
+
+fn chatting(app: app.App) {
+  let assert Ok(chatting) = app.agent
+  chatting
+}
+
+fn screen_text(app, width, height) {
+  let area = geometry.rect_new(0, 0, width, height)
+  let screen = view.render_app(app, area, agent_view.cache())
+  int.range(0, height, [], fn(rows, y) {
+    let row =
+      int.range(0, width, "", fn(acc, x) {
+        acc
+        <> etui_buffer.cell_symbol(etui_buffer.get_cell(
+          screen,
+          geometry.Position(x, y),
+        ))
+      })
+    [string.trim_end(row), ..rows]
+  })
+  |> list.reverse
+  |> string.join("\n")
+}
+
+pub fn starts_with_the_agent_test() {
+  let app = new()
+  assert app.screen == app.Overlay
+  assert string.contains(screen_text(app, 80, 20), "EYG agent")
+}
+
+pub fn slash_switches_to_the_shell_and_back_test() {
+  let #(app, _) = keys(new(), ["/"])
+  let assert Some(_) = app.commands
+  assert string.contains(screen_text(app, 80, 20), "Commands")
+  let #(app, _) = keys(app, ["s", "h", "enter"])
+  assert app.screen == app.Shell
+  assert app.commands == None
+  assert string.contains(screen_text(app, 80, 20), "EYG shell")
+
+  let #(app, _) = keys(app, ["/", "o", "enter"])
+  assert app.screen == app.Overlay
+  assert app.commands == None
+}
+
+pub fn chat_is_the_same_as_overlay_test() {
+  let #(app, _) = keys(new(), ["/", "s", "h", "enter", "/", "c", "enter"])
+  assert app.screen == app.Overlay
+  assert app.commands == None
+}
+
+pub fn escape_closes_the_commands_test() {
+  let #(app, _) = keys(new(), ["/", "esc"])
+  assert app.commands == None
+  assert app.screen == app.Overlay
+}
+
+pub fn slash_in_a_message_is_text_test() {
+  let #(app, _) = keys(new(), ["a", "/"])
+  assert app.commands == None
+  assert textarea.value(chatting(app).draft) == "a/"
+}
+
+pub fn long_draft_follows_the_cursor_test() {
+  let draft = "one\ntwo\nthree\nfour\nfive\nsix\nseven"
+  let #(app, _) = input(new(), backend.Paste(draft))
+  let #(app, _) = keys(app, ["!"])
+  assert string.contains(screen_text(app, 60, 10), "seven!")
+  let #(app, _) = keys(app, ["ctrl+home"])
+  assert string.contains(screen_text(app, 60, 10), "> one")
+}
+
+pub fn wheel_and_page_keys_scroll_the_same_conversation_test() {
+  let #(app, _) = keys(new(), ["h", "i", "enter"])
+  let assert Some(ref) = chatting(app).performing
+  let text = string.repeat("middle\n", 24) <> "end of reply"
+  let reply = llm_chat.Completion("", text, [])
+  let #(app, _) = app.update(app, app.AgentTask(agent.Thought(ref, Ok(reply))))
+  let #(app, _) = keys(app, ["n", "e", "x", "t"])
+  let bottom = screen_text(app, 80, 12)
+  assert string.contains(bottom, "end of reply")
+
+  let #(app, _) = input(app, backend.MouseScroll(1, 1, True))
+  let scrolled = screen_text(app, 80, 12)
+  assert !string.contains(scrolled, "end of reply")
+  assert string.contains(scrolled, "> next")
+  let #(app, _) = keys(app, ["pagedown"])
+  assert screen_text(app, 80, 12) == bottom
+
+  // Batched input can reverse direction before the next frame is drawn.
+  let #(app, _) = keys(app, list.repeat("pageup", 4))
+  let #(back, _) = input(app, backend.MouseScroll(1, 1, False))
+  assert string.contains(screen_text(app, 80, 12), "> hi")
+  assert !string.contains(screen_text(back, 80, 12), "> hi")
+}
+
+pub fn slash_while_entering_text_in_the_shell_is_text_test() {
+  let #(app, _) = keys(new(), ["/", "s", "h", "enter", "s", "/"])
+  assert app.commands == None
+  let assert state.FreeInput(input:, ..) = app.shell.mode
+  assert input.value == "/"
+}
+
+pub fn quit_command_test() {
+  let #(app, _) = keys(new(), ["/", "q", "enter"])
+  assert app.quit
+}
+
+pub fn unconfigured_agent_test() {
+  let app =
+    app.init(Error("no .overlay.eyg"), state.init([], h.execute_state()))
+  assert string.contains(screen_text(app, 80, 20), "no .overlay.eyg")
+  let #(app, effects) = keys(app, ["h", "enter"])
+  assert effects == []
+  let #(app, _) = keys(app, ["/", "s", "h", "enter"])
+  assert app.screen == app.Shell
+}
+
+pub fn agent_displays_output_after_the_policy_transforms_it_test() {
+  let #(app, effects) = keys(new(), ["h", "i", "enter"])
+  let assert [_completion, _tick] = effects
+  let assert Some(ref) = chatting(app).performing
+  assert string.contains(screen_text(app, 80, 20), "thinking…")
+
+  let code =
+    "let _ = perform StandardOut(\"out\")
+!int_add(1, 2)"
+  let call = overlay_agent.run_code("call1", code)
+  let completion = llm_chat.Completion("", "Adding", [call])
+  let #(app, effects) =
+    app.update(app, app.AgentTask(agent.Thought(ref, Ok(completion))))
+  let assert [run, _tick] = effects
+  let text = screen_text(app, 80, 20)
+  assert string.contains(text, "│ !int_add(1, 2)")
+  assert string.contains(text, "running…")
+
+  // What the code writes is shown under it while it runs.
+  let assert #(sandbox.Returned(message), _) =
+    sandbox.run(run, sandbox.sandbox())
+  let assert app.AgentTask(agent.Ran(
+    step: code.Wrote(text: "checked: out", ..),
+    ..,
+  )) = message
+  let #(app, effects) = app.update(app, message)
+  let assert [rest] = effects
+  assert string.contains(
+    screen_text(app, 80, 20),
+    "│ !int_add(1, 2)\n  checked: out\n⠋ running…",
+  )
+
+  // The agent is given the value, the result follows the call it is for.
+  let assert #(sandbox.Returned(message), _) =
+    sandbox.run(rest, sandbox.sandbox())
+  let assert app.AgentTask(agent.Ran(
+    step: code.Returned(result: Ok("3"), ..),
+    ..,
+  )) = message
+  let #(app, effects) = app.update(app, message)
+  let assert [_completion, _tick] = effects
+  let assert Some(ref) = chatting(app).performing
+  assert string.contains(
+    screen_text(app, 80, 20),
+    "│ !int_add(1, 2)\n  checked: out\n└ 3",
+  )
+
+  let reply = llm_chat.Completion("", "It is 3", [])
+  let #(app, effects) =
+    app.update(app, app.AgentTask(agent.Thought(ref, Ok(reply))))
+  assert effects == []
+  assert chatting(app).chat.status == chat.Ready
+  let text = screen_text(app, 80, 20)
+  assert string.contains(text, "> hi")
+  assert string.contains(text, "It is 3")
+}
+
+pub fn separate_logs_for_calls_without_provider_ids_test() {
+  let #(app, _) = keys(new(), ["h", "i", "enter"])
+  let assert Some(ref) = chatting(app).performing
+  let completion =
+    llm_chat.Completion("", "", [
+      overlay_agent.run_code("", "let _ = perform StandardOut(\"a\") 1"),
+      overlay_agent.run_code("", "let _ = perform StandardOut(\"b\") 2"),
+    ])
+  let #(app, effects) =
+    app.update(app, app.AgentTask(agent.Thought(ref, Ok(completion))))
+  let #(app, _) =
+    list.fold([1, 2], #(app, effects), fn(acc, _) {
+      let assert #(app, [run, _tick]) = acc
+      let assert #(sandbox.Returned(written), _) =
+        sandbox.run(run, sandbox.sandbox())
+      let assert #(app, [rest]) = app.update(app, written)
+      let assert #(sandbox.Returned(returned), _) =
+        sandbox.run(rest, sandbox.sandbox())
+      app.update(app, returned)
+    })
+  let text = screen_text(app, 80, 20)
+  assert string.contains(text, "  checked: a\n└ 1")
+  assert string.contains(text, "  checked: b\n└ 2")
+}
+
+pub fn escape_stops_the_agent_test() {
+  let #(app, _) = keys(new(), ["h", "i", "enter"])
+  let assert Some(ref) = chatting(app).performing
+  let #(app, effects) = keys(app, ["esc"])
+  assert effects == []
+  assert chatting(app).chat.status == chat.Ready
+  assert chatting(app).performing == None
+  assert string.contains(screen_text(app, 80, 20), "■ stopped")
+
+  // The reply that was being waited for is ignored.
+  let reply = llm_chat.Completion("", "late", [])
+  let #(app, effects) =
+    app.update(app, app.AgentTask(agent.Thought(ref, Ok(reply))))
+  assert effects == []
+  assert !string.contains(screen_text(app, 80, 20), "late")
+}
+
+pub fn the_end_of_a_stopped_reply_is_ignored_test() {
+  let #(app, _) = keys(new(), ["h", "i", "enter"])
+  let assert Some(old) = chatting(app).performing
+  let #(app, _) = keys(app, ["esc", "a", "g", "a", "i", "n", "enter"])
+  let assert Some(ref) = chatting(app).performing
+  assert ref != old
+  let #(app, effects) =
+    app.update(app, app.AgentTask(agent.Streamed(old, Ok(None))))
+  assert effects == []
+  assert chatting(app).performing == Some(ref)
+  assert string.contains(screen_text(app, 80, 20), "thinking…")
+}
+
+pub fn failed_reply_is_retried_test() {
+  let #(app, _) = keys(new(), ["h", "i", "enter"])
+  let assert Some(ref) = chatting(app).performing
+  let #(app, _) =
+    app.update(app, app.AgentTask(agent.Thought(ref, Error("offline"))))
+  assert string.contains(screen_text(app, 80, 20), "offline")
+  let #(app, effects) = keys(app, ["ctrl+r"])
+  let assert [_completion, _tick] = effects
+  let assert chat.Running(..) = chatting(app).chat.status
+}
+
+pub fn message_sent_while_running_steers_the_agent_test() {
+  let #(app, _) = keys(new(), ["h", "i", "enter"])
+  let #(app, effects) = keys(app, ["s", "o", "enter"])
+  assert effects == []
+  assert chat.steering(chatting(app).chat) == ["so"]
+  assert string.contains(screen_text(app, 80, 20), "> so")
+}
+
+pub fn the_time_taken_is_shown_test() {
+  let #(app, _) = keys(new(), ["h", "i", "enter"])
+  let assert Some(ref) = chatting(app).performing
+  let app =
+    list.repeat(Nil, 12)
+    |> list.fold(app, fn(app, _) {
+      let #(app, effects) = app.update(app, app.AgentTask(agent.Tick(ref)))
+      let assert [_tick] = effects
+      app
+    })
+  assert string.contains(screen_text(app, 80, 20), "thinking… 1s")
+  // Ticks stop with the action.
+  let #(app, _) =
+    app.update(app, app.AgentTask(agent.Thought(ref, Error("offline"))))
+  let #(_, effects) = app.update(app, app.AgentTask(agent.Tick(ref)))
+  assert effects == []
+}
+
+pub fn long_messages_wrap_between_words_test() {
+  let words = list.repeat("word", 30) |> string.join(" ")
+  let #(app, _) =
+    keys(new(), string.to_graphemes(words) |> list.append(["enter"]))
+  let lines = string.split(screen_text(app, 40, 20), "\n")
+  // Wrapped lines of the message are indented under its prompt.
+  assert list.contains(lines, "> word word word word word word word")
+  assert list.contains(lines, "  word word word word word word word")
+}
+
+fn respond(effect, status, body) {
+  let response = response.new(status) |> response.set_body(<<body:utf8>>)
+  let assert #(sandbox.Returned(message), _) =
+    sandbox.run(effect, sandbox.save_and_return(sandbox.sandbox(), response))
+  message
+}
+
+fn content(text) {
+  "data: {\"choices\":[{\"delta\":{\"content\":\"" <> text <> "\"}}]}\n"
+}
+
+fn usage(input, output) {
+  "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":"
+  <> int.to_string(input)
+  <> ",\"completion_tokens\":"
+  <> int.to_string(output)
+  <> "}}\n"
+}
+
+fn finish_stream(app, effect, events) {
+  let assert #(app, [read]) =
+    app.update(app, respond(effect, 200, events <> "data: [DONE]\n"))
+  let assert #(app, [read]) = app.update(app, respond(read, 200, ""))
+  app.update(app, respond(read, 200, ""))
+}
+
+pub fn the_reply_is_shown_as_it_is_streamed_test() {
+  let #(app, effects) = keys(new(), ["h", "i", "enter"])
+  let assert [completion, _tick] = effects
+  let message =
+    respond(
+      completion,
+      200,
+      content("Hello") <> content(" there") <> "data: [DONE]\n",
+    )
+  let assert app.AgentTask(agent.Streaming(..)) = message
+  let #(app, effects) = app.update(app, message)
+  let assert [read] = effects
+
+  let message = respond(read, 200, "")
+  let assert app.AgentTask(agent.Streamed(chunk: Ok(Some(_)), ..)) = message
+  let #(app, effects) = app.update(app, message)
+  let assert [read] = effects
+  // The reply so far is shown while the agent is thinking.
+  let text = screen_text(app, 80, 20)
+  assert string.contains(text, "Hello there\n⠋ thinking…")
+  let assert chat.Running(..) = chatting(app).chat.status
+
+  let message = respond(read, 200, "")
+  let assert app.AgentTask(agent.Streamed(chunk: Ok(None), ..)) = message
+  let #(app, effects) = app.update(app, message)
+  assert effects == []
+  assert chatting(app).chat.status == chat.Ready
+  let text = screen_text(app, 80, 20)
+  assert string.contains(text, "Hello there")
+  assert !string.contains(text, "thinking…")
+}
+
+pub fn a_rejected_request_fails_the_reply_test() {
+  let #(app, effects) = keys(new(), ["h", "i", "enter"])
+  let assert [completion, _tick] = effects
+  let #(app, effects) = app.update(app, respond(completion, 401, ""))
+  assert effects == []
+  let assert chat.Failed(..) = chatting(app).chat.status
+  assert string.contains(
+    screen_text(app, 80, 20),
+    "✘ Provider rejected the API token (401).",
+  )
+}
+
+pub fn compaction_uses_the_latest_input_and_output_tokens_test() {
+  let app = with_limits([#("contextTokens", 100)])
+  let assert #(app, [first, _]) = keys(app, ["a", "enter"])
+  let assert #(app, []) =
+    finish_stream(app, first, content("one") <> usage(60, 5))
+  let assert #(app, [second, _]) = keys(app, ["b", "enter"])
+  let assert #(app, []) =
+    finish_stream(app, second, content("two") <> usage(90, 9))
+  // The session has used 164 tokens, but the latest context is only 99.
+  let assert #(app, [third, _]) = keys(app, ["c", "enter"])
+  assert chatting(app).compacting == None
+  let assert #(app, []) =
+    finish_stream(app, third, content("three") <> usage(90, 10))
+  let assert #(app, [summary, _]) = keys(app, ["d", "enter"])
+  let assert Some(_) = chatting(app).compacting
+  let assert #(app, [resumed, _]) =
+    finish_stream(app, summary, content("recap") <> usage(110, 8))
+  // The footer's context resets until the resumed reply arrives.
+  assert chatting(app).context_tokens == 0
+  assert chatting(app).omitted == 6
+
+  // Retrying the resumed request must not summarize the same history again.
+  let assert #(app, []) = app.update(app, respond(resumed, 401, ""))
+  let assert #(app, [retry, _]) = keys(app, ["ctrl+r"])
+  assert chatting(app).compacting == None
+  let assert #(app, []) =
+    finish_stream(app, retry, content("four") <> usage(40, 5))
+  assert string.contains(screen_text(app, 80, 20), "45/100 context")
+  let assert #(app, [_, _]) = keys(app, ["e", "enter"])
+  assert chatting(app).compacting == None
+}
+
+pub fn large_requests_without_usage_do_not_trigger_compaction_test() {
+  let assert #(app, [first, _]) = keys(new(), ["a", "enter"])
+  let old = string.repeat("old", 33_000)
+  let assert #(app, []) = finish_stream(app, first, content(old))
+  let assert #(app, [system.FetchStream(req, _), _]) = keys(app, ["b", "enter"])
+  assert chatting(app).compacting == None
+  let assert Ok(text) = bit_array.to_string(req.body)
+  assert string.contains(text, old)
+}
+
+pub fn failed_compaction_can_be_retried_before_resuming_test() {
+  let assert #(app, [first, _]) = keys(new(), ["h", "i", "enter"])
+  let assert #(app, []) =
+    finish_stream(app, first, content("earlier reply") <> usage(499_900, 100))
+  let history = chatting(app).chat.history
+  let assert #(app, [system.FetchStream(summary, _) as effect, _]) =
+    keys(app, ["n", "e", "x", "t", "enter"])
+  let assert Ok(text) = bit_array.to_string(summary.body)
+  assert string.contains(text, "earlier reply")
+  assert string.contains(text, "\"tools\":[]")
+  // The provider can still run out of output tokens before finishing.
+  let truncated =
+    "data: {\"choices\":[{\"delta\":{\"content\":\"partial\"},\"finish_reason\":\"length\"}]}\n"
+  let assert #(reading, [read]) =
+    app.update(app, respond(effect, 200, truncated))
+  let assert #(failed, []) = app.update(reading, respond(read, 200, ""))
+  let assert chat.Failed(reason: "Incomplete reply: length", ..) =
+    chatting(failed).chat.status
+  assert chatting(failed).omitted == 0
+
+  let assert #(app, [retry, _]) = keys(failed, ["ctrl+r"])
+  let assert Some(_) = chatting(app).compacting
+  let assert #(app, [system.FetchStream(request, _), _]) =
+    finish_stream(app, retry, content("previous work"))
+  let assert Ok(text) = bit_array.to_string(request.body)
+  assert string.contains(text, "previous work")
+  assert string.contains(text, "next")
+  assert !string.contains(text, "earlier reply")
+  assert chatting(app).chat.history == history
+}
+
+fn tool_result(app, effect, id, tokens, result) {
+  let call =
+    "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"id\":\""
+    <> id
+    <> "\",\"function\":{\"name\":\"run\",\"arguments\":\"{\\\"code\\\":\\\"123\\\"}\"}}]}}]}\n"
+  let assert #(app, [_, _]) = finish_stream(app, effect, call <> tokens)
+  let assert Some(ref) = chatting(app).performing
+  let done = code.Returned(Ok(result), chatting(app).eyg_state)
+  app.update(app, app.AgentTask(agent.Ran(ref, done)))
+}
+
+pub fn compaction_keeps_the_current_tool_batch_test() {
+  let assert #(app, [first, _]) = keys(new(), ["g", "o", "enter"])
+  let assert #(app, [second, _]) =
+    tool_result(app, first, "old-call", usage(499_989, 10), "old result")
+  let #(app, _) =
+    tool_result(app, second, "new-call", usage(499_999, 10), "new result")
+  let assert Some(ref) = chatting(app).performing
+  let reply = llm_chat.Completion("", "first batch done", [])
+  let assert #(_, [system.FetchStream(request, _), _]) =
+    app.update(app, app.AgentTask(agent.Thought(ref, Ok(reply))))
+  let assert Ok(text) = bit_array.to_string(request.body)
+  assert string.contains(text, "first batch done")
+  assert string.contains(text, "new-call")
+  assert string.contains(text, "new result")
+  assert !string.contains(text, "old-call")
+}
+
+pub fn a_follow_up_is_sent_after_the_reply_test() {
+  let #(app, _) = keys(new(), ["h", "i", "enter"])
+  let assert Some(ref) = chatting(app).performing
+  let #(app, effects) = keys(app, ["t", "h", "e", "n", "tab"])
+  assert effects == []
+  assert chat.follow_ups(chatting(app).chat) == ["then"]
+  let text = screen_text(app, 80, 20)
+  assert string.contains(text, "after this reply\n> then")
+  assert string.contains(text, "tab follow up")
+
+  // The agent would stop, it is sent the follow up instead.
+  let reply = llm_chat.Completion("", "Hi", [])
+  let #(app, effects) =
+    app.update(app, app.AgentTask(agent.Thought(ref, Ok(reply))))
+  let assert [_completion, _tick] = effects
+  assert chat.follow_ups(chatting(app).chat) == []
+  let assert chat.Running(..) = chatting(app).chat.status
+}
+
+fn run_code(source) {
+  let #(session, state) = session()
+  let assert #(sandbox.Returned(step), _) =
+    code.run_with_policy(session, source, state, False)
+    |> sandbox.run(sandbox.sandbox())
+  step
+}
+
+pub fn agent_has_no_implicit_context_test() {
+  let assert code.Returned(result: Error(reason), ..) = run_code("context")
+  assert string.contains(reason, "missing variable 'context'")
+}
+
+pub fn agent_respects_a_mocked_file_write_test() {
+  let assert code.Returned(result: Ok(text), ..) =
+    run_code(
+      "perform WriteFile({path: \"out\", contents: !string_to_binary(\"data\")})",
+    )
+  assert string.contains(text, "writes disabled")
+}
+
+pub fn the_code_has_no_standard_input_test() {
+  let assert code.Returned(result: Ok(text), ..) =
+    run_code("perform StandardIn({})")
+  assert string.contains(text, "There is no standard input")
+}
+
+pub fn exiting_ends_the_code_not_the_tui_test() {
+  let assert code.Returned(result: Error("Exited with status 3"), ..) =
+    run_code("let _ = perform Exit(3)\n1")
+}
+
+pub fn stopping_the_agent_stops_its_code_test() {
+  let #(app, _) = keys(new(), ["h", "i", "enter"])
+  let assert Some(ref) = chatting(app).performing
+  let call = overlay_agent.run_code("call1", "perform StandardOut(\"out\")")
+  let completion = llm_chat.Completion("", "", [call])
+  let #(app, effects) =
+    app.update(app, app.AgentTask(agent.Thought(ref, Ok(completion))))
+  let assert [run, _tick] = effects
+  let assert #(sandbox.Returned(message), _) =
+    sandbox.run(run, sandbox.sandbox())
+  let #(app, _) = keys(app, ["esc"])
+  // The rest of the code is not run.
+  let #(_, effects) = app.update(app, message)
+  assert effects == []
+}

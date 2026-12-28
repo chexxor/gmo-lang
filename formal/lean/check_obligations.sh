@@ -36,7 +36,9 @@ bin=$repo/packages/gleam_analysis/src/eyg/analysis/type_/binding.gleam
 can=$repo/packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam
 ctx=$repo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam
 elab=$repo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam
-for f in "$lean" "$tree" "$err" "$uni" "$bin" "$can" "$ctx" "$elab"; do
+se=$repo/packages/gleam_analysis/src/eyg/analysis/macro_/syntax_encoding.gleam
+exp=$repo/packages/gleam_analysis/src/eyg/analysis/macro_/expand.gleam
+for f in "$lean" "$tree" "$err" "$uni" "$bin" "$can" "$ctx" "$elab" "$se" "$exp"; do
   [ -f "$f" ] || fail "$f is missing: the obligation gate reads it"
 done
 
@@ -290,6 +292,17 @@ EOF
         grep -q "^theorem ${th}" Theorems.lean || fail "obligation 11: the walk is no longer a checked condition, ${th} is gone"
       done
       say "obligation 11 the flatten walk is a checked condition, not an assertion" "2 theorems"
+      ;;
+
+    macro-mirror)
+      grep -q '^pub fn decode(' "$se" || fail "obligation 12: decode is gone from syntax_encoding.gleam"
+      grep -q '^pub fn decode_checked' "$se" || fail "obligation 12: decode_checked is gone from syntax_encoding.gleam"
+      grep -q 'pub const fuel: Int = 32' "$exp" || fail "obligation 12: the fuel bound 32 is gone from expand.gleam"
+      grep -q '^inductive MExpr' Theorems.lean || fail "obligation 12: MExpr is gone from the mirror"
+      for th in macro_decode_encode macro_no_introduction macro_rename_fresh macro_mark_resolves macro_no_invented_reference macro_expanded_fails_with_named_error macro_expandF_zero macro_expandF_succ macro_normal_form_stable macro_budget_fuel_same_stepper macro_expand_deterministic macro_rename_deterministic macro_effects_banned macro_empty_effect_backstop macro_check_env_mirrors_eval_env macro_env_only_from_above macro_imported_transformer_accepted_imp_pinned_and_stored macro_binder_shadows_transformer macro_local_shadows_imported; do
+        grep -q "^theorem ${th}" Theorems.lean || fail "obligation 12: ${th} is gone"
+      done
+      say "obligation 12 macros: decode/effects/fuel live in Gleam; macro theses present" "19 theses"
       ;;
 
     *) fail "obligation tag \`$name\` has no check in this script" ;;

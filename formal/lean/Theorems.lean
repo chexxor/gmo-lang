@@ -10,7 +10,7 @@ blob sha it mirrors.
 ## Faithfulness obligations (NOT machine-checked)
 
 The correspondence between this file and the Gleam code is a cited reading, never a checked fact.
-11 obligations are listed below; each ends with `[discharged: kind name]`, and
+12 obligations are listed below; each ends with `[discharged: kind name]`, and
 `formal/lean/check_obligations.sh` re-checks every one of them against this file and the Gleam
 sources as they sit on disk. `kind` is `type` when the mirror's own types leave no room for the
 misreading, `theorem` when a named theorem in this file now carries the half that was prose, and
@@ -65,6 +65,11 @@ misreading, `theorem` when a named theorem in this file now carries the half tha
     those two lists. That walk is now a checked condition rather than a bare assertion:
     `strictZip_success` proves a successful pairing is exactly `List.zip` of the two lists
     with equal lengths, and `rewrite_preserves_alignment` proves the rewrite cannot break it. [discharged: theorem flatten-walk]
+12. The macro mirror (`syntax_encoding.gleam`, `expand.gleam`) models only the binder/var
+    fragment of the IR plus the fuel and effects shapes; inference, the interpreter loop and
+    the CID store are not mirrored, as `notes/macro-formalization-plan.md` states. The
+    section headers carry the Gleam blobs, and `check_obligations.sh` re-checks that the
+    mirrored decode and effect-collection functions still exist in the Gleam sources. [discharged: gate macro-mirror]
 
 ## The judgement floor: what the relations prove, and the halves they do not
 
@@ -94,7 +99,7 @@ What is proved and what is not, with the kind of gap labelled:
 
 ## What this file claims, and the check that keeps that claim honest
 
-The file states 446 theorems, and it ends with exactly one `#print axioms` line per
+The file states 497 theorems, and it ends with exactly one `#print axioms` line per
 theorem, so the two counts are equal and a dropped theorem cannot make them agree
 again:
 
@@ -4483,7 +4488,7 @@ def lexRun (p : Char -> Bool) : List Char -> String -> List Char -> String × Li
     `token.drop_whitespace` does), punctuation becomes its token, digit
     and lowercase runs become `integer`/`name` tokens, and any other
     character yields `none` - the `Reason.InvalidCharacter` diagnostic of
-    `eyg/parser/parser.gleam` (blob 43e0355e6a98c64647ea593c5f4b731702480daf),
+    `eyg/parser/parser.gleam` (blob 3df6966c54cabbecd034baeacb490030d6c5a581),
     never a crash. String literals are not lexed here (the `string` loop
     and escapes are a further slice). -/
 def lexCharsF : Nat -> List Char -> Option (List Tok)
@@ -4521,9 +4526,9 @@ theorem lexChars_invalid : lexCharsF 10 "+".toList = none := rfl
 theorem lexChars_let : lexCharsF 10 "let".toList = some [Tok.letTok] := rfl
 theorem lexChars_arrow : lexCharsF 10 "->".toList = some [Tok.arrow] := rfl
 
-/-! ### `packages/gleam_parser/src/eyg/parser/parser.gleam` (blob 43e0355e6a98c64647ea593c5f4b731702480daf) -/
+/-! ### `packages/gleam_parser/src/eyg/parser/parser.gleam` (blob 3df6966c54cabbecd034baeacb490030d6c5a581) -/
 -- Fuelled parser for the fragment, mirroring `eyg/parser/parser.gleam#expression`
--- (blob 43e0355e6a98c64647ea593c5f4b731702480daf) for the forms above:
+-- (blob 3df6966c54cabbecd034baeacb490030d6c5a581) for the forms above:
 -- `Name` → `Variable`, `Integer` → the integer leaf (`other 1`, as in
 -- `doInfer_integer_ty`), `String` → the string leaf (`other 2`),
 -- `let x = value body` → `Let`, `(x) -> { body }` → `Lambda`, and
@@ -21866,6 +21871,1220 @@ theorem unifyWithBindingsF_ne_outOfFuel {fuel fuel0 lvl : Nat} {t1 t2 : Ty} {s :
       | _ => simp [unifyWithBindingsF, h]
     | _ => simp [unifyWithBindingsF, h]
 
+/-! ### `syntax_encoding.gleam` (blob 987e76580d0d0cd1f3bcc90372062a43fd5e8a1f) -/
+
+-- The macro mirror follows the class-dictionary precedent: `notes/macro-formalization-plan.md`
+-- is the normative property source, cited by property (P1-P8), the way this file cites
+-- `notes/metatheory-class-dictionaries.md` by rule. Only the binder/var fragment of the IR
+-- (the part hygiene is about) plus the fuel, effects, environment, pinning and shadowing
+-- shapes are mirrored, with an `other` catch-all as `Expr` has for the class pass
+-- (obligation 8). Inference itself, the interpreter loop's internals and the CID store's
+-- I/O are not mirrored (obligation 12); P4's fragment well-formedness and P7's store
+-- lookup are models of their shapes, not of the real passes.
+
+-- The binder/var fragment of `ir/tree.gleam#Expression`.
+inductive MExpr : Type
+  | var : String → MExpr
+  | lam : String → MExpr → MExpr
+  | let_ : String → MExpr → MExpr → MExpr
+  | app : MExpr → MExpr → MExpr
+  | perform : String → MExpr
+  | handle : String → MExpr
+  | ref : String → MExpr
+  | other : String → MExpr
+deriving Repr, DecidableEq
+
+-- The syntax-as-data encoding of `syntax_encoding.gleam#Syntax` for this fragment:
+-- `Tagged` payloads are named-field records; leaves are strings.
+inductive MSyn : Type
+  | str : String → MSyn
+  | fields : List (String × MSyn) → MSyn
+  | tagged : String → MSyn → MSyn
+deriving Repr
+
+-- Mirrors `syntax_encoding.gleam#encode` (blob 987e76580d0d0cd1f3bcc90372062a43fd5e8a1f),
+-- restricted to the fragment. Binders are always written as plain `{name: …}`.
+def binderSyn (l : String) : MSyn := MSyn.fields [("name", MSyn.str l)]
+
+def encode : MExpr → MSyn
+  | MExpr.var l => MSyn.tagged "Var" (MSyn.str l)
+  | MExpr.lam l b =>
+      MSyn.tagged "Lambda" (MSyn.fields [("binder", binderSyn l), ("body", encode b)])
+  | MExpr.let_ l v b =>
+      MSyn.tagged "Let"
+        (MSyn.fields [("binder", binderSyn l), ("value", encode v), ("body", encode b)])
+  | MExpr.app f a =>
+      MSyn.tagged "Apply" (MSyn.fields [("func", encode f), ("arg", encode a)])
+  | MExpr.perform l => MSyn.tagged "Perform" (MSyn.str l)
+  | MExpr.handle l => MSyn.tagged "Handle" (MSyn.str l)
+  | MExpr.ref r => MSyn.tagged "Reference" (MSyn.str r)
+  | MExpr.other s => MSyn.tagged "Other" (MSyn.str s)
+
+def lookupField (k : String) : List (String × MSyn) → Option MSyn
+  | [] => none
+  | (k', v) :: rest => if nameEq k k' then some v else lookupField k rest
+
+def lookupStr (k : String) (fs : List (String × MSyn)) : Option String :=
+  match lookupField k fs with
+  | some (MSyn.str s) => some s
+  | _ => none
+
+-- Mirrors the plain-binder arm of `syntax_encoding.gleam#decode_binder`.
+def decodeBinderPlain : MSyn → Option String
+  | MSyn.fields fs => lookupStr "name" fs
+  | _ => none
+
+-- Mirrors `syntax_encoding.gleam#decode` for the fragment, Tier 1 (no hygiene): a
+-- malformed encoding decodes to `none`, as a `Failure` in Gleam. Field lists are
+-- matched in the order `encode` writes them; Gleam looks fields up by name in a dict.
+mutual
+def decode : MSyn → Option MExpr
+  | MSyn.tagged "Var" (MSyn.str l) => some (MExpr.var l)
+  | MSyn.tagged "Lambda" (MSyn.fields fs) => decodeLam fs
+  | MSyn.tagged "Let" (MSyn.fields fs) => decodeLet fs
+  | MSyn.tagged "Apply" (MSyn.fields fs) => decodeApply fs
+  | MSyn.tagged "Perform" (MSyn.str l) => some (MExpr.perform l)
+  | MSyn.tagged "Handle" (MSyn.str l) => some (MExpr.handle l)
+  | MSyn.tagged "Reference" (MSyn.str r) => some (MExpr.ref r)
+  | MSyn.tagged "Other" (MSyn.str s) => some (MExpr.other s)
+  | _ => none
+
+def decodeLam : List (String × MSyn) → Option MExpr
+  | ("binder", b) :: ("body", body) :: _ =>
+      match decodeBinderPlain b, decode body with
+      | some l, some b' => some (MExpr.lam l b')
+      | _, _ => none
+  | _ => none
+
+def decodeLet : List (String × MSyn) → Option MExpr
+  | ("binder", b) :: ("value", value) :: ("body", body) :: _ =>
+      match decodeBinderPlain b, decode value, decode body with
+      | some l, some v', some b' => some (MExpr.let_ l v' b')
+      | _, _, _ => none
+  | _ => none
+
+def decodeApply : List (String × MSyn) → Option MExpr
+  | ("func", f) :: ("arg", a) :: _ =>
+      match decode f, decode a with
+      | some f', some a' => some (MExpr.app f' a')
+      | _, _ => none
+  | _ => none
+end
+
+-- Mirrors `syntax_encoding.gleam#tree_binders`.
+def bindersOf : MExpr → List String
+  | MExpr.var _ => []
+  | MExpr.lam l b => l :: bindersOf b
+  | MExpr.let_ l v b => l :: bindersOf v ++ bindersOf b
+  | MExpr.app f a => bindersOf f ++ bindersOf a
+  | _ => []
+
+-- Mirrors `syntax_encoding.gleam#collect_syntax_binders`: plain `{name: …}` binder
+-- labels in `Lambda`/`Let` encodings.
+-- `flatMap` over the field list hides the recursive call from the termination
+-- checker, so the field-list walk is a mutual helper.
+mutual
+def syntaxBinders : MSyn → List String
+  | MSyn.str _ => []
+  | MSyn.fields fs => syntaxBindersFields fs
+  | MSyn.tagged "Lambda" (MSyn.fields fs) =>
+      (match lookupField "binder" fs with
+       | some b => match decodeBinderPlain b with | some l => [l] | _ => []
+       | _ => []) ++ syntaxBindersFields fs
+  | MSyn.tagged "Let" (MSyn.fields fs) =>
+      (match lookupField "binder" fs with
+       | some b => match decodeBinderPlain b with | some l => [l] | _ => []
+       | _ => []) ++ syntaxBindersFields fs
+  | MSyn.tagged _ s => syntaxBinders s
+
+def syntaxBindersFields : List (String × MSyn) → List String
+  | [] => []
+  | (_, v) :: rest => syntaxBinders v ++ syntaxBindersFields rest
+end
+
+-- Mirrors `syntax_encoding.gleam#check_introduction` (Tier 1): a returned binder label
+-- absent from every invocation argument's binders is rejected; a sound over-approximation,
+-- as the plan note states.
+def checkNewBinders (e : MExpr) (args : List MSyn) : Option MExpr :=
+  let allowed := args.flatMap syntaxBinders
+  if (bindersOf e).all (fun b => decide (b ∈ allowed)) then some e else none
+
+theorem elemB_eq_true_iff {α : Type} [BEq α] [DecidableEq α] [LawfulBEq α] (l : List α)
+    (x : α) : elemB l x = true ↔ x ∈ l := by
+  induction l with
+  | nil => simp [elemB]
+  | cons y ys ih =>
+      simp only [elemB, List.any_cons, Bool.or_eq_true, List.mem_cons, beq_iff_eq]
+      constructor
+      · rintro (h | h)
+        · exact Or.inl h.symm
+        · exact Or.inr (ih.mp h)
+      · rintro (h | h)
+        · exact Or.inl h.symm
+        · exact Or.inr (ih.mpr h)
+
+theorem elemB_eq_false_iff {α : Type} [BEq α] [DecidableEq α] [LawfulBEq α] (l : List α)
+    (x : α) : elemB l x = false ↔ x ∉ l := by
+  induction l with
+  | nil => simp [elemB]
+  | cons y ys ih =>
+      simp only [elemB, List.any_cons, Bool.or_eq_false_iff, List.mem_cons]
+      constructor
+      · rintro ⟨h1, h2⟩ (rfl | h)
+        · simp at h1
+        · exact ih.mp h2 h
+      · intro h
+        constructor
+        · exact Bool.eq_false_iff.mpr (fun heq => h (Or.inl (beq_iff_eq.mp heq).symm))
+        · exact ih.mpr (fun hmem => h (Or.inr hmem))
+
+theorem all_eq_false_iff {α : Type} (p : α → Bool) (l : List α) :
+    l.all p = false ↔ ∃ a ∈ l, p a = false := by
+  induction l with
+  | nil => simp
+  | cons y ys ih =>
+      simp only [List.all_cons, Bool.and_eq_false_iff, ih]
+      constructor
+      · rintro (h | ⟨a, ha, hp⟩)
+        · exact ⟨y, List.mem_cons.mpr (Or.inl rfl), h⟩
+        · exact ⟨a, List.mem_cons.mpr (Or.inr ha), hp⟩
+      · rintro ⟨a, ha, hp⟩
+        rcases List.mem_cons.mp ha with rfl | ha
+        · exact Or.inl hp
+        · exact Or.inr ⟨a, ha, hp⟩
+
+-- P2 (plan note): decoding a plain-binder tree returns a structurally identical tree;
+-- Tier 1 mints no tokens at all.
+theorem macro_decode_encode (e : MExpr) : decode (encode e) = some e := by
+  induction e with
+  | var l => rfl
+  | lam l b ih => simp [encode, decode, decodeLam, decodeBinderPlain, lookupStr, lookupField, binderSyn, nameEq, ih]
+  | let_ l v b ihv ihb =>
+      simp [encode, decode, decodeLet, decodeBinderPlain, lookupStr, lookupField, binderSyn, nameEq, ihv, ihb]
+  | app f a ihf iha => simp [encode, decode, decodeApply, ihf, iha]
+  | perform l => rfl
+  | handle l => rfl
+  | ref r => rfl
+  | other s => rfl
+
+-- P2 determinism: `decode` is a function of the tree alone - no counters, no gensym -
+-- so two decodings of the same encoding agree.
+theorem macro_decode_deterministic {s : MSyn} {a b : MExpr}
+    (ha : decode s = some a) (hb : decode s = some b) : a = b := by
+  rw [ha] at hb; exact Option.some.inj hb
+
+-- P1 (plan note): a returned binder label absent from the argument binders is rejected
+-- by the introduction check.
+theorem macro_no_introduction {e : MExpr} {args : List MSyn} {l : String}
+    (h1 : l ∈ bindersOf e) (h2 : l ∉ args.flatMap syntaxBinders) :
+    checkNewBinders e args = none := by
+  show (if (bindersOf e).all (fun b => decide (b ∈ args.flatMap syntaxBinders)) then some e else none) = none
+  have hcond : (bindersOf e).all (fun b => decide (b ∈ args.flatMap syntaxBinders)) = false := by
+    rw [all_eq_false_iff]
+    exact ⟨l, h1, by simp [h2]⟩
+  rw [hcond]
+  rfl
+
+/-! ### `macro_/expand.gleam` (blob 2e0edcf56e473ce8443b1adb2e282e0d890a63c0) -/
+
+-- The Tier 2 scope stack, innermost first, mirroring `syntax_encoding.gleam#ScopeEntry`.
+inductive ScopeEntry : Type
+  | plain : String → ScopeEntry
+  | bind : Nat → String → ScopeEntry
+  | fresh : Nat → String → ScopeEntry
+deriving Repr, DecidableEq
+
+-- Mirrors `syntax_encoding.gleam#innermost_introduced`: the innermost `bind`/`fresh`
+-- binder, skipping plain binders.
+def innermostScope : List ScopeEntry → Option ScopeEntry
+  | [] => none
+  | e :: rest =>
+      match e with
+      | .bind _ _ => some e
+      | .fresh _ _ => some e
+      | .plain _ => innermostScope rest
+
+-- Mirrors the successful arm of `syntax_encoding.gleam#decode_mark`: a `mark` resolves
+-- only through the innermost introduced `bind` with a matching label, to its rename.
+def resolveMark (stack : List ScopeEntry) (renames : List (Nat × String)) (name : String) :
+    Option String :=
+  match innermostScope stack with
+  | some (.bind tok l) => if nameEq name l then renames.lookup tok else none
+  | _ => none
+
+-- Decimal digits of a `Nat`, as a character list, so the rename below is injective by
+-- construction (the Lean core has no injectivity lemma for `toString` on `Nat`).
+def digitChar : Nat → Char
+  | 0 => '0' | 1 => '1' | 2 => '2' | 3 => '3' | 4 => '4'
+  | 5 => '5' | 6 => '6' | 7 => '7' | 8 => '8' | 9 => '9'
+  | _ => '0'
+
+theorem digitChar_inj {a b : Nat} (ha : a < 10) (hb : b < 10)
+    (h : digitChar a = digitChar b) : a = b := by
+  have key : ∀ x y : Fin 10, digitChar x.val = digitChar y.val → x.val = y.val := by decide
+  exact key ⟨a, ha⟩ ⟨b, hb⟩ h
+
+def digitsL : Nat → List Char
+  | 0 => ['0']
+  | n + 1 => if n + 1 < 10 then [digitChar (n + 1)]
+             else digitsL ((n + 1) / 10) ++ [digitChar ((n + 1) % 10)]
+termination_by n => n
+decreasing_by exact Nat.div_lt_self (by omega) (by omega)
+
+theorem digitsL_length_pos (n : Nat) : 0 < (digitsL n).length := by
+  induction n using Nat.strongRecOn with
+  | ind n ih =>
+      cases n with
+      | zero => simp [digitsL]
+      | succ m =>
+          by_cases hm : m + 1 < 10
+          · simp only [digitsL, if_pos hm]; simp
+          · simp only [digitsL, if_neg hm, List.length_append, List.length_cons, List.length_nil]
+            have hpos := ih ((m + 1) / 10) (Nat.div_lt_self (by omega) (by omega))
+            omega
+
+theorem append_singleton_inj {α : Type} {l m : List α} {a b : α}
+    (h : l ++ [a] = m ++ [b]) : l = m ∧ a = b := by
+  induction l generalizing m with
+  | nil => cases m with
+      | nil => exact ⟨rfl, by simpa using h⟩
+      | cons _ _ => simp at h
+  | cons x xs ih => cases m with
+      | nil => simp at h
+      | cons y ys =>
+          obtain ⟨h1, h2⟩ := List.cons.inj h
+          subst h1
+          obtain ⟨h3, h4⟩ := ih h2
+          exact ⟨by rw [h3], h4⟩
+
+theorem digitsL_inj_aux : ∀ s a b, a + b ≤ s → digitsL a = digitsL b → a = b := by
+  intro s
+  induction s with
+  | zero => intro a b hsum _; omega
+  | succ s ih =>
+      intro a b hsum h
+      cases a with
+      | zero => cases b with
+          | zero => rfl
+          | succ m =>
+              by_cases hm : m + 1 < 10
+              · simp only [digitsL, if_pos hm] at h
+                simp only [List.cons.injEq, and_true, true_and] at h
+                have hd : digitChar (m + 1) = digitChar 0 := by show digitChar (m + 1) = '0'; exact h.symm
+                have hmn : m + 1 = 0 := digitChar_inj (by omega) (by omega) hd
+                omega
+              · simp only [digitsL, if_neg hm] at h
+                have hlen := congrArg List.length h
+                simp only [List.length_append, List.length_cons, List.length_nil] at hlen
+                have hpos := digitsL_length_pos ((m + 1) / 10)
+                omega
+      | succ n => cases b with
+          | zero =>
+              by_cases hn : n + 1 < 10
+              · simp only [digitsL, if_pos hn] at h
+                simp only [List.cons.injEq, and_true, true_and] at h
+                have hd : digitChar (n + 1) = digitChar 0 := by show digitChar (n + 1) = '0'; exact h
+                have hmn : n + 1 = 0 := digitChar_inj (by omega) (by omega) hd
+                omega
+              · simp only [digitsL, if_neg hn] at h
+                have hlen := congrArg List.length h
+                simp only [List.length_append, List.length_cons, List.length_nil] at hlen
+                have hpos := digitsL_length_pos ((n + 1) / 10)
+                omega
+          | succ m =>
+              by_cases hn : n + 1 < 10 <;> by_cases hm : m + 1 < 10
+              · simp only [digitsL, if_pos hn, if_pos hm] at h
+                simp only [List.cons.injEq, and_true, true_and] at h
+                have hd := digitChar_inj hn hm h
+                omega
+              · simp only [digitsL, if_pos hn, if_neg hm] at h
+                have hlen := congrArg List.length h
+                simp only [List.length_append, List.length_cons, List.length_nil] at hlen
+                have hpos := digitsL_length_pos ((m + 1) / 10)
+                omega
+              · simp only [digitsL, if_neg hn, if_pos hm] at h
+                have hlen := congrArg List.length h
+                simp only [List.length_append, List.length_cons, List.length_nil] at hlen
+                have hpos := digitsL_length_pos ((n + 1) / 10)
+                omega
+              · simp only [digitsL, if_neg hn, if_neg hm] at h
+                obtain ⟨h1, h2⟩ := append_singleton_inj h
+                have hdiv : (n + 1) / 10 = (m + 1) / 10 := by
+                  apply ih _ _ _ h1
+                  have h1lt := Nat.div_lt_self (show 0 < n + 1 by omega) (show 1 < 10 by omega)
+                  have h2lt := Nat.div_lt_self (show 0 < m + 1 by omega) (show 1 < 10 by omega)
+                  omega
+                have hmod : (n + 1) % 10 = (m + 1) % 10 :=
+                  digitChar_inj (Nat.mod_lt _ (by omega)) (Nat.mod_lt _ (by omega)) h2
+                omega
+
+-- Mirrors Gleam's `int.to_string` on the values this mirror produces: `label_n`'s `n`.
+def natStr (n : Nat) : String := String.ofList (digitsL n)
+
+theorem natStr_inj : Function.Injective natStr := by
+  intro a b h
+  apply digitsL_inj_aux (a + b) a b (Nat.le_refl _) 
+  have h2 := congrArg String.toList h
+  simpa [natStr] using h2
+
+-- `List.erase` removes only the first occurrence, so the iff
+-- `a ∈ l.erase b ↔ a ∈ l ∧ a ≠ b` is false (take `a = b` twice in `l`); the direction
+-- this mirror needs is the implication below.
+theorem mem_erase' {α : Type} [BEq α] [DecidableEq α] [LawfulBEq α]
+    (l : List α) (a b : α) : a ∈ l → a ≠ b → a ∈ l.erase b := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+      intro h hne
+      rw [List.erase_cons]
+      by_cases hxb : (x == b) = true
+      · have hx : x = b := beq_iff_eq.mp hxb
+        rw [if_pos hxb]
+        rcases List.mem_cons.mp h with rfl | h
+        · exact absurd hx hne
+        · exact h
+      · rw [if_neg hxb]
+        rcases List.mem_cons.mp h with rfl | h
+        · exact List.mem_cons.mpr (Or.inl rfl)
+        · exact List.mem_cons.mpr (Or.inr (ih h hne))
+
+-- Mirrors `syntax_encoding.gleam#fresh_label_from`: `label_n` for the smallest `n ≥ 1`
+-- occurring nowhere in the forbidden list, fuelled by the length of that list plus one
+-- (the Gleam original recurses unboundedly; the bound is proved sufficient below).
+def freshFrom : Nat → String → List String → Nat → String
+  | 0, label, _, n => label ++ "_" ++ natStr n
+  | f + 1, label, forb, n =>
+      if elemB forb (label ++ "_" ++ natStr n) then freshFrom f label forb (n + 1)
+      else label ++ "_" ++ natStr n
+
+theorem fuel_le_length_of_all_mem {label : String} {fuel n : Nat} {forb : List String}
+    (h : ∀ m, n ≤ m → m < n + fuel → label ++ "_" ++ natStr m ∈ forb) :
+    fuel ≤ forb.length := by
+  induction fuel generalizing forb n with
+  | zero => simp
+  | succ f ih =>
+      have hn := h n (Nat.le_refl n) (by omega)
+      have h' : ∀ m, n + 1 ≤ m → m < n + 1 + f →
+          label ++ "_" ++ natStr m ∈ forb.erase (label ++ "_" ++ natStr n) := by
+        intro m h1 h2
+        apply mem_erase'
+        · exact h m (by omega) (by omega)
+        · intro heq
+          have hnm : natStr m = natStr n := (String.append_right_inj _).mp heq
+          have hmn : m = n := natStr_inj hnm
+          omega
+      have hlen := ih h'
+      rw [List.length_erase, if_pos hn] at hlen
+      have hpos : 0 < forb.length := by
+        cases forb with
+        | nil => simp at hn
+        | cons _ _ => simp
+      omega
+
+theorem freshFrom_spec {fuel : Nat} {label : String} {forb : List String} {n : Nat} :
+    ∃ k, freshFrom fuel label forb n = label ++ "_" ++ natStr k ∧ n ≤ k ∧
+      (∀ m, n ≤ m → m < k → label ++ "_" ++ natStr m ∈ forb) ∧
+      (k = n + fuel ∨ label ++ "_" ++ natStr k ∉ forb) := by
+  induction fuel generalizing n with
+  | zero => exact ⟨n, rfl, Nat.le_refl n, fun m _ h => by omega, Or.inl rfl⟩
+  | succ f ih =>
+      by_cases hmem : elemB forb (label ++ "_" ++ natStr n) = true
+      · simp only [freshFrom, hmem, ite_true]
+        obtain ⟨k, hk, hge, hint, hdisj⟩ := ih (n := n + 1)
+        refine ⟨k, hk, by omega, ?_, ?_⟩
+        · intro m h1 h2
+          rcases Nat.lt_or_ge m (n + 1) with hlt | hge2
+          · have : m = n := by omega
+            subst this; exact Iff.mp (elemB_eq_true_iff _ _) hmem
+          · exact hint m hge2 h2
+        · rcases hdisj with h | h
+          · exact Or.inl (by omega)
+          · exact Or.inr h
+      · have hfalse : elemB forb (label ++ "_" ++ natStr n) = false := by
+          cases hb : elemB forb (label ++ "_" ++ natStr n) with
+          | false => rfl
+          | true => exact absurd hb hmem
+        simp only [freshFrom, hfalse, ite_false]
+        refine ⟨n, rfl, Nat.le_refl n, fun m h1 h2 => by omega, Or.inr ?_⟩
+        exact Iff.mp (elemB_eq_false_iff _ _) hfalse
+
+-- P1 Tier 2 (plan note): the chosen `label_n` occurs nowhere in the forbidden set.
+theorem macro_rename_fresh (label : String) (forb : List String) :
+    freshFrom (forb.length + 1) label forb 1 ∉ forb := by
+  obtain ⟨k, hk, -, hint, hdisj⟩ := freshFrom_spec (fuel := forb.length + 1) (n := 1)
+  rw [hk]
+  rcases hdisj with h | h
+  · have hle : k - 1 ≤ forb.length := by
+      apply fuel_le_length_of_all_mem (fuel := k - 1) (n := 1)
+      intro m h1 h2
+      exact hint m h1 (by omega)
+    omega
+  · exact h
+
+-- P1 Tier 2 (plan note): a `mark` resolves to the innermost active `bind` with a
+-- matching label, through its rename.
+theorem macro_mark_resolves {stack : List ScopeEntry} {renames : List (Nat × String)}
+    {tok : Nat} {l name : String} {r : String}
+    (hinn : innermostScope stack = some (.bind tok l))
+    (hn : nameEq name l = true)
+    (hlook : renames.lookup tok = some r) :
+    resolveMark stack renames name = some r := by
+  simp [resolveMark, hinn, hn, hlook]
+
+-- P1 Tier 2 (plan note): a `mark` never resolves through a `fresh` or a plain binder;
+-- resolution is always through an introduced `bind`.
+theorem macro_mark_never_fresh {stack : List ScopeEntry} {renames : List (Nat × String)}
+    {name r : String} (h : resolveMark stack renames name = some r) :
+    ∃ tok l, innermostScope stack = some (.bind tok l) ∧ nameEq name l = true := by
+  cases hst : innermostScope stack with
+  | none => simp only [resolveMark, hst] at h; simp at h
+  | some e =>
+      cases e with
+      | plain _ => simp only [resolveMark, hst] at h; simp at h
+      | fresh _ _ => simp only [resolveMark, hst] at h; simp at h
+      | bind tok l =>
+          simp only [resolveMark, hst] at h
+          by_cases hn : nameEq name l = true
+          · rw [ite_eq_left hn] at h; exact ⟨tok, l, rfl, hn⟩
+          · rw [ite_eq_right hn] at h; simp at h
+
+/- P4 (plan note): soundness — no invented names or references. Mirrors
+`macro_expand.gleam#check_returned_references`: a returned `Reference` is accepted only
+if that exact reference value occurs in an expanded invocation argument or in the
+transformer's own definition term. -/
+
+def macroRefsOf : MExpr → List String
+  | MExpr.ref r => [r]
+  | MExpr.lam _ b => macroRefsOf b
+  | MExpr.let_ _ v b => macroRefsOf v ++ macroRefsOf b
+  | MExpr.app f a => macroRefsOf f ++ macroRefsOf a
+  | _ => []
+
+def allowedRefs (args : List MExpr) (own : List String) : List String :=
+  args.flatMap macroRefsOf ++ own
+
+def checkReturnedRefs (e : MExpr) (args : List MExpr) (own : List String) :
+    Option MExpr :=
+  if (macroRefsOf e).all (fun r => decide (r ∈ allowedRefs args own)) then some e else none
+
+theorem macro_no_invented_reference {e : MExpr} {args : List MExpr} {own : List String}
+    {r : String} (h1 : r ∈ macroRefsOf e) (h2 : r ∉ allowedRefs args own) :
+    checkReturnedRefs e args own = none := by
+  show (if (macroRefsOf e).all (fun r => decide (r ∈ allowedRefs args own)) then some e else none) = none
+  have hcond : (macroRefsOf e).all (fun r => decide (r ∈ allowedRefs args own)) = false := by
+    rw [all_eq_false_iff]
+    exact ⟨r, h1, by simp [h2]⟩
+  rw [hcond]
+  rfl
+
+theorem macro_returned_refs_sound {e : MExpr} {args : List MExpr} {own : List String}
+    (h : checkReturnedRefs e args own = some e) :
+    ∀ r ∈ macroRefsOf e, r ∈ allowedRefs args own := by
+  have hcond : (macroRefsOf e).all (fun r => decide (r ∈ allowedRefs args own)) = true := by
+    by_cases hc : (macroRefsOf e).all (fun r => decide (r ∈ allowedRefs args own)) = true
+    · exact hc
+    · have hfalse : (macroRefsOf e).all (fun r => decide (r ∈ allowedRefs args own)) = false := by
+        cases hb : (macroRefsOf e).all (fun r => decide (r ∈ allowedRefs args own)) with
+        | false => rfl
+        | true => exact absurd hb hc
+      simp only [checkReturnedRefs] at h
+      rw [hfalse] at h; simp at h
+  intro r hr
+  have htr := List.all_eq_true.mp hcond r hr
+  exact of_decide_eq_true htr
+
+-- The failure names the transformer, as `check_returned_references` does: a rejected
+-- tree never fails silently.
+def checkReturnedRefsErr (t : String) (e : MExpr) (args : List MExpr)
+    (own : List String) : Option String :=
+  if checkReturnedRefs e args own = some e then none
+  else some ("transformer `" ++ t ++ "` returned a reference that is not in the " ++
+    "invocation arguments or its own definition")
+
+theorem macro_refs_failure_named {t : String} {e : MExpr} {args : List MExpr}
+    {own : List String} (h : checkReturnedRefs e args own = none) :
+    ∃ s, checkReturnedRefsErr t e args own = some s ∧
+      s = "transformer `" ++ t ++ "` returned a reference that is not in the " ++
+        "invocation arguments or its own definition" := by
+  exact ⟨_, by simp [checkReturnedRefsErr, h], rfl⟩
+
+theorem macro_refs_failure_sound {t s : String} {e : MExpr} {args : List MExpr}
+    {own : List String} (h : checkReturnedRefsErr t e args own = some s) :
+    checkReturnedRefs e args own ≠ some e := by
+  intro heq
+  rw [checkReturnedRefsErr, if_pos heq] at h
+  simp at h
+
+-- Decode failures name the transformer (`syntax_encoding.gleam#fail`).
+def decodeFailureReason (t : String) : MSyn → Option String
+  | s => if decode s = none then some ("transformer `" ++ t ++ "` returned undecodable syntax")
+         else none
+
+theorem macro_decode_failure_named {s : MSyn} {t : String} (h : decode s = none) :
+    ∃ r, decodeFailureReason t s = some r ∧
+      r = "transformer `" ++ t ++ "` returned undecodable syntax" := by
+  exact ⟨_, by simp [decodeFailureReason, h], rfl⟩
+
+-- The expanded tree type-checks or fails with named errors. This models the shape of
+-- `infer.check` for the binder/var fragment only: every `var` is bound by an enclosing
+-- binder or in the check environment, every `ref` is allowed. `Perform`/`Handle` in a
+-- *returned* tree are not banned (P5: they flow into the normal pipeline). The mirror
+-- does not model inference itself (obligation 12).
+def wfM : MExpr → List String → List String → Prop
+  | MExpr.var l, env, _ => l ∈ env
+  | MExpr.lam l b, env, refs => wfM b (l :: env) refs
+  | MExpr.let_ l v b, env, refs => wfM v env refs ∧ wfM b (l :: env) refs
+  | MExpr.app f a, env, refs => wfM f env refs ∧ wfM a env refs
+  | MExpr.ref r, _, refs => r ∈ refs
+  | MExpr.perform _, _, _ => True
+  | MExpr.handle _, _, _ => True
+  | MExpr.other _, _, _ => True
+
+def checkExpanded : MExpr → List String → List String → Option MExpr
+  | MExpr.var l, env, _ => if decide (l ∈ env) then some (MExpr.var l) else none
+  | MExpr.lam l b, env, refs =>
+      match checkExpanded b (l :: env) refs with
+      | some b' => some (MExpr.lam l b')
+      | none => none
+  | MExpr.let_ l v b, env, refs =>
+      match checkExpanded v env refs, checkExpanded b (l :: env) refs with
+      | some v', some b' => some (MExpr.let_ l v' b')
+      | _, _ => none
+  | MExpr.app f a, env, refs =>
+      match checkExpanded f env refs, checkExpanded a env refs with
+      | some f', some a' => some (MExpr.app f' a')
+      | _, _ => none
+  | MExpr.ref r, _, refs => if decide (r ∈ refs) then some (MExpr.ref r) else none
+  | MExpr.perform l, _, _ => some (MExpr.perform l)
+  | MExpr.handle l, _, _ => some (MExpr.handle l)
+  | MExpr.other s, _, _ => some (MExpr.other s)
+
+theorem checkExpanded_sound : ∀ (e : MExpr) (env refs : List String),
+    checkExpanded e env refs = some e → wfM e env refs := by
+  intro e
+  induction e with
+  | var l =>
+      intro env refs h
+      simp only [checkExpanded] at h
+      by_cases hd : decide (l ∈ env) = true
+      · rw [if_pos hd] at h
+        show l ∈ env
+        exact of_decide_eq_true hd
+      · rw [if_neg hd] at h; simp at h
+  | lam l b ih =>
+      intro env refs h
+      simp only [checkExpanded] at h
+      cases hb : checkExpanded b (l :: env) refs with
+      | none => rw [hb] at h; simp at h
+      | some b' =>
+          rw [hb] at h
+          have hbb : b' = b := (MExpr.lam.inj (Option.some.inj h)).2
+          subst hbb
+          exact ih (l :: env) refs hb
+  | let_ l v b ihv ihb =>
+      intro env refs h
+      simp only [checkExpanded] at h
+      cases hv : checkExpanded v env refs with
+      | none => simp [hv] at h
+      | some v' =>
+          cases hb : checkExpanded b (l :: env) refs with
+          | none => simp [hv, hb] at h
+          | some b' =>
+              simp only [hv, hb] at h
+              have hvv : v' = v := (MExpr.let_.inj (Option.some.inj h)).2.1
+              have hbb : b' = b := (MExpr.let_.inj (Option.some.inj h)).2.2
+              subst hvv; subst hbb
+              exact ⟨ihv env refs hv, ihb (l :: env) refs hb⟩
+  | app f a ihf iha =>
+      intro env refs h
+      simp only [checkExpanded] at h
+      cases hf : checkExpanded f env refs with
+      | none => simp [hf] at h
+      | some f' =>
+          cases ha : checkExpanded a env refs with
+          | none => simp [hf, ha] at h
+          | some a' =>
+              simp only [hf, ha] at h
+              have hff : f' = f := (MExpr.app.inj (Option.some.inj h)).1
+              have haa : a' = a := (MExpr.app.inj (Option.some.inj h)).2
+              subst hff; subst haa
+              exact ⟨ihf env refs hf, iha env refs ha⟩
+  | perform s => intro _ _ _; trivial
+  | handle s => intro _ _ _; trivial
+  | ref r =>
+      intro env refs h
+      simp only [checkExpanded] at h
+      by_cases hd : decide (r ∈ refs) = true
+      · rw [if_pos hd] at h
+        show r ∈ refs
+        exact of_decide_eq_true hd
+      · rw [if_neg hd] at h; simp at h
+  | other s => intro _ _ _; trivial
+
+theorem checkExpanded_complete : ∀ (e : MExpr) (env refs : List String),
+    wfM e env refs → checkExpanded e env refs = some e := by
+  intro e
+  induction e with
+  | var l =>
+      intro env refs h
+      have hmem : l ∈ env := h
+      simp only [checkExpanded, if_pos (show decide (l ∈ env) = true by simp [hmem])]
+  | lam l b ih =>
+      intro env refs h
+      have h' : wfM b (l :: env) refs := h
+      simp only [checkExpanded, ih (l :: env) refs h']
+  | let_ l v b ihv ihb =>
+      intro env refs h
+      have h1 : wfM v env refs := h.1
+      have h2 : wfM b (l :: env) refs := h.2
+      simp only [checkExpanded, ihv env refs h1, ihb (l :: env) refs h2]
+  | app f a ihf iha =>
+      intro env refs h
+      simp only [checkExpanded, ihf env refs h.1, iha env refs h.2]
+  | perform s => intro _ _ _; rfl
+  | handle s => intro _ _ _; rfl
+  | ref r =>
+      intro env refs h
+      have hmem : r ∈ refs := h
+      simp only [checkExpanded, if_pos (show decide (r ∈ refs) = true by simp [hmem])]
+  | other s => intro _ _ _; rfl
+
+-- The named error a rejected tree fails with.
+def checkExpandedErr : MExpr → List String → List String → Option String
+  | MExpr.var l, env, _ =>
+      if decide (l ∈ env) then none else some ("unbound name `" ++ l ++ "`")
+  | MExpr.lam l b, env, refs => checkExpandedErr b (l :: env) refs
+  | MExpr.let_ l v b, env, refs =>
+      match checkExpandedErr v env refs with
+      | some e => some e
+      | none => checkExpandedErr b (l :: env) refs
+  | MExpr.app f a, env, refs =>
+      match checkExpandedErr f env refs with
+      | some e => some e
+      | none => checkExpandedErr a env refs
+  | MExpr.ref r, _, refs =>
+      if decide (r ∈ refs) then none else some ("reference `" ++ r ++ "` is not allowed")
+  | _, _, _ => none
+
+theorem checkExpandedErr_none_wf : ∀ (e : MExpr) (env refs : List String),
+    checkExpandedErr e env refs = none → wfM e env refs := by
+  intro e
+  induction e with
+  | var l =>
+      intro env refs h
+      simp only [checkExpandedErr] at h
+      by_cases hd : decide (l ∈ env) = true
+      · rw [if_pos hd] at h
+        show l ∈ env
+        exact of_decide_eq_true hd
+      · rw [if_neg hd] at h; simp at h
+  | lam l b ih =>
+      intro env refs h
+      simp only [checkExpandedErr] at h
+      exact ih (l :: env) refs h
+  | let_ l v b ihv ihb =>
+      intro env refs h
+      simp only [checkExpandedErr] at h
+      cases hv : checkExpandedErr v env refs with
+      | some e => simp [hv] at h
+      | none =>
+          simp only [hv] at h
+          exact ⟨ihv env refs hv, ihb (l :: env) refs h⟩
+  | app f a ihf iha =>
+      intro env refs h
+      simp only [checkExpandedErr] at h
+      cases hf : checkExpandedErr f env refs with
+      | some e => simp [hf] at h
+      | none =>
+          simp only [hf] at h
+          exact ⟨ihf env refs hf, iha env refs h⟩
+  | perform s => intro _ _ _; trivial
+  | handle s => intro _ _ _; trivial
+  | ref r =>
+      intro env refs h
+      simp only [checkExpandedErr] at h
+      by_cases hd : decide (r ∈ refs) = true
+      · rw [if_pos hd] at h
+        show r ∈ refs
+        exact of_decide_eq_true hd
+      · rw [if_neg hd] at h; simp at h
+  | other s => intro _ _ _; trivial
+
+-- P4 (plan note): an expanded tree that fails the fragment check fails with a named
+-- error, never silently.
+theorem macro_expanded_fails_with_named_error {e : MExpr} {env refs : List String}
+    (h : checkExpanded e env refs = none) :
+    ∃ r, checkExpandedErr e env refs = some r := by
+  cases hcase : checkExpandedErr e env refs with
+  | some r => exact ⟨r, rfl⟩
+  | none =>
+      have hok := checkExpanded_complete e env refs
+        (checkExpandedErr_none_wf e env refs hcase)
+      rw [h] at hok; simp at hok
+
+-- P3 (plan note): fuel is per program, not per site — one budget of 32 for the whole
+-- expansion, decremented by every transformer invocation (`expand.gleam#fuel` is 32,
+-- `macro_expand.gleam#invoke_transformer`) — while single-invocation work is bounded by
+-- the interpreter step budget (`expression.gleam#call_with_budget`). The mirror's
+-- stepper is a real head beta step, not the identity: fuel is only ever spent on a
+-- tree that still has a redex, and both bounds count the same steps.
+def expansionFuel : Nat := 32
+
+def stepBudget : Nat := 10000
+
+-- One substitution step on the fragment; a binder with the same label stops the walk,
+-- as in `let`/`lambda` scoping.
+def subst (l : String) (a : MExpr) : MExpr → MExpr
+  | MExpr.var l' => if l' = l then a else MExpr.var l'
+  | MExpr.lam l' b => if l' = l then MExpr.lam l' b else MExpr.lam l' (subst l a b)
+  | MExpr.let_ l' v b =>
+      if l' = l then MExpr.let_ l' v b
+      else MExpr.let_ l' (subst l a v) (subst l a b)
+  | MExpr.app f b => MExpr.app (subst l a f) (subst l a b)
+  | MExpr.ref r => MExpr.ref r
+  | MExpr.perform s => MExpr.perform s
+  | MExpr.handle s => MExpr.handle s
+  | MExpr.other s => MExpr.other s
+
+-- One head beta step: `(fun l => b) a` becomes `b` with `a` for `l`; any other tree
+-- is unchanged, so a normal form spends no fuel.
+def betaOnce : MExpr → MExpr
+  | MExpr.app (MExpr.lam l b) a => subst l a b
+  | e => e
+
+def macroVarsOf : MExpr → List String
+  | MExpr.var l => [l]
+  | MExpr.lam _ b => macroVarsOf b
+  | MExpr.let_ _ v b => macroVarsOf v ++ macroVarsOf b
+  | MExpr.app f a => macroVarsOf f ++ macroVarsOf a
+  | _ => []
+
+theorem macroVarsOf_subst_subset : ∀ (l : String) (a b : MExpr) (x : String),
+    x ∈ macroVarsOf (subst l a b) → x ∈ macroVarsOf b ∨ x ∈ macroVarsOf a := by
+  intro l a b
+  induction b with
+  | var l' =>
+      intro x hx
+      simp only [subst] at hx
+      by_cases h : l' = l
+      · rw [if_pos h] at hx; exact Or.inr hx
+      · rw [if_neg h] at hx; simp only [macroVarsOf, List.mem_singleton] at hx; subst hx
+        exact Or.inl (List.mem_singleton_self x)
+  | lam l' b ih =>
+      intro x hx
+      simp only [subst] at hx
+      by_cases h : l' = l
+      · rw [if_pos h] at hx; exact Or.inl hx
+      · rw [if_neg h] at hx; exact ih x hx
+  | let_ l' v b ihv ihb =>
+      intro x hx
+      simp only [subst] at hx
+      by_cases h : l' = l
+      · rw [if_pos h] at hx
+        rcases List.mem_append.mp hx with h1 | h1
+        · exact Or.inl (List.mem_append.mpr (Or.inl h1))
+        · exact Or.inl (List.mem_append.mpr (Or.inr h1))
+      · rw [if_neg h] at hx
+        rcases List.mem_append.mp hx with h1 | h1
+        · rcases ihv x h1 with h2 | h2
+          · exact Or.inl (List.mem_append.mpr (Or.inl h2))
+          · exact Or.inr h2
+        · rcases ihb x h1 with h2 | h2
+          · exact Or.inl (List.mem_append.mpr (Or.inr h2))
+          · exact Or.inr h2
+  | app f b ihf ihb =>
+      intro x hx
+      simp only [subst, macroVarsOf] at hx
+      rcases List.mem_append.mp hx with h1 | h1
+      · rcases ihf x h1 with h2 | h2
+        · exact Or.inl (List.mem_append.mpr (Or.inl h2))
+        · exact Or.inr h2
+      · rcases ihb x h1 with h2 | h2
+        · exact Or.inl (List.mem_append.mpr (Or.inr h2))
+        · exact Or.inr h2
+  | perform s => intro x hx; simp only [subst, macroVarsOf] at hx; simp at hx
+  | handle s => intro x hx; simp only [subst, macroVarsOf] at hx; simp at hx
+  | ref r => intro x hx; simp only [subst, macroVarsOf] at hx; simp at hx
+  | other s => intro x hx; simp only [subst, macroVarsOf] at hx; simp at hx
+
+-- A beta step never invents a name: the result's names come from the body or
+-- the argument (P3's stepper is sound for P4's no-invention clause).
+theorem macro_beta_preserves_vars {e : MExpr} {x : String}
+    (hx : x ∈ macroVarsOf (betaOnce e)) : x ∈ macroVarsOf e := by
+  cases e with
+  | app f a =>
+      cases f with
+      | lam l b =>
+          rcases macroVarsOf_subst_subset l a b x hx with h | h
+          · exact List.mem_append.mpr (Or.inl h)
+          · exact List.mem_append.mpr (Or.inr h)
+      | var _ => exact hx
+      | let_ _ _ _ => exact hx
+      | app _ _ => exact hx
+      | perform _ => exact hx
+      | handle _ => exact hx
+      | ref _ => exact hx
+      | other _ => exact hx
+  | var _ => exact hx
+  | lam _ _ => exact hx
+  | let_ _ _ _ => exact hx
+  | perform _ => exact hx
+  | handle _ => exact hx
+  | ref _ => exact hx
+  | other _ => exact hx
+
+def expandF : Nat → MExpr → MExpr
+  | 0, e => e
+  | f + 1, e => expandF f (betaOnce e)
+
+-- The per-invocation budget (`expression.gleam#call_with_budget`): the same stepper,
+-- bounded by `stepBudget` instead of by the per-program fuel.
+def runBudgeted : Nat → MExpr → MExpr
+  | 0, e => e
+  | b + 1, e => runBudgeted b (betaOnce e)
+
+theorem macro_expandF_zero (e : MExpr) : expandF 0 e = e := rfl
+
+theorem macro_expandF_succ (f : Nat) (e : MExpr) :
+    expandF (f + 1) e = expandF f (betaOnce e) := rfl
+
+-- Fuel is spent only on a redex: a normal form is a fixed point of the fuelled walk,
+-- whatever the budget.
+theorem macro_normal_form_stable {e : MExpr} (h : ¬ ∃ l b a, e = MExpr.app (MExpr.lam l b) a)
+    (fuel : Nat) : expandF fuel e = e := by
+  have hb : betaOnce e = e := by
+    cases e with
+    | app f a =>
+        cases f with
+        | lam l b => exact absurd ⟨l, b, a, rfl⟩ h
+        | var _ => rfl
+        | let_ _ _ _ => rfl
+        | app _ _ => rfl
+        | perform _ => rfl
+        | handle _ => rfl
+        | ref _ => rfl
+        | other _ => rfl
+    | var _ => rfl
+    | lam _ _ => rfl
+    | let_ _ _ _ => rfl
+    | perform _ => rfl
+    | handle _ => rfl
+    | ref _ => rfl
+    | other _ => rfl
+  induction fuel generalizing e with
+  | zero => rfl
+  | succ f ih => rw [expandF, hb]; exact ih h hb
+
+-- Both P3 bounds count the same single-step work: the per-program fuel and the
+-- per-invocation step budget drive identical walks.
+theorem macro_budget_fuel_same_stepper : ∀ (n : Nat) (e : MExpr), runBudgeted n e = expandF n e := by
+  intro n
+  induction n with
+  | zero => intro e; rfl
+  | succ n ih => intro e; simp only [runBudgeted, expandF, ih]
+
+-- P2 (plan note) at the expansion level: expansion is a pure function of the tree
+-- and the fuel — the same input always expands to the same tree, with no counters
+-- and no gensym anywhere in the walk.
+theorem macro_expand_deterministic {fuel : Nat} {e : MExpr} {a b : MExpr}
+    (ha : expandF fuel e = a) (hb : expandF fuel e = b) : a = b := by
+  rw [ha] at hb; exact hb
+
+theorem macro_pipeline_deterministic (fuel : Nat) (e : MExpr) :
+    decode (encode (expandF fuel e)) = some (expandF fuel e) :=
+  macro_decode_encode _
+
+-- The Tier 2 rename choice is a pure function of the label and the forbidden set:
+-- two runs of the same search pick the same `label_n`.
+theorem macro_rename_deterministic {label : String} {forb : List String}
+    {k1 k2 : Nat}
+    (h1 : freshFrom (forb.length + 1) label forb 1 = label ++ "_" ++ natStr k1)
+    (h2 : freshFrom (forb.length + 1) label forb 1 = label ++ "_" ++ natStr k2) :
+    k1 = k2 := by
+  rw [h1] at h2
+  have hns : natStr k1 = natStr k2 := (String.append_right_inj _).mp h2
+  exact natStr_inj hns
+
+-- P5 (plan note): a transformer body containing a `Perform` or `Handle` node is
+-- rejected at collection, and a non-empty `effects` declaration with it. The mirror
+-- carries `expand.gleam#contains_effect` and the collection gate.
+def hasEffect : MExpr → Bool
+  | MExpr.perform _ => true
+  | MExpr.handle _ => true
+  | MExpr.lam _ b => hasEffect b
+  | MExpr.let_ _ v b => hasEffect v || hasEffect b
+  | MExpr.app f a => hasEffect f || hasEffect a
+  | _ => false
+
+def collectTransformer (name : String) (body : MExpr) : Option String :=
+  if hasEffect body then none else some name
+
+theorem macro_effects_banned {name : String} {body : MExpr}
+    (h : hasEffect body = true) : collectTransformer name body = none := by
+  simp [collectTransformer, h]
+
+-- The empty-effect backstop: transformer evaluation runs with an empty effect set
+-- (`macro_expand.gleam` header, `expression.gleam#call_with_budget`), so a
+-- `perform`/`handle` that survives the static gate above is denied at run time.
+def runSandboxed : Nat → MExpr → Option MExpr
+  | 0, _ => none
+  | _ + 1, MExpr.perform _ => none
+  | _ + 1, MExpr.handle _ => none
+  | _ + 1, MExpr.var l => some (MExpr.var l)
+  | b + 1, MExpr.lam l body => (runSandboxed b body).map (MExpr.lam l)
+  | b + 1, MExpr.let_ l v body =>
+      match runSandboxed b v, runSandboxed b body with
+      | some v', some b' => some (MExpr.let_ l v' b')
+      | _, _ => none
+  | b + 1, MExpr.app f a =>
+      match runSandboxed b f, runSandboxed b a with
+      | some f', some a' => some (MExpr.app f' a')
+      | _, _ => none
+  | _ + 1, MExpr.ref r => some (MExpr.ref r)
+  | _ + 1, MExpr.other s => some (MExpr.other s)
+
+theorem macro_empty_effect_backstop : ∀ (budget : Nat) (e : MExpr),
+    hasEffect e = true → runSandboxed budget e = none := by
+  intro budget
+  induction budget with
+  | zero => intro e _; rfl
+  | succ b ih =>
+      intro e h
+      cases e with
+      | var l => simp [hasEffect] at h
+      | lam l body =>
+          simp only [hasEffect] at h
+          simp [runSandboxed, ih body h]
+      | let_ l v body =>
+          simp only [hasEffect, Bool.or_eq_true] at h
+          rcases h with hv | hb
+          · simp [runSandboxed, ih v hv]
+          · simp [runSandboxed, ih body hb]
+      | app f a =>
+          simp only [hasEffect, Bool.or_eq_true] at h
+          rcases h with hf | ha
+          · simp [runSandboxed, ih f hf]
+          · simp [runSandboxed, ih a ha]
+      | perform s => rfl
+      | handle s => rfl
+      | ref r => simp [hasEffect] at h
+      | other s => simp [hasEffect] at h
+
+-- The static gate and the backstop agree on what they reject.
+theorem macro_backstop_never_admits_effect : ∀ (budget : Nat) (e : MExpr) (v : MExpr),
+    runSandboxed budget e = some v → hasEffect e = false := by
+  intro budget e v h
+  by_cases h2 : hasEffect e = true
+  · have hnone := macro_empty_effect_backstop budget e h2
+    rw [h] at hnone; simp at hnone
+  · cases hb : hasEffect e with
+    | true => exact absurd hb h2
+    | false => rfl
+
+/- P6 (plan note): the check environment mirrors the evaluation environment. Both
+`macro_expand.gleam#check_all_from` and `#build_context` walk the top-level spine in
+source order, so a transformer sees exactly the lets written above it — never a
+handy helper defined below it. -/
+
+inductive MacroBinding : Type
+  | helper : String → MacroBinding
+  | transformer : String → MacroBinding
+deriving Repr, DecidableEq
+
+def bindingName : MacroBinding → String
+  | .helper n => n
+  | .transformer n => n
+
+-- Check side: the names of the lets preceding a transformer in source order.
+def precedingNames : List MacroBinding → MacroBinding → List String
+  | [], _ => []
+  | b' :: rest, b =>
+      if b' = b then []
+      else if b ∈ rest then bindingName b' :: precedingNames rest b
+      else []
+
+-- Evaluation side: the spine walked from the head, taking every let until the
+-- transformer itself is reached, restricted to the bindings its closure needs.
+def takeUntil : List MacroBinding → MacroBinding → List MacroBinding
+  | [], _ => []
+  | b' :: rest, b => if b' = b then [] else b' :: takeUntil rest b
+
+def evalEnvNames (needed : List String) (bs : List MacroBinding) (b : MacroBinding) :
+    List String :=
+  ((takeUntil bs b).map bindingName).filter (fun n => decide (n ∈ needed))
+
+-- The two independent traversals of the same spine agree.
+theorem macro_env_traversals_agree {bs : List MacroBinding} {b : MacroBinding}
+    (hb : b ∈ bs) :
+    precedingNames bs b = (takeUntil bs b).map bindingName := by
+  induction bs with
+  | nil => simp at hb
+  | cons b' rest ih =>
+      simp only [List.mem_cons] at hb
+      by_cases hbe : b' = b
+      · subst hbe
+        simp [precedingNames, takeUntil]
+      · have hb' : b ∈ rest := by
+          rcases hb with r | h
+          · exact absurd r.symm hbe
+          · exact h
+        simp only [precedingNames, if_neg hbe, if_pos hb', takeUntil, ih hb', List.map_cons]
+
+theorem macro_eval_env_subset_check_env {needed : List String} {bs : List MacroBinding}
+    {b : MacroBinding} (hb : b ∈ bs) {n : String} (hn : n ∈ evalEnvNames needed bs b) :
+    n ∈ precedingNames bs b := by
+  unfold evalEnvNames at hn
+  rw [List.mem_filter] at hn
+  rw [macro_env_traversals_agree hb]
+  exact hn.1
+
+theorem macro_check_env_mirrors_eval_env {needed : List String} {bs : List MacroBinding}
+    {b : MacroBinding} (hb : b ∈ bs) :
+    evalEnvNames needed bs b ⊆ precedingNames bs b :=
+  fun n hn => macro_eval_env_subset_check_env hb hn
+
+theorem precedingNames_append_self {pre suf : List MacroBinding} {b : MacroBinding}
+    (hb : b ∉ pre) :
+    precedingNames (pre ++ [b] ++ suf) b = pre.map bindingName := by
+  induction pre with
+  | nil => simp [precedingNames]
+  | cons p ps ih =>
+      have hp : p ≠ b := by
+        intro h; subst h
+        exact hb (List.mem_cons.mpr (Or.inl rfl))
+      have hb' : b ∉ ps := fun h => hb (List.mem_cons.mpr (Or.inr h))
+      have hmem : b ∈ (ps ++ [b] ++ suf) := by simp
+      simp only [List.cons_append, precedingNames, if_neg hp]
+      rw [if_pos hmem, ih hb']
+      rfl
+
+-- A helper defined below its transformer is out of scope for check and evaluation
+-- alike: every environment name comes from above the transformer.
+theorem macro_env_only_from_above {pre suf : List MacroBinding} {b : MacroBinding}
+    {n : String} (hb : b ∉ pre)
+    (hn : n ∈ precedingNames (pre ++ [b] ++ suf) b) :
+    n ∈ pre.map bindingName := by
+  rwa [precedingNames_append_self hb] at hn
+
+/- P7 (plan note): reference pinning and offline imports. Imported transformers resolve
+through the CID-pinned local store, offline, exactly like instances; a store miss,
+corrupt block, or unpinned `@package:version` import is a named failure and expansion
+never fetches from a hub. -/
+
+inductive ImportRef : Type
+  | content : String → ImportRef
+  | package : String → Nat → ImportRef
+deriving Repr, DecidableEq
+
+-- Only CID-pinned references resolve; `@package:version` is rejected.
+def resolvePinned : ImportRef → Option String
+  | .content cid => some cid
+  | .package _ _ => none
+
+def fetchFromStore (store : List (String × String)) (cid : String) : Option String :=
+  store.lookup cid
+
+def acceptImported (store : List (String × String)) (r : ImportRef) : Option String :=
+  (resolvePinned r).bind (fetchFromStore store)
+
+theorem lookup_none_of_not_mem : ∀ (store : List (String × String)) (cid : String),
+    cid ∉ store.map Prod.fst → store.lookup cid = none := by
+  intro store
+  induction store with
+  | nil => intro cid _; rfl
+  | cons p rest ih =>
+      intro cid h
+      cases p with
+      | mk k v =>
+          have hk : cid ≠ k := by
+            intro heq; subst heq
+            exact h (by simp)
+          have hr : cid ∉ rest.map Prod.fst := by
+            intro hm; exact h (by simp [hm])
+          have hbe : (cid == k) = false :=
+            Bool.eq_false_iff.mpr (fun heq => hk (beq_iff_eq.mp heq))
+          simp [fetchFromStore, List.lookup, hbe, ih cid hr]
+
+theorem macro_unpinned_import_rejected {p : String} {v : Nat} :
+    resolvePinned (.package p v) = none := rfl
+
+-- Acceptance implies pinning and presence in the local store: no hub fetch is ever
+-- part of the decision.
+theorem macro_imported_transformer_accepted_imp_pinned_and_stored
+    {store : List (String × String)} {r : ImportRef} {mod : String}
+    (h : acceptImported store r = some mod) :
+    ∃ cid, r = .content cid ∧ store.lookup cid = some mod := by
+  cases r with
+  | package p v => simp [acceptImported, resolvePinned] at h
+  | content cid =>
+      exact ⟨cid, rfl, h⟩
+
+/- P8 (plan note): shadowing. Value binders shadow a transformer name; a `Lambda` binder
+is the macro's target. Collection takes the last duplicate label in source order, and a
+local transformer shadows an imported one. -/
+
+-- Last duplicate label in source order wins.
+def collectLast : List (String × String) → String → Option String
+  | [], _ => none
+  | (k, v) :: rest, l =>
+      (collectLast rest l).or (if k = l then some v else none)
+
+theorem collectLast_none_of_not_mem : ∀ (es : List (String × String)) (l : String),
+    l ∉ es.map Prod.fst → collectLast es l = none := by
+  intro es
+  induction es with
+  | nil => intro l _; rfl
+  | cons p rest ih =>
+      intro l h
+      cases p with
+      | mk k v =>
+          have hk : k ≠ l := by
+            intro heq; subst heq
+            exact h (by simp)
+          have hr : l ∉ rest.map Prod.fst := by
+            intro hm; exact h (by simp [hm])
+          simp [collectLast, hk, ih l hr]
+
+theorem macro_last_definition_wins {pre suf : List (String × String)} {l v : String}
+    (hs : l ∉ suf.map Prod.fst) :
+    collectLast (pre ++ [(l, v)] ++ suf) l = some v := by
+  induction pre with
+  | nil => simp [collectLast, collectLast_none_of_not_mem suf l hs]
+  | cons p ps ih =>
+      cases p with
+      | mk k w =>
+          simp only [List.cons_append, collectLast, ih]
+          exact Option.some_or
+
+inductive CallKind : Type
+  | varRef
+  | transformer
+  | plain
+deriving Repr, DecidableEq
+
+-- A call head that is also a value binder is a name reference, not a macro
+-- invocation.
+def resolveCallHead (binders transformers : List String) (name : String) : CallKind :=
+  if name ∈ binders then .varRef
+  else if name ∈ transformers then .transformer
+  else .plain
+
+theorem macro_binder_shadows_transformer {binders transformers : List String} {name : String}
+    (h : name ∈ binders) : resolveCallHead binders transformers name = .varRef := by
+  rw [resolveCallHead, if_pos h]
+
+theorem macro_transformer_only_when_unshadowed {binders transformers : List String}
+    {name : String} (h1 : name ∉ binders) (h2 : name ∈ transformers) :
+    resolveCallHead binders transformers name = .transformer := by
+  rw [resolveCallHead, if_neg h1, if_pos h2]
+
+def lookupShadowed (loc imp : List (String × String)) (l : String) : Option String :=
+  (loc.lookup l).or (imp.lookup l)
+
+theorem macro_local_shadows_imported {loc imp : List (String × String)} {l v : String}
+    (h : loc.lookup l = some v) : lookupShadowed loc imp l = some v := by
+  simp [lookupShadowed, h]
+
 /-! ### The audit block -/
 
 -- One line per theorem, in the order the file states them.  The number of these
@@ -22317,3 +23536,54 @@ theorem unifyWithBindingsF_ne_outOfFuel {fuel fuel0 lvl : Nat} {t1 t2 : Ty} {s :
 #print axioms step_cont_P_lt
 #print axioms doUnifyF_ne_outOfFuel
 #print axioms unifyWithBindingsF_ne_outOfFuel
+#print axioms elemB_eq_true_iff
+#print axioms elemB_eq_false_iff
+#print axioms all_eq_false_iff
+#print axioms macro_decode_encode
+#print axioms macro_decode_deterministic
+#print axioms macro_no_introduction
+#print axioms digitChar_inj
+#print axioms digitsL_length_pos
+#print axioms append_singleton_inj
+#print axioms digitsL_inj_aux
+#print axioms natStr_inj
+#print axioms mem_erase'
+#print axioms fuel_le_length_of_all_mem
+#print axioms freshFrom_spec
+#print axioms macro_rename_fresh
+#print axioms macro_mark_resolves
+#print axioms macro_mark_never_fresh
+#print axioms macro_no_invented_reference
+#print axioms macro_returned_refs_sound
+#print axioms macro_refs_failure_named
+#print axioms macro_refs_failure_sound
+#print axioms macro_decode_failure_named
+#print axioms checkExpanded_sound
+#print axioms checkExpanded_complete
+#print axioms checkExpandedErr_none_wf
+#print axioms macro_expanded_fails_with_named_error
+#print axioms macroVarsOf_subst_subset
+#print axioms macro_beta_preserves_vars
+#print axioms macro_expandF_zero
+#print axioms macro_expandF_succ
+#print axioms macro_normal_form_stable
+#print axioms macro_budget_fuel_same_stepper
+#print axioms macro_expand_deterministic
+#print axioms macro_pipeline_deterministic
+#print axioms macro_rename_deterministic
+#print axioms macro_effects_banned
+#print axioms macro_empty_effect_backstop
+#print axioms macro_backstop_never_admits_effect
+#print axioms macro_env_traversals_agree
+#print axioms macro_eval_env_subset_check_env
+#print axioms macro_check_env_mirrors_eval_env
+#print axioms precedingNames_append_self
+#print axioms macro_env_only_from_above
+#print axioms lookup_none_of_not_mem
+#print axioms macro_unpinned_import_rejected
+#print axioms macro_imported_transformer_accepted_imp_pinned_and_stored
+#print axioms collectLast_none_of_not_mem
+#print axioms macro_last_definition_wins
+#print axioms macro_binder_shadows_transformer
+#print axioms macro_transformer_only_when_unshadowed
+#print axioms macro_local_shadows_imported

@@ -2,11 +2,11 @@
 id: guide.compilation-pipeline
 type: entity
 owner: delegate
-status: current
-verified_at: 2026-12-27
+status: suspect
+verified_at: 2026-12-28
 verify: "test -f guides/internals/compilation_pipeline.md && grep -c '^```mermaid' guides/internals/compilation_pipeline.md | grep -qx 4 && grep -oE '(packages|spec|notes|guides|docs)/[A-Za-z0-9_./-]+\.(gleam|md|json)' guides/internals/compilation_pipeline.md | sort -u | xargs -r -I{} test -f {}"
 confidence: high
-sources: [guides/internals/compilation_pipeline.md, packages/gleam_cli/src/eyg_cli.gleam, packages/loam/src/loam/source.gleam, packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam, packages/gleam_parser/src/eyg/parser.gleam]
+sources: [guides/internals/compilation_pipeline.md, packages/gleam_cli/src/gmo_cli.gleam, packages/loam/src/loam/source.gleam, packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam, packages/gleam_parser/src/eyg/parser.gleam]
 supersedes: null
 superseded_by: null
 ---

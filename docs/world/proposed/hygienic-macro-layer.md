@@ -3,7 +3,7 @@ id: hygienic-macro-layer
 type: adr
 owner: delegate
 status: suspect
-verified_at: 2026-12-27
+verified_at: 2026-12-28
 verify: "grep -q 'sets of scopes' docs/world/proposed/hygienic-macro-layer.md && grep -q 'canonicalised' docs/world/proposed/hygienic-macro-layer.md && grep -q 'single expansion phase' docs/world/proposed/hygienic-macro-layer.md && grep -q 'expansion as an effect' docs/world/proposed/hygienic-macro-layer.md && grep -q 'no phase tower' docs/world/proposed/hygienic-macro-layer.md && grep -q 'no enforestation' docs/world/proposed/hygienic-macro-layer.md && grep -q 'Clinger' docs/world/proposed/hygienic-macro-layer.md && grep -q 'parse.*expand.*class-dictionary pass.*infer.check' docs/world/proposed/hygienic-macro-layer.md && grep -q 'scope sets never reach IR metadata' docs/world/proposed/hygienic-macro-layer.md && grep -q -- '--macros' docs/world/proposed/hygienic-macro-layer.md"
 confidence: medium
 sources: [notes/implicits-phase1-plan.md, notes/implicits-modular-plan.md, spike/implicits/README.md, guides/internals/class_dictionaries.md, docs/world/proposed/record-merge.md]

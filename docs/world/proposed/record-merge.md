@@ -3,7 +3,7 @@ id: record-merge
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-27
+verified_at: 2026-12-28
 verify: "eyg eval -c 'let p = {name: \"a\", age: 1} {age: 2, ..p}' | grep -q 'age: 2' && eyg eval -c 'let p = {name: \"a\"} {age: 2, ..p}' | grep -q 'age: 2' && ! grep -rq 'record_merge' packages/gleam_analysis/src spec/evaluation/builtins_suite.json"
 confidence: high
 sources: [guides/learn/syntax.md, guides/use/builtins_reference.md, guides/internals/class_dictionaries.md, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_compiler/src/eyg/compiler/js.gleam, spec/evaluation/builtins_suite.json, notes/classes-as-records.md]
@@ -25,6 +25,10 @@ defaults. Tier 1 (2026-12-27) made a single spread add as well as overwrite, so 
 record's fields can be extended without listing the base; what is still missing is
 merging *two* records (`{..a, ..b}`), because no builtin or effect enumerates a
 record's fields, so a two-record merge cannot be written as library EYG either.
+**Delivered for literals, 2026-12-27**: `examples/macros/record_ops_macros.eyg`
+ships `merge`, `apply_patch`, `pick` and `omit` as transformers that walk
+`Apply(Extend(label), value)` chains — closed shapes only, non-literals error.
+The open-row problem this page poses is unchanged.
 
 `notes/classes-as-records.md:201-215` already settles on the explicit-field pattern for
 dictionary extension and names `..` as the trap. This proposal asks whether that pattern
@@ -51,6 +55,14 @@ also make `{..base}` legal as the identity.
   `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:1108`:
   `(a, Record(r)) -> Record(RowExtend(l, a, r))` — the label need not already be
   present. A two-spread merge would need a row-union rule over two tails.
+- **Patch composition (2026-12-27 digest).** Merging is not
+  only a value-level operation: patches built from `insert`
+  (label sugar, `record-update-elaboration.md`) compose as
+  functions, `b(a(r))`, covering defaults and overrides for any
+  shape without a row-union rule. It does not merge two record
+  *values* already held; `{..a, ..b}` still needs the
+  row-union typing rule, so this page's problem survives patch
+  composition.
 - There is no record builtin at all (`guides/use/builtins_reference.md`) and no reflection
   effect, so field enumeration does not exist at the value level.
 

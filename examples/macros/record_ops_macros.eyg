@@ -1,0 +1,279 @@
+// Closed-row record operations behind --macros.
+//
+// Transformers see syntax encodings, not types, so these
+// operations only work when both arguments are record
+// literals written at the call site — the shapes are known
+// from the syntax itself. Anything else is an error, never
+// a guess:
+//
+//   merge({x: 1, y: 2}, {y: 3, z: 4})   -> {x: 1, y: 3, z: 4}
+//   apply_patch(base, patch)            -> merge(base, patch)
+//   pick(["x", "z"], {x: 1, y: 2, z: 3}) -> {x: 1, z: 3}
+//   omit(["y"], {x: 1, y: 2, z: 3})    -> {x: 1, z: 3}
+//   merge(person, patch)                -> error: not a literal
+//
+// A record literal encodes as an `Apply(Extend(label),
+// value)` chain over `Empty`; a list literal as an
+// `Apply(Cons({}), head)` chain over `Tail`. The helpers
+// below walk and rebuild those chains. Merging is
+// right-biased (the second record wins on a shared label)
+// and keeps first-seen field order, matching the current
+// `merge_records` example's semantics on known shapes.
+//
+//   eyg --macros eval examples/macros/record_ops_macros.eyg
+//   eyg eval examples/macros/record_ops_macros.eyg   // stripped
+
+// `record_fields` walks a record-literal encoding - an
+// `Apply(Extend(label), value)` chain over `Empty` - into an
+// ordered field list, preserving first-seen order. Anything
+// that is not a record literal is an error, never a guess.
+//
+//   record_fields(Apply({func: Apply({func: Extend("x"), arg: Int(1)}),
+//     arg: Apply({func: Apply({func: Extend("y"), arg: Int(2)}), arg: Empty({})})}))
+//   // => Ok([{label: "x", value: Int(1)}, {label: "y", value: Int(2)}])
+let record_fields = !fix((self, enc) -> {
+  match enc {
+    Empty(_) -> { Ok([]) }
+    Apply({func: f, arg: rest}) -> {
+      match f {
+        Apply({func: head, arg: value}) -> {
+          match head {
+            Extend(label) -> {
+              match self(rest) {
+                Ok(tail) -> { Ok([{label: label, value: value}, ..tail]) }
+                | (err) -> { err }
+              }
+            }
+            | (_) -> { Error("not a record literal") }
+          }
+        }
+        | (_) -> { Error("not a record literal") }
+      }
+    }
+    | (_) -> { Error("not a record literal") }
+  }
+})
+// => function value (syntax -> Result([{label, value}], String))
+
+// `build_record` is the inverse of `record_fields`: it
+// rebuilds a record-literal encoding from an ordered field
+// list, emitting the `Apply(Extend(label), value)` chain
+// over `Empty`.
+//
+//   build_record([{label: "x", value: Int(1)}])
+//   // => Apply({func: Apply({func: Extend("x"), arg: Int(1)}), arg: Empty({})})
+let build_record = !fix((self, fields) -> {
+  match !list_pop(fields) {
+    Ok({head: field, tail: rest}) -> {
+      Apply({
+        func: Apply({func: Extend(field.label), arg: field.value}),
+        arg: self(rest),
+      })
+    }
+    Error(_) -> { Empty({}) }
+  }
+})
+// => function value ([{label, value}] -> syntax)
+
+// `list_labels` walks a list-literal encoding - an
+// `Apply(Cons({}), head)` chain over `Tail` - into a plain
+// list of label strings. Every element must be a string
+// literal, or the walk errors.
+//
+//   list_labels(Apply({func: Apply({func: Cons({}), arg: Str("x")}),
+//     arg: Tail({})}))
+//   // => Ok(["x"])
+let list_labels = !fix((self, enc) -> {
+  match enc {
+    Tail(_) -> { Ok([]) }
+    Apply({func: f, arg: rest}) -> {
+      match f {
+        Apply({func: head_tag, arg: head}) -> {
+          match head_tag {
+            Cons(_) -> {
+              match head {
+                Str(text) -> {
+              match self(rest) {
+                    Ok(tail_labels) -> { Ok([text, ..tail_labels]) }
+                    | (err) -> { err }
+                  }
+                }
+                | (_) -> { Error("label list must contain string literals") }
+              }
+            }
+            | (_) -> { Error("label list must be a literal list") }
+          }
+        }
+        | (_) -> { Error("label list must be a literal list") }
+      }
+    }
+    | (_) -> { Error("label list must be a literal list") }
+  }
+})
+// => function value (syntax -> Result([String], String))
+
+// `member` tests whether `label` occurs in a plain list of
+// label strings, scanning front to back.
+//
+//   member(["x", "z"], "z") // => True({})
+let member = !fix((self, labels, label) -> {
+  match !list_pop(labels) {
+    Ok({head: head, tail: rest}) -> {
+      match !equal(head, label) {
+        True(_) -> { True({}) }
+        False(_) -> { self(rest, label) }
+      }
+    }
+    Error(_) -> { False({}) }
+  }
+})
+// => function value ([String], String -> Bool)
+
+// `upsert` inserts `(label, value)` into an ordered field
+// list: an existing entry with that label is replaced in
+// place (position kept), otherwise the pair is appended.
+//
+//   upsert([{label: "x", value: Int(1)}], "y", Int(2))
+//   // => [{label: "x", value: Int(1)}, {label: "y", value: Int(2)}]
+let upsert = !fix((self, fields, label, value) -> {
+  match !list_pop(fields) {
+    Ok({head: field, tail: rest}) -> {
+      match !equal(field.label, label) {
+        True(_) -> { [{label: label, value: value}, ..rest] }
+        False(_) -> {
+          [{label: field.label, value: field.value}, ..self(rest, label, value)]
+        }
+      }
+    }
+    Error(_) -> { [{label: label, value: value}] }
+  }
+})
+// => function value ([{label, value}], String, value -> [{label, value}])
+
+// `merge_fields` folds a patch field list over a base field
+// list with `upsert`: the patch wins on a shared label and
+// base order is kept for fields the patch does not touch.
+//
+//   merge_fields([{label: "x", value: Int(1)}], [{label: "y", value: Int(2)}])
+//   // => [{label: "x", value: Int(1)}, {label: "y", value: Int(2)}]
+let merge_fields = !fix((self, base, patch) -> {
+  match !list_pop(patch) {
+    Ok({head: field, tail: rest}) -> {
+      self(upsert(base, field.label, field.value), rest)
+    }
+    Error(_) -> { base }
+  }
+})
+// => function value ([{label, value}], [{label, value}] -> [{label, value}])
+
+// `keep` filters an ordered field list by label membership:
+// with `keep_it = True({})` it keeps only fields whose label
+// is in `labels` (a pick), with `False({})` it keeps only
+// fields whose label is not (an omit). Field order is
+// preserved either way.
+//
+//   keep([{label: "x", value: Int(1)}, {label: "y", value: Int(2)}], ["x"], True({}))
+//   // => [{label: "x", value: Int(1)}]
+let keep = !fix((self, fields, labels, keep_it) -> {
+  match !list_pop(fields) {
+    Ok({head: field, tail: rest}) -> {
+      match !equal(member(labels, field.label), keep_it) {
+        True(_) -> {
+          [{label: field.label, value: field.value}, ..self(rest, labels, keep_it)]
+        }
+        False(_) -> { self(rest, labels, keep_it) }
+      }
+    }
+    Error(_) -> { [] }
+  }
+})
+// => function value ([{label, value}], [String], Bool -> [{label, value}])
+
+// `merge` is a transformer that merges two record literals
+// written at the call site, right-biased: the second record
+// wins on a shared label, first-seen field order is kept.
+// Both arguments must be record literals; anything else is
+// a transformer error.
+//
+//   merge({x: 1, y: 2}, {y: 3, z: 4}) // => {x: 1, y: 3, z: 4}
+let merge = {transformer: (a, b) -> {
+              match record_fields(a) {
+    Error(err) -> { Error(!string_append("merge: ", err)) }
+    Ok(a_fields) -> {
+      match record_fields(b) {
+        Error(err) -> { Error(!string_append("merge: ", err)) }
+        Ok(b_fields) -> { Ok(build_record(merge_fields(a_fields, b_fields))) }
+      }
+    }
+  }
+}, effects: []}
+// => {transformer: ..., effects: []}; merge({x: 1, y: 2}, {y: 3, z: 4}) expands to {x: 1, y: 3, z: 4}
+
+// `apply_patch` is a transformer that applies a patch
+// literal to a base record literal: exactly `merge(base,
+// patch)`, under the name a patch consumer looks for.
+// Both arguments must be record literals.
+//
+//   apply_patch({name: "Ada", age: 36}, {age: 37}) // => {age: 37, name: "Ada"}
+let apply_patch = {transformer: (base, patch) -> {
+              match record_fields(base) {
+    Error(err) -> { Error(!string_append("apply_patch: ", err)) }
+    Ok(base_fields) -> {
+      match record_fields(patch) {
+        Error(err) -> { Error(!string_append("apply_patch: ", err)) }
+        Ok(patch_fields) -> {
+          Ok(build_record(merge_fields(base_fields, patch_fields)))
+        }
+      }
+    }
+  }
+}, effects: []}
+// => {transformer: ..., effects: []}; apply_patch({name: "Ada", age: 36}, {age: 37}) expands to {age: 37, name: "Ada"}
+
+// `pick` is a transformer that keeps only the listed labels
+// of a record literal, in the record's own field order.
+// Both arguments must be literals (a list of string literals
+// and a record literal).
+//
+//   pick(["x", "z"], {x: 1, y: 2, z: 3}) // => {x: 1, z: 3}
+let pick = {transformer: (labels, rec) -> {
+              match list_labels(labels) {
+    Error(err) -> { Error(!string_append("pick: ", err)) }
+    Ok(label_list) -> {
+      match record_fields(rec) {
+        Error(err) -> { Error(!string_append("pick: ", err)) }
+        Ok(fields) -> { Ok(build_record(keep(fields, label_list, True({})))) }
+      }
+    }
+  }
+}, effects: []}
+// => {transformer: ..., effects: []}; pick(["x", "z"], {x: 1, y: 2, z: 3}) expands to {x: 1, z: 3}
+
+// `omit` is a transformer that drops the listed labels
+// from a record literal, keeping every other field in place.
+// Both arguments must be literals (a list of string literals
+// and a record literal).
+//
+//   omit(["y"], {x: 1, y: 2, z: 3}) // => {x: 1, z: 3}
+let omit = {transformer: (labels, rec) -> {
+              match list_labels(labels) {
+    Error(err) -> { Error(!string_append("omit: ", err)) }
+    Ok(label_list) -> {
+      match record_fields(rec) {
+        Error(err) -> { Error(!string_append("omit: ", err)) }
+        Ok(fields) -> { Ok(build_record(keep(fields, label_list, False({})))) }
+      }
+    }
+  }
+}, effects: []}
+// => {transformer: ..., effects: []}; omit(["y"], {x: 1, y: 2, z: 3}) expands to {x: 1, z: 3}
+
+let merged = merge({x: 1, y: 2}, {y: 3, z: 4})
+// => {x: 1, y: 3, z: 4}
+let patched = apply_patch({name: "Ada", age: 36}, {age: 37})
+// => {age: 37, name: "Ada"}
+let picked = pick(["x", "z"], {x: 1, y: 2, z: 3})
+// => {x: 1, z: 3}
+let omitted = omit(["y"], {x: 1, y: 2, z: 3})
+// => {x: 1, z: 3}
+[merged, patched, picked, omitted]

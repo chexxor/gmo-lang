@@ -3,7 +3,7 @@ id: scoped-labels
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-27
+verified_at: 2026-12-28
 verify: "! grep -rqi 'RowList\\|scoped label\\|eq-swap' packages/gleam_analysis/src packages/gleam_interpreter/src packages/gleam_compiler/src && grep -q 'fn rewrite_row' packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam && grep -q 'Record(fields: Dict' packages/gleam_interpreter/src/eyg/interpreter/value.gleam"
 confidence: medium
 sources: [packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_interpreter/src/eyg/interpreter/value.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_compiler/src/eyg/compiler/js.gleam, spec/builtins.json, docs/world/proposed/record-reflection.md, docs/world/proposed/record-merge.md]
@@ -60,13 +60,15 @@ a solver to look at terms.
 ## Ingredient 1 — legalise duplicate labels
 
 Stop treating a record as a set of labels → values. A record is a
-**sequence of (label, type) bindings where duplicates are legal and
-shadow from left to right**: selection and restriction "work on the
+**sequence of (label, type) bindings where duplicates are legal and shadow from left to right**: selection and restriction "work on the
 first matching label", so `{x = 2, x = True}.x` selects the first `x`,
 and `({x = 2, x = True} − x).x` selects the second. Extension is
 therefore always well-typed and never needs a "label absent"
-constraint; retaining both separates extension from update, which
-is primitive today only as `overwrite(l)` (`contextual.gleam`).
+constraint; retaining both separates extension from update. On this
+branch the `Dict` runtime discards the shadowed value instead —
+verified 2026-12-27: `rest.a` type-checks after a duplicate
+`Extend` + rest pattern but fails at runtime — so `Remove` needs
+`Lacks` or retained shadowed values.
 
 Types are rows equal up to permutation of *distinct* labels only:
 
@@ -76,7 +78,7 @@ Types are rows equal up to permutation of *distinct* labels only:
 ```
 
 So `{x = 2, x = True}` and `{x = True, x = 2}` are *different*
-types, while `origin.y` works because `eq-swap` puts any distinct label first. `get` is ordinary selection, not a special rule.
+types, while `origin.y` works because `eq-swap` puts any distinct label first. `get` is ordinary selection.
 
 ## Ingredient 2 — rows as a kind, operations as constructors
 
@@ -88,9 +90,7 @@ Row ::= r1 ⧺ r2                 -- concat (definitionally an extend chain)
 Type ::= { r } | ...            -- Record(r); Eff is the same kind
 ```
 
-The theory is Ingredient 1's: rows equal up to permutation of
-distinct labels; `concat` is associative and definitionally prepends;
-`extend` with an existing label is a distinct position, not a clash.
+The theory is Ingredient 1's: rows equal up to permutation of distinct labels; `concat` is associative and definitionally prepends; `extend` with an existing label is a distinct position, not a clash.
 The unifier needs only the `eq-swap` extension to `rewrite_row`'s
 search: skip past labels that differ, stop at a label that matches:
 

@@ -1,6 +1,6 @@
 ---
 name: formal-proof-plan
-description: The Lean 4 plan for machine-checking the metatheory of notes/metatheory-class-dictionaries.md, now paired with what was actually installed and proved — the candidate provers measured on this host, the chosen tool and why, the toolchain install under ~/.local and the measured glibc verdict, formal/lean/Theorems.lean (22319 lines, 446 theorems, one #print axioms each, 0 sorry/axiom/variable/native_decide/trust, 0 printed axiom set naming the unproved-goal marker), what that file does NOT check, and the gate that re-measures all of it (sh formal/lean/check.sh).
+description: The Lean 4 plan for machine-checking the metatheory of notes/metatheory-class-dictionaries.md, now paired with what was actually installed and proved — the candidate provers measured on this host, the chosen tool and why, the toolchain install under ~/.local and the measured glibc verdict, formal/lean/Theorems.lean (23589 lines, 497 theorems, one #print axioms each, 0 sorry/axiom/variable/native_decide/trust, 0 printed axiom set naming the unproved-goal marker), what that file does NOT check, and the gate that re-measures all of it (sh formal/lean/check.sh).
 date: 2026-11-24
 ---
 
@@ -548,8 +548,8 @@ named in the section above. The blocks now count 16 + 13 + 0 + 11 + 4 + 8 + 4 + 
 can be theorems about a function that is not the sequent system).
 
 *Proved:* **now proved.** The inductive relations below exist and the three bridges are
-in the file: `candidates_already_unique`:1694, `choose_iff_select`:1706,
-`elab_iff`:1797. The observable half that was proved first is still there and still
+in the file: `candidates_already_unique`:1699, `choose_iff_select`:1711,
+`elab_iff`:1802. The observable half that was proved first is still there and still
 load-bearing:
 of the same claim, by `t0_allCandidates_names` / `t0_candidate_names` (every
 candidate carries one of the two names the rules name), `t0_allCandidates_origin` /
@@ -823,21 +823,21 @@ for n in choose_iff_select elab_iff candidates_already_unique unify_needs_no_fue
 ```
 
 1. **The sequent relations now exist.** `WellFormed `:1509`, `Pin `:1520`, `Index`:
-   `:1533`, `Fits `:1552`, `Select `:1564`, `Elab `:1580`, one constructor per rule in
+:1546`, `Fits `:1552`, `Select `:1564`, `Elab `:1580`, one constructor per rule in
    `notes/metatheory-class-dictionaries.md`, each cited with a
    `Rules notes/metatheory-class-dictionaries.md:NNN (RuleName)` line that the gate
    re-derives. The three bridges that make theorem 0 non-vacuous are proved:
-   `candidates_already_unique`:1694, `choose_iff_select`:1706, `elab_iff`:1797,
-   with `wellFormed_iff `:1604`, `pin_iff`:1634, `fits_iff`:1647 and
-   `index_iff_candidates`:1674 as the supporting equivalences — six `↔`, one per relation. What is still open is the *reach* of the relations:
+   `candidates_already_unique`:1699, `choose_iff_select`:1711, `elab_iff`:1802,
+   with `wellFormed_iff `:1604`, `pin_iff`:1639, `fits_iff`:1652 and
+   `index_iff_candidates`:1679 as the supporting equivalences — six `↔`, one per relation. What is still open is the *reach* of the relations:
    that every well-typed hole has a derivation needs the base inference pass (obligation
    9), and `unify_needs_no_fuel` is still unproved. `fuel` and `level` are explicit
    arguments of `Pin`, `Fits` and `Select` precisely so a derivation can be indexed by the
    run that produced it.
-2. **The guide's two programs are Lean literals.** `guide_program1_selects_monoid_int`:1993 and
-   `guide_program2_selects_published_monoid_int`:2019 are `rfl` on closed
-   `Expr` values, and `guide_program1_is_an_elab_derivation`:2026 /
-   `guide_program2_is_an_elab_derivation`:2036 turn each run into an `Elab` derivation
+2. **The guide's two programs are Lean literals.** `guide_program1_selects_monoid_int`:1998 and
+   `guide_program2_selects_published_monoid_int`:2024 are `rfl` on closed
+   `Expr` values, and `guide_program1_is_an_elab_derivation`:2031 /
+   `guide_program2_is_an_elab_derivation`:2041 turn each run into an `Elab` derivation
    through `elab_iff`. `Guide.lean` as a separate file was never created; the literals live
    in `Theorems.lean` so the audit block stays one file.
 3. **`unify_needs_no_fuel` was not proved**, and no fuel bound sufficient for every
@@ -1055,7 +1055,7 @@ lean stderr bytes                          0
   listing Lean's built-in axioms only      261
   naming the unproved-goal marker sorryAx  0
   naming any other axiom                   0
-OK formal/lean: 446 theorems, 446 #print axioms lines, 95 citation lines, 0 sorry/axiom/variable/native_decide/trust, 0 sorryAx
+OK formal/lean: 497 theorems, 497 #print axioms lines, 105 citation lines, 0 sorry/axiom/variable/native_decide/trust, 0 sorryAx
 ```
 
 Exit 0. Two details of the plan's gate turned out to need fixing, and the script is what
