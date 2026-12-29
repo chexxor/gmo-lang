@@ -158,8 +158,19 @@ pub fn route() {
     index: route_builder.Page(index_page()),
     items: list.flat_map(from_repo(), fn(guide) {
       let Guide(slug:, document:, ..) = guide
+      // Convert in chunks, as render_document does: to_markup's
+      // continuation-based recursion overflows Node's default stack
+      // on the longest guides (the formal-proof guide), while Bun
+      // tolerates the whole document.
       let md_content =
-        djot.to_markup(document, djot.default())(bit_array.from_string)
+        chunk_containers(document.content, chunk_size)
+        |> list.map(fn(chunk) {
+          djot.to_markup(
+            jot.Document(..document, content: chunk),
+            djot.default(),
+          )(bit_array.from_string)
+        })
+        |> bit_array.concat
       [
         #(
           slug,
