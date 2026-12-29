@@ -291,18 +291,37 @@ fn language_selector(languages: List(String)) {
     })
   // Sticky so the filter stays reachable while scrolling a long guide;
   // the opaque background keeps text from showing through under it.
+  // dock_script keeps the bar docked under the sticky site header while
+  // the header is stuck, and follows it to top: 0 once it unsticks.
   h.nav(
     [
+      a.id("lang-nav"),
       a.class(
         "sticky top-4 z-10 mb-6 flex items-center gap-2 bg-white px-2 py-2 shadow-sm",
       ),
     ],
     [
       element.text("Language: "),
-      ..list.append(buttons, [h.script([], language_script)])
+      ..list.append(buttons, [
+        h.script([], language_script),
+        h.script([], dock_script),
+      ])
     ],
   )
 }
+
+// Docks #lang-nav directly under #site-header-bar while the header is
+// stuck, and at top: 0 when the header scrolls away. The header is
+// sticky within <body>, so it normally stays stuck; the check is by
+// bounding rect so the bar follows whatever the header actually does.
+// Idempotent: re-rendered inline scripts must not stack listeners.
+const dock_script =
+  "(function(){if(window.__langNavDock)return;window.__langNavDock=true;"
+  <> "function dock(){var nav=document.querySelector('#lang-nav'),hdr=document.querySelector('#site-header-bar');"
+  <> "if(!nav||!hdr)return;nav.style.top=(hdr.getBoundingClientRect().top>=-1?hdr.offsetHeight:0)+'px';}"
+  <> "var ticking=false;function onScroll(){if(ticking)return;ticking=true;requestAnimationFrame(function(){ticking=false;dock();});}"
+  <> "window.addEventListener('scroll',onScroll,{passive:true});"
+  <> "window.addEventListener('resize',onScroll);dock();})();"
 
 const language_script =
   "function setLanguage(lang){var els=document.querySelectorAll('[data-languages]');for(var i=0;i<els.length;i++){var ok=lang==='All'||els[i].getAttribute('data-languages').split(',').indexOf(lang)>=0;els[i].classList.toggle('hidden',!ok);}var btns=document.querySelectorAll('[data-lang]');for(var j=0;j<btns.length;j++){var on=btns[j].getAttribute('data-lang')===lang;btns[j].classList.toggle('bg-black',on);btns[j].classList.toggle('text-white',on);}window.__eygLang=lang;}document.querySelectorAll('[data-lang]').forEach(function(b){b.addEventListener('click',function(){setLanguage(b.getAttribute('data-lang'));});});document.querySelectorAll('blockquote').forEach(function(bq){var first=bq.firstElementChild;bq.classList.remove('pamphlet-callout');var m=bq.textContent.match(/^\\s*(EYG|GMO|SEQ)(\\s*\\+\\s*(EYG|GMO|SEQ))*/);if(m){var wrap=document.createElement('div');wrap.setAttribute('data-languages',m[0].replace(/\\s/g,'').replace(/\\+/g,','));wrap.classList.add('language-callout');bq.parentNode.insertBefore(wrap,bq);wrap.appendChild(bq);}});"
