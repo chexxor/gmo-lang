@@ -55,7 +55,7 @@ double(21)
 Notes that matter:
 
 - `let` bindings need a type annotation (`let name: Type = ...`).
-- Binary operators are `+ - * < ==`.
+- Binary operators are `== < <> - + *`, loosest to tightest. `<>`, `+`, `*` and `-` dispatch through codata dictionaries (see [classes](../use/classes.md)).
 - `fn` is written `fn(params): Ret { body }`.
 
 ## 3. Data and case
@@ -152,8 +152,9 @@ gleam run --target javascript -m seq_compiler/js_main -- run --runtime bun examp
 Programs read from files run directly. Programs read from stdin or
 `-c` are untrusted by default and run in a sandbox: QuickJS via
 `vercel-labs/run`, with the compiler and interpreter loaded as
-allowlisted modules and only one host capability, `seq.source()`,
-which hands source text to the guest. Inside the sandbox there is
+allowlisted modules and two host functions: `seq.source()`, which
+hands source text to the guest, and `seq.log(message)`, which
+carries diagnostics back to the host. Inside the sandbox there is
 no filesystem, no network, no environment, and no `process`,
 `fetch`, `require` or `Bun`; each run is capped at 30 s wall,
 10 s CPU, 64 MiB of memory and 16 MiB of stack. `--trusted` opts

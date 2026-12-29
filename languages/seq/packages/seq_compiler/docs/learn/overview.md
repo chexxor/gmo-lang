@@ -31,7 +31,12 @@ be tested and snapshotted on its own.
   records become empty/extend/select.
 - **Codata** — native. A codata value is a record of functions;
   zero-argument methods get a dummy argument so they stay lazy
-  (call-by-name codata).
+  (call-by-name codata). Codata values double as dictionaries:
+  `+`, `*`, `-` and `<>` dispatch through class instances, PureScript
+  style (see [classes](../use/classes.md)).
+- **Foreign handles** — opaque types whose accessors the JavaScript
+  host supplies on `globalThis.__seq_host` (see
+  [foreign handles](../use/foreign-handles.md)).
 - **Generics** — standard but extra work. Type parameters are a
   shorthand only, substituted with fresh variables at each use site.
 - **Effects as capabilities** — good, with a catch. Handlers are

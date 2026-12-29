@@ -26,7 +26,9 @@ source ─▶ lex/parse ─▶ macro expansion ─▶ type check ─▶ elaborat
    unifies with anything. Checking also *rewrites*: `+`, `*`, `-`
    and `<>` become dictionary method calls, and user instances are
    checked as codata literals and bound by generated `let`s around
-   the main expression, in dependency order.
+   the main expression, in dependency order. Host names (`host`
+   declarations) rewrite to the `__seq_host` record constant, so
+   host methods lower to ordinary field accesses.
 4. **Elaboration** (`seq/elaborate`) - desugars `with` to `let`,
    `if` to a case on the Bool tag, and adds the dummy `Unit`
    parameter to zero-argument codata methods.
