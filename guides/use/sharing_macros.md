@@ -139,11 +139,12 @@ in the home module only and the packet itself is plain.
 
 ### How GMO features affect shareability
 
-- **Transformers travel only by CID import.** Expansion sees the home
-  module's spine, plus transformers resolved from a `#<cid>` import. A
-  transformer in a relatively imported file never expands — not under
-  `gmo`, let alone under upstream. Sharing means bundle → add → CID
-  import, as above.
+- **Transformers travel by import.** Expansion sees the home module's
+  spine, plus transformers resolved from a `#<cid>` import or a
+  relatively imported file (followed transitively, with a cycle guard).
+  Upstream has no expansion phase at all, so under it neither route
+  expands. Sharing means bundle → add → CID import, as above, or a
+  relative import inside a gmo project.
 - **Helpers travel only if written above the transformer**, in the same
   module. A helper defined in the consumer does not rescue an imported
   transformer; bundle the helper with it.
@@ -153,13 +154,15 @@ in the home module only and the packet itself is plain.
 - **Class holes are gmo-only too.** `--classes` elaboration does not
   exist upstream; a packet that uses class holes needs the flag under gmo
   and does not elaborate at all under upstream.
-- **Publishing strips transformers before the gate — eventually.**
-  The decision (2026-12-28) is that `eyg publish` strips transformer
-  lets before the hub gate, so the gate sees the upstream plain-IR view.
-  That implementation is still pending: today a published macro packet
-  carries its transformer lets in the IR, and the gate reads them as plain
-  records. Do not assume stripping when you design a packet's public
-  surface.
+- **Publishing strips transformers before the gate.** Since
+  2026-12-28 the hub gate sees a view of the module with transformer
+  lets replaced by arity-matched pass-throughs, so it infers the
+  upstream plain-IR shape; storage keeps the raw module, so
+  CID-pinned gmo consumers still see the transformers. A malformed
+  transformer record is rejected with 422 rather than read as a plain
+  record. You may assume stripping when you design a packet's public
+  surface — but not when you design its gmo-visible surface, which
+  is the raw module.
 
 ## What goes wrong, by name
 
@@ -170,7 +173,7 @@ in the home module only and the packet itself is plain.
 - **A helper defined in the consumer** does not rescue it: helpers are
   private to the module that defined them. Bundle the helper with the
   transformer, as in step 1.
-- **Publishing to a hub is not part of this path yet.** Sharing stops
-  at the local store; see the publish note in
-  [How GMO features affect shareability](#how-gmo-features-affect-shareability)
-  for the strip-before-gate decision and its current status.
+- **Publishing to a hub goes through the gate.** The hub strips
+  transformer lets before checking and stores the raw module; see the
+  publish note in
+  [How GMO features affect shareability](#how-gmo-features-affect-shareability).
