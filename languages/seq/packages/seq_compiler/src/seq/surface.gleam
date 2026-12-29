@@ -194,15 +194,18 @@ fn decl_kind(decl: ast.Decl) -> String {
     ast.CodataDecl(..) -> "codata-decl"
     ast.MacroDecl(..) -> "macro"
     ast.InstanceDecl(..) -> "instance"
+    ast.ForeignDecl(..) -> "foreign"
+    ast.HostDecl(..) -> "host"
   }
 }
 
 fn decl_span(tokens: List(lexer.Token), decl: ast.Decl) -> #(Int, Int) {
   case decl {
     ast.MacroDecl(body:, ..) -> resolve_span(tokens, body)
-    ast.InstanceDecl(span:, ..) -> {
-      // Instance spans are token indices from `seq/parser.span_of`:
-      // resolve the first and last token they name.
+    ast.InstanceDecl(span:, ..) | ast.HostDecl(span:, ..) -> {
+      // Instance/host spans are token indices from
+      // `seq/parser.span_of`: resolve the first and last token they
+      // name.
       let start = case child_at(tokens, span.start) {
         Ok(first) -> token_start(first)
         Error(_) -> 0
@@ -212,6 +215,14 @@ fn decl_span(tokens: List(lexer.Token), decl: ast.Decl) -> #(Int, Int) {
         Error(_) -> start
       }
       #(start, end_)
+    }
+    ast.ForeignDecl(span:, ..) -> {
+      // A foreign decl's span is a token index range too; resolve
+      // its first token's start and end.
+      case child_at(tokens, span.start) {
+        Ok(first) -> #(token_start(first), token_end(first))
+        Error(_) -> #(0, 0)
+      }
     }
     _ -> #(0, 0)
   }
@@ -760,6 +771,25 @@ fn decl_text(decl: ast.Decl) -> String {
       <> string.join(params, ", ")
       <> ") = "
       <> render_expr(body)
+    ast.ForeignDecl(name:, ..) -> "foreign " <> name
+    ast.HostDecl(name:, methods:, ..) ->
+      "host "
+      <> name
+      <> " { "
+      <> string.join(
+        list.map(methods, fn(method) {
+          method.name
+          <> "("
+          <> string.join(
+            list.map(method.args, fn(arg) { arg.0 <> ": " <> ty_text(arg.1) }),
+            ", ",
+          )
+          <> "): "
+          <> ty_text(method.ret)
+        }),
+        ", ",
+      )
+      <> " }"
     ast.InstanceDecl(class:, type_args:, methods:, ..) ->
       "instance "
       <> class
@@ -800,6 +830,7 @@ fn ty_text(ty: ast.Ty) -> String {
       <> " }"
     ast.TData(name) -> name
     ast.TCodata(name) -> name
+    ast.TForeign(name) -> name
   }
 }
 

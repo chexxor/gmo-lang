@@ -22,6 +22,10 @@ pub type Ty {
   TRec(fields: List(#(String, Ty)))
   TData(name: String)
   TCodata(name: String)
+  /// An opaque foreign handle: no constructors, no fields, unforgeable
+  /// from SEQ. Only host methods declared with `host` can produce
+  /// or consume values of this type.
+  TForeign(name: String)
 }
 
 /// A top-level declaration.
@@ -32,6 +36,15 @@ pub type Decl {
   CodataDecl(name: String, params: List(String), methods: List(Method))
   /// `macro name(x, y) = body`
   MacroDecl(name: String, params: List(String), body: Expr)
+  /// `foreign Handle` — an opaque type with no constructors.
+  /// Values arrive only through host methods.
+  ForeignDecl(name: String, span: Span)
+  /// `host CounterApi { make(): Counter, read(c: Counter): Int }` —
+  /// accessors the host supplies on the JavaScript backend. The host
+  /// installs a record of functions on `globalThis.__seq_host` before
+  /// evaluating compiled code; the checker rewrites a host name to
+  /// `__seq_host`, so lowering needs no new IR node.
+  HostDecl(name: String, methods: List(Method), span: Span)
   /// `instance Semigroup<Point> { append = fn(a: Point, b: Point): Point { ... } }`
   /// A codata-dictionary instance: the body is a codata literal for
   /// the named class, checked against the class declaration and

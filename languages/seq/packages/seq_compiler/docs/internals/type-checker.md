@@ -55,6 +55,14 @@ pipeline lowers the returned text, not the original source.
    Zero-argument class methods (`empty`, `zero`, `one`) exist in
    class shapes and instance bodies but are not reachable from
    user code in v1 — dictionary variables are generated names.
+8. **Foreign handles are opaque.** A `foreign` type has no
+   constructors and no fields: selecting a field on a handle is a
+   check error, and only `host` methods produce or consume
+   values of the type. A host name is a constant for the
+   `__seq_host` record, so `Host.method` lowers to an ordinary
+   field access. Host method names must be unique across all
+   `host` declarations (they share one record), and foreign/host
+   names may not collide with `data`/`codata` types.
 
 ## Pitfalls
 

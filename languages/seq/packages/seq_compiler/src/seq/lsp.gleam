@@ -895,6 +895,7 @@ fn ty_string(ty: ast.Ty) -> String {
       <> " }"
     ast.TData(name) -> name
     ast.TCodata(name) -> name
+    ast.TForeign(name) -> name
   }
 }
 

@@ -75,6 +75,25 @@ pub fn emits_string_append_for_concat_test() {
 }
 
 @target(javascript)
+/// A `host` declaration compiles to access on `globalThis.__seq_host`:
+/// the host installs its record there before evaluating the script.
+/// The compiler's `$undefined_variable` break for the free variable
+/// must not survive into the output.
+pub fn emits_global_this_seq_host_test() {
+  let source =
+    "foreign Counter\n"
+    <> "host CounterApi { make(): Counter, read(c: Counter): Int }\n"
+    <> "let c: Counter = CounterApi.make(); CounterApi.read(c)"
+  case emit_js.emit(source) {
+    Error(_) -> panic as "unexpected compile error"
+    Ok(text) -> {
+      assert string.contains(text, "globalThis.__seq_host")
+      assert !string.contains(text, "$undefined_variable(\"__seq_host\")")
+    }
+  }
+}
+
+@target(javascript)
 /// A user instance compiles to a generated `let` wrapping the
 /// main expression, and its method body keeps dispatching through
 /// the primitive Semiring[Int] dictionary.

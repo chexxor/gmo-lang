@@ -184,6 +184,7 @@ fn codata_name_of(
   zero_arg: Dict(String, List(String)),
 ) -> Option(String) {
   case expr {
+    ast.Var("__seq_host", _) -> Some("__seq_host")
     ast.Var(name, _) ->
       case dict.get(env, name) {
         Ok(ast.TCodata(cod)) -> Some(cod)

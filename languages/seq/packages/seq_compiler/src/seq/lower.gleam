@@ -224,6 +224,7 @@ fn inspect_ty(tys: List(ast.Ty)) -> String {
       ast.TRec(_) -> "Record"
       ast.TData(name:) -> name
       ast.TCodata(name:) -> name
+      ast.TForeign(name:) -> name
     }
   })
   |> string.join(", ")

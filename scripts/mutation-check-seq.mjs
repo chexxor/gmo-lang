@@ -1,13 +1,17 @@
 #!/usr/bin/env node
-// Necessity proof for committed seq rules: linearity (use-once) and
-// codata-dictionary dispatch (a missing instance is a check error).
+// Necessity proof for committed seq rules: linearity (use-once),
+// codata-dictionary dispatch (a missing instance is a check error),
+// and foreign-handle opacity (foreign types must not stay wildcard
+// TVars that unify with anything).
 //
 // The committed suite (test/seq/pipeline_test.gleam,
-// linear_double_use_fails_test) rejects `let linear x = 1; x + x`, and
+// linear_double_use_fails_test) rejects `let linear x = 1; x + x`,
 // test/seq/runtime_test.gleam's missing_instance_error_test rejects
-// `N(1) <> N(2)` with no Semigroup instance for Num. Loosening either
-// check in a scratch copy must make the suite fail; if it does not, the
-// rule is unguarded and this script exits 1.
+// `N(1) <> N(2)` with no Semigroup instance for Num, and its
+// foreign_handle_*_tests reject field selection on a handle and
+// passing the wrong foreign type. Loosening any check in a scratch
+// copy must make the suite fail; if it does not, the rule is
+// unguarded and this script exits 1.
 //
 //   exit 0 - the committed suite passes and each loosened rule fails it.
 //   exit 1 - the baseline fails, or a mutation is undetected, or the
@@ -93,6 +97,15 @@ try {
           "mutation undetected: missing-instance error removed but suite still passes",
         detected:
           "mutation detected: removing the missing-instance error fails the suite",
+      },
+      {
+        name: "foreign handle opacity",
+        from: "True -> ast.TForeign(name)",
+        to: "True -> ty",
+        undetected:
+          "mutation undetected: foreign types left as wildcards but suite still passes",
+        detected:
+          "mutation detected: dropping TForeign resolution fails the suite",
       },
     ];
     for (const mutation of mutations) {

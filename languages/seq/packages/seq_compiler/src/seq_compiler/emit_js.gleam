@@ -5,7 +5,13 @@ import eyg/compiler/js
 @target(javascript)
 import gleam/dict
 @target(javascript)
+import gleam/list
+@target(javascript)
 import gleam/result
+@target(javascript)
+import gleam/string
+@target(javascript)
+import seq/ast
 import seq/pipeline
 @target(javascript)
 import seq_compiler/bindings
@@ -18,10 +24,43 @@ import seq_compiler/bindings
 /// program's value, so a host evaluates its text and adapts curried
 /// functions and cons-pair lists at the edge — the
 /// `examples/embedding_in_browser` pattern.
+///
+/// Foreign handles (`host` declarations) are the one exception: the
+/// host record reaches the program as the free variable
+/// `__seq_host`, which the EYG compiler's alpha pass renders as a
+/// `$undefined_variable("__seq_host")` break. Programs declaring a
+/// host get that break rewritten to `globalThis.__seq_host`, so the
+/// host installs its record of functions there before evaluating
+/// the script. No IR node or compiler change is involved.
 pub fn emit(source: String) -> Result(String, pipeline.CompileError) {
   case pipeline.compile(source) {
     Error(error) -> Error(error)
-    Ok(node) -> Ok(compiler.to_js(node, dict.new(), js.basic()))
+    Ok(node) -> {
+      let text = compiler.to_js(node, dict.new(), js.basic())
+      Ok(case uses_host(source) {
+        True ->
+          string.replace(
+            text,
+            "$undefined_variable(\"__seq_host\")",
+            "globalThis.__seq_host",
+          )
+        False -> text
+      })
+    }
+  }
+}
+
+@target(javascript)
+fn uses_host(source: String) -> Bool {
+  case pipeline.parse_stage(source) {
+    Ok(program) ->
+      list.any(program.decls, fn(decl) {
+        case decl {
+          ast.HostDecl(..) -> True
+          _ -> False
+        }
+      })
+    Error(_) -> False
   }
 }
 

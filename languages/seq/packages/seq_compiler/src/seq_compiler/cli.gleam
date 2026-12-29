@@ -543,6 +543,13 @@ fn dump_decl(decl: ast.Decl) -> String {
       <> "> {"
       <> string.join(list.map(methods, dump_method), ", ")
       <> "})"
+    ast.ForeignDecl(name:, ..) -> "ForeignDecl(" <> name <> ")"
+    ast.HostDecl(name:, methods:, ..) ->
+      "HostDecl("
+      <> name
+      <> " {"
+      <> string.join(list.map(methods, dump_method), ", ")
+      <> "})"
     ast.InstanceDecl(class:, type_args:, methods:, ..) ->
       "InstanceDecl("
       <> class
@@ -596,6 +603,7 @@ fn dump_ty(ty: ast.Ty) -> String {
       <> " }"
     ast.TData(name:) -> name
     ast.TCodata(name:) -> name
+    ast.TForeign(name:) -> name
   }
 }
 

@@ -211,3 +211,38 @@ pub fn missing_instance_error_test() {
   // missing class instead of silently falling back.
   expect_check_error("data Num { N(Int) }\nN(1) <> N(2)", "Semigroup")
 }
+
+pub fn foreign_handle_is_opaque_test() {
+  // A foreign handle has no fields: only host methods may touch it.
+  expect_check_error(
+    "foreign Handle\n"
+      <> "host Host { make(): Handle }\n"
+      <> "let h: Handle = Host.make(); h.field",
+    "opaque",
+  )
+}
+
+pub fn foreign_handle_wrong_type_error_test() {
+  // A host method taking one foreign type rejects another.
+  expect_check_error(
+    "foreign A\n"
+      <> "foreign B\n"
+      <> "host Host { make_a(): A, read_a(h: A): Int }\n"
+      <> "host Other { make_b(): B }\n"
+      <> "let b: B = Other.make_b(); Host.read_a(b)",
+    "type mismatch",
+  )
+}
+
+pub fn duplicate_host_method_error_test() {
+  // Every host method flattens onto one __seq_host record, so two
+  // hosts may not claim the same method name.
+  expect_check_error(
+    "foreign A\n"
+      <> "foreign B\n"
+      <> "host One { make(): A }\n"
+      <> "host Two { make(): B }\n"
+      <> "1",
+    "duplicate host method",
+  )
+}

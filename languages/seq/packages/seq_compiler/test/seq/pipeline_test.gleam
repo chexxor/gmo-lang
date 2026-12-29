@@ -470,3 +470,92 @@ pub fn int_add_lowers_to_builtin_dict_test() {
     False -> panic as "expected an int_add builtin in the lowered add"
   }
 }
+
+pub fn foreign_decl_parses_test() {
+  case pipeline.parse_stage("foreign Handle\n1") {
+    Ok(ast.Program(decls:, ..)) ->
+      case decls {
+        [ast.ForeignDecl(name: "Handle", ..)] -> Nil
+        _ -> panic as "expected one ForeignDecl(Handle)"
+      }
+    Error(e) -> panic as debug_error(e)
+  }
+}
+
+pub fn host_decl_parses_test() {
+  case
+    pipeline.parse_stage(
+      "foreign Handle\n"
+      <> "host Host { make(): Handle, read(h: Handle): Int }\n"
+      <> "1",
+    )
+  {
+    Ok(ast.Program(decls:, ..)) ->
+      case decls {
+        [
+          ast.ForeignDecl(name: "Handle", ..),
+          ast.HostDecl(name: "Host", methods:, ..),
+        ] ->
+          case methods {
+            [
+              ast.Method(name: "make", args: [], ret: ast.TVar("Handle")),
+              ast.Method(
+                name: "read",
+                args: [#("h", ast.TVar("Handle"))],
+                ret: ast.TInt,
+              ),
+            ] -> Nil
+            _ -> panic as "host methods parsed with wrong shape"
+          }
+        _ -> panic as "expected ForeignDecl + HostDecl"
+      }
+    Error(e) -> panic as debug_error(e)
+  }
+}
+
+pub fn host_method_rewrites_to_seq_host_test() {
+  // The checker rewrites a host name to the `__seq_host` record
+  // constant, so lowering is a plain field access — no new IR node.
+  let source =
+    "foreign Handle\n"
+    <> "host Host { make(): Handle, read(h: Handle): Int }\n"
+    <> "let h: Handle = Host.make(); Host.read(h)"
+  let node = compile_ok(source)
+  let has_host =
+    contains(node, fn(exp) {
+      case exp {
+        ir.Variable(name) -> name == "__seq_host"
+        _ -> False
+      }
+    })
+  case has_host {
+    True -> Nil
+    False -> panic as "expected a __seq_host variable in the lowered program"
+  }
+}
+
+pub fn host_zero_arg_method_gets_dummy_arg_test() {
+  // A zero-argument host method is call-by-name like any codata
+  // method: elaboration appends the dummy Unit argument.
+  let source =
+    "foreign Handle\n" <> "host Host { make(): Handle }\n" <> "Host.make()"
+  case pipeline.elaborate_stage(source) {
+    Error(e) -> panic as { "expected elaboration: " <> debug_error(e) }
+    Ok(expr) -> {
+      let has_dummy =
+        expr_contains(expr, fn(e) {
+          case e {
+            ast.Apply(func:, args:, ..) ->
+              case func, args {
+                ast.Select(expr: ast.Var("__seq_host", _), field: "make", ..),
+                  [ast.UnitLit(_)]
+                -> True
+                _, _ -> False
+              }
+            _ -> False
+          }
+        })
+      assert has_dummy
+    }
+  }
+}

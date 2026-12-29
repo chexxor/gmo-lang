@@ -69,6 +69,15 @@ instance Semigroup<Num> { append = fn(a: Num, b: Num): Num { case a { N(x) => ca
 case N(1) <> N(2) { N(z) => z }
 ```
 
+Foreign handles are opaque types whose accessors the host supplies
+on the JavaScript backend ([foreign handles](../use/foreign-handles.md)):
+
+```seq
+foreign Counter
+host CounterApi { make(): Counter, read(c: Counter): Int }
+let c: Counter = CounterApi.make(); CounterApi.read(c)
+```
+
 ## Effects as capabilities
 
 A `with` installs a capability object (a codata value) lexically:

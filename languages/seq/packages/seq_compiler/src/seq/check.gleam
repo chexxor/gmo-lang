@@ -29,6 +29,12 @@ type Info {
     data: Dict(String, ast.Decl),
     codata: Dict(String, ast.Decl),
     macros: Dict(String, ast.Decl),
+    /// Opaque foreign types (`foreign Handle`), keyed by name.
+    foreigns: Dict(String, ast.Decl),
+    /// Host capability declarations (`host Host { ... }`), keyed by
+    /// name. All host methods flatten onto the single `__seq_host`
+    /// record the host installs before evaluation.
+    hosts: Dict(String, ast.Decl),
     /// User instances keyed by (class, resolved type args). The
     /// value is the generated dictionary variable name and the decl.
     instances: Dict(#(String, List(ast.Ty)), #(String, ast.Decl)),
@@ -56,6 +62,10 @@ fn collect(decls: List(ast.Decl)) -> Info {
         Info(..acc, codata: dict.insert(acc.codata, name, decl))
       ast.MacroDecl(name:, ..) ->
         Info(..acc, macros: dict.insert(acc.macros, name, decl))
+      ast.ForeignDecl(name:, ..) ->
+        Info(..acc, foreigns: dict.insert(acc.foreigns, name, decl))
+      ast.HostDecl(name:, ..) ->
+        Info(..acc, hosts: dict.insert(acc.hosts, name, decl))
       ast.InstanceDecl(..) -> acc
     }
   }
@@ -66,6 +76,8 @@ fn collect(decls: List(ast.Decl)) -> Info {
         data: dict.new(),
         codata: dict.new(),
         macros: dict.new(),
+        foreigns: dict.new(),
+        hosts: dict.new(),
         instances: dict.new(),
       ),
       fold,
@@ -409,6 +421,7 @@ fn unify(a: ast.Ty, b: ast.Ty, span: ast.Span) -> Result(Nil, CheckError) {
       }
     ast.TData(n1), ast.TData(n2) if n1 == n2 -> Ok(Nil)
     ast.TCodata(n1), ast.TCodata(n2) if n1 == n2 -> Ok(Nil)
+    ast.TForeign(n1), ast.TForeign(n2) if n1 == n2 -> Ok(Nil)
     _, _ ->
       err(
         "type mismatch: expected " <> ty_text(b) <> ", found " <> ty_text(a),
@@ -432,6 +445,7 @@ pub fn ty_text(ty: ast.Ty) -> String {
       <> "}"
     ast.TData(name:) -> name
     ast.TCodata(name:) -> name
+    ast.TForeign(name:) -> name
   }
 }
 
@@ -448,6 +462,7 @@ pub fn check_program(
   program: ast.Program,
 ) -> Result(#(ast.Expr, Dict(String, List(String))), CheckError) {
   let info = collect(program.decls)
+  use _ <- result.try(validate_decls(info))
   let #(main, _counter) = expand(program.main, info, 0)
   // Every instance dictionary is pre-bound so instance bodies can
   // dispatch through other instances; the generated lets that give
@@ -470,6 +485,57 @@ pub fn check_program(
   use ordered <- result.try(order_instances(checked_instances))
   use #(_, _, checked_main) <- result.try(infer(main, info, base_state))
   Ok(#(wrap_instances(ordered, checked_main), zero_arg_methods(info)))
+}
+
+/// Host declarations are the one place two declarations can claim
+/// the same runtime name: every host method flattens onto the single
+/// `__seq_host` record, so method names must be unique across all
+/// hosts, and a host or foreign name must not collide with a
+/// data/codata declaration (annotations resolve through one table).
+fn validate_decls(info: Info) -> Result(Nil, CheckError) {
+  let host_methods =
+    dict.values(info.hosts)
+    |> list.flat_map(fn(decl) {
+      case decl {
+        ast.HostDecl(methods:, ..) -> list.map(methods, fn(m) { m.name })
+        _ -> []
+      }
+    })
+  case
+    list.find(list.unique(host_methods), fn(name) {
+      list.count(host_methods, fn(other) { other == name }) > 1
+    })
+  {
+    Ok(name) ->
+      err(
+        "duplicate host method "
+          <> name
+          <> ": host methods share the __seq_host record",
+        ast.span(0, 0),
+      )
+    Error(_) -> {
+      let clash =
+        list.find_map(
+          list.append(dict.keys(info.foreigns), dict.keys(info.hosts)),
+          fn(name) {
+            case
+              dict.has_key(info.data, name) || dict.has_key(info.codata, name)
+            {
+              True -> Ok(name)
+              False -> Error(Nil)
+            }
+          },
+        )
+      case clash {
+        Ok(name) ->
+          err(
+            "foreign/host name " <> name <> " collides with a data/codata type",
+            ast.span(0, 0),
+          )
+        Error(_) -> Ok(Nil)
+      }
+    }
+  }
 }
 
 /// Check every user instance as the codata literal it is. The
@@ -638,7 +704,37 @@ fn zero_arg_methods(info: Info) -> Dict(String, List(String)) {
       _ -> acc
     }
   }
-  list.fold(program_decls(info), dict.new(), fold)
+  let from_codata = list.fold(program_decls(info), dict.new(), fold)
+  // Host methods flatten onto `__seq_host`, and a let-bound alias
+  // (`let h: Host = Host`) still annotates as the decl name: key
+  // zero-argument host methods under both.
+  let host_zero = fn(acc, decl) {
+    case decl {
+      ast.HostDecl(name:, methods:, ..) -> {
+        let zeros =
+          list.filter_map(methods, fn(method) {
+            case method.args {
+              [] -> Ok(method.name)
+              _ -> Error(Nil)
+            }
+          })
+        acc
+        |> dict.insert(name, zeros)
+        |> dict.insert(
+          "__seq_host",
+          list.unique(list.append(
+            case dict.get(acc, "__seq_host") {
+              Ok(existing) -> existing
+              Error(_) -> []
+            },
+            zeros,
+          )),
+        )
+      }
+      _ -> acc
+    }
+  }
+  list.fold(dict.values(info.hosts), from_codata, host_zero)
 }
 
 /// Annotations naming a declared data/codata type parse as `TVar`
@@ -654,7 +750,11 @@ fn resolve_named_ty(ty: ast.Ty, info: Info) -> ast.Ty {
         False ->
           case dict.has_key(info.codata, name) {
             True -> ast.TCodata(name)
-            False -> ty
+            False ->
+              case dict.has_key(info.foreigns, name) {
+                True -> ast.TForeign(name)
+                False -> ty
+              }
           }
       }
     _ -> ty
@@ -693,11 +793,23 @@ fn infer(
     ast.StrLit(_, _) -> Ok(#(ast.TStr, state, expr))
     ast.BoolLit(_, _) -> Ok(#(ast.TBool, state, expr))
     ast.UnitLit(_) -> Ok(#(ast.TUnit, state, expr))
-    ast.Var(name, span: _) ->
+    ast.Var(name, span:) ->
       case dict.get(state.env, name) {
         Ok(#(ty, _linear)) ->
           Ok(#(resolve_named_ty(ty, info), record_use(state, name), expr))
-        Error(_) -> err("unbound variable " <> name, ast.span(0, 0))
+        Error(_) ->
+          case dict.has_key(info.hosts, name) {
+            // A host name is a constant for the host-supplied
+            // record: `Host` and `Host.make()` both go through
+            // `__seq_host`, so lowering needs no new IR node.
+            True ->
+              Ok(#(
+                ast.TCodata(name),
+                record_use(state, name),
+                ast.Var("__seq_host", span),
+              ))
+            False -> err("unbound variable " <> name, ast.span(0, 0))
+          }
       }
     ast.Fn(name:, tparams: _, params:, ret:, body:, span:) -> {
       let #(params, state) =
@@ -830,19 +942,20 @@ fn infer(
     ast.Select(expr:, field:, span:) -> {
       use #(base_ty, state, checked_base) <- result.try(infer(expr, info, state))
       case base_ty {
-        ast.TRec(fields:) ->
-          case list.find(fields, fn(f) { f.0 == field }) {
-            Ok(pair) ->
-              Ok(#(pair.1, state, ast.Select(expr: checked_base, field:, span:)))
-            Error(_) -> err("record has no field " <> field, span)
-          }
+        ast.TForeign(name:) ->
+          err(
+            "foreign handle "
+              <> name
+              <> " is opaque: no field selection; use a host method",
+            span,
+          )
         ast.TCodata(name:) ->
-          result.map(select_codata(info, name, field, span, state), fn(pair) {
-            #(pair.0, pair.1, ast.Select(expr: checked_base, field:, span:))
-          })
-        ast.TVar(name:) ->
-          case dict.get(info.codata, name) {
-            Ok(_) ->
+          case dict.has_key(info.hosts, name) {
+            True ->
+              result.map(select_host(info, name, field, span, state), fn(pair) {
+                #(pair.0, pair.1, ast.Select(expr: checked_base, field:, span:))
+              })
+            False ->
               result.map(
                 select_codata(info, name, field, span, state),
                 fn(pair) {
@@ -853,15 +966,43 @@ fn infer(
                   )
                 },
               )
-            // A wildcard type parameter (e.g. the payload of `Node(X)`)
-            // can be anything, so selecting a field on it stays a
-            // wildcard: generics are shorthands, not parametricity.
-            Error(_) ->
-              Ok(#(
-                ast.TVar(name),
-                state,
-                ast.Select(expr: checked_base, field:, span:),
-              ))
+          }
+        ast.TRec(fields:) ->
+          case list.find(fields, fn(f) { f.0 == field }) {
+            Ok(pair) ->
+              Ok(#(pair.1, state, ast.Select(expr: checked_base, field:, span:)))
+            Error(_) -> err("record has no field " <> field, span)
+          }
+        ast.TVar(name:) ->
+          case dict.has_key(info.hosts, name) {
+            True ->
+              result.map(select_host(info, name, field, span, state), fn(pair) {
+                #(pair.0, pair.1, ast.Select(expr: checked_base, field:, span:))
+              })
+            False ->
+              case dict.get(info.codata, name) {
+                Ok(_) ->
+                  result.map(
+                    select_codata(info, name, field, span, state),
+                    fn(pair) {
+                      #(
+                        pair.0,
+                        pair.1,
+                        ast.Select(expr: checked_base, field:, span:),
+                      )
+                    },
+                  )
+                // A wildcard type parameter (e.g. the payload of
+                // `Node(X)`) can be anything, so selecting a field
+                // on it stays a wildcard: generics are shorthands,
+                // not parametricity.
+                Error(_) ->
+                  Ok(#(
+                    ast.TVar(name),
+                    state,
+                    ast.Select(expr: checked_base, field:, span:),
+                  ))
+              }
           }
         _ -> err("field selection on a non-record", span)
       }
@@ -954,7 +1095,16 @@ fn infer(
           }
         })
       case found {
-        None -> err("unknown constructor " <> label, span)
+        None ->
+          // A bare host name (`Host`) parses as a constructor
+          // literal; it is the `__seq_host` record constant
+          // instead. A host name with arguments (`Host(x)`) keeps
+          // the ordinary unknown-constructor diagnostic.
+          case arg, dict.get(info.hosts, label) {
+            None, Ok(_) ->
+              Ok(#(ast.TCodata(label), state, ast.Var("__seq_host", span)))
+            _, _ -> err("unknown constructor " <> label, span)
+          }
         Some(ctor) -> {
           let decl_params = case found_decl_params(info, label) {
             Ok(p) -> p
@@ -1351,6 +1501,35 @@ fn select_codata(
       }
     Ok(_) -> err("unknown codata " <> name, span)
     Error(_) -> err("unknown codata " <> name, span)
+  }
+}
+
+/// Like `select_codata`, but for a `host` declaration: argument and
+/// return types resolve against the declarations, so a foreign-handle
+/// argument is checked strictly instead of unifying as a wildcard.
+fn select_host(
+  info: Info,
+  name: String,
+  field: String,
+  span: ast.Span,
+  state: State,
+) -> Result(#(ast.Ty, State), CheckError) {
+  case dict.get(info.hosts, name) {
+    Ok(ast.HostDecl(methods:, ..)) ->
+      case list.find(methods, fn(m) { m.name == field }) {
+        Ok(method) ->
+          Ok(#(
+            fold_fn(
+              list.map(method.args, fn(arg) {
+                #(arg.0, resolve_named_ty(arg.1, info))
+              }),
+              resolve_named_ty(method.ret, info),
+            ),
+            state,
+          ))
+        Error(_) -> err("host " <> name <> " has no method " <> field, span)
+      }
+    _ -> err("unknown host " <> name, span)
   }
 }
 

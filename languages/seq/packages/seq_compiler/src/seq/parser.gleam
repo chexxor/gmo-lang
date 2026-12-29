@@ -169,6 +169,14 @@ fn parse_decls(
       use #(decl, p) <- result.try(parse_instance_decl(bump(p)))
       parse_decls(p, list.append(acc, [decl]))
     }
+    lexer.Ident(kw, _) if kw == "foreign" -> {
+      use #(decl, p) <- result.try(parse_foreign_decl(bump(p)))
+      parse_decls(p, list.append(acc, [decl]))
+    }
+    lexer.Ident(kw, _) if kw == "host" -> {
+      use #(decl, p) <- result.try(parse_host_decl(bump(p)))
+      parse_decls(p, list.append(acc, [decl]))
+    }
     _ -> Ok(#(acc, p))
   }
 }
@@ -243,6 +251,31 @@ fn parse_codata_decl(p: P) -> Result(#(ast.Decl, P), ParseError) {
   use #(methods, p) <- result.try(parse_methods(p, []))
   use p <- result.try(expect_sym(p, "}"))
   Ok(#(ast.CodataDecl(name:, params:, methods:), p))
+}
+
+fn parse_foreign_decl(p: P) -> Result(#(ast.Decl, P), ParseError) {
+  let start = p.pos
+  use #(name, p) <- result.try(expect_name(p))
+  Ok(#(
+    ast.ForeignDecl(name:, span: span_of(P(tokens: p.tokens, pos: start), p)),
+    p,
+  ))
+}
+
+fn parse_host_decl(p: P) -> Result(#(ast.Decl, P), ParseError) {
+  let start = p.pos
+  use #(name, p) <- result.try(expect_name(p))
+  use p <- result.try(expect_sym(p, "{"))
+  use #(methods, p) <- result.try(parse_methods(p, []))
+  use p <- result.try(expect_sym(p, "}"))
+  Ok(#(
+    ast.HostDecl(
+      name:,
+      methods:,
+      span: span_of(P(tokens: p.tokens, pos: start), p),
+    ),
+    p,
+  ))
 }
 
 fn parse_instance_decl(p: P) -> Result(#(ast.Decl, P), ParseError) {

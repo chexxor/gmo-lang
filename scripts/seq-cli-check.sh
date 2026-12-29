@@ -118,7 +118,7 @@ assert_fail "$NODE" 2 "--runtime takes node, bun, or quickjs" run --runtime deno
 # The launcher scans PATH in the order bun, then node, then quickjs.
 # Fake engines record which one was selected and exec the real one.
 launcher_dir="$(mktemp -d)"
-trap 'rm -rf "$launcher_dir"' EXIT
+trap 'rm -rf "$launcher_dir"; rm -f "${FOREIGN_JS:-}"' EXIT
 printf '#!/bin/sh\necho bun-selected >> "%s/log"\nexec %s "$@"\n' \
   "$launcher_dir" "$BUN" > "$launcher_dir/bun"
 printf '#!/bin/sh\necho node-selected >> "%s/log"\nexec %s "$@"\n' \
@@ -164,6 +164,16 @@ out="$(PATH=/nonexistent "$NODE" bin/seq.mjs run examples/todos.seq 2>&1)" && st
 [ "$status" -eq 2 ] || fail "no-runtime launcher exited $status, expected 2"
 case "$out" in *"no JS runtime found on PATH"*) ;; *) fail "no-runtime error unclear: $out";; esac
 
+# --- foreign handles (host codata on the JS backend) -------------------
+# A `host` declaration compiles to access on globalThis.__seq_host;
+# a host harness installs the record and evaluates the script.
+FOREIGN_JS="$(mktemp)"
+"$NODE" "$ARTIFACT" js --out "$FOREIGN_JS" examples/foreign.seq >/dev/null 2>&1 \
+  || fail "js emit of examples/foreign.seq failed"
+out="$("$NODE" examples/host_foreign.mjs "$FOREIGN_JS")" \
+  || fail "node host harness for examples/foreign.seq failed"
+[ "$out" = "2" ] || fail "node foreign example printed '$out', expected 2"
+
 # --- direct QuickJS (real qjs binary, if available) -------------------
 # SEQ_QJS overrides detection; otherwise look on PATH.
 QJS="${SEQ_QJS:-$(command -v qjs || command -v quickjs || true)}"
@@ -174,6 +184,8 @@ if [ -n "$QJS" ]; then
     | grep -qx 1 || fail "direct qjs run of todos.seq did not print 1"
   "$QJS" --std "$QJS_ENTRY" run --trusted -c '1 + 2 * 3' 2>/dev/null \
     | grep -qx 9 || fail "direct qjs -c run did not print 9"
+  "$QJS" --std examples/host_foreign_qjs.mjs "$FOREIGN_JS" 2>/dev/null \
+    | grep -qx 2 || fail "direct qjs foreign example did not print 2"
   [ "$(echo '42' | "$QJS" --std "$QJS_ENTRY" run - 2>/dev/null)" = "42" ] \
     || fail "direct qjs stdin run did not print 42"
   # The launcher's quickjs tier end-to-end.
