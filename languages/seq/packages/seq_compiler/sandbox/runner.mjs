@@ -34,6 +34,9 @@ const LIMITS = {
   timeoutMs: 30_000,
   cpuTimeoutMs: 10_000,
   memoryLimitBytes: 64 * 1024 * 1024,
+  // The lexer's per-byte recursion needs more than the 2 MiB default
+  // for multi-KB sources.
+  maxStackSizeBytes: 64 * 1024 * 1024,
   maxSourceBytes: 32 * 1024 * 1024,
   maxResultBytes: 4 * 1024 * 1024,
   // The guest imports the whole Gleam build tree through the host

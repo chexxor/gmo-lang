@@ -33,4 +33,4 @@ if (evaluated instanceof prelude.Error) {
   return { ok: false, message: "runtime error: " + simple_debug.describe(reason) };
 }
 
-return { ok: true, value: simple_debug.inspect(evaluated.value) };
+return { ok: true, value: simple_debug.inspect(evaluated[0]) };

@@ -130,6 +130,35 @@ export function reexec(engine, args) {
   }
 }
 
+// Absolute path of the sandbox host runner, relative to this
+// artifact's build location (build/dev/javascript/seq_compiler).
+export function sandboxRunner() {
+  if (!hasProcess) return "";
+  const path = process.getBuiltinModule("node:path");
+  return path.join(path.dirname(process.argv[1]), "..", "..", "..", "sandbox", "runner.mjs");
+}
+
+export function hostEngine() {
+  if (hasProcess) return process.execPath ?? "";
+  return "";
+}
+
+// Spawn a script under the host engine, feeding `input` on its stdin
+// and inheriting stdout/stderr. Returns the child's exit status.
+export function spawnInput(engine, script, args, input) {
+  try {
+    const child = process.getBuiltinModule("node:child_process");
+    const result = child.spawnSync(engine, [script, ...args], {
+      input,
+      stdio: ["pipe", "inherit", "inherit"],
+    });
+    if (result.error) return new Error(String(result.error?.message ?? result.error));
+    return new Ok(result.status ?? 1);
+  } catch (error) {
+    return new Error(String(error?.message ?? error));
+  }
+}
+
 export function halt(code) {
   if (hasProcess) {
     process.exit(code);
