@@ -17,13 +17,29 @@
 // This file is ESM (it uses `export`), so bare `require` is not in scope. Node's
 // `createRequire` gives the same synchronous load, and it can load a CommonJS or
 // an ESM module - a workspace host file may be either.
-import pathModule from "node:path";
-import { createRequire } from "node:module";
-
-const requireModule = createRequire(import.meta.url);
+//
+// The browser bundles this file too (the documentation page runs the
+// interpreter client-side), so the Node-only imports must not be
+// evaluated at load time there: `createRequire` is taken lazily and
+// guarded, and `resolve` below does the path work with strings only.
+// No static `node:module` import either: rollup would emit a bare
+// reference to a guessed global, which throws at load time in the
+// browser before any guard can run. `process.getBuiltinModule` (Node
+// >= 22.3) loads it synchronously instead.
+let requireModule = null;
+if (typeof process !== "undefined" && typeof process.getBuiltinModule === "function") {
+  try {
+    requireModule = process.getBuiltinModule("node:module").createRequire(import.meta.url);
+  } catch {
+    requireModule = null;
+  }
+}
 const loaded = new Map();
 
 function loadModule(path) {
+  if (!requireModule) {
+    throw new Error("FFI module loading requires Node.js");
+  }
   if (!loaded.has(path)) loaded.set(path, requireModule(path));
   return loaded.get(path);
 }
@@ -124,9 +140,18 @@ function toGrammar(value) {
   return null;
 }
 
+// String-only equivalent of path.resolve(process.cwd(), path) for the
+// shapes a host declares: absolute paths pass through; relative ones
+// are joined onto the working directory and "." / ".." segments folded.
 function resolve(path) {
   if (path.startsWith("/")) return path;
-  return pathModule.resolve(process.cwd(), path);
+  const parts = [];
+  for (const segment of (process.cwd() + "/" + path).split("/")) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") parts.pop();
+    else parts.push(segment);
+  }
+  return "/" + parts.join("/");
 }
 
 // The names a module actually exports.
