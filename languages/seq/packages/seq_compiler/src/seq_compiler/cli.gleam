@@ -26,6 +26,12 @@ pub type Host {
     /// entry point defers (evaluation needs the JavaScript build);
     /// the JavaScript entry point drives `eyg_interpreter`.
     evaluate: fn(List(#(String, String)), Options) -> Nil,
+    /// Make the requested runtime the one that actually runs this
+    /// process, re-executing under it when `--runtime` names a
+    /// different engine. Returns an error string to report with
+    /// exit code 2. Called before any input is read, so a re-exec
+    /// still sees stdin and the original flags.
+    ensure_runtime: fn(Options) -> Result(Nil, String),
   )
 }
 
@@ -44,6 +50,12 @@ pub type Options {
     code: Option(String),
     inputs: List(String),
     out: Option(String),
+    /// `--runtime <node|bun|quickjs>`: which JS engine runs this
+    /// process. None means the engine that invoked the artifact.
+    runtime: Option(String),
+    /// `--trusted`: run stdin/`-c` input directly instead of in the
+    /// sandbox. Default False: untrusted input is sandboxed.
+    trusted: Bool,
   )
 }
 
@@ -76,7 +88,14 @@ pub fn main(host: Host) -> Nil {
       io.println("seq " <> version)
       host.halt(0)
     }
-    Ok(options) -> run_command(host, options)
+    Ok(options) ->
+      case host.ensure_runtime(options) {
+        Ok(Nil) -> run_command(host, options)
+        Error(message) -> {
+          io.println_error(message)
+          host.halt(2)
+        }
+      }
   }
 }
 
@@ -91,11 +110,17 @@ fn help_text() -> String {
   <> "  check       compile without printing IR; exit 1 on any error\n"
   <> "  parse       dump the parsed surface AST\n"
   <> "  elaborate   dump the elaborated core (post check + macros)\n"
-  <> "  run|eval    evaluate (deferred: no BEAM interpreter yet)\n"
+  <> "  run|eval    evaluate to a printed value (JavaScript build only)\n"
   <> "\n"
   <> "flags:\n"
   <> "  -c <code>         compile code instead of a file\n"
   <> "  -                 read the program from stdin\n"
+  <> "  --runtime <name>   JS engine for run/eval: node, bun, or quickjs\n"
+  <> "                    default: the engine that invoked the artifact;\n"
+  <> "                    launchers pick the first found on PATH,\n"
+  <> "                    in the order bun, then node, then quickjs\n"
+  <> "  --trusted          run stdin/-c input directly; without it\n"
+  <> "                    stdin/-c input runs sandboxed (QuickJS, no FS)\n"
   <> "  --format text|json\n"
   <> "                    diagnostics format (default text)\n"
   <> "  --out <file>      write compile output here (single input only)\n"
@@ -113,6 +138,8 @@ fn parse_args(args: List(String)) -> Result(Options, ArgError) {
       code: None,
       inputs: [],
       out: None,
+      runtime: None,
+      trusted: False,
     ),
     args,
     True,
@@ -157,6 +184,26 @@ fn do_parse_args(
               do_parse_args(Options(..acc, out: Some(file)), more, flags_open)
             [] -> Error(Usage("usage: --out takes a file argument"))
           }
+        "--runtime" ->
+          case rest {
+            [name, ..more] ->
+              case name {
+                "node" | "bun" | "quickjs" ->
+                  do_parse_args(
+                    Options(..acc, runtime: Some(name)),
+                    more,
+                    flags_open,
+                  )
+                other ->
+                  Error(Usage(
+                    "usage: --runtime takes node, bun, or quickjs, got: "
+                    <> other,
+                  ))
+              }
+            [] -> Error(Usage("usage: --runtime takes a runtime name"))
+          }
+        "--trusted" ->
+          do_parse_args(Options(..acc, trusted: True), rest, flags_open)
         _ ->
           case flag {
             "compile" | "check" | "parse" | "elaborate" | "run" | "eval" ->
@@ -350,6 +397,8 @@ fn do_stage(
             code: None,
             inputs: [],
             out: None,
+            runtime: None,
+            trusted: False,
           ),
         )
         host.halt(1)

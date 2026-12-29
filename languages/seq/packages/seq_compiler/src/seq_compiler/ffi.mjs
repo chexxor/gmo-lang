@@ -80,6 +80,56 @@ export function readStdin() {
   return "";
 }
 
+// Which JS engine is running this process: "bun" when the Bun
+// global is present, "quickjs" when there is no process at all,
+// otherwise "node".
+export function currentRuntime() {
+  if (typeof Bun !== "undefined" && Bun !== null) return "bun";
+  if (!hasProcess) return "quickjs";
+  return "node";
+}
+
+// Find an engine binary on PATH. Returns Ok(absolute path) or an
+// Error naming what was searched. Only meaningful under Node/Bun;
+// under QuickJS there is no PATH to search.
+export function findRuntime(name) {
+  try {
+    const f = nodeFs();
+    if (!f) return new Error("no PATH available on this runtime");
+    const pathEnv = process.env.PATH ?? "";
+    const dirs = pathEnv.split(":").filter(Boolean);
+    for (const dir of dirs) {
+      const candidate = dir + "/" + name;
+      try {
+        f.accessSync(candidate, f.constants.X_OK);
+        return new Ok(candidate);
+      } catch {}
+    }
+    return new Error(
+      name + " not found on PATH (searched: " + pathEnv + ")",
+    );
+  } catch (error) {
+    return new Error(String(error?.message ?? error));
+  }
+}
+
+// Re-run this artifact under a different engine, inheriting stdio,
+// and return its exit status. The child receives the same argv
+// (including the flags that selected this engine), so it proceeds
+// without re-selecting.
+export function reexec(engine, args) {
+  try {
+    const child = process.getBuiltinModule("node:child_process");
+    const result = child.spawnSync(engine, [process.argv[1], ...args], {
+      stdio: "inherit",
+    });
+    if (result.error) return new Error(String(result.error?.message ?? result.error));
+    return new Ok(result.status ?? 1);
+  } catch (error) {
+    return new Error(String(error?.message ?? error));
+  }
+}
+
 export function halt(code) {
   if (hasProcess) {
     process.exit(code);

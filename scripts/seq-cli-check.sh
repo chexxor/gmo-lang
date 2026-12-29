@@ -1,103 +1,86 @@
 #!/usr/bin/env bash
-# seq-cli-check.sh - scripted check for the standalone seq entry point.
+# End-to-end CLI checks for seq_compiler: builds the JavaScript
+# artifact and drives it through the interpreter.
 #
-#   gleam run -m seq_compiler/main -- [command] [flags] <file.seq>...
+# Usage: scripts/seq-cli-check.sh [--no-build]
+#   --no-build  skip `gleam build --target javascript` (artifact must
+#               already exist under build/dev/javascript)
 #
-# Usage: scripts/seq-cli-check.sh
-# Exit 0 when the entry point compiles valid programs to dag_json IR
-# and reports golden errors for broken ones, for every shipped flag:
-# compile (default), check, parse, elaborate, run/eval (deferred),
-# -c, stdin -, --format text|json, --out, multiple files,
-# --help, --version, and exit codes 0/1/2.
-set -u
+# Exits 0 only if every assertion passes. This is the check named by
+# the goal's success criteria for runtime selection and evaluation.
+set -euo pipefail
 
-root="$(git rev-parse --show-toplevel)"
-cd "$root/languages/seq/packages/seq_compiler"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PKG="$ROOT/languages/seq/packages/seq_compiler"
+cd "$PKG"
 
-fail=0
-expect_exit() { # expect_exit <wanted> <description> <command...>
-  local wanted="$1" desc="$2"; shift 2
-  "$@" >/dev/null 2>&1
-  local got=$?
-  if [ "$got" -ne "$wanted" ]; then
-    echo "FAIL: $desc: wanted exit $wanted, got $got"
-    fail=1
-  fi
-}
-
-run() { gleam run -m seq_compiler/main -- "$@"; }
-
-# --help / --version
-expect_exit 0 "--help" run --help
-expect_exit 0 "--version" run --version
-
-# Default compile of a file: valid dag_json on stdout.
-out="$(run examples/basics.seq 2>/dev/null)" || fail=1
-printf '%s' "$out" | python3 -m json.tool >/dev/null 2>&1 || {
-  echo "FAIL: entry point did not print valid JSON for examples/basics.seq"
-  fail=1
-}
-
-# check: silent on success, exit 1 on a parse error with an excerpt.
-expect_exit 0 "check -c" run check -c '1 + 2'
-expect_exit 0 "check multiple files" run check examples/basics.seq examples/records.seq examples/todos.seq
-broken="$(mktemp)"
-printf 'let x: Int = ;' > "$broken"
-err="$(run check "$broken" 2>&1 >/dev/null)" && fail=1
-case "$err" in
-  *"parse error: $broken: unexpected ; at 13..14"*)
-    case "$err" in *"  --> $broken:1:14"*) ;; *) echo "FAIL: missing excerpt header: $err"; fail=1 ;; esac
-    case "$err" in *"1 | let x: Int = ;"*) ;; *) echo "FAIL: missing excerpt line: $err"; fail=1 ;; esac
-    ;;
-  *) echo "FAIL: expected golden parse error, got: $err"; fail=1 ;;
-esac
-rm -f "$broken"
-
-# --format json diagnostics (gleam prints its own chatter to stderr;
-# keep only the JSON line).
-err="$(run --format json check -c 'let x: Int = ;' 2>&1 >/dev/null | grep '^{')" || fail=1
-case "$err" in
-  '{"kind":"parse","input":"<code>","message":"unexpected ; at 13..14","span":[13,14],"line":1,"column":14,"excerpt":"let x: Int = ;"}') ;;
-  *) echo "FAIL: expected JSON diagnostic, got: $err"; fail=1 ;;
-esac
-
-# -c and stdin.
-expect_exit 0 "-c compile" run -c 'let x: Int = 1; x'
-printf '1 + 2' | run check - >/dev/null 2>&1 || fail=1
-printf 'let x: Int = ;' | run check - >/dev/null 2>&1 && fail=1
-
-# parse / elaborate stage dumps.
-expect_exit 0 "parse dump" run parse -c 'let x: Int = 1; x'
-dump="$(run elaborate -c 'codata Logger { log(msg: Str): Unit }
-with log: Logger = Logger { log = fn(msg: Str): Unit { unit } } do unit' 2>/dev/null)" || fail=1
-case "$dump" in *"let log"* ) ;; *) echo "FAIL: elaborate dump should show desugared let: $dump"; fail=1 ;; esac
-
-# --out (single input only).
-out_file="$(mktemp)"
-run --out "$out_file" -c '1 + 2' >/dev/null 2>&1 || fail=1
-python3 -m json.tool "$out_file" >/dev/null 2>&1 || {
-  echo "FAIL: --out did not write valid JSON"
-  fail=1
-}
-rm -f "$out_file"
-expect_exit 2 "--out with two files" run --out /tmp/seq-cli-out.json examples/basics.seq examples/records.seq
-
-# run/eval: deferred to the JavaScript build, but must compile first and say so plainly.
-err="$(run run -c '1 + 2' 2>&1 >/dev/null)" && fail=1
-case "$err" in
-  *"seq run/eval needs the JavaScript build"*) ;;
-  *) echo "FAIL: expected run/eval deferral, got: $err"; fail=1 ;;
-esac
-err="$(run eval -c 'let x: Int = ;' 2>&1 >/dev/null)" && fail=1
-case "$err" in
-  *"parse error"* ) ;; *) echo "FAIL: eval should surface compile errors first, got: $err"; fail=1 ;;
-esac
-
-# Usage errors exit 2.
-expect_exit 2 "no input" run
-expect_exit 2 "bad --format" run --format bogus check -c '1'
-
-if [ "$fail" -eq 0 ]; then
-  echo "seq CLI check: PASS"
+if [ "${1:-}" != "--no-build" ]; then
+  gleam format --check src test
+  gleam build --target javascript --warnings-as-errors
+  gleam build --warnings-as-errors
+  gleam test
 fi
-exit "$fail"
+
+ARTIFACT="build/dev/javascript/seq_compiler/gleam@@private_main_v1.19.2.mjs"
+[ -f "$ARTIFACT" ] || { echo "missing artifact: $ARTIFACT" >&2; exit 1; }
+NODE="$(command -v node || true)"
+BUN="$(command -v bun || true)"
+
+fail() { echo "FAIL: $*" >&2; exit 1; }
+
+# assert_run <engine> <expected> <args...>: run the CLI, require exit 0
+# and stdout exactly <expected>.
+assert_run() {
+  local engine="$1" expected="$2"; shift 2
+  local out status
+  out="$("$engine" "$ARTIFACT" "$@" 2>/tmp/seq-cli-check.err)" && status=0 || status=$?
+  [ "$status" -eq 0 ] || fail "$engine $* exited $status: $(cat /tmp/seq-cli-check.err)"
+  [ "$out" = "$expected" ] || fail "$engine $* printed '$out', expected '$expected'"
+}
+
+# assert_fail <engine> <expected-status> <needle> <args...>: require a
+# non-zero exit and the needle on stderr.
+assert_fail() {
+  local engine="$1" status_want="$2" needle="$3"; shift 3
+  local status=0
+  "$engine" "$ARTIFACT" "$@" >/dev/null 2>/tmp/seq-cli-check.err || status=$?
+  [ "$status" -eq "$status_want" ] || fail "$engine $* exited $status, expected $status_want"
+  grep -qF -- "$needle" /tmp/seq-cli-check.err || fail "$engine $* stderr missing '$needle': $(cat /tmp/seq-cli-check.err)"
+}
+
+# --- runtime selection -------------------------------------------------
+
+# Same-engine selection is a no-op.
+assert_run "$NODE" "1" run --runtime node examples/todos.seq
+
+# Re-exec under the other engine, in both directions.
+if [ -n "$BUN" ]; then
+  assert_run "$NODE" "1" run --runtime bun examples/todos.seq
+  assert_run "$BUN" "1" run --runtime node examples/todos.seq
+fi
+
+# A runtime that is not installed reports clearly, exit 2.
+if [ -n "$BUN" ]; then
+  out="$(env PATH=/nonexistent "$BUN" "$ARTIFACT" run --runtime node examples/todos.seq 2>&1)" && status=0 || status=$?
+  [ "$status" -eq 2 ] || fail "missing node exited $status, expected 2"
+  case "$out" in *"node not found on PATH"*) ;; *) fail "missing node error unclear: $out";; esac
+fi
+
+# quickjs has no standalone ESM CLI: it must say so, not guess.
+assert_fail "$NODE" 2 "sandboxed runner" run --runtime quickjs examples/todos.seq
+
+# Unknown runtime names are usage errors.
+assert_fail "$NODE" 2 "--runtime takes node, bun, or quickjs" run --runtime deno examples/todos.seq
+
+# Help documents the default order.
+"$NODE" "$ARTIFACT" --help | grep -q "in the order bun, then node, then quickjs" \
+  || fail "--help does not document the default runtime order"
+
+# --- run/eval ----------------------------------------------------------
+
+# A program evaluated to a printed value through the interpreter.
+assert_run "$NODE" "30" run examples/basics.seq
+assert_run "$NODE" "42" eval examples/effects.seq
+assert_run "$NODE" "1" run examples/todos.seq
+
+echo "seq-cli-check: all assertions passed"

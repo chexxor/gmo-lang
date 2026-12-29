@@ -32,18 +32,19 @@ pub fn javascript_stub() -> Nil {
 
 @target(erlang)
 pub fn main() -> Nil {
-  cli.main(
-    cli.Host(
-      argv: argv,
-      read_file: read_file,
-      write_file: write_file,
-      read_stdin: read_stdin,
-      halt: halt,
-      evaluate: fn(sources, options) {
-        cli.defer_evaluation(main_host(), sources, options)
-      },
-    ),
-  )
+  cli.main(cli.Host(
+    argv: argv,
+    read_file: read_file,
+    write_file: write_file,
+    read_stdin: read_stdin,
+    halt: halt,
+    evaluate: fn(sources, options) {
+      cli.defer_evaluation(main_host(), sources, options)
+    },
+    // The BEAM build cannot re-exec into a JS engine; defer_evaluation
+    // reports that plainly when run/eval is requested.
+    ensure_runtime: fn(_) { Ok(Nil) },
+  ))
 }
 
 @target(erlang)
@@ -55,5 +56,6 @@ fn main_host() -> cli.Host {
     read_stdin: read_stdin,
     halt: halt,
     evaluate: fn(_, _) { Nil },
+    ensure_runtime: fn(_) { Ok(Nil) },
   )
 }
