@@ -56,3 +56,7 @@ records the move (`notes/porting-modula-world-model.md`) stays local to `error-r
 - 2026-12-15 — `world_verify --all` in a fresh worktree marks trap-11 suspect: its verify runs the untracked
   `languages/gmo/packages/gleam_cli/dist/eyg`, absent there. Fix first: `ln -sfn <main-checkout>/packages/gleam_cli/dist languages/gmo/packages/gleam_cli/dist`
   (gitignored, ~0.1 s); undo a suspect write with `git checkout -- docs/world/traps.md`. verify: `test -e languages/gmo/packages/gleam_cli/dist/eyg`
+
+- 2026-12-29 — Gleam's incremental build silently skips a foreign `.erl` with a syntax
+  error: `gleam build` says "Compiled in 0.23s" but no `.beam` appears, and the first
+  probe loading it crashes "A function was called but it did not exist". Fix: `gleam clean && gleam build` (5.35 s wall @measured 2026-12-29), which surfaces the error; check the artifact. verify: `test -f languages/seq/packages/seq_compiler/build/dev/erlang/seq_compiler/ebin/seq_compiler_ffi.beam`
