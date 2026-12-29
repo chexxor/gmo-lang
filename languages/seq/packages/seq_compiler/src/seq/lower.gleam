@@ -62,7 +62,12 @@ pub fn lower(expr: ast.Expr) -> ir.Node(Nil) {
         False -> ir.let_(name, lower(value), lower(body))
       }
     ast.If(cond:, then:, else_:, ..) ->
-      ir.match(lower(cond), [#("True", lower(then)), #("False", lower(else_))])
+      // Match handlers are called with the payload, so they must be
+      // functions; the payload (unit) is discarded.
+      ir.match(lower(cond), [
+        #("True", ir.lambda("__seq_if_payload", lower(then))),
+        #("False", ir.lambda("__seq_if_payload", lower(else_))),
+      ])
     ast.RecordLit(fields:, ..) ->
       ir.record(list.map(fields, fn(f) { #(f.0, lower(f.1)) }))
     ast.Select(expr:, field:, ..) -> ir.get(lower(expr), field)
@@ -98,7 +103,15 @@ pub fn lower(expr: ast.Expr) -> ir.Node(Nil) {
         ast.Add -> ir.add(l, r)
         ast.Sub -> ir.subtract(l, r)
         ast.Mul -> ir.multiply(l, r)
-        ast.Lt -> ir.call(ir.call(ir.builtin("int_compare"), [l]), [r])
+        // `int_compare` yields an ordering tag, not a Bool; fold it
+        // into True/False so `if` and other Bool positions see the
+        // tag set the If lowering matches on.
+        ast.Lt ->
+          ir.match(ir.call(ir.call(ir.builtin("int_compare"), [l]), [r]), [
+            #("Lt", ir.lambda("__seq_lt_payload", ir.true())),
+            #("Eq", ir.lambda("__seq_lt_payload", ir.false())),
+            #("Gt", ir.lambda("__seq_lt_payload", ir.false())),
+          ])
         ast.Eq -> ir.call(ir.call(ir.builtin("equal"), [l]), [r])
       }
     }
