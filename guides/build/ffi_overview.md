@@ -1,6 +1,7 @@
 ---
 name: FFI overview
 description: One page explaining how an EYG program touches the outside world, what is decided and what is still a plan.
+languages: EYG, GMO
 ---
 
 # The foreign boundary, in one page

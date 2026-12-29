@@ -1,6 +1,7 @@
 ---
 name: File resolution
 description: How EYG resolves imports and filesystem paths in CLI programs.
+languages: EYG, GMO
 group: Language
 order: 100
 ---

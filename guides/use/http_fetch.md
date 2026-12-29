@@ -1,6 +1,7 @@
 ---
 name: http fetch
 description: Create and dispatch HTTP requests.
+languages: EYG, GMO
 group: Effects
 order: 260
 ---

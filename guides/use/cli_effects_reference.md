@@ -1,6 +1,7 @@
 ---
 name: CLI effects reference
 description: Reference for effects implemented by the eyg CLI .
+languages: EYG, GMO
 group: Effects
 order: 200
 ---

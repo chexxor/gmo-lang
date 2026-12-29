@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: eyg signatory list
 description: list local signatory metadata
 group: Tooling

@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: eyg help
 description: help,
 group: Tooling

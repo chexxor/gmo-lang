@@ -203,6 +203,23 @@ function linkedCommands(commands) {
   return out.join("\n");
 }
 
+// Preserved through regeneration: hand-maintained frontmatter that the
+// generator does not own (e.g. the `languages:` tag). Everything else
+// around the generated page is regenerated from source.
+const preservedFrontmatter = ["languages"];
+
+function preserveFrontmatter(existingPath, generated) {
+  let existing = "";
+  try { existing = readFileSync(existingPath, "utf8"); } catch { return generated; }
+  const match = existing.match(/^---\n([\s\S]*?)\n---/);
+  if (!match) return generated;
+  const kept = match[1]
+    .split("\n")
+    .filter((line) => preservedFrontmatter.some((key) => line.startsWith(key + ":")));
+  if (kept.length === 0) return generated;
+  return generated.replace(/^---\n/, "---\n" + kept.join("\n") + "\n");
+}
+
 function verbatimTail(tailLines) {
   return tailLines.join("\n");
 }
@@ -303,6 +320,13 @@ const pages = generated.map((command, i) => ({
   text: renderCommandPage(command, 280 + i),
 }));
 
+// Keep hand-maintained frontmatter (languages:) across regeneration.
+const preservedIndex = preserveFrontmatter(page, index);
+const preservedPages = pages.map(({ path, text }) => ({
+  path,
+  text: preserveFrontmatter(path, text),
+}));
+
 if (process.argv.includes("--check")) {
   const check = (label, path, wanted) => {
     let current;
@@ -317,8 +341,8 @@ if (process.argv.includes("--check")) {
       process.exit(1);
     }
   };
-  check("guides/use/commands.md", page, index);
-  for (const { path, text } of pages) {
+  check("guides/use/commands.md", page, preservedIndex);
+  for (const { path, text } of preservedPages) {
     const label = "guides/use/commands/" + path.slice(pagesDir.length + 1);
     check(label, path, text);
   }
@@ -326,9 +350,9 @@ if (process.argv.includes("--check")) {
     "commands.md and " + pages.length + " command pages are current with args.gleam",
   );
 } else {
-  writeFileSync(page, index);
+  writeFileSync(page, preservedIndex);
   mkdirSync(pagesDir, { recursive: true });
-  for (const { path, text } of pages) writeFileSync(path, text);
+  for (const { path, text } of preservedPages) writeFileSync(path, text);
   console.log(
     "wrote guides/use/commands.md and " + pages.length + " command pages",
   );

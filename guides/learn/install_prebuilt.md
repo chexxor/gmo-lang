@@ -1,6 +1,7 @@
 ---
 name: install a prebuilt binary
 description: How to install the eyg CLI from a prebuilt binary.
+languages: EYG, GMO
 group: Start here
 order: 10
 ---

@@ -1,6 +1,7 @@
 ---
 name: Classes in packets
 description: A realistic pantry-ledger project built from class-using packets - declaring instances, using holes, polymorphic helpers, sugared strings, and imported dictionaries named explicitly.
+languages: GMO
 group: Language
 order: 275
 ---

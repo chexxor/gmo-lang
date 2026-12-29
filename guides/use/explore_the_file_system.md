@@ -1,6 +1,7 @@
 ---
 name: explore the file system
 description: How to list directory contents, find files and read file contents.
+languages: EYG, GMO
 group: Effects
 order: 230
 ---

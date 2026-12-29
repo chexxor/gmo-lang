@@ -1,6 +1,7 @@
 ---
 name: Publishing and maintaining modules
 description: How an EYG module is made, published, and maintained - the publish path, what the hub stores, and what it does not store yet.
+languages: EYG, GMO
 ---
 
 # Publishing and maintaining modules

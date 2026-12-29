@@ -1,6 +1,7 @@
 ---
 name: Workspace modules
 description: Reference unpublished modules by relative path while developing.
+languages: EYG, GMO
 group: Language
 order: 110
 ---

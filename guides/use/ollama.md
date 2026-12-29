@@ -1,6 +1,7 @@
 ---
 name: ollama
 description: Talk to a locally running Ollama instance from EYG scripts using Fetch.
+languages: EYG, GMO
 group: Integrations
 order: 530
 ---

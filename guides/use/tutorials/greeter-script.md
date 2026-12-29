@@ -1,6 +1,7 @@
 ---
 name: Greeter script
 description: A script module that takes arguments and returns an exit code.
+languages: EYG, GMO
 group: Tutorials
 order: 46
 ---

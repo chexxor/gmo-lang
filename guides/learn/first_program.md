@@ -1,6 +1,7 @@
 ---
 name: First program
 description: Install EYG and write your first program in five minutes.
+languages: EYG, GMO
 group: Start here
 order: 15
 ---

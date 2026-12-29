@@ -1,6 +1,7 @@
 ---
 name: EYG in a browser
 description: Embed EYG in a web page - native JavaScript runs the page while EYG keeps the rules you can trust, shown with a small game.
+languages: EYG, GMO
 group: Start here
 order: 35
 ---

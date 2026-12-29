@@ -1,6 +1,7 @@
 ---
 name: Records
 description: The operations a user commonly needs on records — which are covered, which have examples, and which do not yet exist.
+languages: EYG, GMO
 group: Language
 order: 130
 ---

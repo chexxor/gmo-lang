@@ -1,6 +1,7 @@
 ---
 name: Writing scripts
 description: Write scripts to run on your computer.
+languages: EYG, GMO
 group: Start here
 order: 30
 ---

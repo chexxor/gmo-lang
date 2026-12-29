@@ -1,6 +1,7 @@
 ---
 name: EYG overview
 description: What EYG is, why it is effects-only, who it is for, and where to read next.
+languages: EYG, GMO
 group: Start here
 order: 5
 ---

@@ -1,6 +1,7 @@
 ---
 name: Sharing transformer macros with other people
 description: Bundle a module of transformer macros, land it in the local block store, and use it from another file by CID import — gmo binary only; upstream EYG has no expansion phase.
+languages: GMO
 ---
 
 # Sharing transformer macros

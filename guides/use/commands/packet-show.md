@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: eyg packet show
 description: render a local packet record chain
 group: Tooling

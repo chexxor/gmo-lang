@@ -1,6 +1,7 @@
 ---
 name: Embedding EYG in Erlang programs
 description: Step by step guide to using EYG types, effects and packages from erlang.
+languages: EYG, GMO
 group: Embedding
 order: 410
 ---

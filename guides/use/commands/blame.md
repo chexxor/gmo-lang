@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: eyg blame
 description: attribute a name's supersession chain
 group: Tooling

@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: eyg signatory initial
 description: create a signatory principal
 group: Tooling

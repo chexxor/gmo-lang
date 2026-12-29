@@ -1,6 +1,7 @@
 ---
 name: Implementing EYG
 description: How to build an alternative runtime or compiler against the EYG IR and its conformance suites.
+languages: EYG, GMO
 group: Semantics
 order: 610
 ---

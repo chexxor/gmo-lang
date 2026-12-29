@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: Command reference
 description: Every eyg command, flag and input form, generated from the CLI's own help text - the page that cannot drift from the binary.
 group: Tooling

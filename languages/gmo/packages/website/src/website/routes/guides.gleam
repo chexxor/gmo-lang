@@ -27,6 +27,7 @@ pub type Guide {
     description: String,
     group: String,
     order: Int,
+    languages: List(String),
     document: jot.Document,
   )
 }
@@ -63,19 +64,47 @@ fn all(root) -> List(Guide) {
       list.key_find(front, "order")
       |> result.unwrap("")
       |> to_int
-    Ok(Guide(slug:, name:, description:, group:, order:, document:))
+    use languages <- result.try(parse_languages(front))
+    Ok(Guide(slug:, name:, description:, group:, order:, languages:, document:))
   })
   |> list.sort(fn(a, b) { int.compare(a.order, b.order) })
 }
 
-pub fn from_repo() {
-  all("../../../../guides")
+/// Parse and validate the `languages:` frontmatter field: a comma-separated
+/// list of EYG, GMO or SEQ. Missing or unknown values fail, so the guide
+/// is dropped from the index rather than silently mistagged; the
+/// `guide_languages_valid_test` gate reports the offending file.
+pub fn parse_languages(
+  front: List(#(String, String)),
+) -> Result(List(String), Nil) {
+  use raw <- result.try(list.key_find(front, "languages"))
+  let languages =
+    raw
+    |> string.split(",")
+    |> list.map(string.trim)
+    |> list.filter(fn(l) { l != "" })
+  case
+    languages == []
+    || list.any(languages, fn(l) { l != "EYG" && l != "GMO" && l != "SEQ" })
+  {
+    True -> Error(Nil)
+    False -> Ok(list.unique(languages))
+  }
 }
 
-/// Guides grouped for the index, in order of their `order:` frontmatter.
-/// Group headings appear in a fixed order; within a group guides are sorted.
-fn grouped() {
-  let groups = [
+pub fn from_repo() {
+  list.flatten([
+    all("../../../../guides"),
+    all("../../../../languages/seq/packages/seq_compiler/docs"),
+  ])
+}
+
+/// The curated group order for the index. Any group not listed here
+/// (e.g. Semantics, Apps) still appears — after the curated ones, in
+/// order of first appearance in the corpus — so a new `group:` value
+/// can never silently drop guides from the index.
+pub fn index_groups() -> List(#(String, List(Guide))) {
+  let curated = [
     "Start here",
     "Language",
     "Effects",
@@ -84,24 +113,43 @@ fn grouped() {
     "Integrations",
     "Contributing",
   ]
-  let by_group = from_repo() |> list.group(fn(guide) { guide.group })
-  list.flat_map(groups, fn(group) {
-    case dict.get(by_group, group) {
-      // dict.group reverses each group's list, so sort again to honour
-      // the `order:` frontmatter.
-      Ok(guides) ->
-        case guides {
-          [] -> []
-          _ -> [
-            group_section(#(
-              group,
-              list.sort(guides, fn(a, b) { int.compare(a.order, b.order) }),
-            )),
-          ]
-        }
-      Error(Nil) -> []
-    }
-  })
+  let guides = from_repo()
+  let by_group = guides |> list.group(fn(guide) { guide.group })
+  let sorted_guides = fn(guides: List(Guide)) {
+    list.sort(guides, fn(a, b) { int.compare(a.order, b.order) })
+  }
+  let curated_groups =
+    curated
+    |> list.filter_map(fn(group) {
+      case dict.get(by_group, group) {
+        Ok(guides) ->
+          case guides {
+            [] -> Error(Nil)
+            _ -> Ok(#(group, sorted_guides(guides)))
+          }
+        Error(Nil) -> Error(Nil)
+      }
+    })
+  let extra_groups =
+    guides
+    |> list.map(fn(guide) { guide.group })
+    |> list.unique
+    |> list.filter(fn(group) { !list.contains(curated, group) })
+    |> list.filter_map(fn(group) {
+      case dict.get(by_group, group) {
+        Ok(guides) -> Ok(#(group, sorted_guides(guides)))
+        Error(Nil) -> Error(Nil)
+      }
+    })
+  list.append(curated_groups, extra_groups)
+}
+
+/// Guides grouped for the index, in order of their `order:` frontmatter.
+/// Group headings appear in the curated order, then any others; within a
+/// group guides are sorted.
+fn grouped() {
+  index_groups()
+  |> list.map(group_section)
   |> list.flatten
 }
 
@@ -152,6 +200,48 @@ fn layout(path, title, description, body) {
   |> asset.done()
 }
 
+/// Guides that apply to one language, or every guide when the selection is
+/// "All". Used by the language filter; the index also carries the same
+/// decision in `data-languages` attributes for the client-side selector.
+pub fn for_language(guides: List(Guide), language: String) -> List(Guide) {
+  case language {
+    "All" -> guides
+    _ ->
+      list.filter(guides, fn(guide) { list.contains(guide.languages, language) })
+  }
+}
+
+/// The language selector, shared by the index and guide pages. Buttons
+/// drive `setLanguage`, which hides every `[data-languages]` element that
+/// does not name the selected language and shows the rest. On the index
+/// the elements are guide cards; inside a guide they are per-section
+/// callouts (see `guides/use/writing_guides.md`).
+fn language_selector() {
+  let buttons =
+    ["All", "EYG", "GMO", "SEQ"]
+    |> list.map(fn(lang) {
+      h.button(
+        [
+          a.id("lang-btn-" <> lang),
+          a.attribute("data-lang", lang),
+          a.class(case lang {
+            "All" ->
+              "border-2 border-black bg-black px-3 py-1 font-bold text-white"
+            _ -> "border-2 border-black px-3 py-1 font-bold"
+          }),
+        ],
+        [element.text(lang)],
+      )
+    })
+  h.nav([a.class("mb-6 flex items-center gap-2")], [
+    element.text("Language: "),
+    ..list.append(buttons, [h.script([], language_script)])
+  ])
+}
+
+const language_script =
+  "function setLanguage(lang){var els=document.querySelectorAll('[data-languages]');for(var i=0;i<els.length;i++){var ok=lang==='All'||els[i].getAttribute('data-languages').split(',').indexOf(lang)>=0;els[i].classList.toggle('hidden',!ok);}var btns=document.querySelectorAll('[data-lang]');for(var j=0;j<btns.length;j++){var on=btns[j].getAttribute('data-lang')===lang;btns[j].classList.toggle('bg-black',on);btns[j].classList.toggle('text-white',on);}window.__eygLang=lang;}document.querySelectorAll('[data-lang]').forEach(function(b){b.addEventListener('click',function(){setLanguage(b.getAttribute('data-lang'));});});document.querySelectorAll('blockquote').forEach(function(bq){var first=bq.firstElementChild;bq.classList.remove('pamphlet-callout');var m=bq.textContent.match(/^\\s*(EYG|GMO|SEQ)(\\s*\\+\\s*(EYG|GMO|SEQ))*/);if(m){var wrap=document.createElement('div');wrap.setAttribute('data-languages',m[0].replace(/\\s/g,'').replace(/\\+/g,','));wrap.classList.add('language-callout');bq.parentNode.insertBefore(wrap,bq);wrap.appendChild(bq);}});"
+
 fn index_body() {
   [
     components.header(),
@@ -164,6 +254,7 @@ fn index_body() {
           "Static references for installing EYG, writing programs, using effects, and embedding the runtime.",
         ),
       ]),
+      language_selector(),
       ..grouped()
     ]),
     components.footer(),
@@ -179,10 +270,11 @@ fn group_section(pair) {
 }
 
 fn card(guide) {
-  let Guide(slug:, name:, description:, ..) = guide
+  let Guide(slug:, name:, description:, languages:, ..) = guide
   h.a(
     [
       a.href("/guides/" <> slug),
+      a.attribute("data-languages", string.join(languages, ",")),
       a.class(
         "block border-2 border-black bg-white p-4 shadow-md hover:bg-green-100",
       ),
@@ -250,6 +342,7 @@ fn guide_body(guide) {
           h.a([a.href("/guides"), a.class("font-bold underline")], [
             element.text("Guides"),
           ]),
+          language_selector(),
           h.article([a.class("pamphlet mt-4")], [content]),
         ]),
         components.footer(),

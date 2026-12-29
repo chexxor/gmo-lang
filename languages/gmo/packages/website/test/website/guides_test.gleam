@@ -9,6 +9,40 @@ import simplifile
 // to a real slug, and every markdown table must stay well formed under the
 // site's parser (jot). See the doc comments on the two `pub fn` tests.
 
+/// Gate for the `languages:` frontmatter field.
+///
+/// Every guide in guides/ and in the SEQ docs tree must carry
+/// `languages:` naming only EYG, GMO or SEQ. See
+/// guides/use/writing_guides.md for the convention.
+pub fn guide_languages_valid_test() {
+  let problems =
+    [
+      "../../../../guides",
+      "../../../../languages/seq/packages/seq_compiler/docs",
+    ]
+    |> list.flat_map(fn(root) {
+      let assert Ok(paths) = simplifile.get_files(root)
+      paths
+      |> list.filter(fn(path) { string.ends_with(path, ".md") })
+      |> list.map(fn(path) {
+        let assert Ok(text) = simplifile.read(path)
+        let #(front, _) = pamphlet.parse(text)
+        case list.key_find(front, "languages") {
+          Error(Nil) -> [path <> ": missing languages: frontmatter"]
+          Ok(raw) ->
+            raw
+            |> string.split(",")
+            |> list.map(string.trim)
+            |> list.filter(fn(l) { l != "" })
+            |> list.filter(fn(l) { l != "EYG" && l != "GMO" && l != "SEQ" })
+            |> list.map(fn(l) { path <> ": unknown language " <> l })
+        }
+      })
+      |> list.flatten
+    })
+  problems |> should.equal([])
+}
+
 /// Gate for guide markdown links.
 ///
 /// Guide pages are served under /guides/<slug>/ (trailing slash in the

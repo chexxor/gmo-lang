@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: eyg packet publish
 description: extend a packet record
 group: Tooling

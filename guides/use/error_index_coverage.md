@@ -1,6 +1,7 @@
 ---
 name: Error index coverage
 description: STUB - what the error-index artefact covers today, what is still missing from it, and the trigger that will complete it. It is a status page, not the index itself.
+languages: EYG, GMO
 group: Tooling
 order: 350
 ---

@@ -1,6 +1,7 @@
 ---
 name: Changelog
 description: STUB - the changelog artefact is registered, but no change record exists yet. This page names the gap and the trigger that will fill it; it deliberately has no content.
+languages: EYG, GMO
 group: Tooling
 order: 330
 ---

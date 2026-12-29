@@ -1,6 +1,7 @@
 ---
 name: Party picker
 description: Roll dice and flip coins with the Random and Flip effects.
+languages: EYG, GMO
 group: Tutorials
 order: 43
 ---

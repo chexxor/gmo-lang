@@ -1,6 +1,7 @@
 ---
 name: Key custody
 description: The human process around the signing keys of the record tier - who holds them, what happens on departure, compromise at 3am, and rotation.
+languages: EYG, GMO
 group: Tooling
 order: 315
 ---

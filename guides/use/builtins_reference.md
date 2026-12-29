@@ -1,6 +1,7 @@
 ---
 name: Builtins reference
 description: Reference of every builtin function defined.
+languages: EYG, GMO
 group: Language
 order: 220
 ---

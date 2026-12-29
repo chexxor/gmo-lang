@@ -1,6 +1,7 @@
 ---
 name: EYG grammar
 description: The surface grammar of EYG text, derived from the parser, with a one-line semantics note per production. The syntax guide teaches the language; this page pins its shape.
+languages: EYG, GMO
 group: Start here
 order: 22
 ---

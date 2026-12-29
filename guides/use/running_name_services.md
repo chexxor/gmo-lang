@@ -1,6 +1,7 @@
 ---
 name: Running name-resolution services
 description: The services EYG name resolution requires and how to run them - directories (DNS TXT, well-known, git track, gateways) on the publisher side, the built-in resolver and trust pin on the consumer side, and the external-evidence services that are pointers, not operations.
+languages: EYG, GMO
 group: Integrations
 order: 560
 ---

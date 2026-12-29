@@ -1,6 +1,7 @@
 ---
 name: Embedding EYG in Gleam programs
 description: How to use EYG as an embedded scripting language in Gleam.
+languages: EYG, GMO
 group: Embedding
 order: 400
 ---

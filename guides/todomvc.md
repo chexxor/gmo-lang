@@ -2,6 +2,7 @@
 name: TodoMVC in EYG
 slug: todomvc
 description: Build a TodoMVC-style to-do app: a pure EYG state machine compiled to JavaScript, with a native page owning rendering and storage.
+languages: EYG, GMO
 group: Apps
 order: 35
 ---

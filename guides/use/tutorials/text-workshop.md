@@ -1,6 +1,7 @@
 ---
 name: Text workshop
 description: Turn a list of words into a shouting report with pure builtins.
+languages: EYG, GMO
 group: Tutorials
 order: 40
 ---

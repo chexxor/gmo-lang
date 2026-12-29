@@ -1,6 +1,7 @@
 ---
 name: Understanding the formal proof
 description: Where to start reading the machine-checked class-dictionary proof — the layer map, what properties a language like EYG has to satisfy, how the Lean file is built, what sugar versus core means, what proving the IR instead of the surface language means, and exactly where the proof stops. Written for an EYG developer who has never written a tactic.
+languages: EYG, GMO
 ---
 
 ## Read this first

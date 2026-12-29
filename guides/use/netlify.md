@@ -1,6 +1,7 @@
 ---
 name: netlify
 description: Call the Netlify API from EYG scripts using Fetch.
+languages: EYG, GMO
 group: Integrations
 order: 520
 ---

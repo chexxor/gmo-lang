@@ -1,6 +1,7 @@
 ---
 name: Literate snippets
 description: Keep runnable examples in a .eyg file next to a .md guide and insert them at build time.
+languages: EYG, GMO
 group: Tooling
 order: 310
 ---

@@ -1,6 +1,7 @@
 ---
 name: locate me
 description: When a user makes a location specific query (what is the weather tomorrow) or asks for anything relative to their location.
+languages: EYG, GMO
 group: Effects
 order: 250
 ---

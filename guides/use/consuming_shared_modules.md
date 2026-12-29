@@ -1,6 +1,7 @@
 ---
 name: Using modules other people published
 description: How to reference, inspect, and trust a published EYG module, where its documentation lives, and how to send a fix back.
+languages: EYG, GMO
 ---
 
 # Using modules other people published

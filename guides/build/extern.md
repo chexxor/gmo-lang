@@ -1,6 +1,7 @@
 ---
 name: Externs and link
 description: Modules declare dependencies with extern; a loader supplies answers at link time, checking coverage and ascriptions before any module code runs.
+languages: EYG, GMO
 group: Language
 order: 115
 ---

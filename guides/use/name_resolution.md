@@ -1,6 +1,7 @@
 ---
 name: Name resolution
 description: How an EYG packet name is registered and resolved - the vocabulary (records, directories, gateways, pins, witnesses), the three name tiers, the directory ladder, the trust rules, and the fediverse lineage of the design.
+languages: EYG, GMO
 group: Tooling
 order: 276
 ---

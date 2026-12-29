@@ -1,6 +1,7 @@
 ---
 name: Managing signatories
 description: Create, inspect, protect, and use signatories with the EYG CLI.
+languages: EYG, GMO
 group: Tooling
 order: 310
 ---

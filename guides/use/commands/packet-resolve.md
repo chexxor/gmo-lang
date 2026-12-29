@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: eyg packet resolve
 description: first contact with a packet record
 group: Tooling

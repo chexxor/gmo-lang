@@ -1,6 +1,7 @@
 ---
 name: Writing a backend for the EYG IR
 description: How to add a second runtime or compiler: what the IR guarantees, what a backend must supply, and what may change without breaking published programs.
+languages: EYG, GMO
 ---
 
 # Writing a backend for the EYG IR

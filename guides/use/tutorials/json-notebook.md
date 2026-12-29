@@ -1,6 +1,7 @@
 ---
 name: JSON notebook
 description: Parse a JSON note and fingerprint it with a hash.
+languages: EYG, GMO
 group: Tutorials
 order: 45
 ---

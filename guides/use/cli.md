@@ -1,6 +1,7 @@
 ---
 name: cli
 description: The eyg command line - what each stream carries, and the machine-readable diagnostic form chosen by --format.
+languages: EYG, GMO
 group: Tooling
 order: 270
 ---

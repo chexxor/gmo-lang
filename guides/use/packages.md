@@ -1,6 +1,7 @@
 ---
 name: packages
 description: How an EYG program finds a module by name - reference forms, the lookup ladder, moving modules between machines with bundle and add, sourcing a name from a directory with packet procure, pinning resolutions with a lockfile, and what is decided but not yet wired (directories, qualified names, interface accepts).
+languages: EYG, GMO
 group: Tooling
 order: 275
 ---

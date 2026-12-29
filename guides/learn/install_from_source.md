@@ -1,6 +1,7 @@
 ---
 name: install from source
 description: How to compile and install the eyg CLI from source.
+languages: EYG, GMO
 group: Start here
 order: 12
 ---

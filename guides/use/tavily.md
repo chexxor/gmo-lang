@@ -1,6 +1,7 @@
 ---
 name: tavily
 description: Run web searches from EYG scripts against the Tavily API using Fetch.
+languages: EYG, GMO
 group: Integrations
 order: 540
 ---

@@ -1,6 +1,7 @@
 ---
 name: github
 description: Call the GitHub API from EYG programs running in the eyg.run web workspace.
+languages: EYG, GMO
 group: Integrations
 order: 500
 ---

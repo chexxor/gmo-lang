@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: eyg gc
 description: collect the block store
 group: Tooling

@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: eyg trust
 description: pin the key a name's records must be signed by
 group: Tooling

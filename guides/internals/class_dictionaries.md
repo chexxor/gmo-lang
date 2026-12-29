@@ -1,6 +1,7 @@
 ---
 name: Class dictionaries
 description: How the modula class-dictionary elaboration works - a class is a record type, an instance is a value, and a class name in a value position selects the dictionary by type. What the CLI can and cannot do with it today.
+languages: EYG, GMO
 ---
 
 ## Read this first

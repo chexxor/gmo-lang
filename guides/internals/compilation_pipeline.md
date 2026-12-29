@@ -1,6 +1,7 @@
 ---
 name: From text to a running program
 description: The stages a program passes through as implemented in the gmo peer's tree (languages/gmo/packages/), which package owns each stage, and where to look when one stage behaves surprisingly. Upstream EYG runs the same shape minus the opt-in stages (macro expansion, --classes, --policy), called out wherever they appear.
+languages: EYG, GMO
 ---
 
 # From text to a running program

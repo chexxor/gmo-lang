@@ -1,6 +1,7 @@
 ---
 name: EYG for Gleam users
 description: What is different when you already know Gleam.
+languages: EYG, GMO
 group: Start here
 order: 25
 ---

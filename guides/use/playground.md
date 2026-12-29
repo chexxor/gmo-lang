@@ -1,6 +1,7 @@
 ---
 name: Playground
 description: STUB - the playground artefact is registered; a web playground is a website concept, not a shipped feature, and this page names the gap and its trigger.
+languages: EYG, GMO
 group: Tooling
 order: 360
 ---

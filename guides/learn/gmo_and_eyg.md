@@ -1,6 +1,7 @@
 ---
 name: GMO and EYG
 description: How GMO relates to EYG, and how the two interoperate through the EYG IR.
+languages: EYG, GMO
 group: Start here
 order: 10
 ---

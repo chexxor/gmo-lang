@@ -1,6 +1,7 @@
 ---
 name: Literate programs
 description: How EYG's literate guides work - one .lit file interleaving prose and code, woven into a readable .md and tangled into runnable EYG - and how to maintain them.
+languages: EYG, GMO
 group: Contributing
 order: 900
 ---

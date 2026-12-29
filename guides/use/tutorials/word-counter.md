@@ -1,6 +1,7 @@
 ---
 name: Word counter
 description: Write a note, read it back, and count its lines.
+languages: EYG, GMO
 group: Tutorials
 order: 42
 ---

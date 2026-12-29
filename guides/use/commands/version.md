@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: eyg version
 description: version,
 group: Tooling

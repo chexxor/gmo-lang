@@ -1,6 +1,7 @@
 ---
 name: IR semantics reference
 description: The evaluation rules of EYG - the IR node taxonomy, effect algebra, builtins, and the guarantees every implementation shares.
+languages: EYG, GMO, SEQ
 group: Semantics
 order: 600
 ---

@@ -1,6 +1,7 @@
 ---
 name: macros
 description: Transformer macros over syntax-as-data in the gmo binary, always on — built up step by step.
+languages: GMO
 date: 2026-12-25
 ---
 

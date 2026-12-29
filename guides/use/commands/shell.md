@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: eyg shell
 description: start a shell
 group: Tooling

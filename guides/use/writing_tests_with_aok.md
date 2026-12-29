@@ -1,6 +1,7 @@
 ---
 name: Writing tests with aok
 description: Write typed EYG tests with assertions and ordered computer-effect expectations.
+languages: EYG, GMO
 group: Tooling
 order: 300
 ---

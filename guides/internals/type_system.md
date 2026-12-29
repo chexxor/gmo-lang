@@ -1,6 +1,7 @@
 ---
 name: EYG type system reference
 description: The type taxonomy, how checking works, inference, type variables, mismatch semantics and effect typing - what the checker knows and what it reports.
+languages: EYG, GMO
 group: Semantics
 order: 605
 ---

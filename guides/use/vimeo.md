@@ -1,6 +1,7 @@
 ---
 name: vimeo
 description: Call the Vimeo API from EYG programs running in the eyg.run web workspace.
+languages: EYG, GMO
 group: Integrations
 order: 550
 ---

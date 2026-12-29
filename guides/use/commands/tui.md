@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: eyg tui
 description: start the tui
 group: Tooling

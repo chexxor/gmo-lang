@@ -1,6 +1,7 @@
 ---
 name: Error index
 description: Every corpus error with its program and message.
+languages: EYG, GMO
 group: Tooling
 order: 290
 ---

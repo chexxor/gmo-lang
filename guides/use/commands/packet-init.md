@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: eyg packet init
 description: sign the genesis record for a packet
 group: Tooling

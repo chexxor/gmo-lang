@@ -1,6 +1,7 @@
 ---
 name: Comparing the package system to familiar package systems
 description: How EYG publishing and name resolution compare to npm, PyPI and Cargo - a terminology table, what each system does that EYG deliberately does not, where the comparison breaks, and the open naming questions for the anchor and package tiers.
+languages: EYG, GMO
 ---
 
 # Comparing the package system to familiar package systems

@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: eyg config
 description: read and write saved config values
 group: Tooling

@@ -1,6 +1,7 @@
 ---
 name: EYG syntax guide
 description: Syntax reference for the EYG text representation.
+languages: EYG, GMO
 group: Start here
 order: 20
 ---

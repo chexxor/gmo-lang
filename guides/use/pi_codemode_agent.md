@@ -1,6 +1,7 @@
 ---
 name: Pi codemode agent
 description: Run a pi agent whose only coding tool is EYG, with every effect decided by a host-side policy module before the host performs it.
+languages: EYG, GMO
 group: Tooling
 order: 320
 ---

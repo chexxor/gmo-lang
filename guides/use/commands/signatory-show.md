@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: eyg signatory show
 description: show signatory metadata and hub history
 group: Tooling

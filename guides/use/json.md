@@ -1,6 +1,7 @@
 ---
 name: json
 description: Encode, decode and parse JSON strings with EYG.
+languages: EYG, GMO
 group: Language
 order: 120
 ---

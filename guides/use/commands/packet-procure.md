@@ -1,4 +1,5 @@
 ---
+languages: EYG, GMO
 name: eyg packet procure
 description: resolve a name and land its module in the store
 group: Tooling

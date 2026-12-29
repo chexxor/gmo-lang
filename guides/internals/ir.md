@@ -1,6 +1,7 @@
 ---
 name: The EYG intermediate representation
 description: What the IR is, why there is no surface syntax, and how text becomes IR.
+languages: EYG, GMO, SEQ
 ---
 # The EYG Intermediate Representation
 

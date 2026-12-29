@@ -1,6 +1,7 @@
 ---
 name: How the EYG-IR interpreter runs a program
 description: The CEK machine in 1 — its registers, its step function, how builtins and effects work, and where to change it.
+languages: EYG, GMO, SEQ
 ---
 
 # How the EYG-IR interpreter runs a program

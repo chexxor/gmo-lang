@@ -1,6 +1,7 @@
 ---
 name: Compiling to JavaScript
 description: What `eyg compile` emits, which effects survive compilation, the integer limits of the JavaScript target, and how to run the result.
+languages: EYG, GMO
 group: Tooling
 order: 268
 ---
