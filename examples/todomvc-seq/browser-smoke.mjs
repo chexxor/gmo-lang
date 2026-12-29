@@ -77,10 +77,10 @@ assert((await counterText()).includes("1 item left"), "counter singularizes")
 assert(await page.$eval("#clear-completed", (el) => !el.hidden), "clear visible with a completed todo")
 
 // Mark-all: completes everything, then un-completes everything.
-await page.click("#toggle-all")
+await page.click("#toggle-all + label")
 assert((await items()).every((i) => i.completed), "toggle-all completes all")
 assert(await page.$eval("#toggle-all", (el) => el.checked), "mark-all checkbox checked when all done")
-await page.click("#toggle-all")
+await page.click("#toggle-all + label")
 assert((await items()).every((i) => !i.completed), "toggle-all un-completes all")
 
 // Edit: double-click focuses, Enter saves trimmed title.
