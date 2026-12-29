@@ -10,9 +10,11 @@ counterpart of [`examples/todomvc`](../todomvc), built on the
 The rules are one codata capability (`Store`) whose methods are the
 transitions; `Todo` and `State` are codata interfaces too, because
 SEQ type annotations cannot name record types — only infer them from
-literals. The page adapts at the edge: SEQ functions are curried,
-codata methods take a dummy `{}` argument, booleans are `{$T: ...}`
-tags, and `Todos` is a linked list walked via `head`/`tail`/`is_nil`.
+literals. The page adapts at the edge through generated bindings:
+`js/bindings.js` (`seq js --bindings`) provides uncurried,
+unboxed accessors derived from the declarations, so `js/app.js`
+never curries a call, passes a dummy `{}` argument, checks a
+`{$T: ...}` tag, or hand-walks the `Todos` linked list.
 
 ## Run
 
@@ -26,10 +28,13 @@ No build step beyond compiling the core once:
 
 ```sh
 cd languages/seq/packages/seq_compiler
-gleam run --target javascript --runtime bun \
-  -m seq_compiler/js_main -- js --out ../../../examples/todomvc-seq/rules.js \
+node bin/seq.mjs js --out ../../../examples/todomvc-seq/rules.js \
+  --bindings ../../../examples/todomvc-seq/js/bindings.js \
   ../../../examples/todomvc-seq/todos.seq
 ```
+
+Regenerate both files when `todos.seq` changes; `js/bindings.js`
+is generated, not hand-written.
 
 ## Test without a browser
 

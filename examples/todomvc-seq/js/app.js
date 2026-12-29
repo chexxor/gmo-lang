@@ -1,63 +1,43 @@
-// Native host for the TodoMVC SEQ app. The page, DOM, events, JSON
-// and localStorage live here; the state machine lives in todos.seq,
+// Native host for the TodoMVC SEQ app. The page, DOM, events and
+// localStorage live here; the state machine lives in todos.seq,
 // compiled to rules.js with `seq js` (see README.md).
+//
+// The boundary between SEQ values and native values is generated:
+// `js/bindings.js` (seq js --bindings) provides uncurried,
+// unboxed accessors derived from the codata/data declarations, so
+// this file never calls a method with a dummy `{}` argument, never
+// checks a {$T: "True"} tag, and never curries a call by hand.
 // rules.js is a plain script: fetching its text and evaluating it
 // returns its last expression, the { store, empty_state } record —
 // the examples/embedding_in_browser integration.
 //
 // Spec: https://github.com/tastejs/todomvc/blob/master/app-spec.md
 // Persistence key follows the spec format `todos-[framework]`.
+import { Filter, State, Store, Todo, Todos } from "./bindings.js"
+
 const STORAGE_KEY = "todos-seq"
 
 const rules = await fetch("rules.js").then((r) => r.text()).then((src) => eval(src))
 const store = rules.store
 
 // ---------------------------------------------------------------------------
-// Pure helpers: SEQ values -> native values, and small decisions.
-// No DOM, no storage, no mutation of their arguments.
-// ---------------------------------------------------------------------------
-
-// SEQ codata methods are one-argument functions (the dummy `Unit`
-// argument keeps them lazy); the emitted JS passes `{}` at call
-// sites. Booleans are {$T: "True"} / {$T: "False"} tags.
-const TRUE = { $T: "True", $V: {} }
-const FALSE = { $T: "False", $V: {} }
-const isTrue = (value) => value.$T === "True"
-const done = (todo) => isTrue(todo.completed({}))
-const todoId = (todo) => todo.id({})
-const todoTitle = (todo) => todo.title({})
-
-// A Todos value is a linked list of codata values; walk it like
-// EYG's cons-pairs, not JS arrays.
-const todosOf = (state) => {
-  const out = []
-  let node = state.todos({})
-  while (!isTrue(node.is_nil({}))) {
-    out.push(node.head({}))
-    node = node.tail({})
-  }
-  return out
-}
-
-// JSON lives in the host: SEQ has no string-concatenation builtin,
-// so the storage shape is built and validated here, exactly like
-// examples/todomvc keeps its FFI host beside the core. The shape
+// Persistence. JSON lives in the host: SEQ has no string-concatenation
+// builtin, so the storage shape is built and validated here, exactly
+// like examples/todomvc keeps its FFI host beside the core. The shape
 // is {"todos":[{"id":1,"title":"...","completed":true}],"next_id":2,
 // "filter":"all"}; anything that is not exactly that shape is
 // rejected, falling back to empty_state.
-const FILTER_TAG = { all: "All", active: "Active", completed: "Completed" }
-const FILTER_NAME = Object.fromEntries(
-  Object.entries(FILTER_TAG).map(([name, tag]) => [tag, name]))
+// ---------------------------------------------------------------------------
 
 const toJson = (state) =>
   JSON.stringify({
-    todos: todosOf(state).map((todo) => ({
-      id: todoId(todo),
-      title: todoTitle(todo),
-      completed: done(todo),
+    todos: Todos.toArray(State.todos(state)).map((todo) => ({
+      id: Todo.id(todo),
+      title: Todo.title(todo),
+      completed: Todo.completed(todo),
     })),
-    next_id: state.next_id({}),
-    filter: FILTER_NAME[state.filter({}).$T],
+    next_id: State.next_id(state),
+    filter: Filter.toName(State.filter(state)),
   })
 
 const fromJson = (text) => {
@@ -71,35 +51,39 @@ const fromJson = (text) => {
   const { todos, next_id, filter } = data
   if (!Array.isArray(todos)) return null
   if (!Number.isSafeInteger(next_id) || next_id < 1) return null
-  if (!(filter in FILTER_TAG)) return null
+  let filterTag
+  try {
+    filterTag = Filter.fromName(filter)
+  } catch {
+    return null
+  }
   if (!todos.every((entry) =>
     entry && typeof entry === "object" && !Array.isArray(entry) &&
     Number.isSafeInteger(entry.id) && entry.id >= 1 &&
     typeof entry.title === "string" &&
     typeof entry.completed === "boolean")) return null
-  // Rebuild a Todos codata value in JS — the emitted shape is a
-  // plain object of one-argument functions, so a host-built value is
-  // indistinguishable from a SEQ-built one.
+  // Rebuild a Todos value in JS. `make` takes raw method values
+  // and wraps each as a lazy one-argument function, so a host-built
+  // value is indistinguishable from a SEQ-built one. `nil` refers
+  // back to itself through its tail, so it cannot go through
+  // `make` (its tail value does not exist yet); it is written as
+  // the record of thunks the emitted core uses.
   const nil = {
-    head: () => makeTodo({ id: 0, title: "", completed: false }),
+    head: () => Todo.make({ id: 0, title: "", completed: false }),
     tail: () => nil,
-    is_nil: () => TRUE,
+    // The emitted core tags Booleans; `make` boxes them, this one
+    // is written by hand so it tags directly.
+    is_nil: () => ({ $T: "True", $V: {} }),
   }
   const chain = todos.reduceRight(
-    (tail, entry) => ({
-      head: () => makeTodo(entry),
-      tail: () => tail,
-      is_nil: () => FALSE,
+    (tail, entry) => Todos.make({
+      head: Todo.make(entry),
+      tail,
+      is_nil: false,
     }),
     nil)
-  return store.restore(chain)(next_id)({ $T: FILTER_TAG[filter], $V: {} })
+  return Store.restore(store, chain, next_id, filterTag)
 }
-
-const makeTodo = (entry) => ({
-  id: () => entry.id,
-  title: () => entry.title,
-  completed: () => (entry.completed ? TRUE : FALSE),
-})
 
 // Routing (spec): #/ all (default), #/active, #/completed.
 const filterFromHash = (hash) =>
@@ -108,40 +92,31 @@ const filterFromHash = (hash) =>
 // The active filter is persisted on reload; applying it is a pure
 // transition, so a hash that names the current filter changes nothing.
 const applyFilter = (state, filter) =>
-  state.filter({}).$T === FILTER_TAG[filter]
+  Filter.toName(State.filter(state)) === filter
     ? state
-    : store.set_filter({ $T: FILTER_TAG[filter], $V: {} })(state)
+    : Store.set_filter(store, Filter.fromName(filter), state)
 
 // Footer counter: number wrapped in <strong>, pluralized (spec).
 const counterLabel = (n) => " " + (n === 1 ? "item" : "items") + " left"
 
 // ---------------------------------------------------------------------------
 // Rules: thin adapters over the compiled Store capability. Each
-// takes ordinary multi-argument calls (the emitted functions are
-// curried, so the adapter applies them one at a time). Each returns
-// a new state or a derived view; none touches the DOM or storage.
+// takes ordinary multi-argument calls and returns a new state or a
+// derived view; none touches the DOM or storage.
 // ---------------------------------------------------------------------------
 
-const add = (state, title) => store.add(title)(state)
-const toggle = (state, id) => store.toggle(id)(state)
-const toggleAll = (state) => store.toggle_all(state)
-const edit = (state, id, title) => store.edit(id)(title)(state)
-const remove = (state, id) => store.remove(id)(state)
-const clearCompleted = (state) => store.clear_completed(state)
-const setFilter = (state, filter) => store.set_filter({ $T: FILTER_TAG[filter], $V: {} })(state)
-const visibleEntries = (state) => {
-  const out = []
-  let node = store.visible(state)
-  while (!isTrue(node.is_nil({}))) {
-    out.push(node.head({}))
-    node = node.tail({})
-  }
-  return out
-}
-const activeCount = (state) => store.active_count(state)
-const completedCount = (state) => store.completed_count(state)
-const allCompleted = (state) => isTrue(store.all_completed(state))
-const hasTodos = (state) => !isTrue(state.todos({}).is_nil({}))
+const add = (state, title) => Store.add(store, title, state)
+const toggle = (state, id) => Store.toggle(store, id, state)
+const toggleAll = (state) => Store.toggle_all(store, state)
+const edit = (state, id, title) => Store.edit(store, id, title, state)
+const remove = (state, id) => Store.remove(store, id, state)
+const clearCompleted = (state) => Store.clear_completed(store, state)
+const setFilter = (state, filter) => Store.set_filter(store, Filter.fromName(filter), state)
+const visibleEntries = (state) => Todos.toArray(Store.visible(store, state))
+const activeCount = (state) => Store.active_count(store, state)
+const completedCount = (state) => Store.completed_count(store, state)
+const allCompleted = (state) => Store.all_completed(store, state)
+const hasTodos = (state) => !Todos.is_nil(state.todos())
 
 // ---------------------------------------------------------------------------
 // DOM. Single-purpose builders; each takes the state and a dispatch
@@ -163,41 +138,41 @@ const el = (tag, className) => {
 }
 
 const labelled = (node, entry, text) => {
-  node.setAttribute("aria-label", text + " " + todoTitle(entry))
+  node.setAttribute("aria-label", text + " " + Todo.title(entry))
   return node
 }
 
 const toggleCheckbox = (entry, dispatch) => {
   const check = labelled(el("input", "toggle"), entry, "Toggle")
   check.type = "checkbox"
-  check.checked = done(entry)
-  check.onchange = () => dispatch(toggle(state, todoId(entry)))
+  check.checked = Todo.completed(entry)
+  check.onchange = () => dispatch(toggle(state, Todo.id(entry)))
   return check
 }
 
 const titleLabel = (entry) => {
   const label = el("label", "todo-text")
-  label.textContent = todoTitle(entry)
+  label.textContent = Todo.title(entry)
   return label
 }
 
 const destroyButton = (entry, dispatch) => {
   const del = labelled(el("button", "destroy"), entry, "Delete")
   del.textContent = "×"
-  del.onclick = () => dispatch(remove(state, todoId(entry)))
+  del.onclick = () => dispatch(remove(state, Todo.id(entry)))
   return del
 }
 
 const editInput = (entry) => {
   const input = el("input", "edit")
   input.type = "text"
-  input.value = todoTitle(entry)
+  input.value = Todo.title(entry)
   return input
 }
 
 const todoItem = (entry, dispatch) => {
   const item = el("li")
-  if (done(entry)) item.className = "completed"
+  if (Todo.completed(entry)) item.className = "completed"
   const label = titleLabel(entry)
   label.addEventListener("dblclick", () => startEditing(item, entry, dispatch))
   const view = el("div", "view")
@@ -230,7 +205,7 @@ const renderCounter = (state) => {
 
 const renderFilters = (state) => {
   document.querySelectorAll(".filters a").forEach((a) => {
-    a.classList.toggle("selected", a.dataset.filter === FILTER_NAME[state.filter({}).$T])
+    a.classList.toggle("selected", a.dataset.filter === Filter.toName(State.filter(state)))
   })
 }
 
@@ -250,7 +225,7 @@ const render = (state, dispatch) => {
 const settleDecision = (save, value, entry, state) => {
   if (!save) return state
   const title = value.trim()
-  return title ? edit(state, todoId(entry), title) : remove(state, todoId(entry))
+  return title ? edit(state, Todo.id(entry), title) : remove(state, Todo.id(entry))
 }
 
 const startEditing = (item, entry, dispatch) => {

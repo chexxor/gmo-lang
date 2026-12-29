@@ -87,8 +87,37 @@ pub fn render_with(
     exp
     |> ir.list_builtins
     |> list.filter(fn(name) { precondition.needs_definition(exp, name) })
-  let #(definitions, program) = case needs_effect_runtime(exp) {
-    False -> #(list.map(used, render_builtin), do_render(exp))
+  let #(definitions, program) = case uses_effects(exp) {
+    False -> {
+      // No Perform or Handle node anywhere, so no value can be an `Eff`: the
+      // monadic sequencing the `monadic` pass inserted is plain application.
+      // `bind` (and the reentrant builtins built on it) is emitted in its
+      // pure form and the effect machinery stays out of the output.
+      let definitions =
+        used
+        |> list.map(fn(name) {
+          case name {
+            "bind" -> pure_bind
+            // These definitions sequence through `bind` and, in the effect
+            // form, check for `Eff`; without effects they are plain loops.
+            "list_fold" -> pure_list_fold
+            "binary_fold" -> pure_binary_fold
+            _ -> render_builtin(name)
+          }
+        })
+      // A reentrant builtin's definition sequences through `bind` even when
+      // no explicit `bind` node sits in the program.
+      let definitions = case
+        list.any(used, fn(name) {
+          list.contains(["bind", "fix", "list_fold", "binary_fold"], name)
+        })
+        && !list.contains(used, "bind")
+      {
+        True -> [pure_bind, ..definitions]
+        False -> definitions
+      }
+      #(definitions, do_render(exp))
+    }
     True -> {
       let used = [
         "bind",
@@ -233,17 +262,30 @@ function eygForeign(module, exported, arity) {
   return arity === 0 ? plainToEyg(host()) : gather(0, []);
 }"
 
-fn needs_effect_runtime(node: ir.Node(Nil)) {
+// Does the program contain a node that can produce or intercept an `Eff`?
+// Only Perform and Handle do. `bind`, `fix`, `list_fold` and `binary_fold`
+// sequence values but construct no `Eff` themselves - a callback they
+// resume can only be effectful if a Perform sits under it, which this
+// walk already sees.
+fn uses_effects(node: ir.Node(Nil)) -> Bool {
   case node.0 {
-    ir.Perform(_)
-    | ir.Handle(_)
-    | ir.Builtin("bind")
-    | ir.Builtin("fix")
-    | ir.Builtin("list_fold")
-    | ir.Builtin("binary_fold") -> True
-    _ -> list.any(ir.children(node), needs_effect_runtime)
+    ir.Perform(_) | ir.Handle(_) -> True
+    _ -> list.any(ir.children(node), uses_effects)
   }
 }
+
+/// The `bind` a program without Perform/Handle nodes needs: sequencing
+/// with no `Eff` to discharge, so the continuation applies directly.
+const pure_bind = "let bind = (m, then) => then(m)"
+
+/// `list_fold` without the `Eff` checks: each step applies the callback to
+/// the previous accumulator directly.
+const pure_list_fold =
+  "let list_fold = (items) => (acc) => (f) => {\n  while (items.length != 0) {\n    const item = items[0];\n    items = items[1];\n    const previous = acc;\n    acc = f(item)(previous);\n  }\n  return acc\n}"
+
+/// `binary_fold` without the `Eff` checks.
+const pure_binary_fold =
+  "let binary_fold = (bytes) => (acc) => (f) => {\n  for (let i = 0; i < bytes.length; i++) {\n    const previous = acc;\n    acc = f(bytes[i])(previous);\n  }\n  return acc;\n}"
 
 fn do_render(source) {
   let #(exp, _meta) = source

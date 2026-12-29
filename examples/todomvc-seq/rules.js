@@ -1,45 +1,4 @@
-let eygHost = (label, value) => {
-  const effects = {Alert: (x) => window.alert(x), Log: (x) => console.log(x)};
-  if (!Object.hasOwn(effects, label)) throw {eygBreak: {UnsupportedEffect: label}};
-  return effects[label](value);
-};
-let extrinsic = (label, value) => {
-  if (typeof eygHost === "function") return eygHost(label, value);
-  const handler = eygHost[label];
-  if (handler === undefined) throw {eygBreak: {UnhandledEffect: {label, value}}};
-  return handler(value);
-};
-function Eff(label, value, k) {
-  this.label = label;
-  this.value = value;
-  this.k = k;
-}
-
-let bind = (m, then) => {
-  if (!(m instanceof Eff)) return then(m);
-  let k = (x) => bind(m.k(x), then);
-  return new Eff(m.label, m.value, k);
-};
-
-let perform = (label) => (value) => new Eff(label, value, (x) => x);
-
-let run = (exec) => {
-  let m = exec
-  while (m instanceof Eff) {
-    m = m.k(extrinsic(m.label, m.value));
-  }
-  return m;
-};
-let handle = (label) => (handler) => (exec) => {
-  return do_handle(label, handler, exec({}));
-};
-
-let do_handle = (label, handler, m) => {
-  if (!(m instanceof Eff)) return m;
-  let k = (x) => do_handle(label, handler, m.k(x));
-  if (m.label == label) return handler(m.value)(k);
-  return new Eff(m.label, m.value, k);
-};
+let bind = (m, then) => then(m);
 let int_add = (x) => (y) => {
   const result = x + y;
   if (!Number.isSafeInteger(result)) throw {eygBreak: {Unrepresentable: {builtin: "int_add", args: [x, y]}}};
@@ -82,7 +41,7 @@ let mk_state$20 = ((todos$21) => {
 });
 });
 });
-let program = bind(((__seq_rec_f$43) => {
+bind(((__seq_rec_f$43) => {
   return ((__seq_rec_x$45) => {
   return __seq_rec_f$43(((__seq_rec_v$48) => {
   return bind(__seq_rec_x$45(__seq_rec_x$45), (($k0) => {
@@ -612,5 +571,4 @@ case 'Completed':   return ((__payload$884) => {
 }));
 }));
 }));
-}));
-run(program)
+}))

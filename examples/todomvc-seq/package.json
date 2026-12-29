@@ -1,5 +1,6 @@
 {
   "private": true,
+  "type": "module",
   "description": "TodoMVC in SEQ embedded in JS — dev-only tooling (playwright) for the browser smoke test; the app itself is dependency-free static files.",
   "devDependencies": {
     "playwright": "^1.65.0"

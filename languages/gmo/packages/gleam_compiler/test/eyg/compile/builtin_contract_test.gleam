@@ -352,10 +352,13 @@ pub fn only_fix_is_declared_non_total_test() {
 }
 
 // Re-entrancy is declared, not assumed. The entries that call back into the
-// machine are the ones the backend needs the effect runtime for: a callback is
-// resumed with an effect row, so a reentrant builtin can only be compiled if
-// `bind`/`handle` are emitted. The backend's own set is checked against the
-// contract here, which is where the two could drift.
+// machine are the ones the backend needs the effect runtime for *when the
+// program performs or handles an effect*: a callback is resumed with an effect
+// row, so with a Perform under it `bind` must be able to discharge an `Eff`.
+// With no Perform or Handle anywhere no value can be an `Eff`, so the same
+// builtin compiles against the pure `bind` and no extrinsic is emitted. The
+// backend's own set is checked against the contract here, which is where the
+// two could drift.
 pub fn reentrant_entries_are_the_ones_needing_the_effect_runtime_test() {
   let contract = contract()
   let reentrant =
@@ -368,10 +371,21 @@ pub fn reentrant_entries_are_the_ones_needing_the_effect_runtime_test() {
     |> list.map(fn(entry) { entry.name })
   should.equal(["fixed"], internal)
   list.each(reentrant, fn(name) {
-    let emitted =
-      compiler.to_js(#(ir.Builtin(name), Nil), dict.new(), "$effect")
-    should.be_true(string.contains(emitted, "let extrinsic ="))
-    should.be_true(string.contains(emitted, "let bind ="))
+    // Bare builtin: no Perform, so the pure bind suffices and no effect
+    // machinery is emitted.
+    let bare = compiler.to_js(#(ir.Builtin(name), Nil), dict.new(), "$effect")
+    should.be_false(string.contains(bare, "let extrinsic ="))
+    should.be_true(string.contains(bare, "let bind ="))
+    // The same builtin under a Perform: the callback may resume with an
+    // effect, so the full effect runtime is emitted.
+    let performing =
+      compiler.to_js(
+        #(ir.Apply(#(ir.Builtin(name), Nil), #(ir.Perform("Log"), Nil)), Nil),
+        dict.new(),
+        "$effect",
+      )
+    should.be_true(string.contains(performing, "let extrinsic ="))
+    should.be_true(string.contains(performing, "let bind ="))
   })
   let pure =
     list.filter(contract.declared, fn(entry) { entry.kind == "pure" })

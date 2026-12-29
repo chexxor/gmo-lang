@@ -46,12 +46,16 @@ pub fn render(program: ast.Program) -> String {
         _ -> False
       }
     })
+  // `box` is needed to box Bool arguments and, for a `make`-able
+  // codata, Bool-returning method values built from plain fields.
   let needs_box =
     list.any(codatas, fn(decl) {
       case decl {
         ast.CodataDecl(methods:, ..) ->
           list.any(methods, fn(method) {
             list.any(method.args, fn(arg) { arg.1 == ast.TBool })
+            || method.args == []
+            && method.ret == ast.TBool
           })
         _ -> False
       }
@@ -150,7 +154,12 @@ fn makeable(methods: List(ast.Method)) -> Bool {
 fn render_make(_name: String, methods: List(ast.Method)) -> String {
   let fields =
     list.map(methods, fn(method) {
-      "  " <> method.name <> ": () => fields." <> method.name
+      case method.ret == ast.TBool {
+        // The emitted core tags Booleans; `make` takes plain values.
+        True ->
+          "  " <> method.name <> ": () => box(fields." <> method.name <> ")"
+        False -> "  " <> method.name <> ": () => fields." <> method.name
+      }
     })
   "  make: (fields) => ({\n" <> string.join(fields, ",\n") <> "\n  })"
 }

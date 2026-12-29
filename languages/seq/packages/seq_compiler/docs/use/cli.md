@@ -37,6 +37,7 @@ gleam run -m seq_compiler/main -- hello.seq
 | `--trusted` | Run stdin/`-c` input directly instead of sandboxed |
 | `--format text\|json` | Diagnostics format (default text) |
 | `--out <file>` | Write compile output here (single input only) |
+| `--bindings <file>` | With `js`: also write the generated bindings module here |
 | `-h`, `--help` | Show help |
 | `-V`, `--version` | Print the version |
 

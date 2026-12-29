@@ -67,6 +67,25 @@ stdin/`-c` input runs directly there (no sandbox runner to spawn).
 QuickJS tier end-to-end; without a binary the check falls back to
 a recording fake engine proving the launcher reaches the tier.
 
+## Bindings for hosts
+
+`seq js --bindings <file>` writes an ESM module beside the
+program: one exported object per declared codata/data type, with
+accessors derived from the declarations. Methods are uncurried,
+zero-argument methods drop the dummy `{}` argument the emitted
+core passes, `Bool` results and arguments cross as JavaScript
+booleans, codata types shaped as `{ head, tail, is_nil }` gain a
+`toArray` walker, and all-zero-argument codata types gain a `make`
+that builds a value from plain fields. No-argument data types gain
+`fromName`/`toName` helpers (the tag with its first letter
+lowercased). A host imports the bindings and the compiled program
+separately; when a declaration changes, regenerate instead of
+patching the generated file by hand.
+
+```sh
+seq js --out rules.js --bindings js/bindings.js todos.seq
+```
+
 ## Sandboxed runs under node/bun
 
 Stdin and `-c` input under Node/Bun run sandboxed by default:

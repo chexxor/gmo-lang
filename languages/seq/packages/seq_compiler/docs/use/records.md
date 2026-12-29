@@ -39,6 +39,35 @@ with a dummy `Unit` parameter, so they stay lazy (call-by-name
 codata); call sites on a known codata type pass the dummy
 automatically.
 
+## Codata values are not plain records in JavaScript
+
+A codata value compiles to a record of functions — an object of
+thunks — not a record of fields. The distinction is laziness, and
+it is load-bearing: a recursive value such as the empty list
+
+```seq
+codata Todo { id(): Int, title(): Str, completed(): Bool }
+codata Todos { head(): Todo, tail(): Todos, is_nil(): Bool }
+let nil: Todos = Todos {
+  head = fn(): Todo { Todo { id = fn(): Int { 0 }, title = fn(): Str { "" }, completed = fn(): Bool { false } } },
+  tail = fn(): Todos { nil },
+  is_nil = fn(): Bool { true },
+};
+nil
+```
+
+cannot be written with an eager `tail` field: the value would be
+read before it exists (a temporal dead zone) or evaluated forever.
+The thunk defers the reference until a call site asks for it.
+
+The dummy argument is what keeps that uniformity at the IR level:
+every function takes one argument, and the backend cannot tell a
+codata method from an ordinary function. Hosts do not pay for it —
+`seq js --bindings <file>` generates an accessor module that drops
+the dummy, uncurries multi-argument methods and unboxes `Bool`
+results, derived from the codata declarations (see
+[compiling-to-javascript.md](compiling-to-javascript.md)).
+
 ## Lowering
 
 Records become `Empty` / `Extend` / `Select` in EYG-IR — see
