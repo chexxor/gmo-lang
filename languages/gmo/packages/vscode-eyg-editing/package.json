@@ -1,0 +1,86 @@
+{
+  "name": "vscode-eyg-editing",
+  "displayName": "EYG (Structured Editing)",
+  "description": "EYG: syntax highlighting, diagnostics, inlay hints, structural selection and transformations via the eyg lsp server",
+  "version": "0.2.0",
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:eyg"
+  ],
+  "publisher": "eyg",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/crowdhailer/eyg-lang.git",
+    "directory": "languages/gmo/packages/vscode-eyg-editing"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "commands": [
+      { "command": "eyg.selectNode", "title": "Select Node", "category": "EYG" },
+      { "command": "eyg.selectParent", "title": "Select Parent", "category": "EYG" },
+      { "command": "eyg.selectChild", "title": "Select Child", "category": "EYG" },
+      { "command": "eyg.expandSelection", "title": "Expand Selection to Node", "category": "EYG" },
+      { "command": "eyg.wrapLambda", "title": "Wrap Selection in Lambda", "category": "EYG" },
+      { "command": "eyg.wrapList", "title": "Wrap Selection in List", "category": "EYG" },
+      { "command": "eyg.wrapRecord", "title": "Wrap Selection in Record Field", "category": "EYG" },
+      { "command": "eyg.abstract", "title": "Abstract Selection to Let", "category": "EYG" }
+    ],
+    "keybindings": [
+      { "command": "eyg.selectNode", "key": "ctrl+alt+s", "when": "editorLangId == eyg" },
+      { "command": "eyg.selectParent", "key": "ctrl+alt+up", "when": "editorLangId == eyg" },
+      { "command": "eyg.selectChild", "key": "ctrl+alt+down", "when": "editorLangId == eyg" },
+      { "command": "eyg.expandSelection", "key": "ctrl+alt+right", "when": "editorLangId == eyg" }
+    ],
+    "configuration": {
+      "title": "EYG",
+      "properties": {
+        "eyg.serverPath": {
+          "type": "string",
+          "default": "eyg",
+          "description": "Path to the EYG CLI (the `eyg lsp` server)."
+        },
+        "eyg.serverArgs": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["lsp"],
+          "description": "Arguments passed to the EYG CLI."
+        }
+      }
+    },
+    "languages": [
+      {
+        "id": "eyg",
+        "aliases": ["EYG", "eyg"],
+        "extensions": [".eyg"],
+        "firstLine": "^#!.*\\beyg\\b",
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "eyg",
+        "scopeName": "source.eyg",
+        "path": "./syntaxes/eyg.tmLanguage.json"
+      },
+      {
+        "scopeName": "markdown.eyg.codeblock",
+        "path": "./syntaxes/eyg.codeblock.json",
+        "injectTo": ["text.html.markdown"],
+        "embeddedLanguages": {
+          "meta.embedded.block.eyg": "eyg"
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "package": "vsce package --baseContentUrl https://github.com/chexxor/gmo-lang/blob/chexxor/languages/gmo/packages/vscode-eyg-editing --baseImagesUrl https://github.com/chexxor/gmo-lang/raw/chexxor/languages/gmo/packages/vscode-eyg-editing"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.9.2"
+  }
+}
