@@ -699,13 +699,13 @@ fn docs_index_body() {
     ]),
     h.p([a.class("mt-3 max-w-2xl text-lg leading-7 text-gray-700")], [
       element.text(
-        "EYG-IR is the stable interface of the ecosystem: one intermediate representation, shared by every language and tool. EYG is the base language; GMO and SEQ build on the same IR.",
+        "EYG-IR is the stable interface of the ecosystem: one intermediate representation, shared by every language and tool. EYG is intended to have semantics as close to the IR as practical, so what you write behaves like what the IR says; GMO and SEQ build on the same IR.",
       ),
     ]),
     h.div([a.class("mt-6 grid gap-4 md:grid-cols-3")], [
       language_block(
         "EYG",
-        "The base language: predictable, effects-only programming. Start here to write your first program.",
+        "Semantics as close to the IR as practical: predictable, effects-only programming, with no hidden runtime behaviour. Start here to write your first program.",
       ),
       language_block(
         "GMO",
