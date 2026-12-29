@@ -1,0 +1,651 @@
+// The headless adapter test: VS Code/VSCodium is not installed on
+// this host, so the adapter is demonstrated where it can be proven
+// without one - its logic, against the same protocol the `seq lsp`
+// server speaks (packages/seq_compiler/src/seq/lsp.gleam).
+//
+// What is proven here:
+// - framing: encode/decode round trips, partial chunks, byte-exact bodies;
+// - offsets: (line, character) <-> UTF-8 byte offsets, including a
+//   surrogate-pair case where the UTF-16 and UTF-8 counts diverge;
+// - client: request/response correlation, notifications, error rejection;
+// - selection: the structural commands send the requests the server
+//   defines, carry the right params, and apply the returned span as the
+//   editor selection - with a fake client and a fake editor, no vscode.
+// - transformations: wrap, abstract, clear and insertSibling send
+//   seq/* with the remembered path, replace the document with the
+//   returned text, and clear the stale path; without a selection they
+//   say "select first" instead of guessing.
+// - the chain tier: insertMember, removeMember, moveUp and moveDown
+//   carry the remembered path (insertMember also the label), replace
+//   the document like wrap does, report a refusal with its reason
+//   instead of applying it, and say "select first" without a
+//   selection.
+// - the HUD: the three renderers' pure halves over one table - the
+//   code action mapping, the affordance strip (a subset of it) and the
+//   keybinding mirror, checked against the REAL package.json in both
+//   directions; plus pathAt, the silent node-remembering the lightbulb
+//   uses.
+//
+// Run: node --test test/  (from packages/vscode-seq)
+
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { EventEmitter } = require("node:events");
+
+const { encodeMessage, createParser } = require("../src/framing");
+const { offsetAt, positionAt } = require("../src/offsets");
+const { LspClient } = require("../src/client");
+const { SelectionController } = require("../src/selection");
+const {
+  codeActions,
+  affordanceStrip,
+  keybindingMismatches,
+} = require("../src/codeactions");
+const adapter_package = require("../package.json");
+
+test("framing: a message round-trips through encode and parse", () => {
+  const body = { jsonrpc: "2.0", id: 1, method: "seq/selectNode", params: {} };
+  const parser_messages = [];
+  const parser = createParser((message) => parser_messages.push(message));
+  parser.feed(encodeMessage(body));
+  assert.deepEqual(parser_messages, [body]);
+});
+
+test("framing: a partial chunk is held until the rest arrives", () => {
+  const body = { jsonrpc: "2.0", method: "textDocument/publishDiagnostics" };
+  const wire = encodeMessage(body);
+  const seen = [];
+  const parser = createParser((message) => seen.push(message));
+  parser.feed(wire.subarray(0, wire.length - 3));
+  assert.deepEqual(seen, []);
+  parser.feed(wire.subarray(wire.length - 3));
+  assert.deepEqual(seen, [body]);
+});
+
+test("framing: two bodies in one chunk come out earliest first", () => {
+  const first = { jsonrpc: "2.0", id: 1, result: "a" };
+  const second = { jsonrpc: "2.0", method: "window/logMessage" };
+  const seen = [];
+  const parser = createParser((message) => seen.push(message));
+  parser.feed(Buffer.concat([encodeMessage(first), encodeMessage(second)]));
+  assert.deepEqual(seen, [first, second]);
+});
+
+test("framing: a body with multi-byte utf8 keeps byte-exact lengths", () => {
+  const body = { jsonrpc: "2.0", result: "label: \u{1F331} \u00e9" };
+  const seen = [];
+  const parser = createParser((message) => seen.push(message));
+  parser.feed(encodeMessage(body));
+  assert.deepEqual(seen, [body]);
+});
+
+const text = "let x = 5\nlet y = \"a\u{1F331}b\"\ny";
+
+test("offsets: ascii positions convert both ways", () => {
+  assert.equal(offsetAt(text, 0, 8), 8); // the `5` on line 0
+  // Byte 9 is the newline itself: positionAt snaps to the character that
+  // starts there, which is still on line 0.
+  assert.deepEqual(positionAt(text, 9), { line: 0, character: 9 });
+  // A character past a line's end clamps to the line end: line 2 holds a
+  // single `y` at byte 27, so character 4 clamps to byte 28, the position
+  // just after it.
+  assert.equal(offsetAt(text, 2, 4), 28);
+  assert.deepEqual(positionAt(text, offsetAt(text, 2, 4)), {
+    line: 2,
+    character: 1,
+  });
+});
+
+test("offsets: utf-8 byte counts survive a surrogate pair", () => {
+  // Line 1 holds a\u{1F331}b: the emoji is 4 utf-8 bytes, 2 code units.
+  // Line 1 characters: l e t ' ' y ' ' = ' ' " a <emoji 2 units> b " -
+  // so `b` is character 12, at byte 24 (line start 10 + 10 + 4).
+  const byte_of_b = offsetAt(text, 1, 12);
+  assert.equal(byte_of_b, 10 + 10 + 4);
+  assert.deepEqual(positionAt(text, byte_of_b), { line: 1, character: 12 });
+  // A byte offset inside the emoji (bytes 20-23) snaps to the emoji's
+  // start, not a cut.
+  assert.deepEqual(positionAt(text, 21), { line: 1, character: 10 });
+});
+
+test("client: requests correlate by id, notifications dispatch", async () => {
+  const input = new EventEmitter();
+  const written = [];
+  const output = { write: (chunk) => written.push(chunk) };
+  const notifications = [];
+  const client = new LspClient({
+    input,
+    output,
+    onNotification: (method, params) => notifications.push([method, params]),
+  });
+
+  const pending = client.sendRequest("seq/selectNode", { offset: 8 });
+  // The server answers out of band: feed a framed response.
+  const request = JSON.parse(
+    Buffer.concat(written)
+      .toString("utf8")
+      .split("\r\n\r\n")[1],
+  );
+  input.emit(
+    "data",
+    encodeMessage({ jsonrpc: "2.0", id: request.id, result: { path: [0], span: [8, 9] } }),
+  );
+  assert.deepEqual(await pending, { path: [0], span: [8, 9] });
+
+  input.emit(
+    "data",
+    encodeMessage({
+      jsonrpc: "2.0",
+      method: "textDocument/publishDiagnostics",
+      params: { uri: "file:///tmp/x.seq", diagnostics: [] },
+    }),
+  );
+  assert.equal(notifications.length, 1);
+  assert.equal(notifications[0][0], "textDocument/publishDiagnostics");
+});
+
+test("client: an error response rejects the request", async () => {
+  const input = new EventEmitter();
+  const written = [];
+  const client = new LspClient({
+    input,
+    output: { write: (chunk) => written.push(chunk) },
+  });
+  const pending = client.sendRequest("seq/selectNode", {});
+  const request = JSON.parse(
+    Buffer.concat(written)
+      .toString("utf8")
+      .split("\r\n\r\n")[1],
+  );
+  input.emit(
+    "data",
+    encodeMessage({
+      jsonrpc: "2.0",
+      id: request.id,
+      error: { code: -32603, message: "document does not parse" },
+    }),
+  );
+  await assert.rejects(pending, /document does not parse/);
+});
+
+// A fake editor with the same shape the vscode wiring provides.
+function fakeEditor(initial) {
+  const state = {
+    doc: initial.doc,
+    cursor: initial.cursor || { line: 0, character: 0 },
+    selection: initial.selection || null,
+    set_selections: [],
+    replacements: [],
+    errors: [],
+  };
+  return {
+    state,
+    activeDocument: () => state.doc,
+    cursor: () => state.cursor,
+    selection: () => state.selection,
+    setSelection: (start, end) => state.set_selections.push({ start, end }),
+    replaceDocumentText: (text) => {
+      state.replacements.push(text);
+      state.doc = { ...state.doc, text };
+      state.selection = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
+    },
+    reportError: (message) => state.errors.push(message),
+  };
+}
+
+function fakeClient(responses) {
+  const state = { requests: [] };
+  return {
+    state,
+    sendRequest: async (method, params) => {
+      state.requests.push({ method, params });
+      const response = responses[method];
+      if (response instanceof Error) throw response;
+      return response;
+    },
+  };
+}
+
+const doc = { uri: "file:///tmp/sel.seq", text };
+
+test("selection: selectNode sends the cursor offset and applies the span", async () => {
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "seq/selectNode": { path: [1, 0], span: [8, 9] },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  assert.deepEqual(client.state.requests, [
+    {
+      method: "seq/selectNode",
+      params: { textDocument: { uri: doc.uri }, offset: 8 },
+    },
+  ]);
+  assert.deepEqual(editor.state.set_selections, [
+    { start: { line: 0, character: 8 }, end: { line: 0, character: 9 } },
+  ]);
+});
+
+test("selection: selectParent grows from the remembered path", async () => {
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "seq/selectNode": { path: [1, 0], span: [8, 9] },
+    "seq/selectParent": { path: [1], span: [0, 9] },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.selectParent();
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [1, 0],
+  });
+  assert.deepEqual(editor.state.set_selections.at(-1), {
+    start: { line: 0, character: 0 },
+    end: { line: 0, character: 9 },
+  });
+});
+
+test("selection: selectChild carries the path and the cursor anchor", async () => {
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "seq/selectNode": { path: [1], span: [0, 9] },
+    "seq/selectChild": { path: [1, 0], span: [8, 9] },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.selectChild();
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [1],
+    offset: 8,
+  });
+  assert.deepEqual(editor.state.set_selections.at(-1).start, {
+    line: 0,
+    character: 8,
+  });
+});
+
+test("selection: without a selection, parent and child say so", async () => {
+  const editor = fakeEditor({ doc });
+  const client = fakeClient({});
+  const controller = new SelectionController({ client, editor });
+  await controller.selectParent();
+  await controller.selectChild();
+  assert.equal(client.state.requests.length, 0);
+  assert.equal(editor.state.errors.length, 2);
+  assert.match(editor.state.errors[0], /Select Node first/);
+});
+
+test("selection: a server error is reported, not thrown", async () => {
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "seq/selectNode": new Error("document does not parse"),
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  assert.equal(editor.state.set_selections.length, 0);
+  assert.match(editor.state.errors[0], /document does not parse/);
+});
+
+test("transformations: wrap carries path, kind and label, then replaces", async () => {
+  const wrapped = `{ total: ${text} }`;
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "seq/selectNode": { path: [1], span: [0, text.length] },
+    "seq/wrap": { text: wrapped },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.wrap("record", "total");
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [1],
+    kind: "record",
+    label: "total",
+  });
+  // The returned text becomes the document, through the editor.
+  assert.deepEqual(editor.state.replacements, [wrapped]);
+  assert.equal(editor.state.doc.text, wrapped);
+  // The transformation replaced the document: the old path is stale, so
+  // the next grow says "select first" instead of growing into new text.
+  await controller.selectParent();
+  assert.equal(client.state.requests.length, 2);
+  assert.match(editor.state.errors.at(-1), /Select Node first/);
+});
+
+test("transformations: abstract carries the name and replaces", async () => {
+  const extracted = `let z: Int = 5\n${text}`;
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "seq/selectNode": { path: [1], span: [0, 9] },
+    "seq/abstract": { text: extracted },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.abstract("z");
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [1],
+    name: "z",
+  });
+  assert.deepEqual(editor.state.replacements, [extracted]);
+  assert.equal(editor.state.doc.text, extracted);
+  assert.equal(controller.paths.has(doc.uri), false);
+});
+
+test("transformations: without a selection, wrap and abstract say so", async () => {
+  const editor = fakeEditor({ doc });
+  const client = fakeClient({});
+  const controller = new SelectionController({ client, editor });
+  await controller.wrap("record", "total");
+  await controller.abstract("z");
+  assert.equal(client.state.requests.length, 0);
+  assert.equal(editor.state.replacements.length, 0);
+  assert.equal(editor.state.errors.length, 2);
+  assert.match(editor.state.errors[0], /Select Node first/);
+});
+
+test("transformations: a server refusal is reported, not applied", async () => {
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "seq/selectNode": { path: [1], span: [0, 9] },
+    "seq/wrap": new Error("no annotation gives the binding a type"),
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.wrap("let", "y");
+  assert.equal(editor.state.replacements.length, 0);
+  assert.match(editor.state.errors.at(-1), /no annotation/);
+  // The refusal left the selection alone: the path is still usable.
+  assert.deepEqual(controller.paths.get(doc.uri), [1]);
+});
+
+test("transformations: wrapKinds carries the path and returns the picker", async () => {
+  const kinds = {
+    kinds: [
+      { name: "record", applicable: true, reason: "" },
+      {
+        name: "let",
+        applicable: false,
+        reason: "no annotation gives the binding a type",
+      },
+    ],
+  };
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "seq/selectNode": { path: [1], span: [0, 9] },
+    "seq/wrapKinds": kinds,
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  const result = await controller.wrapKinds();
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [1],
+  });
+  // The picker's input comes back for the command to show; the document
+  // and the path are untouched.
+  assert.deepEqual(result, kinds);
+  assert.deepEqual(editor.state.replacements, []);
+  assert.deepEqual(controller.paths.get(doc.uri), [1]);
+});
+
+test("transformations: clear replaces the document and clears the path", async () => {
+  const cleared = text.replace("5", "_");
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "seq/selectNode": { path: [1, 0], span: [8, 9] },
+    "seq/clear": { text: cleared },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.clear();
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [1, 0],
+  });
+  assert.deepEqual(editor.state.replacements, [cleared]);
+  assert.equal(editor.state.doc.text, cleared);
+  assert.equal(controller.paths.has(doc.uri), false);
+});
+
+test("transformations: insertSibling replaces the document and clears the path", async () => {
+  const sibling = text.replace("let x = 5", "let x = _\nlet x2 = _");
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "seq/selectNode": { path: [1], span: [0, 9] },
+    "seq/insertSibling": { text: sibling },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.insertSibling();
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [1],
+  });
+  assert.deepEqual(editor.state.replacements, [sibling]);
+  assert.equal(editor.state.doc.text, sibling);
+  assert.equal(controller.paths.has(doc.uri), false);
+});
+
+test("transformations: without a selection, the floor commands say so", async () => {
+  const editor = fakeEditor({ doc });
+  const client = fakeClient({});
+  const controller = new SelectionController({ client, editor });
+  const kinds = await controller.wrapKinds();
+  assert.equal(kinds, null);
+  await controller.clear();
+  await controller.insertSibling();
+  assert.equal(client.state.requests.length, 0);
+  assert.equal(editor.state.replacements.length, 0);
+  assert.equal(editor.state.errors.length, 3);
+  assert.match(editor.state.errors[0], /Select Node first/);
+});
+
+test("chain: insertMember carries path and label, then replaces", async () => {
+  const inserted = "{ a: 1, b: _ }";
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "seq/selectNode": { path: [1], span: [0, 9] },
+    "seq/insertMember": { text: inserted },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.insertMember("b");
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [1],
+    label: "b",
+  });
+  assert.deepEqual(editor.state.replacements, [inserted]);
+  assert.equal(editor.state.doc.text, inserted);
+  assert.equal(controller.paths.has(doc.uri), false);
+});
+
+test("chain: removeMember replaces the document and clears the path", async () => {
+  const removed = "f(1, 3)";
+  const editor = fakeEditor({ doc, cursor: { line: 1, character: 4 } });
+  const client = fakeClient({
+    "seq/selectNode": { path: [1, 2], span: [10, 11] },
+    "seq/removeMember": { text: removed },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.removeMember();
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [1, 2],
+  });
+  assert.deepEqual(editor.state.replacements, [removed]);
+  assert.equal(editor.state.doc.text, removed);
+  assert.equal(controller.paths.has(doc.uri), false);
+});
+
+test("chain: moveUp and moveDown carry only the path", async () => {
+  const moved = "f(2, 1, 3)";
+  const editor = fakeEditor({ doc, cursor: { line: 1, character: 4 } });
+  const client = fakeClient({
+    "seq/selectNode": { path: [1, 2], span: [10, 11] },
+    "seq/moveUp": { text: moved },
+    "seq/moveDown": { text: moved },
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.moveUp();
+  assert.deepEqual(client.state.requests[1].params, {
+    textDocument: { uri: doc.uri },
+    path: [1, 2],
+  });
+  assert.deepEqual(editor.state.replacements, [moved]);
+  // The move replaced the document: the path is stale, so select again.
+  await controller.selectNode();
+  await controller.moveDown();
+  assert.deepEqual(client.state.requests[3].params, {
+    textDocument: { uri: doc.uri },
+    path: [1, 2],
+  });
+  assert.equal(editor.state.replacements.length, 2);
+});
+
+test("chain: a removal refusal is reported, not applied", async () => {
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "seq/selectNode": { path: [1, 1], span: [8, 9] },
+    "seq/removeMember": new Error("a call needs at least one argument"),
+  });
+  const controller = new SelectionController({ client, editor });
+  await controller.selectNode();
+  await controller.removeMember();
+  assert.equal(editor.state.replacements.length, 0);
+  assert.match(editor.state.errors.at(-1), /at least one argument/);
+  // The refusal left the selection alone: the path is still usable.
+  assert.deepEqual(controller.paths.get(doc.uri), [1, 1]);
+});
+
+test("chain: without a selection, the chain commands say so", async () => {
+  const editor = fakeEditor({ doc });
+  const client = fakeClient({});
+  const controller = new SelectionController({ client, editor });
+  await controller.insertMember("b");
+  await controller.removeMember();
+  await controller.moveUp();
+  await controller.moveDown();
+  assert.equal(client.state.requests.length, 0);
+  assert.equal(editor.state.replacements.length, 0);
+  assert.equal(editor.state.errors.length, 4);
+  assert.match(editor.state.errors[0], /Select Node first/);
+});
+
+// The HUD: one table, three renderers. The table's shape comes from the
+// server (seq/applicable); the renderers' pure halves are proven here,
+// and the keybinding renderer is proven against the REAL package.json -
+// the mirror must hold in both directions, or a command is undiscoverable
+// or unaccelerated.
+
+// The fixture table: the eleven rows, with the presentation the
+// server's applicable carries (title + keybinding per command).
+const fixture_table = [
+  { id: "selectNode", title: "Select Node", keybinding: "ctrl+alt+s", enabled: true, reason: "" },
+  { id: "selectParent", title: "Select Parent", keybinding: "ctrl+alt+up", enabled: true, reason: "" },
+  { id: "selectChild", title: "Select Child", keybinding: "ctrl+alt+down", enabled: true, reason: "" },
+  { id: "wrap", title: "Wrap Selection...", keybinding: "ctrl+alt+w", enabled: true, reason: "" },
+  { id: "clear", title: "Clear Selection", keybinding: "ctrl+alt+k", enabled: true, reason: "" },
+  { id: "insertSibling", title: "Insert Sibling Hole", keybinding: "ctrl+alt+i", enabled: false, reason: "not a chain member" },
+  { id: "abstract", title: "Abstract Selection to Let", keybinding: null, enabled: false, reason: "no annotation gives the extracted binding a type" },
+  { id: "insertMember", title: "Insert Chain Member", keybinding: "ctrl+alt+m", enabled: true, reason: "" },
+  { id: "removeMember", title: "Remove Chain Member", keybinding: "ctrl+alt+backspace", enabled: true, reason: "" },
+  { id: "moveUp", title: "Move Binding Up", keybinding: "ctrl+alt+shift+up", enabled: false, reason: "already first" },
+  { id: "moveDown", title: "Move Binding Down", keybinding: "ctrl+alt+shift+down", enabled: true, reason: "" },
+];
+
+test("hud: the code action renderer maps every row one-to-one", () => {
+  const rendered = codeActions(fixture_table);
+  assert.deepEqual(
+    rendered.map((action) => action.id),
+    fixture_table.map((row) => row.id),
+  );
+  assert.deepEqual(rendered[0], {
+    id: "selectNode",
+    title: "Select Node",
+    keybinding: "ctrl+alt+s",
+    enabled: true,
+    reason: "",
+  });
+  // A refused row keeps its reason; a null keybinding stays null.
+  assert.equal(rendered[5].enabled, false);
+  assert.equal(rendered[5].reason, "not a chain member");
+  assert.equal(rendered[6].keybinding, null);
+  // An empty table renders empty, not an error.
+  assert.deepEqual(codeActions(null), []);
+});
+
+test("hud: the affordance strip is the top enabled rows, a subset", () => {
+  const strip = affordanceStrip(fixture_table, 3);
+  assert.deepEqual(
+    strip.map((action) => action.id),
+    ["selectNode", "selectParent", "selectChild"],
+  );
+  // A subset of the code action set - never a different set.
+  const rendered = codeActions(fixture_table);
+  for (const action of strip) {
+    assert.ok(rendered.some((row) => row.id === action.id));
+  }
+  // Every strip row is enabled.
+  assert.ok(strip.every((action) => action.enabled));
+  // Fewer enabled rows than asked for: what there is.
+  const one_enabled = [{ id: "selectNode", title: "Select Node", keybinding: "ctrl+alt+s", enabled: true, reason: "" }];
+  assert.equal(affordanceStrip(one_enabled, 3).length, 1);
+});
+
+test("hud: the keybinding mirror holds against the real package.json", () => {
+  // The mirror, in both directions: every table row with a keybinding is
+  // bound in package.json, every bound seq. command has a table row, and
+  // the two agree on the key.
+  const mismatches = keybindingMismatches(
+    fixture_table,
+    adapter_package.contributes.keybindings,
+  );
+  assert.deepEqual(mismatches, []);
+});
+
+test("hud: the mirror check catches drift in both directions", () => {
+  // A table row whose key is not bound.
+  const drifted = fixture_table.map((row) =>
+    row.id === "clear" ? { ...row, keybinding: "ctrl+alt+x" } : row,
+  );
+  const mismatches = keybindingMismatches(
+    drifted,
+    adapter_package.contributes.keybindings,
+  );
+  assert.equal(mismatches.length, 1);
+  assert.match(mismatches[0], /seq\.clear: keybinding drift/);
+  // A bound command with no table row.
+  const orphan = [
+    { command: "seq.selectNode", key: "ctrl+alt+s" },
+    { command: "seq.orphanCommand", key: "ctrl+alt+z" },
+  ];
+  const rows = [{ id: "selectNode", title: "Select Node", keybinding: "ctrl+alt+s" }];
+  const mismatches2 = keybindingMismatches(rows, orphan);
+  assert.equal(mismatches2.length, 1);
+  assert.match(mismatches2[0], /seq\.orphanCommand: bound in package\.json but no table row/);
+});
+
+test("hud: pathAt remembers the node without moving the selection", async () => {
+  const editor = fakeEditor({ doc, cursor: { line: 0, character: 8 } });
+  const client = fakeClient({
+    "seq/selectNode": { path: [1, 0], span: [8, 9] },
+  });
+  const controller = new SelectionController({ client, editor });
+  const path = await controller.pathAt(8);
+  assert.deepEqual(path, [1, 0]);
+  assert.deepEqual(controller.paths.get(doc.uri), [1, 0]);
+  // No selection was set: the lightbulb's position is not the editor's
+  // selection.
+  assert.deepEqual(editor.state.set_selections, []);
+  // A position with no node answers null, silently.
+  const client2 = fakeClient({ "seq/selectNode": new Error("outside the document") });
+  const controller2 = new SelectionController({ client: client2, editor: fakeEditor({ doc }) });
+  assert.equal(await controller2.pathAt(9999), null);
+});

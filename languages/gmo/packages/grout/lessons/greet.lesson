@@ -1,0 +1,13 @@
+@prompt
+Fill the hole with a string so the program greets with "hi!".
+The test runs your document as `__answer__`, so the document itself
+is the answer.
+@code
+!string_append(todo, "!")
+@test greets | "hi!"
+__answer__
+@hints
+- The hole expects a String — the first argument of `!string_append`.
+- Type the string literal `"hi"` at the hole.
+@solution
+!string_append("hi", "!")

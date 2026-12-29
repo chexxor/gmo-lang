@@ -2,15 +2,17 @@ name = "grout"
 version = "0.0.0"
 target = "javascript"
 
-description = "Tile-based visual editor with typed holes: the document is IR with Vacant holes, viewed through a tile/shard layout."
+description = "Tile-based visual editor with typed holes: the document is IR with Vacant holes, viewed through a tile/shard layout. The milestone plan is docs/plan/structured-editors/grout.md (operator rulings O-G1-O-G5, 2026-12-18). Pre-V0 skeleton: package shape per O-G1, dependency list per O-G4-A."
 licences = ["Apache-2.0"]
 
-# Ported from ~/Git/eyg-structured-editors (branch feat/structured-editors):
-# the SEQ surface layer (grout/seq_surface) delegates to the shared
-# structural core in seq/surface.gleam, so grout edits .seq files as
-# first-class structured documents without lowering through EYG IR.
 [dependencies]
 gleam_stdlib = ">= 0.44.0 and < 2.0.0"
+eyg_ir = { path = "../gleam_ir" }
+eyg_parser = { path = "../gleam_parser" }
+eyg_analysis = { path = "../gleam_analysis" }
+eyg_interpreter = { path = "../gleam_interpreter" }
+holes = { path = "../holes" }
+tiles = { path = "../tiles" }
 seq_compiler = { path = "../../../seq/packages/seq_compiler" }
 
 [dev-dependencies]
