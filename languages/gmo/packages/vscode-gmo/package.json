@@ -1,0 +1,49 @@
+{
+  "name": "gmo",
+  "displayName": "GMO",
+  "description": "Syntax highlighting for GMO (the forked EYG dialect) - .gmo files",
+  "version": "0.1.0",
+  "publisher": "gmo",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/crowdhailer/eyg-lang.git",
+    "directory": "languages/gmo/packages/vscode-gmo"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "gmo",
+        "aliases": ["GMO", "gmo"],
+        "extensions": [".gmo"],
+        "firstLine": "^#!.*\\bgmo\\b",
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "gmo",
+        "scopeName": "source.gmo",
+        "path": "./syntaxes/gmo.tmLanguage.json"
+      },
+      {
+        "scopeName": "markdown.gmo.codeblock",
+        "path": "./syntaxes/gmo.codeblock.json",
+        "injectTo": ["text.html.markdown"],
+        "embeddedLanguages": {
+          "meta.embedded.block.gmo": "gmo"
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "package": "vsce package --baseContentUrl https://github.com/CrowdHailer/eyg-lang/blob/main/languages/gmo/packages/vscode-gmo --baseImagesUrl https://github.com/CrowdHailer/eyg-lang/raw/main/languages/gmo/packages/vscode-gmo"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.9.2"
+  }
+}

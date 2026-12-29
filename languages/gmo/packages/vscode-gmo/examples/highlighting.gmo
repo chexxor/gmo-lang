@@ -1,0 +1,26 @@
+#!/usr/bin/env gmo
+// GMO: the forked EYG dialect - .gmo files (transformer macros always on)
+extern int_add : Int -> Int -> Int
+
+let infix 5 plus = int_add
+let payload = b"binary payload"
+let block = """
+multi-line string block
+"""
+
+let greet = (name) -> {
+  !string_append("Hello, ", name)
+}
+
+{
+  script: (_) -> {
+    let message = greet("GMO")
+    let _ = perform StandardOut(!string_append(message, "\n"))
+    match !int_compare(21 plus 21, 42) {
+      Eq(_) -> { 0 }
+      | (_) -> { -1 }
+    }
+  },
+  values: [1, 2, 3],
+  handler: handle StandardOut
+}

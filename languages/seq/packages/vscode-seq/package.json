@@ -1,0 +1,48 @@
+{
+  "name": "seq",
+  "displayName": "SEQ",
+  "description": "Syntax highlighting for seq, the sequent-calculus-inspired surface language that compiles to EYG-IR",
+  "version": "0.1.0",
+  "publisher": "seq",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/crowdhailer/eyg-lang.git",
+    "directory": "languages/seq/packages/vscode-seq"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "seq",
+        "aliases": ["SEQ", "seq"],
+        "extensions": [".seq"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "seq",
+        "scopeName": "source.seq",
+        "path": "./syntaxes/seq.tmLanguage.json"
+      },
+      {
+        "scopeName": "markdown.seq.codeblock",
+        "path": "./syntaxes/seq.codeblock.json",
+        "injectTo": ["text.html.markdown"],
+        "embeddedLanguages": {
+          "meta.embedded.block.seq": "seq"
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "package": "vsce package --baseContentUrl https://github.com/CrowdHailer/eyg-lang/blob/main/languages/seq/packages/vscode-seq --baseImagesUrl https://github.com/CrowdHailer/eyg-lang/raw/main/languages/seq/packages/vscode-seq"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.9.2"
+  }
+}

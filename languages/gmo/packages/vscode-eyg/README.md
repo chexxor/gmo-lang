@@ -30,6 +30,26 @@ code --install-extension ./eyg-0.1.0.vsix
 
 To replace an installed build, add `--force` to the command and run **Developer: Reload Window**.
 
+### Install in VS Codium
+
+VS Codium uses the Open VSX registry, not the Visual Studio
+Marketplace, so the marketplace publish below does not install
+there. Package a VSIX locally and install it with the `codium`
+binary (identical otherwise):
+
+```sh
+cd languages/gmo/packages/vscode-eyg
+npm install
+npm run package
+codium --install-extension ./eyg-0.1.0.vsix
+```
+
+Or try it without installing:
+
+```sh
+codium --new-window --extensionDevelopmentPath="$PWD" entry.eyg
+```
+
 ### Publish to the Marketplace
 
 This extension is published via the [eyg publisher](https://marketplace.visualstudio.com/manage/publishers/eyg)

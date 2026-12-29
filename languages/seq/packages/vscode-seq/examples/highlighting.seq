@@ -1,0 +1,27 @@
+data Todo { Pending(Str), Done(Str) }
+
+codata Todos {
+  head(): Todo,
+  tail(): Todos,
+  is_nil(): Bool,
+}
+
+let nil: Todos = Todos {
+  head = fn(): Todo { Pending("") },
+  tail = fn(): Todos { nil },
+  is_nil = fn(): Bool { true },
+};
+
+let cons: Todo -> Todos -> Todos = fn(t: Todo, rest: Todos): Todos {
+  Todos {
+    head = fn(): Todo { t },
+    tail = fn(): Todos { rest },
+    is_nil = fn(): Bool { false },
+  }
+};
+
+macro twice(x) = let y: Int = x; y + y
+let y: Int = 100; twice(21)
+
+codata Logger { log(msg: Str): Unit }
+with logger: Logger = Logger { log = fn(msg: Str): Unit { unit } } do logger.log("hi")
