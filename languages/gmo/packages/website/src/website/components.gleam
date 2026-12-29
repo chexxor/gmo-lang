@@ -93,19 +93,32 @@ pub fn signup_inline() {
       h.br([]),
       element.text("Join our mailing list."),
     ]),
-    h.script(
-      [
-        a.id(signup),
-        a.attribute("data-form", "b3a478b8-39e2-11ef-97b9-955caf3f5f36"),
-        a.src(
-          "https://eocampaign1.com/form/b3a478b8-39e2-11ef-97b9-955caf3f5f36.js",
-        ),
-        a.attribute("async", ""),
-      ],
-      "",
-    ),
+    // The EO Campaign embed looks up its own <script data-form> tag and
+    // removes it after inserting the form. Declaring it in the vdom races
+    // re-renders (e.g. the clock): a replacement node can be detached before
+    // the async fetch completes, and the embed then throws on a null
+    // parentNode. Inject it imperatively instead, guarded so re-renders
+    // never insert a second copy.
+    h.script([], signup_loader),
   ])
 }
+
+// Injects the EO Campaign embed once the page has settled. The embed
+// looks up its own <script data-form> tag and throws on a null parentNode
+// if that tag is detached before its async fetch completes, which happens
+// whenever a re-render replaces the footer subtree during initial load.
+// Waiting for window load keeps the host attached for the fetch, and the
+// readyState check re-arms the injection after any later re-render.
+const signup_loader =
+  "(function(){var id='b3a478b8-39e2-11ef-97b9-955caf3f5f36';"
+  <> "function inject(){if(document.querySelector('script[data-form=\"'+id+'\"]')"
+  <> "||document.querySelector('[data-form=\"'+id+'\"]'))return;"
+  <> "var host=document.querySelector('.signup-grid');if(!host)return;"
+  <> "var s=document.createElement('script');s.setAttribute('data-form',id);"
+  <> "s.async=true;s.src='https://eocampaign1.com/form/'+id+'.js';"
+  <> "host.appendChild(s);}"
+  <> "if(document.readyState==='complete')inject();"
+  <> "else window.addEventListener('load',inject,{once:true});})();"
 
 pub fn card(children) {
   h.div(

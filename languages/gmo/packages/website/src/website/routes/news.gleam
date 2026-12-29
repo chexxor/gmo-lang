@@ -254,23 +254,30 @@ fn letter_container(contents) {
 fn inline_subscribe() {
   h.div(
     [
+      a.id("eo-subscribe"),
       a.styles([
         #("margin", "0 auto"),
         #("width", "600px"),
         #("background", "white"),
       ]),
     ],
+    // Same race as signup_inline in website/components.gleam: inject the
+    // EO Campaign embed imperatively, guarded against duplicate inserts.
     [
-      h.script(
-        [
-          a.src(
-            "https://eocampaign1.com/form/b3a478b8-39e2-11ef-97b9-955caf3f5f36.js",
-          ),
-          a.attribute("async", ""),
-          a.attribute("data-form", "b3a478b8-39e2-11ef-97b9-955caf3f5f36"),
-        ],
-        "",
-      ),
+      h.script([], subscribe_loader),
     ],
   )
 }
+
+// Same deferred, self-healing injection as signup_loader in
+// website/components.gleam.
+const subscribe_loader =
+  "(function(){var id='b3a478b8-39e2-11ef-97b9-955caf3f5f36';"
+  <> "function inject(){if(document.querySelector('script[data-form=\"'+id+'\"]')"
+  <> "||document.querySelector('[data-form=\"'+id+'\"]'))return;"
+  <> "var host=document.querySelector('#eo-subscribe');if(!host)return;"
+  <> "var s=document.createElement('script');s.setAttribute('data-form',id);"
+  <> "s.async=true;s.src='https://eocampaign1.com/form/'+id+'.js';"
+  <> "host.appendChild(s);}"
+  <> "if(document.readyState==='complete')inject();"
+  <> "else window.addEventListener('load',inject,{once:true});})();"
