@@ -1,0 +1,301 @@
+import eyg/ir/tree as ir
+import gleam/int
+import gleam/list
+import gleam/string
+import gleeunit
+import seq/pipeline
+
+pub fn main() {
+  gleeunit.main()
+}
+
+fn compile_ok(source: String) -> ir.Node(Nil) {
+  case pipeline.compile(source) {
+    Ok(node) -> node
+    Error(e) -> {
+      let message = "expected compile to succeed: " <> debug_error(e)
+      panic as message
+    }
+  }
+}
+
+fn debug_error(e: pipeline.CompileError) -> String {
+  case e {
+    pipeline.ParseError(m) -> "parse: " <> m
+    pipeline.CheckError(m) -> "check: " <> m
+  }
+}
+
+fn root_is(node: ir.Node(Nil), ctor: fn(ir.Expression(Nil)) -> Bool) -> Bool {
+  case node {
+    #(exp, _) -> ctor(exp)
+  }
+}
+
+/// Depth-first search over the IR tree for a node matching `pred`.
+fn contains(node: ir.Node(Nil), pred: fn(ir.Expression(Nil)) -> Bool) -> Bool {
+  case pred(node.0) {
+    True -> True
+    False -> list.any(ir.children(node), fn(child) { contains(child, pred) })
+  }
+}
+
+pub fn literals_test() {
+  let node = compile_ok("42")
+  case node {
+    #(ir.Integer(42), _) -> Nil
+    _ -> panic as "expected Integer(42)"
+  }
+  let node = compile_ok("\"hi\"")
+  case node {
+    #(ir.String("hi"), _) -> Nil
+    _ -> panic as "expected String(hi)"
+  }
+}
+
+pub fn let_and_add_test() {
+  let node = compile_ok("let x: Int = 1 + 2; x * 10")
+  // Let("x", Apply(builtin int_add...), ...)
+  case node {
+    #(ir.Let("x", _, _), _) -> Nil
+    _ -> panic as "expected Let"
+  }
+}
+
+pub fn if_lowers_to_match_test() {
+  let node = compile_ok("if true then 1 else 2")
+  // `if` is a case on the Bool tag: the IR contains Case("True").
+  let has_case =
+    contains(node, fn(exp) {
+      case exp {
+        ir.Case("True") -> True
+        _ -> False
+      }
+    })
+  case has_case {
+    True -> Nil
+    False -> panic as "expected a Case(True) in the lowered if"
+  }
+}
+
+pub fn record_lowers_to_extend_test() {
+  let node = compile_ok("{ x: 1, y: 2 }.y")
+  // get(y, record) => Apply(Select("y"), Apply(Extend...))
+  let _ = node
+  case node {
+    #(ir.Apply(#(ir.Select("y"), _), _), _) -> Nil
+    _ -> panic as "expected Select(y)"
+  }
+}
+
+pub fn data_ctor_and_case_test() {
+  let node =
+    compile_ok(
+      "data Option<T> { Some(T), None }\n"
+      <> "case Some(7) { Some(x) => x, None => 0 }",
+    )
+  // match(tagged Some 7, [Some => fn x -> x, ...])
+  case node {
+    #(ir.Apply(_, _), _) -> Nil
+    _ -> panic as "expected match"
+  }
+  // The scrutinee must be a tagged value.
+  let scrutinee = case node {
+    #(ir.Apply(_, scrut), _) -> scrut
+    _ -> panic as "unreachable"
+  }
+  case scrutinee {
+    #(ir.Apply(#(ir.Tag("Some"), _), _), _) -> Nil
+    _ -> panic as "expected Tag(Some)"
+  }
+}
+
+pub fn codata_is_record_of_functions_test() {
+  let node =
+    compile_ok(
+      "codata Stream { head(): Int, tail(): Stream }\n"
+      <> "let s: Stream = Stream { head = fn(): Int { 1 }, tail = fn(): Stream { s } };\n"
+      <> "s.head()",
+    )
+  // Root is the `let s` binding; the body applies the selected method.
+  case node {
+    #(ir.Let("s", _, body), _) ->
+      case body {
+        #(ir.Apply(_, _), _) -> Nil
+        _ -> panic as "expected apply of selected method"
+      }
+    _ -> panic as "expected let-bound codata value"
+  }
+}
+
+pub fn codata_zero_arg_call_gets_dummy_arg_test() {
+  let node =
+    compile_ok(
+      "codata Stream { head(): Int, tail(): Stream }\n"
+      <> "let s: Stream = Stream { head = fn(): Int { 1 }, tail = fn(): Stream { s } };\n"
+      <> "s.head()",
+    )
+  // The zero-arg method was elaborated to a 1-parameter function, so
+  // the call site must pass exactly one dummy Unit argument: arity
+  // agreement is the whole point of the convention.
+  case node {
+    #(ir.Let(_, _, body), _) ->
+      case body {
+        #(ir.Apply(_, arg), _) ->
+          case arg {
+            #(ir.Empty, _) -> Nil
+            _ -> panic as "expected dummy Unit argument at codata call site"
+          }
+        _ -> panic as "expected apply of selected method"
+      }
+    _ -> panic as "expected let-bound codata value"
+  }
+  // And the method itself must be a 1-parameter function named __dummy.
+  let has_dummy =
+    contains(node, fn(exp) {
+      case exp {
+        ir.Lambda("__dummy", _) -> True
+        _ -> False
+      }
+    })
+  case has_dummy {
+    True -> Nil
+    False -> panic as "expected __dummy parameter on zero-arg method"
+  }
+}
+
+pub fn generic_fn_test() {
+  let node = compile_ok("let id: T -> T = fn<T>(x: T): T { x }; id(42)")
+  case node {
+    #(ir.Let("id", _, _), _) -> Nil
+    _ -> panic as "expected let-bound generic fn"
+  }
+}
+
+pub fn capability_handler_is_lexical_let_test() {
+  let node =
+    compile_ok(
+      "codata Counter { get(): Int, inc(): Int }\n"
+      <> "with c: Counter = Counter { get = fn(): Int { 41 + 1 }, inc = fn(): Int { 42 } } do c.get()",
+    )
+  // `with` elaborates to a plain let binding the capability record.
+  case node {
+    #(ir.Let("c", _, _), _) -> Nil
+    _ -> panic as "expected Let for capability binding"
+  }
+}
+
+pub fn macro_expands_hygienically_test() {
+  let node =
+    compile_ok(
+      "macro twice(x) = let y: Int = x; y + y\nlet y: Int = 100; twice(21)",
+    )
+  // The macro's internal `let y` and BOTH references in `y + y` must be
+  // renamed with a `_m` suffix, so the expansion cannot capture the
+  // caller's `let y: Int = 100`. A renamed binder with unrenamed
+  // references would compute 100 + 100, not 21 + 21.
+  let renamed_uses =
+    count(node, fn(exp) {
+      case exp {
+        ir.Variable("y_m0") -> True
+        _ -> False
+      }
+    })
+  let _ = case renamed_uses {
+    2 -> Nil
+    n ->
+      panic as { "expected 2 uses of renamed y_m0, found " <> int.to_string(n) }
+  }
+  let outer = case node {
+    #(ir.Let(name, _, _), _) -> name
+    _ -> ""
+  }
+  case outer {
+    "y" -> Nil
+    _ -> panic as "caller's let y must keep its name"
+  }
+  // The macro binder itself must be the renamed one.
+  let renamed_binder =
+    contains(node, fn(exp) {
+      case exp {
+        ir.Let(name, _, _) -> string.contains(name, "_m")
+        _ -> False
+      }
+    })
+  case renamed_binder {
+    True -> Nil
+    False -> panic as "expected a hygienically renamed binder"
+  }
+}
+
+pub fn macro_hygiene_through_binop_test() {
+  // Regression: substitution used to stop at the catch-all for Bin,
+  // leaving `y + y` unrenamed. Now both operands must be y_m0.
+  let node =
+    compile_ok(
+      "macro twice(x) = let y: Int = x; y + y\nlet y: Int = 100; twice(21)",
+    )
+  let uses =
+    count(node, fn(exp) {
+      case exp {
+        ir.Variable("y_m0") -> True
+        _ -> False
+      }
+    })
+  let _ = case uses {
+    2 -> Nil
+    n -> panic as { "binop operands not renamed: " <> int.to_string(n) }
+  }
+}
+
+fn count(node: ir.Node(Nil), pred: fn(ir.Expression(Nil)) -> Bool) -> Int {
+  let self_count = case pred(node.0) {
+    True -> 1
+    False -> 0
+  }
+  self_count
+  + list.fold(ir.children(node), 0, fn(acc, child) { acc + count(child, pred) })
+}
+
+pub fn type_mismatch_fails_test() {
+  case pipeline.compile("let x: Int = \"no\"; x") {
+    Error(pipeline.CheckError(_)) -> Nil
+    _ -> panic as "expected CheckError"
+  }
+}
+
+pub fn unbound_variable_fails_test() {
+  case pipeline.compile("missing + 1") {
+    Error(pipeline.CheckError(_)) -> Nil
+    _ -> panic as "expected CheckError"
+  }
+}
+
+pub fn linear_double_use_fails_test() {
+  case pipeline.compile("let linear x: Int = 1; x + x") {
+    Error(pipeline.CheckError(_)) -> Nil
+    _ -> panic as "expected CheckError"
+  }
+}
+
+pub fn linear_single_use_passes_test() {
+  let _node = compile_ok("let linear x: Int = 1; x + 2")
+  Nil
+}
+
+pub fn parse_error_fails_test() {
+  case pipeline.compile("let x: Int = ;") {
+    Error(pipeline.ParseError(_)) -> Nil
+    _ -> panic as "expected ParseError"
+  }
+}
+
+pub fn root_is_helper_test() {
+  let node = compile_ok("1")
+  assert root_is(node, fn(e) {
+    case e {
+      ir.Integer(_) -> True
+      _ -> False
+    }
+  })
+}

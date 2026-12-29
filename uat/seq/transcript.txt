@@ -1,0 +1,14 @@
+# seq UAT transcript - 2026-12-28T21:45:39Z
+host: Linux 7.3.10-300.fc45.x86_64 x86_64  gleam: gleam 1.19.2
+
+$ bin/agent/gate.sh seq_compiler
+== seq_compiler  targets: beam
+[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m
+24 passed, no failures[39m
+   PASS
+gate summary: pass=1 fail=0 unverified=0 uncovered=0 in 1s
+gate exit: 0
+
+$ node scripts/mutation-check-seq.mjs
+mutation detected: loosening linearity fails the suite
+mutation exit: 0

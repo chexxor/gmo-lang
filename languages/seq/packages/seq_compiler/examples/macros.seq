@@ -1,0 +1,2 @@
+macro twice(x) = let y: Int = x; y + y
+let y: Int = 100; twice(21)

@@ -1,0 +1,2 @@
+codata Counter { get(): Int, inc(): Int }
+with c: Counter = Counter { get = fn(): Int { 41 + 1 }, inc = fn(): Int { 42 } } do c.get()

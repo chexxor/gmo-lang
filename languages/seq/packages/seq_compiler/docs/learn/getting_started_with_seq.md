@@ -1,0 +1,102 @@
+# Getting started with seq
+
+Why this document exists: `seq` is a sequent-calculus-inspired
+surface language that compiles to EYG-IR through a staged compiler
+pipeline (lex → parse → check → elaborate → lower). This guide takes
+you from zero to a compiled program using only this directory's docs
+and the examples. No installation: you need only `gleam` (and
+`erl`) on your PATH.
+
+## 1. Compile your first program
+
+Create a file `hello.seq`:
+
+```seq
+let greeting: Str = "hello, seq";
+greeting
+```
+
+From `languages/seq/packages/seq_compiler/`:
+
+```sh
+gleam run -m seq_compiler/main -- hello.seq
+```
+
+You get back the program as EYG-IR in DAG-JSON: a `Let` node binding
+`greeting`, whose body is the string. Every `seq` fence in this guide
+is checked by `scripts/docs-fence-check.mjs`; if this guide and the
+compiler ever disagree, the script fails.
+
+To check without printing IR, use `check`; to try code without a
+file, use `-c` or pipe on stdin:
+
+```sh
+gleam run -m seq_compiler/main -- check hello.seq
+gleam run -m seq_compiler/main -- check -c 'let greeting: Str = "hello, seq"; greeting'
+```
+
+`--help` lists every command and flag, `--version` prints the
+version, and `--format json` renders diagnostics as JSON.
+
+## 2. Functions and arithmetic
+
+```seq
+let double: Int -> Int = fn(x: Int): Int { x * 2 };
+double(21)
+```
+
+Notes that matter:
+
+- `let` bindings need a type annotation (`let name: Type = ...`).
+- Binary operators are `+ - * < ==`.
+- `fn` is written `fn(params): Ret { body }`.
+
+## 3. Data and case
+
+```seq
+data Option<T> { Some(T), None }
+case Some(7) { Some(x) => x, None => 0 }
+```
+
+Constructors take at most one argument, and a `case` on a bare
+variable needs parentheses — `case (todos) { ... }` — because
+`name {` is how a codata literal begins.
+
+## 4. Records
+
+```seq
+{ x: 1, y: 2 }.y
+```
+
+## 5. Codata and capabilities
+
+A codata type is an interface of methods; a codata literal is a
+record of functions. Zero-argument methods are lazy: they are
+elaborated to one-argument functions with a dummy `Unit` parameter,
+and call sites on a known codata type pass that dummy automatically.
+
+```seq
+codata Counter { get(): Int, inc(): Int }
+with c: Counter = Counter { get = fn(): Int { 41 + 1 }, inc = fn(): Int { 42 } } do c.get()
+```
+
+`with` desugars to a plain `let`, so a capability cannot escape its
+scope — effects in `seq` are ordinary values, never host effects.
+
+## 6. Macros
+
+Macros expand before translation, hygienically: binders *and*
+references are renamed, so a macro's internal `let y` cannot capture
+your `let y`.
+
+```seq
+macro twice(x) = let y: Int = x; y + y
+let y: Int = 100; twice(21)
+```
+
+## Next
+
+Build something real with these pieces: the
+[real-world app guide](next_real_world.md) builds a to-do core out
+of data, codata, capability effects and macros, and finishes with
+the full to-do app in `examples/todos.seq`.

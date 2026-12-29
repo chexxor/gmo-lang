@@ -1,0 +1,34 @@
+# seq getting-started UAT transcript - 2026-12-29T04:00:03Z
+host: Linux 7.3.10-300.fc45.x86_64 x86_64  gleam: gleam 1.19.2
+
+$ node scripts/docs-fence-check.mjs
+docs fences: all seq fences compile
+docs-fence exit: 0
+
+$ scripts/seq-cli-check.sh
+seq CLI check: PASS
+cli exit: 0
+
+$ cd languages/seq/packages/seq_compiler && gleam run -m seq_compiler/main -- /tmp/hello.seq
+hello.seq CLI exit: 0
+
+$ cd languages/seq/packages/seq_compiler && gleam run -m seq_compiler/main -- check /tmp/hello.seq
+hello.seq check exit: 0
+
+$ cd languages/seq/packages/seq_compiler && gleam run -m seq_compiler/main -- check -c 'let greeting: Str = "hello, seq"; greeting'
+hello.seq -c check exit: 0
+
+$ cd languages/seq/packages/seq_compiler && gleam run -m seq_compiler/main -- examples/todos.seq
+todos.seq CLI exit: 0
+
+$ bin/agent/gate.sh seq_compiler
+== seq_compiler  targets: beam
+[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m
+35 passed, no failures[39m
+   PASS
+gate summary: pass=1 fail=0 unverified=0 uncovered=0 in 2s
+gate exit: 0
+
+$ node scripts/mutation-check-seq.mjs
+mutation detected: loosening linearity fails the suite
+mutation exit: 0

@@ -1,0 +1,2 @@
+# Gleam build artefacts are generated, like the root dist/ tree.
+packages/*/build/

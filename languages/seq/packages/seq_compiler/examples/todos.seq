@@ -1,0 +1,65 @@
+data Todo { Pending(Str), Done(Str) }
+
+codata Todos {
+  head(): Todo,
+  tail(): Todos,
+  is_nil(): Bool,
+}
+
+codata Logger { log(msg: Str): Unit }
+codata Store {
+  add(t: Todo, todos: Todos): Todos,
+  complete(title: Str, todos: Todos): Todos,
+  pending(todos: Todos): Todos,
+  pending_count(): Int,
+}
+
+let nil: Todos = Todos {
+  head = fn(): Todo { Pending("") },
+  tail = fn(): Todos { nil },
+  is_nil = fn(): Bool { true },
+};
+
+let cons: Todo -> Todos -> Todos = fn(t: Todo, rest: Todos): Todos {
+  Todos {
+    head = fn(): Todo { t },
+    tail = fn(): Todos { rest },
+    is_nil = fn(): Bool { false },
+  }
+};
+
+let count: Todos -> Int = fn(todos: Todos): Int {
+  if todos.is_nil() then 0 else 1 + count(todos.tail())
+};
+
+let pending: Todos -> Todos = fn(todos: Todos): Todos {
+  if todos.is_nil() then nil
+  else
+    case (todos.head()) {
+      Pending(_) => cons(todos.head(), pending(todos.tail())),
+      Done(_) => pending(todos.tail())
+    }
+};
+
+let complete: Str -> Todos -> Todos = fn(title: Str, todos: Todos): Todos {
+  if todos.is_nil() then nil
+  else
+    case (todos.head()) {
+      Pending(t) =>
+        if t == title then cons(Done(t), complete(title, todos.tail()))
+        else cons(Pending(t), complete(title, todos.tail())),
+      Done(t) => cons(Done(t), complete(title, todos.tail()))
+    }
+};
+
+let initial: Todos = cons(Pending("buy milk"), cons(Done("write docs"), nil));
+
+let store: Store = Store {
+  add = fn(t: Todo, todos: Todos): Todos { cons(t, todos) },
+  complete = fn(title: Str, todos: Todos): Todos { complete(title, todos) },
+  pending = fn(todos: Todos): Todos { pending(todos) },
+  pending_count = fn(): Int { count(pending(initial)) },
+};
+
+with log: Logger = Logger { log = fn(msg: Str): Unit { unit } } do
+  with s: Store = store do s.pending_count()

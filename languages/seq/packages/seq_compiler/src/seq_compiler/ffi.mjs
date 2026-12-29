@@ -1,0 +1,90 @@
+// Host FFI for the JavaScript target: argv, file I/O, stdin, exit.
+// Works under Node and Bun (process/fs builtins). Under QuickJS there
+// is no process/fs; the std module covers read/write, and argv comes
+// from the command line via std.args. Everything else degrades to an
+// error value rather than throwing, matching the Erlang FFI shape.
+import { List, List$Empty$const, Ok, Error } from "../../prelude.mjs";
+
+const hasProcess =
+  typeof process !== "undefined" && process !== null && typeof process.argv !== "undefined";
+
+// Gleam List is a chain of List nodes built with List.fromArray.
+function toList(items) {
+  return List.fromArray(items, List$Empty$const);
+}
+
+export function argv() {
+  if (hasProcess) return toList(process.argv.slice(2));
+  if (typeof std !== "undefined" && Array.isArray(std.args)) {
+    return toList(std.args.slice(1));
+  }
+  return new Array();
+}
+
+// Sync access to node:fs without a static import, so the module
+// still loads under QuickJS (which has no node:fs). Node >= 22.3 and
+// Bun both expose process.getBuiltinModule.
+function nodeFs() {
+  if (hasProcess && typeof process.getBuiltinModule === "function") {
+    return process.getBuiltinModule("node:fs");
+  }
+  return null;
+}
+
+export function readFile(path) {
+  try {
+    const f = nodeFs();
+    if (f) return new Ok(f.readFileSync(path, "utf8"));
+    if (typeof std !== "undefined") return new Ok(std.loadfile(path));
+  } catch (error) {
+    return new Error(String(error?.message ?? error));
+  }
+  return new Error("no filesystem available on this runtime");
+}
+
+export function writeFile(path, contents) {
+  try {
+    const f = nodeFs();
+    if (f) {
+      f.writeFileSync(path, contents, "utf8");
+      return new Ok(undefined);
+    }
+    if (typeof std !== "undefined") {
+      const handle = std.open(path, "w");
+      handle.write(contents);
+      handle.close();
+      return new Ok(undefined);
+    }
+  } catch (error) {
+    return new Error(String(error?.message ?? error));
+  }
+  return new Error("no filesystem available on this runtime");
+}
+
+export function readStdin() {
+  try {
+    const f = nodeFs();
+    if (f) return f.readFileSync(0, "utf8");
+    if (typeof std !== "undefined") {
+      let out = "";
+      for (;;) {
+        const line = std.readline();
+        if (line === null) break;
+        out += line + "\n";
+      }
+      return out;
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+export function halt(code) {
+  if (hasProcess) {
+    process.exit(code);
+  } else if (typeof std !== "undefined") {
+    std.exit(code);
+  }
+  // QuickJS without std: there is no way to exit; return normally.
+}

@@ -1,0 +1,2 @@
+Third sibling language: `seq`, a sequent-calculus-inspired surface language that
+compiles to EYG-IR. Kept as a peer of `eyg/` and `gmo/`, not a package inside either.

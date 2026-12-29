@@ -1,0 +1,2 @@
+data Option<T> { Some(T), None }
+case Some(7) { Some(x) => x, None => 0 }
