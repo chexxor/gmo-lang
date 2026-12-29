@@ -1,8 +1,8 @@
-# seq getting-started UAT transcript - 2026-12-29T07:26:42Z
+# seq getting-started UAT transcript - 2026-12-29T08:01:31Z
 host: Linux 7.3.10-300.fc45.x86_64 x86_64  gleam: gleam 1.19.2
 
 $ node scripts/docs-fence-check.mjs
-docs fences: all seq fences compile
+docs fences: all seq fences compile (seq-fail fences rejected)
 docs-fence exit: 0
 
 $ scripts/seq-cli-check.sh

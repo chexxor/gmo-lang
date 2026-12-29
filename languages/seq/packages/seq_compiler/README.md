@@ -33,10 +33,15 @@ Linear types are supported for `let` bindings (`linear x`, exactly one
 use). Dependent types are deliberately excluded from v1.
 
 See `notes/seq-design.md` for the gaps and pitfalls this design avoids
-(or accepts). Guides live in `docs/` (`learn/syntax.md`,
-`learn/getting_started_with_seq.md`, `learn/next_real_world.md`,
-`use/effects.md`, `internals/pipeline.md`, `internals/ir-mapping.md`);
-the getting-started path is docs-only and every `seq` fence in the
+(or accepts). Guides live in `docs/`:
+
+- learn: `overview.md`, `syntax.md`, `grammar.md`,
+  `getting_started_with_seq.md`, `next_real_world.md`
+- use: `cli.md`, `compiling-to-javascript.md`, `effects.md`,
+  `errors.md`, `macros.md`, `records.md`
+- internals: `pipeline.md`, `ir-mapping.md`, `type-checker.md`
+
+The getting-started path is docs-only and every `seq` fence in the
 guides is compiled by `scripts/docs-fence-check.mjs`. Runnable examples
 live in `examples/*.seq` (7 programs, incl. the `todos.seq` to-do
 app); each is compiled and dag_json round-tripped by

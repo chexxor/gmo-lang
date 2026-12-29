@@ -36,3 +36,21 @@ exercised by `test/seq/examples_test.gleam`.)
 To reach the outside world from compiled code, capabilities wrap
 EYG builtins; `seq` itself adds no effect to the CLI's computer
 harness (`languages/gmo/packages/loam/src/loam/platform/computer.gleam`).
+
+## Sandboxed runs: host functions
+
+When untrusted input (stdin or `-c`) runs sandboxed in QuickJS
+(see `docs/learn/getting_started_with_seq.md` section 7), the guest
+inside the sandbox can reach the host only through two host
+functions:
+
+- `seq.source()` — hands the program text to the guest.
+- `seq.log(message)` — writes one line to the host's standard
+  error. The guest has no console or stderr of its own, so
+  compile and runtime diagnostics cross the boundary as host
+  function calls.
+
+Everything else — filesystem, network, environment, `process`,
+`fetch`, `require`, `Bun`, timers — does not exist inside the
+sandbox. `node sandbox/runner.mjs --probe` asserts exactly that,
+and `scripts/seq-cli-check.sh` keeps the probe green.

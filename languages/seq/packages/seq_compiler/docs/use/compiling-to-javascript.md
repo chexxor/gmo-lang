@@ -1,0 +1,78 @@
+---
+name: compiling seq to JavaScript
+description: Building seq_compiler for JavaScript, the bin/seq.mjs launcher, and the QuickJS tier.
+group: Use
+order: 110
+languages: SEQ
+---
+# Compiling seq to JavaScript
+
+Why this document exists: `run`/`eval` cannot work on the BEAM
+build — the interpreter (`eyg_interpreter`) is JavaScript-target
+only. This page is the one place that says how seq gets onto
+JavaScript engines.
+
+## Build
+
+```sh
+gleam build --target javascript --warnings-as-errors
+```
+
+This produces `build/dev/javascript/seq_compiler/gleam@@private_main_*.mjs`
+(the `seq_compiler/js_main.gleam` entry point, sharing the command
+surface in `src/seq_compiler/cli.gleam` with the BEAM entry point).
+Run it directly under Node or Bun:
+
+```sh
+node build/dev/javascript/seq_compiler/gleam@@private_main_v1.19.2.mjs run examples/todos.seq
+```
+
+## The launcher
+
+`bin/seq.mjs` is the canonical route. It scans PATH in the order
+**bun, then node, then quickjs** and execs the artifact under the
+first engine found; an explicit `--runtime node|bun` beats the
+scan, while `--runtime quickjs` is left to the artifact (sandboxed
+runner under a node/bun host). Missing engines and missing builds
+are exit-2 errors naming what was searched:
+
+```sh
+node bin/seq.mjs run examples/todos.seq
+```
+
+## The QuickJS tier
+
+A `qjs`/`quickjs` binary on PATH runs the artifact directly, but
+QuickJS has no module resolution for `node:*` bare specifiers. So
+first build the transformed tree once (needs node):
+
+```sh
+node bin/build-quickjs.mjs
+```
+
+`bin/build-quickjs.mjs` copies `build/dev/javascript` to
+`build/quickjs`, rewriting every `node:*` import to a generated
+stub (real string implementations for `node:path`, a throwing
+`createRequire` for `node:module`, throw-on-use for everything
+else — pure evaluation never calls them), and prepends the
+shared UTF-8 codecs (`sandbox/quickjs-polyfills.js`) to the entry.
+The launcher then execs `qjs --std build/quickjs/.../gleam@@private_main_*.mjs`.
+
+Under direct QuickJS the FFI uses `scriptArgs`, `std.open(...)`,
+`std.fdopen(0, ...)` and `std.exit` — no `process`, no
+`getBuiltinModule`. QuickJS is itself a sandboxed engine, so
+stdin/`-c` input runs directly there (no sandbox runner to spawn).
+
+`SEQ_QJS=/path/to/qjs scripts/seq-cli-check.sh` exercises the real
+QuickJS tier end-to-end; without a binary the check falls back to
+a recording fake engine proving the launcher reaches the tier.
+
+## Sandboxed runs under node/bun
+
+Stdin and `-c` input under Node/Bun run sandboxed by default:
+`sandbox/runner.mjs` (vercel-labs/run, QuickJS) loads the guest
+(`sandbox/guest.mjs`) with an allowlist module loader over the
+build tree and two host functions, `seq.source()` and
+`seq.log(message)`. Per-run caps: 30 s wall / 10 s CPU / 64 MiB /
+16 MiB stack. `--probe` asserts `process`/`fetch`/`require`/`Bun`/
+timers are invisible. `--trusted` opts into direct execution.
