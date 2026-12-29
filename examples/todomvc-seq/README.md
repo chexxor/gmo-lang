@@ -28,9 +28,9 @@ No build step beyond compiling the core once:
 
 ```sh
 cd languages/seq/packages/seq_compiler
-node bin/seq.mjs js --out ../../../examples/todomvc-seq/rules.js \
-  --bindings ../../../examples/todomvc-seq/js/bindings.js \
-  ../../../examples/todomvc-seq/todos.seq
+node bin/seq.mjs js --out ../../../../examples/todomvc-seq/rules.js \
+  --bindings ../../../../examples/todomvc-seq/js/bindings.js \
+  ../../../../examples/todomvc-seq/todos.seq
 ```
 
 Regenerate both files when `todos.seq` changes; `js/bindings.js`
