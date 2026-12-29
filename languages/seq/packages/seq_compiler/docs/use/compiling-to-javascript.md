@@ -76,7 +76,14 @@ zero-argument methods drop the dummy `{}` argument the emitted
 core passes, `Bool` results and arguments cross as JavaScript
 booleans, codata types shaped as `{ head, tail, is_nil }` gain a
 `toArray` walker, and all-zero-argument codata types gain a `make`
-that builds a value from plain fields. No-argument data types gain
+that builds a value from plain fields. List-shaped codata types
+also gain a `nil` — the self-referential empty list, built lazily
+and memoized because its tail refers to itself — and a `fromArray`
+that rebuilds a chain from plain items. Zero-argument codata types
+whose methods cross JSON (`Int`, `Str`, `Bool`, no-argument data
+types as names, and lists as arrays) gain a `toJson`/`fromJson`
+codec that validates the plain-data shape field by field and
+returns `null` on any mismatch. No-argument data types gain
 `fromName`/`toName` helpers (the tag with its first letter
 lowercased). A host imports the bindings and the compiled program
 separately; when a declaration changes, regenerate instead of

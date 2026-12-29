@@ -22,23 +22,13 @@ const store = rules.store
 
 // ---------------------------------------------------------------------------
 // Persistence. JSON lives in the host: SEQ has no string-concatenation
-// builtin, so the storage shape is built and validated here, exactly
-// like examples/todomvc keeps its FFI host beside the core. The shape
-// is {"todos":[{"id":1,"title":"...","completed":true}],"next_id":2,
-// "filter":"all"}; anything that is not exactly that shape is
+// builtin, so only the parse/stringify boundary is host code. The
+// storage shape itself — {"todos":[{"id":1,"title":"...",
+// "completed":true}],"next_id":2,"filter":"all"} — and its validation
+// are generated from the State declaration (State.toJson / fromJson
+// in bindings.js); anything that is not exactly that shape is
 // rejected, falling back to empty_state.
 // ---------------------------------------------------------------------------
-
-const toJson = (state) =>
-  JSON.stringify({
-    todos: Todos.toArray(State.todos(state)).map((todo) => ({
-      id: Todo.id(todo),
-      title: Todo.title(todo),
-      completed: Todo.completed(todo),
-    })),
-    next_id: State.next_id(state),
-    filter: Filter.toName(State.filter(state)),
-  })
 
 const fromJson = (text) => {
   let data
@@ -47,42 +37,13 @@ const fromJson = (text) => {
   } catch {
     return null
   }
-  if (!data || typeof data !== "object" || Array.isArray(data)) return null
-  const { todos, next_id, filter } = data
-  if (!Array.isArray(todos)) return null
-  if (!Number.isSafeInteger(next_id) || next_id < 1) return null
-  let filterTag
-  try {
-    filterTag = Filter.fromName(filter)
-  } catch {
-    return null
-  }
-  if (!todos.every((entry) =>
-    entry && typeof entry === "object" && !Array.isArray(entry) &&
-    Number.isSafeInteger(entry.id) && entry.id >= 1 &&
-    typeof entry.title === "string" &&
-    typeof entry.completed === "boolean")) return null
-  // Rebuild a Todos value in JS. `make` takes raw method values
-  // and wraps each as a lazy one-argument function, so a host-built
-  // value is indistinguishable from a SEQ-built one. `nil` refers
-  // back to itself through its tail, so it cannot go through
-  // `make` (its tail value does not exist yet); it is written as
-  // the record of thunks the emitted core uses.
-  const nil = {
-    head: () => Todo.make({ id: 0, title: "", completed: false }),
-    tail: () => nil,
-    // The emitted core tags Booleans; `make` boxes them, this one
-    // is written by hand so it tags directly.
-    is_nil: () => ({ $T: "True", $V: {} }),
-  }
-  const chain = todos.reduceRight(
-    (tail, entry) => Todos.make({
-      head: Todo.make(entry),
-      tail,
-      is_nil: false,
-    }),
-    nil)
-  return Store.restore(store, chain, next_id, filterTag)
+  const state = State.fromJson(data)
+  if (!state) return null
+  return Store.restore(
+    store,
+    State.todos(state),
+    State.next_id(state),
+    State.filter(state))
 }
 
 // Routing (spec): #/ all (default), #/active, #/completed.
@@ -254,7 +215,8 @@ const startEditing = (item, entry, dispatch) => {
 
 let state = null
 
-const persist = (state) => localStorage.setItem(STORAGE_KEY, toJson(state))
+const persist = (state) =>
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(State.toJson(state)))
 const dispatch = (next) => {
   state = next
   persist(state)

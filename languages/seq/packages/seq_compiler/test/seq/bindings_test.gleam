@@ -88,6 +88,80 @@ pub fn renders_data_types_test() {
 }
 
 @target(javascript)
+/// A linked-list codata gets a generated, lazily memoized `nil` —
+/// its self-referential tail cannot go through `make` — and a
+/// `fromArray` chain builder over it.
+pub fn renders_list_nil_and_from_array_test() {
+  let source =
+    "codata Todo { id(): Int, title(): Str, completed(): Bool }\n"
+    <> "codata Todos { head(): Todo, tail(): Todos, is_nil(): Bool }\n"
+    <> "Todos.nil\n"
+  case emit_js.emit_bindings(source) {
+    Error(_) -> panic as { "unexpected bindings error" }
+    Ok(text) -> {
+      assert string.contains(text, "nil: (() => {")
+      assert string.contains(
+        text,
+        "head: () => Todo.make({ id: 0, title: \"\", completed: false }),",
+      )
+      assert string.contains(text, "tail: () => nil,")
+      assert string.contains(text, "is_nil: () => box(true),")
+      assert string.contains(text, "fromArray: (items) => items.reduceRight(")
+      assert string.contains(text, "Todos.nil())")
+    }
+  }
+}
+
+@target(javascript)
+/// Every zero-argument, JSON-able codata gets a codec: primitives
+/// pass through, no-argument data types cross as names, and lists
+/// as arrays. Types with arguments (Store) get none.
+pub fn renders_json_codec_test() {
+  let source =
+    "data Filter { All, Active, Completed }\n"
+    <> "codata Todo { id(): Int, title(): Str, completed(): Bool }\n"
+    <> "codata Todos { head(): Todo, tail(): Todos, is_nil(): Bool }\n"
+    <> "codata State { todos(): Todos, next_id(): Int, filter(): Filter }\n"
+    <> "codata Store { add(title: Str, state: State): State }\n"
+    <> "Filter.All\n"
+  case emit_js.emit_bindings(source) {
+    Error(_) -> panic as { "unexpected bindings error" }
+    Ok(text) -> {
+      assert string.contains(
+        text,
+        "toJson: (self) => ({\n    id: Todo.id(self)",
+      )
+      assert string.contains(text, "filter: Filter.toName(self.filter())")
+      assert string.contains(
+        text,
+        "toJson: (self) => Todos.toArray(self).map((item) => Todo.toJson(item))",
+      )
+      assert string.contains(
+        text,
+        "if (!Number.isSafeInteger(data.next_id)) return null",
+      )
+      assert string.contains(text, "const todos = Todos.fromJson(data.todos)")
+      assert string.contains(
+        text,
+        "try { filter = Filter.fromName(data.filter) } catch { return null }",
+      )
+      assert string.contains(text, "return State.make({\n    todos: todos,")
+      // Store has arguments, so it gets no codec.
+      let store_block = case string.split_once(text, "export const Store = {") {
+        Ok(#(_, rest)) ->
+          case string.split_once(rest, "\nexport const") {
+            Ok(#(block, _)) -> block
+            Error(_) -> rest
+          }
+        Error(_) -> ""
+      }
+      assert store_block != ""
+      assert !string.contains(store_block, "toJson")
+    }
+  }
+}
+
+@target(javascript)
 /// A broken program reports as Error, never as half-written bindings.
 pub fn rejects_broken_source_test() {
   case emit_js.emit_bindings("let x = ;\n") {

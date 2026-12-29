@@ -1,6 +1,8 @@
 @target(javascript)
 import gleam/list
 @target(javascript)
+import gleam/result
+@target(javascript)
 import gleam/string
 import seq/ast
 
@@ -16,7 +18,10 @@ pub fn render(_program: ast.Program) -> String {
 /// exported object per codata/data type, with the adapters a host
 /// would otherwise hand-write — currying removed, the dummy `{}` a
 /// zero-argument method takes dropped, `Bool` unboxed to a JavaScript
-/// boolean, and the linked-list codata pattern walked to an array.
+/// boolean, the linked-list codata pattern walked to and from an
+/// array, the empty list as a generated self-referential thunk
+/// record, and a JSON codec for every codata type whose methods
+/// cross JSON.
 ///
 /// Derived only from the declarations, so a renamed method or
 /// constructor changes the bindings on the next `seq js` run instead
@@ -47,16 +52,18 @@ pub fn render(program: ast.Program) -> String {
       }
     })
   // `box` is needed to box Bool arguments and, for a `make`-able
-  // codata, Bool-returning method values built from plain fields.
+  // codata, Bool-returning method values built from plain fields;
+  // a generated `nil` also boxes its `is_nil` directly.
   let needs_box =
     list.any(codatas, fn(decl) {
       case decl {
-        ast.CodataDecl(methods:, ..) ->
+        ast.CodataDecl(name:, methods:) ->
           list.any(methods, fn(method) {
             list.any(method.args, fn(arg) { arg.1 == ast.TBool })
             || method.args == []
             && method.ret == ast.TBool
           })
+          || is_list_codata(name, methods)
         _ -> False
       }
     })
@@ -84,7 +91,7 @@ pub fn render(program: ast.Program) -> String {
     list.flatten([
       [header],
       helpers,
-      list.map(codatas, render_codata),
+      list.map(codatas, fn(decl) { render_codata(program, decl) }),
       list.map(datas, render_data),
     ])
   list.filter(parts, fn(part) { part != "" })
@@ -93,19 +100,33 @@ pub fn render(program: ast.Program) -> String {
 }
 
 @target(javascript)
-fn render_codata(decl: ast.Decl) -> String {
+fn render_codata(program: ast.Program, decl: ast.Decl) -> String {
   case decl {
     ast.CodataDecl(name:, methods:) -> {
       let entries =
-        list.map(methods, render_method)
-        |> list.append(case makeable(methods) {
-          True -> [render_make(name, methods)]
-          False -> []
-        })
-        |> list.append(case is_list_codata(name, methods) {
-          True -> [render_to_array(name)]
-          False -> []
-        })
+        list.flatten([
+          list.map(methods, render_method),
+          case makeable(methods) {
+            True -> [render_make(name, methods)]
+            False -> []
+          },
+          case is_list_codata(name, methods) {
+            True -> [
+              render_to_array(name),
+              render_nil(name, methods, program),
+              render_from_array(name, methods),
+            ]
+            False -> []
+          },
+          case jsonable_codata(name, methods, program, [name]) {
+            True -> [
+              render_to_json(name, methods, program),
+              render_from_json(name, methods, program),
+            ]
+            False -> []
+          },
+        ])
+        |> list.filter(fn(entry) { entry != "" })
       "export const "
       <> name
       <> " = {\n"
@@ -274,5 +295,386 @@ fn lower_first(text: String) -> String {
   case string.to_graphemes(text) {
     [first, ..rest] -> string.lowercase(first) <> string.join(rest, "")
     [] -> ""
+  }
+}
+
+@target(javascript)
+fn find_decl(program: ast.Program, name: String) -> Result(ast.Decl, Nil) {
+  list.find(program.decls, fn(decl) {
+    case decl {
+      ast.CodataDecl(name: decl_name, ..) -> decl_name == name
+      ast.DataDecl(name: decl_name, ..) -> decl_name == name
+      _ -> False
+    }
+  })
+}
+
+@target(javascript)
+fn codata_methods(
+  program: ast.Program,
+  name: String,
+) -> Result(List(ast.Method), Nil) {
+  case find_decl(program, name) {
+    Ok(ast.CodataDecl(methods:, ..)) -> Ok(methods)
+    _ -> Error(Nil)
+  }
+}
+
+@target(javascript)
+/// A JavaScript expression evaluating to a dummy value of the type:
+/// the `head` a generated `nil` must return. Fails when the type has
+/// no derivable dummy — a function-typed method, or a cycle back to
+/// a type already being built.
+fn zero_expr(
+  ty: ast.Ty,
+  program: ast.Program,
+  seen: List(String),
+) -> Result(String, Nil) {
+  case ty {
+    ast.TInt -> Ok("0")
+    ast.TStr -> Ok("\"\"")
+    ast.TBool -> Ok("false")
+    ast.TData(name) ->
+      case find_decl(program, name) {
+        Ok(ast.DataDecl(ctors:, ..)) ->
+          case ctors {
+            [ctor, ..] if ctor.arg == ast.TUnit -> Ok(name <> "." <> ctor.label)
+            _ -> Error(Nil)
+          }
+        _ -> Error(Nil)
+      }
+    ast.TCodata(name) | ast.TVar(name) ->
+      case find_decl(program, name) {
+        Ok(ast.DataDecl(ctors:, ..)) ->
+          case ctors {
+            [ctor, ..] if ctor.arg == ast.TUnit -> Ok(name <> "." <> ctor.label)
+            _ -> Error(Nil)
+          }
+        _ ->
+          case codata_methods(program, name) {
+            Ok(methods) ->
+              case is_list_codata(name, methods) {
+                True -> Ok(name <> ".nil()")
+                False ->
+                  case list.contains(seen, name) {
+                    True -> Error(Nil)
+                    False ->
+                      case list.all(methods, fn(method) { method.args == [] }) {
+                        False -> Error(Nil)
+                        True -> {
+                          let built =
+                            list.try_map(methods, fn(method) {
+                              use value <- result.map(
+                                zero_expr(method.ret, program, [name, ..seen]),
+                              )
+                              method.name <> ": " <> value
+                            })
+                          case built {
+                            Ok(fields) ->
+                              Ok(
+                                name
+                                <> ".make({"
+                                <> string.join(fields, ", ")
+                                <> "})",
+                              )
+                            Error(_) -> Error(Nil)
+                          }
+                        }
+                      }
+                  }
+              }
+            Error(_) -> Error(Nil)
+          }
+      }
+    _ -> Error(Nil)
+  }
+}
+
+@target(javascript)
+/// Whether a named type is a data type whose constructors are all
+/// argument-less — the ones that cross JSON as names. The parser
+/// types every declared name TVar, so the declaration table, not the
+/// type constructor, decides data versus codata.
+fn is_name_data(program: ast.Program, name: String) -> Bool {
+  case find_decl(program, name) {
+    Ok(ast.DataDecl(ctors:, ..)) ->
+      list.all(ctors, fn(ctor) { ctor.arg == ast.TUnit })
+    _ -> False
+  }
+}
+
+@target(javascript)
+/// Whether a type crosses JSON: primitives, no-argument data types,
+/// and codata whose methods are all JSON-able (lists via their head).
+fn jsonable(ty: ast.Ty, program: ast.Program, seen: List(String)) -> Bool {
+  case ty {
+    ast.TInt | ast.TStr | ast.TBool -> True
+    ast.TData(name) -> is_name_data(program, name)
+    ast.TCodata(name) | ast.TVar(name) ->
+      case is_name_data(program, name) {
+        True -> True
+        False ->
+          case list.contains(seen, name) {
+            True -> False
+            False ->
+              case codata_methods(program, name) {
+                Ok(methods) ->
+                  jsonable_codata(name, methods, program, [name, ..seen])
+                Error(_) -> False
+              }
+          }
+      }
+    _ -> False
+  }
+}
+
+@target(javascript)
+fn jsonable_codata(
+  name: String,
+  methods: List(ast.Method),
+  program: ast.Program,
+  seen: List(String),
+) -> Bool {
+  case is_list_codata(name, methods) {
+    True ->
+      case list.find(methods, fn(method) { method.name == "head" }) {
+        Ok(head) -> head.args == [] && jsonable(head.ret, program, seen)
+        Error(_) -> False
+      }
+    False ->
+      list.all(methods, fn(method) { method.args == [] })
+      && list.all(methods, fn(method) { jsonable(method.ret, program, seen) })
+  }
+}
+
+@target(javascript)
+/// The empty list as a self-referential thunk record, built lazily
+/// and memoized: a plain `const` would reference the head type's
+/// `make` before that export exists if the declarations are ordered
+/// head-after-list.
+fn render_nil(
+  _name: String,
+  methods: List(ast.Method),
+  program: ast.Program,
+) -> String {
+  let head = list.find(methods, fn(method) { method.name == "head" })
+  let tail = list.find(methods, fn(method) { method.name == "tail" })
+  let is_nil = list.find(methods, fn(method) { method.name == "is_nil" })
+  case head, tail, is_nil {
+    Ok(head), Ok(tail), Ok(is_nil) ->
+      case zero_expr(head.ret, program, []) {
+        Ok(dummy) ->
+          "  nil: (() => {\n"
+          <> "    let cached\n"
+          <> "    return () => {\n"
+          <> "      if (!cached) {\n"
+          <> "        const nil = {\n"
+          <> "          "
+          <> head.name
+          <> ": () => "
+          <> dummy
+          <> ",\n"
+          <> "          "
+          <> tail.name
+          <> ": () => nil,\n"
+          <> "          "
+          <> is_nil.name
+          <> ": () => box(true),\n"
+          <> "        }\n"
+          <> "        cached = nil\n"
+          <> "      }\n"
+          <> "      return cached\n"
+          <> "    }\n"
+          <> "  })()"
+        Error(_) -> ""
+      }
+    _, _, _ -> ""
+  }
+}
+
+@target(javascript)
+fn render_from_array(name: String, methods: List(ast.Method)) -> String {
+  let field = fn(method_name: String, fallback: String) {
+    case list.find(methods, fn(m) { m.name == method_name }) {
+      Ok(m) -> m.name
+      Error(_) -> fallback
+    }
+  }
+  "  fromArray: (items) => items.reduceRight(\n"
+  <> "    (tail, item) => "
+  <> name
+  <> ".make({ "
+  <> field("head", "head")
+  <> ": item, "
+  <> field("tail", "tail")
+  <> ": tail, "
+  <> field("is_nil", "is_nil")
+  <> ": false }),\n"
+  <> "    "
+  <> name
+  <> ".nil())"
+}
+
+@target(javascript)
+/// The declared type named by a method's return type, if it is a
+/// named type at all.
+fn named_type(ty: ast.Ty) -> Result(String, Nil) {
+  case ty {
+    ast.TCodata(name) | ast.TVar(name) -> Ok(name)
+    _ -> Error(Nil)
+  }
+}
+
+@target(javascript)
+fn render_to_json(
+  name: String,
+  methods: List(ast.Method),
+  program: ast.Program,
+) -> String {
+  case is_list_codata(name, methods) {
+    True ->
+      case list.find(methods, fn(method) { method.name == "head" }) {
+        Ok(head) ->
+          case named_type(head.ret) {
+            Ok(head_type) ->
+              "  toJson: (self) => "
+              <> name
+              <> ".toArray(self).map((item) => "
+              <> head_type
+              <> ".toJson(item))"
+            Error(_) -> ""
+          }
+        Error(_) -> ""
+      }
+    False -> {
+      let fields =
+        list.map(methods, fn(method) {
+          method.name <> ": " <> encode_expr(name, method, program)
+        })
+      "  toJson: (self) => ({\n" <> string.join(fields, ",\n") <> "\n  })"
+    }
+  }
+}
+
+@target(javascript)
+fn encode_expr(
+  self_name: String,
+  method: ast.Method,
+  program: ast.Program,
+) -> String {
+  let call = self_name <> "." <> method.name <> "(self)"
+  case method.ret {
+    ast.TInt | ast.TStr | ast.TBool -> call
+    ast.TData(name) -> name <> ".toName(" <> call <> ")"
+    ast.TCodata(name) | ast.TVar(name) ->
+      case is_name_data(program, name) {
+        True -> name <> ".toName(" <> call <> ")"
+        False -> name <> ".toJson(" <> call <> ")"
+      }
+    _ -> call
+  }
+}
+
+@target(javascript)
+/// `fromJson` for a codata: validate the plain-data shape field by
+/// field, returning null on any mismatch, then rebuild with `make`.
+fn render_from_json(
+  name: String,
+  methods: List(ast.Method),
+  program: ast.Program,
+) -> String {
+  case is_list_codata(name, methods) {
+    True ->
+      case list.find(methods, fn(method) { method.name == "head" }) {
+        Ok(head) ->
+          case named_type(head.ret) {
+            Ok(head_type) ->
+              "  fromJson: (data) => {\n"
+              <> "    if (!Array.isArray(data)) return null\n"
+              <> "    const items = []\n"
+              <> "    for (const item of data) {\n"
+              <> "      const decoded = "
+              <> head_type
+              <> ".fromJson(item)\n"
+              <> "      if (decoded === null) return null\n"
+              <> "      items.push(decoded)\n"
+              <> "    }\n"
+              <> "    return "
+              <> name
+              <> ".fromArray(items)\n"
+              <> "  }"
+            Error(_) -> ""
+          }
+        Error(_) -> ""
+      }
+    False -> {
+      let checks =
+        list.flat_map(methods, fn(method) { decode_lines(method, program) })
+      let fields =
+        list.map(methods, fn(method) {
+          "    " <> method.name <> ": " <> method.name
+        })
+      "  fromJson: (data) => {\n"
+      <> "    if (!data || typeof data !== \"object\" || Array.isArray(data)) return null\n"
+      <> string.join(checks, "\n")
+      <> "\n    return "
+      <> name
+      <> ".make({\n"
+      <> string.join(fields, ",\n")
+      <> "\n    })\n"
+      <> "  }"
+    }
+  }
+}
+
+@target(javascript)
+fn decode_lines(method: ast.Method, program: ast.Program) -> List(String) {
+  let field = "data." <> method.name
+  let as_data = fn(name: String) -> List(String) {
+    [
+      "    let " <> method.name,
+      "    try { "
+        <> method.name
+        <> " = "
+        <> name
+        <> ".fromName("
+        <> field
+        <> ") } catch { return null }",
+    ]
+  }
+  let as_codata = fn(name: String) -> List(String) {
+    [
+      "    const "
+        <> method.name
+        <> " = "
+        <> name
+        <> ".fromJson("
+        <> field
+        <> ")",
+      "    if (" <> method.name <> " === null) return null",
+    ]
+  }
+  // Primitives are bound to a local before validation so `make`
+  // can reference them by name.
+  case method.ret {
+    ast.TInt -> [
+      "    const " <> method.name <> " = " <> field,
+      "    if (!Number.isSafeInteger(" <> method.name <> ")) return null",
+    ]
+    ast.TStr -> [
+      "    const " <> method.name <> " = " <> field,
+      "    if (typeof " <> method.name <> " !== \"string\") return null",
+    ]
+    ast.TBool -> [
+      "    const " <> method.name <> " = " <> field,
+      "    if (typeof " <> method.name <> " !== \"boolean\") return null",
+    ]
+    ast.TData(name) -> as_data(name)
+    ast.TCodata(name) | ast.TVar(name) ->
+      case is_name_data(program, name) {
+        True -> as_data(name)
+        False -> as_codata(name)
+      }
+    _ -> []
   }
 }

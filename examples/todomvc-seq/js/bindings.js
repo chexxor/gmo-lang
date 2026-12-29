@@ -18,7 +18,26 @@ export const Todo = {
   id: () => fields.id,
   title: () => fields.title,
   completed: () => box(fields.completed)
-  })
+  }),
+  toJson: (self) => ({
+id: Todo.id(self),
+title: Todo.title(self),
+completed: Todo.completed(self)
+  }),
+  fromJson: (data) => {
+    if (!data || typeof data !== "object" || Array.isArray(data)) return null
+    const id = data.id
+    if (!Number.isSafeInteger(id)) return null
+    const title = data.title
+    if (typeof title !== "string") return null
+    const completed = data.completed
+    if (typeof completed !== "boolean") return null
+    return Todo.make({
+    id: id,
+    title: title,
+    completed: completed
+    })
+  }
 }
 
 export const Todos = {
@@ -38,6 +57,34 @@ export const Todos = {
       node = node.tail({})
     }
     return out
+  },
+  nil: (() => {
+    let cached
+    return () => {
+      if (!cached) {
+        const nil = {
+          head: () => Todo.make({id: 0, title: "", completed: false}),
+          tail: () => nil,
+          is_nil: () => box(true),
+        }
+        cached = nil
+      }
+      return cached
+    }
+  })(),
+  fromArray: (items) => items.reduceRight(
+    (tail, item) => Todos.make({ head: item, tail: tail, is_nil: false }),
+    Todos.nil()),
+  toJson: (self) => Todos.toArray(self).map((item) => Todo.toJson(item)),
+  fromJson: (data) => {
+    if (!Array.isArray(data)) return null
+    const items = []
+    for (const item of data) {
+      const decoded = Todo.fromJson(item)
+      if (decoded === null) return null
+      items.push(decoded)
+    }
+    return Todos.fromArray(items)
   }
 }
 
@@ -49,7 +96,26 @@ export const State = {
   todos: () => fields.todos,
   next_id: () => fields.next_id,
   filter: () => fields.filter
-  })
+  }),
+  toJson: (self) => ({
+todos: Todos.toJson(State.todos(self)),
+next_id: State.next_id(self),
+filter: Filter.toName(State.filter(self))
+  }),
+  fromJson: (data) => {
+    if (!data || typeof data !== "object" || Array.isArray(data)) return null
+    const todos = Todos.fromJson(data.todos)
+    if (todos === null) return null
+    const next_id = data.next_id
+    if (!Number.isSafeInteger(next_id)) return null
+    let filter
+    try { filter = Filter.fromName(data.filter) } catch { return null }
+    return State.make({
+    todos: todos,
+    next_id: next_id,
+    filter: filter
+    })
+  }
 }
 
 export const Store = {
