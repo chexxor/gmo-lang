@@ -1,4 +1,4 @@
-// The identity transformer behind --macros (step 1 of
+// The identity transformer (step 1 of
 // guides/use/macros.md).
 //
 // A transformer is an ordinary top-level `let` whose value
@@ -17,11 +17,11 @@
 //       `Ok(...)` return, and the stripping of the
 //       definition from the tree.
 //
-// Without --macros the definition is stripped and `id`
-// is unbound, so the program fails with "variable
-// undefined: id".
+// Under upstream `eyg` there is no expansion: `id` is the
+// transformer record, so the call fails with
+// "function expected got: {effects: [], transformer: ...}".
 //
-//   eyg --macros eval examples/macros/identity_macros.eyg   // 42
-//   eyg eval examples/macros/identity_macros.eyg           // variable undefined: id
+//   gmo eval examples/macros/identity_macros.gmo   // 42
+//   eyg eval examples/macros/identity_macros.gmo   // function expected
 let id = {transformer: (a) -> { Ok(a) }, effects: []}
 id(42)

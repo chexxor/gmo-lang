@@ -1,4 +1,4 @@
-// Mutual recursion between transformers behind --macros.
+// Mutual recursion between transformers (always on in gmo).
 //
 // `ping` returns a `pong` call and `pong` returns a
 // `ping` call, carrying a strictly decreasing argument
@@ -19,11 +19,12 @@
 // `ping -> pong -> ping -> ...` — see the
 // `macro_composition_test` fuel tests.
 //
-// Without --macros both definitions are stripped and
-// `ping` is unbound.
+// Under upstream `eyg` there is no expansion: `ping` is
+// the transformer record, so the call fails with
+// "function expected got: {effects: [], transformer: ...}".
 //
-//   eyg --macros eval examples/macros/mutual_recursion_macros.eyg   // 0
-//   eyg eval examples/macros/mutual_recursion_macros.eyg           // variable undefined: ping
+//   gmo eval examples/macros/mutual_recursion_macros.gmo   // 0
+//   eyg eval examples/macros/mutual_recursion_macros.gmo   // function expected
 let pong = {transformer: (a) -> {
   match a {
     Int(n) -> {

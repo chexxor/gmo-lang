@@ -19,9 +19,9 @@ import touch_grass/source
 
 pub fn classes_in_packets_tangled_program_runs_test() {
   let assert Ok(guide) =
-    simplifile.read("../../guides/use/classes_in_packets.md")
+    simplifile.read("../../../../guides/use/classes_in_packets.md")
   let assert Ok(program) =
-    simplifile.read("../../guides/use/classes_in_packets.eyg")
+    simplifile.read("../../../../guides/use/classes_in_packets.eyg")
   let assert Ok(table) = first_fence(guide, "```json")
   let assert Ok(expected) = first_fence(guide, "```text")
   let cfg = config.with_classes(helpers.config, Some(source.Code(table)))

@@ -1,4 +1,4 @@
-// Record merge behind --macros, as a transformer.
+// Record merge, as a transformer (always on in gmo).
 //
 // A transformer is an ordinary top-level `let` whose value
 // is a `{transformer: ..., effects: []}` record holding a
@@ -34,16 +34,16 @@
 // transformer and the call is left alone.
 //
 // Inspect the rewrite (JSON IR, the head becomes
-// `"l":"merge_records"` only with the flag):
-//   eyg --macros parse examples/macros/merge_macros.eyg
-//   eyg parse examples/macros/merge_macros.eyg
+// `"l":"merge_records"` only in the gmo expansion):
+//   gmo parse examples/macros/merge_macros.gmo
+//   eyg parse examples/macros/merge_macros.gmo
 //
-// Without --macros, `merge` is an ordinary (unbound)
-// name and the program fails with "variable undefined:
-// merge".
+// Under upstream `eyg` there is no expansion: `merge` is
+// the transformer record, so the call fails with
+// "function expected got: {effects: [], transformer: ...}".
 //
-//   eyg --macros eval examples/macros/merge_macros.eyg
-//   eyg eval examples/macros/merge_macros.eyg
+//   gmo eval examples/macros/merge_macros.gmo
+//   eyg eval examples/macros/merge_macros.gmo
 // `var` / `call` are the `eyg_packages/syntax` helpers,
 // copied above the transformer: a transformer body only
 // sees preceding top-level lets.

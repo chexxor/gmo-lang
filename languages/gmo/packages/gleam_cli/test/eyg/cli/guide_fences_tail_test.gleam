@@ -147,7 +147,7 @@ pub fn guide_fence_tail_test() {
 
 fn sharing_macros() -> Guide {
   Guide(
-    path: "../../guides/use/sharing_macros.md",
+    path: "../../../../guides/use/sharing_macros.md",
     setup: plain_setup(),
     entries: [
       Recorded(
@@ -158,13 +158,21 @@ fn sharing_macros() -> Guide {
         "// consumer.eyg",
         "the CID it imports is the one step 2 prints, so the fence only runs after bundle + add have landed the block; verified by hand (36) in /tmp/stranger",
       ),
+      Recorded(
+        "// upstream_reading.eyg — what upstream EYG sees: no expansion phase",
+        "upstream reading: no expansion phase, fails with `function expected got: {effects: [], transformer: fn(a) { ... }}` — verified by hand with dist/eyg; under the gmo sandbox the same fence expands to 21",
+      ),
+      Recorded(
+        "// shadowed.eyg — same name, plain function below the transformer",
+        "reads differently per binary: upstream takes the later binding (42), gmo expands the call before checking so the transformer wins (21) — verified by hand with both dist/eyg and dist/gmo",
+      ),
     ],
   )
 }
 
 fn file_resolution() -> Guide {
   Guide(
-    path: "../../guides/use/file_resolution.md",
+    path: "../../../../guides/use/file_resolution.md",
     // The CWD fence runs from /elsewhere, not /work: the file it reads is
     // mounted under the CWD, so a source-directory resolution would miss it
     // and the program would abort. Exit 0 proves the CWD was used.
@@ -196,7 +204,7 @@ fn file_resolution() -> Guide {
 
 fn builtins_reference() -> Guide {
   Guide(
-    path: "../../guides/use/builtins_reference.md",
+    path: "../../../../guides/use/builtins_reference.md",
     setup: plain_setup(),
     entries: [
       Recorded(
@@ -213,7 +221,7 @@ fn builtins_reference() -> Guide {
 
 fn writing_scripts() -> Guide {
   Guide(
-    path: "../../guides/learn/writing_scripts.md",
+    path: "../../../../guides/learn/writing_scripts.md",
     setup: plain_setup(),
     entries: [
       Entry(
@@ -231,7 +239,7 @@ fn writing_scripts() -> Guide {
 
 fn workspace_modules() -> Guide {
   Guide(
-    path: "../../guides/use/workspace_modules.md",
+    path: "../../../../guides/use/workspace_modules.md",
     setup: plain_setup(),
     entries: [
       Recorded(
@@ -244,7 +252,7 @@ fn workspace_modules() -> Guide {
 
 fn http_fetch() -> Guide {
   Guide(
-    path: "../../guides/use/http_fetch.md",
+    path: "../../../../guides/use/http_fetch.md",
     setup: Setup(
       cwd: "/work",
       source_path: "/work/example.eyg",
@@ -274,7 +282,7 @@ fn http_fetch() -> Guide {
 
 fn netlify() -> Guide {
   Guide(
-    path: "../../guides/use/netlify.md",
+    path: "../../../../guides/use/netlify.md",
     setup: Setup(
       cwd: "/work",
       source_path: "/work/example.eyg",
@@ -303,7 +311,7 @@ fn netlify() -> Guide {
 
 fn ollama() -> Guide {
   Guide(
-    path: "../../guides/use/ollama.md",
+    path: "../../../../guides/use/ollama.md",
     setup: Setup(
       cwd: "/work",
       source_path: "/work/example.eyg",
@@ -326,7 +334,7 @@ fn ollama() -> Guide {
 
 fn tavily() -> Guide {
   Guide(
-    path: "../../guides/use/tavily.md",
+    path: "../../../../guides/use/tavily.md",
     setup: Setup(
       cwd: "/work",
       source_path: "/work/example.eyg",
@@ -347,7 +355,7 @@ fn tavily() -> Guide {
 
 fn formal_proof() -> Guide {
   Guide(
-    path: "../../guides/internals/understanding_the_formal_proof.md",
+    path: "../../../../guides/internals/understanding_the_formal_proof.md",
     setup: plain_setup(),
     entries: [
       // The one complete program of the three: the monoid instance applied
@@ -370,20 +378,24 @@ fn formal_proof() -> Guide {
 }
 
 fn dnsimple() -> Guide {
-  Guide(path: "../../guides/use/dnsimple.md", setup: plain_setup(), entries: [
-    Recorded(
-      "let list_accounts = (_) -> {",
-      "the DNSimple effect belongs to the eyg.run web-workspace runtime; it is not among the CLI's computer effects, so no CLI sandbox can perform it",
-    ),
-    Recorded(
-      "let list_domains = (account_id) -> {",
-      "the DNSimple effect belongs to the eyg.run web-workspace runtime; it is not among the CLI's computer effects, so no CLI sandbox can perform it",
-    ),
-  ])
+  Guide(
+    path: "../../../../guides/use/dnsimple.md",
+    setup: plain_setup(),
+    entries: [
+      Recorded(
+        "let list_accounts = (_) -> {",
+        "the DNSimple effect belongs to the eyg.run web-workspace runtime; it is not among the CLI's computer effects, so no CLI sandbox can perform it",
+      ),
+      Recorded(
+        "let list_domains = (account_id) -> {",
+        "the DNSimple effect belongs to the eyg.run web-workspace runtime; it is not among the CLI's computer effects, so no CLI sandbox can perform it",
+      ),
+    ],
+  )
 }
 
 fn vimeo() -> Guide {
-  Guide(path: "../../guides/use/vimeo.md", setup: plain_setup(), entries: [
+  Guide(path: "../../../../guides/use/vimeo.md", setup: plain_setup(), entries: [
     Recorded(
       "let get_user_videos = (_) -> {",
       "the Vimeo effect belongs to the eyg.run web-workspace runtime; it is not among the CLI's computer effects, so no CLI sandbox can perform it",
@@ -396,21 +408,25 @@ fn vimeo() -> Guide {
 }
 
 fn github() -> Guide {
-  Guide(path: "../../guides/use/github.md", setup: plain_setup(), entries: [
-    Recorded(
-      "let list_repositories = (_) -> {",
-      "the GitHub effect belongs to the eyg.run web-workspace runtime; it is not among the CLI's computer effects, so no CLI sandbox can perform it",
-    ),
-    Recorded(
-      "let get_repository = ({owner, repo}) -> {",
-      "the GitHub effect belongs to the eyg.run web-workspace runtime; it is not among the CLI's computer effects, so no CLI sandbox can perform it",
-    ),
-  ])
+  Guide(
+    path: "../../../../guides/use/github.md",
+    setup: plain_setup(),
+    entries: [
+      Recorded(
+        "let list_repositories = (_) -> {",
+        "the GitHub effect belongs to the eyg.run web-workspace runtime; it is not among the CLI's computer effects, so no CLI sandbox can perform it",
+      ),
+      Recorded(
+        "let get_repository = ({owner, repo}) -> {",
+        "the GitHub effect belongs to the eyg.run web-workspace runtime; it is not among the CLI's computer effects, so no CLI sandbox can perform it",
+      ),
+    ],
+  )
 }
 
 fn type_system() -> Guide {
   Guide(
-    path: "../../guides/internals/type_system.md",
+    path: "../../../../guides/internals/type_system.md",
     setup: plain_setup(),
     entries: [
       // The guide's one ```eyg fence, the extern-ascription example. The page's

@@ -1,6 +1,6 @@
 //// The surface name rule: a name the `@` grammar can spell.
 ////
-//// The lexer (packages/gleam_parser/src/eyg/parser/lexer.gleam) lexes a
+//// The lexer (languages/gmo/packages/gleam_parser/src/eyg/parser/lexer.gleam) lexes a
 //// name as `[a-z_][a-z0-9_]*`: a digit or an uppercase letter cannot start
 //// one, and a hyphen, dot or slash cannot appear anywhere in it. The record
 //// tier's own rules (loam/ns.gleam `name_problem`) are path safety only, so

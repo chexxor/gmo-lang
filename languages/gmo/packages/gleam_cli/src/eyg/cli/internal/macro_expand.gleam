@@ -13,10 +13,9 @@
 //// returned-tree reference policy (§3.2), and re-expands
 //// results under one per-program fuel budget of 32 (§2.5).
 ////
-//// The walk never re-reads the `--macros` flag: `with_macros`
-//// checks it once, outside this module. Flag-off stripping
-//// of transformer lets stays in `with_macros` via
-//// `expand.collect_transformers`.
+//// Expansion is unconditional in the gmo binary: `with_macros`
+//// always routes through this module, which collects
+//// transformers via `expand.collect_transformers`.
 
 import eyg/analysis/inference/levels_j/contextual as infer
 import eyg/analysis/macro_/expand
@@ -132,6 +131,61 @@ pub fn expand_transformers(
       |> result_map_first
       |> result_to_list
     }
+  }
+}
+
+/// Top-level `let` labels in source order.
+pub fn top_level_names(tree: ir.Node(m)) -> List(String) {
+  case tree {
+    #(ir.Let(label, _, body), _) -> [label, ..top_level_names(body)]
+    _ -> []
+  }
+}
+
+/// Drop top-level lets no longer reachable from the tail
+/// expression. `check` only: expansion strips transformer
+/// lets, and the helpers used solely inside those bodies
+/// become dead code in the expanded tree. Such helpers
+/// commonly build nested `Apply` chains by recursion,
+/// which inference rejects with `Recursive` even though
+/// the program evaluates fine — the helper never runs
+/// again, so dropping it before inference changes no
+/// behaviour. Callers must only prune when expansion
+/// actually stripped something (see `top_level_names`);
+/// macro-free programs keep every binding, dead or not.
+pub fn prune_unreachable_top_level(tree: ir.Node(m)) -> ir.Node(m) {
+  let #(bindings, tail) = collect_spine(tree)
+  prune_spine(tree, 0, needed_from_tail(bindings, tail))
+}
+
+/// Indices of the bindings in the transitive free-variable
+/// closure of the tail expression, resolving each free
+/// variable to the most recent preceding binding.
+fn needed_from_tail(bindings: List(Binding(m)), tail: ir.Node(m)) -> List(Int) {
+  let free = ir.free_variables(tail, [])
+  list.fold(free, [], fn(acc, name) {
+    case resolve_preceding(bindings, list.length(bindings), name) {
+      Some(found) ->
+        case list.contains(acc, found) {
+          True -> acc
+          False -> needed_transitively(bindings, found, [found, ..acc])
+        }
+      None -> acc
+    }
+  })
+}
+
+fn prune_spine(tree: ir.Node(m), index: Int, needed: List(Int)) -> ir.Node(m) {
+  case tree {
+    #(ir.Let(label, definition, body), meta) ->
+      case list.contains(needed, index) {
+        True -> #(
+          ir.Let(label, definition, prune_spine(body, index + 1, needed)),
+          meta,
+        )
+        False -> prune_spine(body, index + 1, needed)
+      }
+    _ -> tree
   }
 }
 
@@ -868,7 +922,8 @@ fn expand_apply(
   meta: m,
   state: WalkState(m),
 ) -> Result(#(ir.Node(m), WalkState(m)), expand.Failure(m)) {
-  let #(head, args) = flatten_apply(node)
+  let #(head, paired) = flatten_apply(node)
+  let args = list.map(paired, fn(pair) { pair.0 })
   let arity = list.length(args)
   case head {
     #(ir.Variable(name), _head_meta) ->
@@ -879,7 +934,7 @@ fn expand_apply(
             // Right name, wrong arity: an ordinary call to
             // the core (e.g. `add(add_int, 1, 2)`), not an
             // invocation, so it is left for inference.
-            False -> expand_children(args, head, meta, state)
+            False -> expand_children(paired, head, meta, state)
           }
         _, _ ->
           case
@@ -894,10 +949,10 @@ fn expand_apply(
                   <> name
                   <> "` is defined below this invocation; move it above",
               ))
-            False -> expand_children(args, head, meta, state)
+            False -> expand_children(paired, head, meta, state)
           }
       }
-    _ -> expand_children(args, head, meta, state)
+    _ -> expand_children(paired, head, meta, state)
   }
 }
 
@@ -1028,14 +1083,23 @@ fn check_returned_references(
 }
 
 fn expand_children(
-  args: List(ir.Node(m)),
+  paired: List(#(ir.Node(m), m)),
   head: ir.Node(m),
   meta: m,
   state: WalkState(m),
 ) -> Result(#(ir.Node(m), WalkState(m)), expand.Failure(m)) {
   use #(head, state) <- try(expand_node(head, state))
-  use #(args, state) <- try(expand_all(args, state))
-  Ok(#(fold_apply(head, args), state))
+  use #(state, expanded) <- try(
+    list.try_fold(paired, #(state, []), fn(acc, pair) {
+      let #(state, done) = acc
+      case expand_node(pair.0, state) {
+        Error(failure) -> Error(failure)
+        Ok(#(node, state)) -> Ok(#(state, [#(node, pair.1), ..done]))
+      }
+    })
+    |> result.map(fn(pair) { #(pair.0, list.reverse(pair.1)) }),
+  )
+  Ok(#(fold_apply(head, expanded), state))
   |> result_with_meta(meta)
 }
 
@@ -1063,20 +1127,25 @@ fn expand_all(
   }
 }
 
-fn flatten_apply(node: ir.Node(m)) -> #(ir.Node(m), List(ir.Node(m))) {
+/// Flatten an application chain to its head and its arguments,
+/// each argument paired with the meta of the `Apply` node that
+/// consumed it, so `fold_apply` can rebuild the chain without
+/// losing a node's span: the outer Apply of `!int_add(x, 1)`
+/// must keep its own meta, not the `!int_add` variable's.
+fn flatten_apply(node: ir.Node(m)) -> #(ir.Node(m), List(#(ir.Node(m), m))) {
   case node {
-    #(ir.Apply(func, argument), _) -> {
+    #(ir.Apply(func, argument), meta) -> {
       let #(head, args) = flatten_apply(func)
-      #(head, list.append(args, [argument]))
+      #(head, list.append(args, [#(argument, meta)]))
     }
     _ -> #(node, [])
   }
 }
 
-fn fold_apply(head: ir.Node(m), args: List(ir.Node(m))) -> ir.Node(m) {
+fn fold_apply(head: ir.Node(m), args: List(#(ir.Node(m), m))) -> ir.Node(m) {
   case args {
     [] -> head
-    [first, ..rest] -> fold_apply(#(ir.Apply(head, first), head.1), rest)
+    [#(first, meta), ..rest] -> fold_apply(#(ir.Apply(head, first), meta), rest)
   }
 }
 

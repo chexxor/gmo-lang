@@ -14,7 +14,6 @@
 
 import eyg/cli/eval
 import eyg/cli/helpers
-import eyg/cli/internal/config
 import eyg/cli/report
 import gleam/list
 import gleam/string
@@ -23,48 +22,31 @@ import simplifile
 import touch_grass/source
 
 fn eval_macros(program: String) {
-  eval.execute(
-    source.Code(program),
-    config.with_macros(helpers.config, True),
-    report.Text,
-  )
+  eval.execute(source.Code(program), helpers.config, report.Text)
   |> sandbox.run(sandbox.sandbox())
 }
 
 pub fn every_guide_fence_evaluates_with_the_flag_test() {
-  let assert Ok(guide) = simplifile.read("../../guides/use/macros.md")
+  let assert Ok(guide) = simplifile.read("../../../../guides/use/macros.md")
   let assert [first, ..rest] = all_fences(guide)
   list.each([first, ..rest], fn(program) {
     let assert #(sandbox.Returned(Ok(0)), _run) = eval_macros(program)
   })
 }
 
-pub fn the_add_fence_is_unchanged_without_the_flag_test() {
-  let assert Ok(guide) = simplifile.read("../../guides/use/macros.md")
-  let assert Ok(program) =
-    find_fence(all_fences(guide), "let add = {transformer")
-  let assert #(sandbox.Returned(Ok(0)), run) =
-    eval.execute(source.Code(program), helpers.config, report.Text)
-    |> sandbox.run(sandbox.sandbox())
-  let assert [printed] = run.stdout
-  // Without --macros, `add(1, 2)` is a partial application.
-  assert printed != "3"
-}
-
-pub fn every_macro_example_evaluates_with_the_flag_test() {
+pub fn every_macro_example_evaluates_test() {
   let examples = [
-    #("../../examples/macros/identity_macros.eyg", "42"),
-    #("../../examples/macros/merge_macros.eyg", "{x: 10, y: 20, z: 30}"),
-    #("../../examples/macros/add_macros.eyg", "3"),
-    #("../../examples/macros/helper_macros.eyg", "3"),
-    #("../../examples/macros/composition_macros.eyg", "42"),
-    #("../../examples/macros/self_recursion_macros.eyg", "0"),
-    #("../../examples/macros/mutual_recursion_macros.eyg", "0"),
-    #("../../examples/macros/field_macros.eyg", "[37, \"ada\", 37, 2]"),
-    #(
-      "../../examples/macros/record_ops_macros.eyg",
-      "[{x: 1, y: 3, z: 4}, {age: 37, name: \"Ada\"}, {x: 1, z: 3}, {x: 1, z: 3}]",
-    ),
+    #("../../../../examples/macros/identity_macros.gmo", "42"),
+    #("../../../../examples/macros/merge_macros.gmo", "{x: 10, y: 20, z: 30}"),
+    #("../../../../examples/macros/add_macros.gmo", "3"),
+    #("../../../../examples/macros/helper_macros.gmo", "3"),
+    #("../../../../examples/macros/composition_macros.gmo", "42"),
+    #("../../../../examples/macros/self_recursion_macros.gmo", "0"),
+    #("../../../../examples/macros/mutual_recursion_macros.gmo", "0"),
+    // field_macros.gmo and record_ops_macros.gmo were relocated
+  // into the pantry namespace that owns them: see
+  // eyg_packages/pantry/records_macros.gmo and
+  // pantry_records_macros_test.gleam.
   ]
   list.each(examples, fn(pair) {
     let assert Ok(code) = simplifile.read(pair.0)
@@ -116,17 +98,6 @@ pub fn transformer_helpers_are_not_checked_test() {
       ]),
     )
   let assert #(sandbox.Returned(Error(_)), _) = eval_macros(control)
-}
-
-fn find_fence(fences: List(String), needle: String) -> Result(String, Nil) {
-  case fences {
-    [] -> Error(Nil)
-    [first, ..rest] ->
-      case string.contains(first, needle) {
-        True -> Ok(first)
-        False -> find_fence(rest, needle)
-      }
-  }
 }
 
 fn all_fences(text: String) -> List(String) {

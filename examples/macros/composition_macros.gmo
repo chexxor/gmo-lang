@@ -1,4 +1,4 @@
-// Macros calling macros behind --macros.
+// Macros calling macros (always on in gmo).
 //
 // A transformer may return a call to another transformer.
 // Expansion re-walks the returned tree, so the nested call
@@ -9,11 +9,12 @@
 //   outer(1)  expands to  inner(1)
 //              expands to  42
 //
-// Without --macros both definitions are stripped and
-// `outer` is unbound.
+// Under upstream `eyg` there is no expansion: `outer` is
+// the transformer record, so the call fails with
+// "function expected got: {effects: [], transformer: ...}".
 //
-//   eyg --macros eval examples/macros/composition_macros.eyg   // 42
-//   eyg eval examples/macros/composition_macros.eyg            // variable undefined: outer
+//   gmo eval examples/macros/composition_macros.gmo   // 42
+//   eyg eval examples/macros/composition_macros.gmo   // function expected
 let inner = {transformer: (a) -> {
   Ok(Int(42))
 }, effects: []}

@@ -45,12 +45,12 @@ pub fn fs_edit_guide_examples_test() {
   let failures =
     list.append(
       check_guide(
-        "../../guides/use/explore_the_file_system.md",
+        "../../../../guides/use/explore_the_file_system.md",
         explore_entries(),
         fixture,
       ),
       check_guide(
-        "../../guides/use/modifying_text_files.md",
+        "../../../../guides/use/modifying_text_files.md",
         modify_entries(),
         fixture,
       ),
@@ -360,9 +360,10 @@ fn first_line_of(lines: List(String)) -> Result(String, Nil) {
 /// The packages the guides import by relative path. The fence runs at
 /// /guides/example.eyg, so `../eyg_packages/...` resolves to /eyg_packages.
 fn package_files() -> List(#(String, String)) {
-  let assert Ok(fs_source) = simplifile.read("../../eyg_packages/fs/index.eyg")
+  let assert Ok(fs_source) =
+    simplifile.read("../../../../eyg_packages/fs/index.eyg")
   let assert Ok(edit_source) =
-    simplifile.read("../../eyg_packages/edit/index.eyg")
+    simplifile.read("../../../../eyg_packages/edit/index.eyg")
   [
     #("/eyg_packages/fs/index.eyg", fs_source),
     #("/eyg_packages/edit/index.eyg", edit_source),

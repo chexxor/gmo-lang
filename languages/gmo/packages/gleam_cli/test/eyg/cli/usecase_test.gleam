@@ -373,8 +373,6 @@ pub fn stranger_bundle_originated_certificate_is_not_a_grant_test() {
       ..bob_config,
       opt_in: config.OptIn(
         classes: None,
-        macros: False,
-        macros_tier2: False,
         contract: None,
         ffi: [],
         certificates: [extracted],

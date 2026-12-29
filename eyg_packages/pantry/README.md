@@ -14,8 +14,11 @@ list.map((x) -> { integer.add(x, 1) })([1, 2, 3])
 
 Sub-records: `integer` (add, subtract, to_string), `list` (pop, map,
 filter, fold), `boolean` (is_true, is_false, negate), `equality` (equal),
-`records` (equal, identity — the only two record operations expressible
-as general functions today; see the note in `index.eyg`),
+`records` (equal, identity, compose, when, insert, modify, str_value,
+need_str; see `records.eyg` — the label-addressed operations that
+cannot be runtime functions live as transformers in the sibling
+`records_macros.gmo`, always on in the gmo binary and tested by
+`dist/gmo script eyg_packages/pantry/records_macros.gmo`),
 `string` (append, length, uppercase, lowercase, starts_with, ends_with,
 replace, split, split_once, to_binary, from_binary), `result` (ok, error,
 is_ok, is_error, map, unwrap_or).

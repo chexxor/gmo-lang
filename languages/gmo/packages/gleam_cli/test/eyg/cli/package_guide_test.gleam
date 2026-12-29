@@ -66,13 +66,13 @@ pub fn package_guide_examples_test() {
     Ok(fixture) ->
       list.flatten([
         check_guide(
-          "../../guides/use/writing_tests_with_aok.md",
+          "../../../../guides/use/writing_tests_with_aok.md",
           aok_entries(),
           fixture,
         ),
-        check_guide("../../guides/use/json.md", json_entries(), fixture),
+        check_guide("../../../../guides/use/json.md", json_entries(), fixture),
         check_guide(
-          "../../guides/use/locate_me.md",
+          "../../../../guides/use/locate_me.md",
           locate_me_entries(),
           fixture,
         ),

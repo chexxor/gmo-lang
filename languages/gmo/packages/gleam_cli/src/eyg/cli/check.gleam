@@ -5,6 +5,7 @@ import eyg/analysis/type_/extern_ascription
 import eyg/cli/diagnostics
 import eyg/cli/internal/config
 import eyg/cli/internal/contract
+import eyg/cli/internal/macro_expand
 import eyg/cli/internal/opt_in
 import eyg/cli/internal/project_lock
 import eyg/cli/report
@@ -60,8 +61,31 @@ fn check_with_lock(
   locked: Option(lock.Lockfile),
   code: String,
 ) -> system.Effect(Result(Int, String)) {
+  // Top-level binding names before expansion: a name
+  // bound fewer times in the expanded tree means
+  // expansion stripped a transformer let (the name
+  // may still be bound by the core function below
+  // it, so counts, not set membership).
+  let before = macro_expand.top_level_names(node)
   opt_in.with_macros(node, cwd, config, fn(node) {
     opt_in.with_classes(node, cwd, config, fn(program) {
+      // Expansion strips transformer lets; helpers used only
+      // inside those bodies are dead in the expanded tree and
+      // may use recursive constructions inference rejects.
+      // Prune them before inference when — and only when —
+      // expansion actually dropped a top-level binding, so
+      // macro-free programs are checked exactly as before.
+      let after = macro_expand.top_level_names(program)
+      let program = case
+        before
+        |> list.any(fn(name) {
+          list.count(before, fn(other) { other == name })
+          > list.count(after, fn(other) { other == name })
+        })
+      {
+        True -> macro_expand.prune_unreachable_top_level(program)
+        False -> program
+      }
       // The two halves of the surface, both declared data: which labels the program
       // may perform, and which primitives it may name. See ADR-003.
       use grant <- system.then(contract.declare(config))

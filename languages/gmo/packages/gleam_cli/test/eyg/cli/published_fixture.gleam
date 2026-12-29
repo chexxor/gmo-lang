@@ -55,9 +55,9 @@ import simplifile
 import touch_grass/source
 import untethered/ledger/schema as lschema
 
-const json_root = "../../eyg_packages/json/index.eyg"
+const json_root = "../../../../eyg_packages/json/index.eyg"
 
-const aok_root = "../../eyg_packages/aok/source/index.eyg"
+const aok_root = "../../../../eyg_packages/aok/source/index.eyg"
 
 /// What the fixture answers for: every module body the fetch path may ask
 /// for, keyed by the CID string the pull advertises, and the first pull

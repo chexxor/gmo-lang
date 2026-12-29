@@ -36,7 +36,7 @@ import loam/system
 import simplifile
 import touch_grass/source
 
-const guide_path = "../../guides/learn/syntax.md"
+const guide_path = "../../../../guides/learn/syntax.md"
 
 type Kind {
   Runs(output: String)
@@ -499,9 +499,10 @@ fn check_example(index: Int, fence: String) -> Option(String) {
 /// it imports directly. The fs module imports @standard itself, which the hub
 /// fixture resolves.
 fn package_files() -> List(#(String, String)) {
-  let assert Ok(fs_source) = simplifile.read("../../eyg_packages/fs/index.eyg")
+  let assert Ok(fs_source) =
+    simplifile.read("../../../../eyg_packages/fs/index.eyg")
   let assert Ok(std_source) =
-    simplifile.read("../../eyg_packages/standard/index.eyg.json")
+    simplifile.read("../../../../eyg_packages/standard/index.eyg.json")
   [
     #("/eyg_packages/fs/index.eyg", fs_source),
     #("/eyg_packages/standard/index.eyg.json", std_source),

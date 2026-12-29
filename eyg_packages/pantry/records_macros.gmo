@@ -1,27 +1,56 @@
-// Closed-row record operations behind --macros.
+// pantry.records_macros: the macro half of the `records` namespace.
 //
-// Transformers see syntax encodings, not types, so these
-// operations only work when both arguments are record
-// literals written at the call site — the shapes are known
-// from the syntax itself. Anything else is an error, never
-// a guess:
+// `eyg_packages/pantry/records.eyg` holds the runtime functions over
+// record values. The label-addressed operations cannot be runtime
+// functions in EYG: there is no record reflection, so a field can only
+// be named at the syntax level. They live here as transformers —
+// ordinary top-level `let`s whose value is a
+// `{transformer: ..., effects: []}` record holding a lambda over
+// syntax-as-data encodings. Macros are always on in the gmo binary;
+// there is no flag.
 //
-//   merge({x: 1, y: 2}, {y: 3, z: 4})   -> {x: 1, y: 3, z: 4}
-//   apply_patch(base, patch)            -> merge(base, patch)
-//   pick(["x", "z"], {x: 1, y: 2, z: 3}) -> {x: 1, z: 3}
-//   omit(["y"], {x: 1, y: 2, z: 3})    -> {x: 1, z: 3}
-//   merge(person, patch)                -> error: not a literal
+// Expansion sees only the home module's spine: a transformer defined
+// in an imported file does not expand at a call site in the importer
+// (relative imports resolve at run time, after expansion). So this
+// file is used the way `examples/macros/*.gmo` are used — run it
+// directly, or pin it by content ID so `resolve_imported_transformers`
+// collects its transformers. The runtime record functions in
+// `records.eyg` do not import this file.
 //
-// A record literal encodes as an `Apply(Extend(label),
-// value)` chain over `Empty`; a list literal as an
-// `Apply(Cons({}), head)` chain over `Tail`. The helpers
-// below walk and rebuild those chains. Merging is
-// right-biased (the second record wins on a shared label)
-// and keeps first-seen field order, matching the current
-// `merge_records` example's semantics on known shapes.
+// The demos live in the `script` field, not in top-level lets, so
+// evaluating this module under a plain binary yields
+// `{script: fn}` instead of trying to expand anything:
 //
-//   eyg --macros eval examples/macros/record_ops_macros.eyg
-//   eyg eval examples/macros/record_ops_macros.eyg   // stripped
+//   dist/gmo script eyg_packages/pantry/records_macros.gmo
+//   dist/gmo eval eyg_packages/pantry/records_macros.gmo   // inert
+
+// `str_value` extracts the text of a `Str(text)` encoding, or `None`
+// for anything else. This duplicates `records.str_value`: macro
+// helpers must live in the same spine as the transformers they
+// serve, and an imported helper is invisible to the expander.
+//
+//   str_value(Str("age")) // => Some("age")
+let str_value = (value) -> {
+  match value {
+    Str(text) -> { Some(text) }
+    | (_) -> { None({}) }
+  }
+}
+// => function value (String -> Option(String))
+
+// `need_str` is `str_value` as a Result: `Ok(text)` for a `Str`
+// encoding, `Error("label argument must be a string literal")`
+// otherwise. Transformers use it to reject non-literal label
+// arguments instead of guessing.
+//
+//   need_str("label", Str("age")) // => Ok("age")
+let need_str = (label, arg) -> {
+  match str_value(arg) {
+    Some(text) -> { Ok(text) }
+    | (_) -> { Error("label argument must be a string literal") }
+  }
+}
+// => function value (String, syntax -> Result(String, String))
 
 // `record_fields` walks a record-literal encoding - an
 // `Apply(Extend(label), value)` chain over `Empty` - into an
@@ -93,7 +122,7 @@ let list_labels = !fix((self, enc) -> {
             Cons(_) -> {
               match head {
                 Str(text) -> {
-              match self(rest) {
+                  match self(rest) {
                     Ok(tail_labels) -> { Ok([text, ..tail_labels]) }
                     | (err) -> { err }
                   }
@@ -268,12 +297,120 @@ let omit = {transformer: (labels, rec) -> {
 }, effects: []}
 // => {transformer: ..., effects: []}; omit(["y"], {x: 1, y: 2, z: 3}) expands to {x: 1, z: 3}
 
-let merged = merge({x: 1, y: 2}, {y: 3, z: 4})
-// => {x: 1, y: 3, z: 4}
-let patched = apply_patch({name: "Ada", age: 36}, {age: 37})
-// => {age: 37, name: "Ada"}
-let picked = pick(["x", "z"], {x: 1, y: 2, z: 3})
-// => {x: 1, z: 3}
-let omitted = omit(["y"], {x: 1, y: 2, z: 3})
-// => {x: 1, z: 3}
-[merged, patched, picked, omitted]
+// `field_get` expands to the bare `Select(label)` node: a
+// partial function `record -> field`. `field_set` expands to
+// `Overwrite(label)` (presence required, the field type may
+// change); `field_insert` to `Extend(label)` (adds or
+// overwrites, no presence requirement); `field_wrap` to
+// `Tag(variant)`; `field_branch` to `Case(variant)`, a
+// partial function `(on_match, on_other) -> value -> a`
+// where `on_match` is called with the payload on a tag
+// match and `on_other` with the whole value otherwise.
+// There is no `remove` partial: the `Remove` IR node does
+// not exist on this branch.
+//
+//   let get_age = field_get("age")
+//   get_age({name: "Ada", age: 36}) // => 36
+let field_get = {transformer: (arg) -> {
+  match str_value(arg) {
+    Some(text) -> { Ok(Select(text)) }
+    | (_) -> { Error("field_get needs a string literal") }
+  }
+}, effects: []}
+// => {transformer: ..., effects: []}; field_get("age") expands to Select("age")
+let field_set = {transformer: (arg) -> {
+  match str_value(arg) {
+    Some(text) -> { Ok(Overwrite(text)) }
+    | (_) -> { Error("field_set needs a string literal") }
+  }
+}, effects: []}
+// => {transformer: ..., effects: []}; field_set("age") expands to Overwrite("age")
+let field_insert = {transformer: (arg) -> {
+  match str_value(arg) {
+    Some(text) -> { Ok(Extend(text)) }
+    | (_) -> { Error("field_insert needs a string literal") }
+  }
+}, effects: []}
+// => {transformer: ..., effects: []}; field_insert("nick") expands to Extend("nick")
+let field_wrap = {transformer: (arg) -> {
+  match str_value(arg) {
+    Some(text) -> { Ok(Tag(text)) }
+    | (_) -> { Error("field_wrap needs a string literal") }
+  }
+}, effects: []}
+// => {transformer: ..., effects: []}; field_wrap("Some") expands to Tag("Some")
+let field_branch = {transformer: (arg) -> {
+  match str_value(arg) {
+    Some(text) -> { Ok(Case(text)) }
+    | (_) -> { Error("field_branch needs a string literal") }
+  }
+}, effects: []}
+// => {transformer: ..., effects: []}; field_branch("Some") expands to Case("Some")
+
+{
+  // Demos and assertions for the nine macros above. Run with
+  // `dist/gmo script eyg_packages/pantry/records_macros.gmo`:
+  // exits 0 when every expectation holds, 1 otherwise.
+  // The assertions are plain equality checks (no `@aok`
+  // dependency), so this file runs from any working
+  // directory.
+  script: (_) -> {
+    let check = (name, actual, expected) -> {
+      match !equal(actual, expected) {
+        True(_) -> { 0 }
+        False(_) -> {
+          let _ = perform StandardOut(
+            !string_append("FAIL ", !string_append(name, "\n"))
+          )
+          1
+        }
+      }
+    }
+    let person = {name: "Ada", age: 36}
+
+    // The helpers, on syntax encodings.
+    let _ = check("record_fields(Empty)", record_fields(Empty({})), Ok([]))
+    let _ = check("list_labels(Tail)", list_labels(Tail({})), Ok([]))
+    let _ = check("member hit", member(["x", "z"], "z"), True({}))
+    let _ = check("member miss", member(["x", "z"], "y"), False({}))
+    let _ = check("str_value", str_value(Str("age")), Some("age"))
+    let _ = check(
+      "need_str rejects",
+      need_str("label", Empty({})),
+      Error("label argument must be a string literal")
+    )
+
+    // merge / apply_patch / pick / omit.
+    let merged = merge({x: 1, y: 2}, {y: 3, z: 4})
+    let _ = check("merge", merged, {x: 1, y: 3, z: 4})
+    let patched = apply_patch({name: "Ada", age: 36}, {age: 37})
+    let _ = check("apply_patch", patched, {age: 37, name: "Ada"})
+    let _ = check("pick", pick(["x", "z"], {x: 1, y: 2, z: 3}), {x: 1, z: 3})
+    let _ = check("omit", omit(["y"], {x: 1, y: 2, z: 3}), {x: 1, z: 3})
+
+    // field_get / field_set / field_insert / field_wrap /
+    // field_branch, through bound partial functions.
+    let get_age = field_get("age")
+    let set_age = field_set("age")
+    let insert_nick = field_insert("nick")
+    let mk_some = field_wrap("Some")
+    let is_some = field_branch("Some")
+    let after_set = set_age(37, person)
+    let after_insert = insert_nick("ada", after_set)
+    let wrapped = mk_some(after_insert.age)
+    let checked = is_some((x) -> { x }, (_) -> { 0 })(wrapped)
+    let _ = check("field_get", get_age(person), 36)
+    let _ = check("field_set", after_set, {age: 37, name: "Ada"})
+    let _ = check("field_insert", after_insert, {age: 37, name: "Ada", nick: "ada"})
+    let _ = check("field_wrap", wrapped, Some(37))
+    let _ = check("field_branch hit", checked, 37)
+    let mk_none = field_wrap("None")
+    let _ = check("field_wrap None", mk_none({}), None({}))
+    let _ = check(
+      "field_branch miss",
+      is_some((x) -> { 1 }, (_) -> { 2 })(mk_none({})),
+      2
+    )
+    0
+  }
+}

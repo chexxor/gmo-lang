@@ -23,7 +23,7 @@ import loam/sandbox
 import touch_grass/source
 
 fn macros_config() -> config.Config {
-  config.with_macros(helpers.config, True)
+  helpers.config
 }
 
 fn eval_macros(program: String) {
@@ -260,19 +260,6 @@ pub fn a_value_binder_shadows_the_transformer_test() {
   let assert #(sandbox.Returned(Ok(0)), run) = eval_macros(program)
   let assert [printed] = run.stdout
   assert printed == "3"
-}
-
-pub fn flag_off_strips_transformers_test() {
-  let assert #(sandbox.Returned(Ok(0)), run) =
-    eval.execute(
-      source.Code(add_transformer <> add_core <> "add(1, 2)"),
-      helpers.config,
-      report.Text,
-    )
-    |> sandbox.run(sandbox.sandbox())
-  let assert [printed] = run.stdout
-  assert printed != "3"
-  assert string.contains(printed, "fn")
 }
 
 pub fn fuel_exhaustion_names_the_invocation_chain_test() {

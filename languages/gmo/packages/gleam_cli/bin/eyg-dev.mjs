@@ -1,7 +1,7 @@
 // Run this tree's CLI straight from the Gleam dev build, without
 // compiling a binary.
 //
-//   gleam build                     (in packages/gleam_cli)
+//   gleam build                     (in languages/gmo/packages/)
 //   bun bin/eyg-dev.mjs eval -c '!int_add(2, 3)'
 //
 // It exists so a measurement or a check can run against the source at HEAD rather

@@ -36,14 +36,11 @@ fn dirs() -> os.Directories {
 }
 
 fn macros_config() -> config.Config {
-  config.with_macros(
-    config.Config(
-      client: client.Client(origin: origin.https("hub.test"), mirrors: []),
-      dirs: dirs(),
-      styled: False,
-      opt_in: config.off,
-    ),
-    True,
+  config.Config(
+    client: client.Client(origin: origin.https("hub.test"), mirrors: []),
+    dirs: dirs(),
+    styled: False,
+    opt_in: config.off,
   )
 }
 
@@ -82,18 +79,88 @@ fn eval_in(sb: sandbox.Sandbox(Nil), program: String) {
   |> sandbox.run(sb)
 }
 
-fn plain_config() -> config.Config {
-  config.Config(
-    client: client.Client(origin: origin.https("hub.test"), mirrors: []),
-    dirs: dirs(),
-    styled: False,
-    opt_in: config.off,
-  )
+fn eval_file_in(sb: sandbox.Sandbox(Nil), path: String) {
+  eval.execute(source.File(path), macros_config(), report.Text)
+  |> sandbox.run(sb)
 }
 
-fn eval_in_plain(sb: sandbox.Sandbox(Nil), program: String) {
-  eval.execute(source.Code(program), plain_config(), report.Text)
-  |> sandbox.run(sb)
+const id_home: String =
+  "let id = {transformer: (a) -> { Ok(a) }, effects: []}\n{}"
+
+pub fn a_relatively_imported_transformer_expands_test() {
+  // The transformer lives in a sibling file, imported by path:
+  // resolution reads it from the filesystem and expands the
+  // invocation, while the import itself stays an ordinary
+  // module import for the runtime.
+  let sb =
+    sandbox.sandbox()
+    |> sandbox.with_cwd("/project")
+    |> sandbox.with_now(now)
+    |> sandbox.with_file("/project/macros.gmo", id_home)
+    |> sandbox.with_file(
+      "/project/main.gmo",
+      "let id = import \"./macros.gmo\"\nid(\"hello\")",
+    )
+  let assert #(sandbox.Returned(Ok(0)), run) =
+    eval_file_in(sb, "/project/main.gmo")
+  let assert [printed] = run.stdout
+  assert printed == "\"hello\""
+}
+
+pub fn a_relatively_imported_transformer_uses_its_home_helper_test() {
+  // The home module's preceding helper travels with its
+  // transformer, as with CID imports (M1).
+  let sb =
+    sandbox.sandbox()
+    |> sandbox.with_cwd("/project")
+    |> sandbox.with_now(now)
+    |> sandbox.with_file(
+      "/project/macros.gmo",
+      "let helper = (x) -> { !int_add(x, 1) }\n"
+        <> "let merge = {transformer: (a, b) -> { Ok(Int(helper(1))) }, effects: []}\n{}",
+    )
+    |> sandbox.with_file(
+      "/project/main.gmo",
+      "let merge = import \"./macros.gmo\"\nmerge(1, 2)",
+    )
+  let assert #(sandbox.Returned(Ok(0)), run) =
+    eval_file_in(sb, "/project/main.gmo")
+  let assert [printed] = run.stdout
+  assert printed == "2"
+}
+
+pub fn a_transitively_imported_transformer_expands_test() {
+  // main -> a.gmo -> b.gmo: resolution follows relative
+  // imports through intermediate files.
+  let sb =
+    sandbox.sandbox()
+    |> sandbox.with_cwd("/project")
+    |> sandbox.with_now(now)
+    |> sandbox.with_file("/project/b.gmo", id_home)
+    |> sandbox.with_file("/project/a.gmo", "let id = import \"./b.gmo\"\n{}")
+    |> sandbox.with_file(
+      "/project/main.gmo",
+      "let id = import \"./a.gmo\"\nid(\"deep\")",
+    )
+  let assert #(sandbox.Returned(Ok(0)), run) =
+    eval_file_in(sb, "/project/main.gmo")
+  let assert [printed] = run.stdout
+  assert printed == "\"deep\""
+}
+
+pub fn a_missing_relative_macro_import_fails_by_name_test() {
+  let sb =
+    sandbox.sandbox()
+    |> sandbox.with_cwd("/project")
+    |> sandbox.with_now(now)
+    |> sandbox.with_file(
+      "/project/main.gmo",
+      "let id = import \"./gone.gmo\"\nid(\"hello\")",
+    )
+  let assert #(sandbox.Returned(Error(_)), run) =
+    eval_file_in(sb, "/project/main.gmo")
+  let assert [report] = run.stdout
+  assert string.contains(report, "macro import id at ./gone.gmo")
 }
 
 const merge_home: String =
@@ -112,50 +179,19 @@ pub fn an_imported_transformer_expands_offline_from_the_store_test() {
   assert printed == "{x: 10, y: 20, z: 30}"
 }
 
-pub fn an_imported_transformer_without_the_macros_flag_names_the_flag_test() {
-  // Without --macros the import evaluates to `{}` and the
-  // call fails with `function expected got: {}`; the flag-off
-  // check names the flag instead (M2).
-  let #(bytes, cid) = module_block(merge_home)
-  let program =
-    "let merge = #" <> v1.to_string(cid) <> "\nmerge({x: 1}, {x: 2})"
-  let assert #(sandbox.Returned(Error("")), run) =
-    eval_in_plain(project_with([#(cid, bytes)]), program)
-  let assert [report] = run.stdout
-  assert string.contains(report, "--macros")
-}
-
-pub fn a_local_transformer_without_the_macros_flag_names_the_flag_test() {
-  let program =
-    "let merge = {transformer: (a, b) -> { Ok(Int(1)) }, effects: []}\nmerge(1, 2)"
-  let assert #(sandbox.Returned(Error("")), run) =
-    eval_in_plain(sandbox.sandbox() |> sandbox.with_cwd("/project"), program)
-  let assert [report] = run.stdout
-  assert string.contains(report, "--macros")
-}
-
-pub fn a_transformer_definition_never_called_runs_without_the_macros_flag_test() {
-  // Flag-off keeps its old behaviour for definitions the
-  // program never calls: the stripped tree runs as before.
-  let program =
-    "let merge = {transformer: (a, b) -> { Ok(Int(1)) }, effects: []}\n7"
-  let assert #(sandbox.Returned(Ok(0)), run) =
-    eval_in_plain(sandbox.sandbox() |> sandbox.with_cwd("/project"), program)
-  let assert [printed] = run.stdout
-  assert printed == "7"
-}
-
-pub fn an_unpinned_import_is_refused_without_fetching_test() {
-  // No lockfile, no store block: the import must be refused by
-  // name before any fetch (the sandbox would refuse one anyway).
+pub fn an_unpinned_named_import_is_not_a_macro_import_test() {
+  // `@somepkg:1` is an ordinary import, not a transformer: macro
+  // resolution leaves it alone, and the normal pipeline refuses
+  // it for want of a lockfile (never fetching).
   let program =
     "let merge = @somepkg:1\n"
     <> "let merge_records = (a, b) -> { {x: b.x, y: b.y, z: b.z} }\n"
     <> "merge({x: 1, y: 2, z: 3}, {x: 10, y: 20, z: 30})"
-  let assert #(sandbox.Returned(Error("")), run) =
+  let assert #(sandbox.Returned(Ok(1)), run) =
     eval_in(sandbox.sandbox() |> sandbox.with_cwd("/project"), program)
-  let assert [report] = run.stdout
-  assert string.contains(report, "macro import merge is not pinned")
+  let assert [report] = run.stderr
+  assert string.contains(report, "version undefined: @somepkg:1")
+  assert !string.contains(report, "macro import")
 }
 
 pub fn an_imported_transformer_using_a_home_helper_expands_test() {

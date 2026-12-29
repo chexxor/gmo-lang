@@ -1,4 +1,4 @@
-// Dictionary insertion behind --macros, as a transformer.
+// Dictionary insertion, as a transformer (always on in gmo).
 //
 // A transformer is an ordinary top-level `let` whose value
 // is a `{transformer: ..., effects: []}` record holding a
@@ -25,7 +25,7 @@
 //   add         the generic function, dictionary first:
 //               `add(d, x, y)` applies `d.op` to x and y.
 //
-// With --macros, the expander sees the two-argument call
+// The expander sees the two-argument call
 // `add(1, 2)`, encodes both arguments, and the
 // transformer inserts the dictionary name for that
 // literal kind:
@@ -37,18 +37,16 @@
 // expansion error, not a guess.
 //
 // Inspect the rewrite (JSON IR, `"l":"add_int"` appears
-// only with the flag):
-//   eyg --macros parse examples/macros/add_macros.eyg
-//   eyg parse examples/macros/add_macros.eyg
+// only in the gmo expansion):
+//   gmo parse examples/macros/add_macros.gmo
+//   eyg parse examples/macros/add_macros.gmo
 //
-// Without --macros the program is unchanged: the
-// transformer definition is stripped and `add` takes
-// three arguments, so `add(1, 2)` is a partial
-// application and the program evaluates to
-// `fn(y) { ... }`.
+// Under upstream `eyg` there is no expansion: the core
+// `let add = (d, x, y) -> ...` below shadows the transformer
+// record, so `add(1, 2)` is a partial application.
 //
-//   eyg --macros eval examples/macros/add_macros.eyg   // 3
-//   eyg eval examples/macros/add_macros.eyg           // fn(y) { ... }
+//   gmo eval examples/macros/add_macros.gmo   // 3
+//   eyg eval examples/macros/add_macros.gmo   // fn(y) { ... }
 // `var` / `call` are the `eyg_packages/syntax` helpers,
 // copied above the transformer: a transformer body only
 // sees preceding top-level lets.

@@ -50,19 +50,16 @@ pub fn start(arguments: List(String)) -> promise.Promise(Nil) {
       // A malformed declaration flag is refused before a command is read, so
       // there is no `--format` to honour yet: the refusal still goes through the
       // one diagnostic channel, in the default encoding.
-      run(
-        #(args.InvalidArguments(message), report.Text, False),
-        args.undeclared,
-      )
+      run(#(args.InvalidArguments(message), report.Text), args.undeclared)
   }
 }
 
 fn run(
-  parsed: #(args.Args, report.Format, Bool),
+  parsed: #(args.Args, report.Format),
   declared: args.Declared,
 ) -> promise.Promise(Nil) {
-  let #(parsed, format, macros) = parsed
-  use result <- promise.await(execute(parsed, format, declared, macros))
+  let #(parsed, format) = parsed
+  use result <- promise.await(execute(parsed, format, declared))
   case result {
     Ok(n) -> system.exit(n)
     // Words from a command that has no position to name: the same channel as
@@ -79,7 +76,6 @@ fn execute(
   parsed: args.Args,
   format: report.Format,
   declared: args.Declared,
-  macros: Bool,
 ) -> promise.Promise(Result(Int, String)) {
   case parsed {
     args.Help -> help() |> system.run()
@@ -99,7 +95,7 @@ fn execute(
       config_cmd.execute(config_cmd.Unset(key:)) |> system.run()
     args.ConfigList -> config_cmd.execute(config_cmd.List) |> system.run()
 
-    _ -> with_config(parsed, format, declared, macros)
+    _ -> with_config(parsed, format, declared)
   }
 }
 
@@ -162,16 +158,16 @@ fn with_config(
   parsed: args.Args,
   format: report.Format,
   declared: args.Declared,
-  macros: Bool,
 ) -> promise.Promise(Result(Int, String)) {
   use config <- promise.await(config.load() |> system.run())
   use config <- promisex.try_sync(
     config |> result.replace_error("failed to load config"),
   )
-  // The dialect is the flag the command line can turn on, and the declared boundary is
-  // the one the host names. Both are stamped on the config the commands read.
-  // `--macros` rides with them: expansion runs upstream of the
-  // class-dictionary pass in every command that parses a program.
+  // The class table is the switch the command line can turn on, and the
+  // declared boundary is the one the host names. Both are stamped on the
+  // config the commands read. Macro expansion needs no switch: it runs
+  // upstream of the class-dictionary pass in every command that parses a
+  // program.
   let config =
     config
     |> config.with_dialect(
@@ -180,8 +176,6 @@ fn with_config(
       declared.ffi,
       declared.certificates,
     )
-    |> config.with_macros(macros)
-    |> config.with_macros_tier2(declared.macros_tier2)
   case parsed {
     args.Help
     | args.HelpCommand(_)

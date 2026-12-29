@@ -1,6 +1,7 @@
 //// Transformer-macro collection over parsed IR — the
 //// `notes/transformer-macros-plan.md` §2.1 half of the
-//// `--macros` pipeline. The declarative `{macro: {...}}`
+//// always-on macro pipeline (gmo binary; there is no
+//// `--macros` flag). The declarative `{macro: {...}}`
 //// form was removed in M5; transformers are the only macro
 //// form left.
 ////

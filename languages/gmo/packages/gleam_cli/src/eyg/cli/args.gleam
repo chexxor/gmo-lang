@@ -126,12 +126,11 @@ pub type Declared {
     contract: Option(String),
     ffi: List(String),
     certificates: List(String),
-    macros_tier2: Bool,
   )
 }
 
 pub const undeclared: Declared =
-  Declared(contract: None, ffi: [], certificates: [], macros_tier2: False)
+  Declared(contract: None, ffi: [], certificates: [])
 
 pub fn take_declared(
   args: List(String),
@@ -170,8 +169,6 @@ fn pull_declared(
       Error(
         "--certificate needs the certificate file: --certificate <declarations.json>",
       )
-    ["--macros-tier2", ..rest] ->
-      pull_declared(rest, before, Declared(..declared, macros_tier2: True))
     [first, ..rest] -> pull_declared(rest, [first, ..before], declared)
   }
 }
@@ -237,50 +234,20 @@ fn class_table_input(table: String) -> source.Input {
 /// program being run: `--format` belongs first or straight after the command word,
 /// and anywhere else it is refused rather than handed to a script that never asked
 /// for it.
-/// Pull every `--macros` out of the words, anywhere on the
-/// line, like `--classes`. It is a bare flag: no value, and a
-/// duplicate is harmless. `True` when the flag was given.
-fn take_macros(args: List(String)) -> #(List(String), Bool) {
-  case args {
-    [] -> #([], False)
-    ["--macros", ..rest] ->
-      case take_macros(rest) {
-        #(kept, _) -> #(kept, True)
-      }
-    [first, ..rest] ->
-      case take_macros(rest) {
-        #(kept, macros) -> #([first, ..kept], macros)
-      }
-  }
-}
-
-pub fn parse(arguments: List(String)) -> #(Args, Format, Bool) {
+pub fn parse(arguments: List(String)) -> #(Args, Format) {
   case arguments {
     ["--classes", "--help"] | ["--classes", "-h"] | ["help", "--classes"] -> #(
       HelpCommand(name: "--classes"),
       Text,
-      False,
-    )
-    ["--macros", "--help"] | ["--macros", "-h"] | ["help", "--macros"] -> #(
-      HelpCommand(name: "--macros"),
-      Text,
-      False,
     )
     _ ->
       case take_classes(arguments) {
         Ok(#(rest, classes)) ->
-          case take_macros(rest) {
-            #(rest, macros) ->
-              case take_format(rest) {
-                Ok(#(format, words)) -> #(
-                  command(words, classes),
-                  format,
-                  macros,
-                )
-                Error(message) -> #(InvalidArguments(message), Text, macros)
-              }
+          case take_format(rest) {
+            Ok(#(format, words)) -> #(command(words, classes), format)
+            Error(message) -> #(InvalidArguments(message), Text)
           }
-        Error(message) -> #(InvalidArguments(message), Text, False)
+        Error(message) -> #(InvalidArguments(message), Text)
       }
   }
 }

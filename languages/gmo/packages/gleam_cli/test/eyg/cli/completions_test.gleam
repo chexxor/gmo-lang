@@ -47,11 +47,11 @@ pub fn completions_script_unknown_shell_is_refused_test() {
 
 pub fn completions_parse_test() {
   assert args.parse(["completions", "script"])
-    == #(args.Completions(None), report.Text, False)
+    == #(args.Completions(None), report.Text)
   assert args.parse(["completions", "script", "zsh"])
-    == #(args.Completions(Some("zsh")), report.Text, False)
+    == #(args.Completions(Some("zsh")), report.Text)
   assert args.parse(["__complete", "run", "--"])
-    == #(args.Complete(["run", "--"]), report.Text, False)
+    == #(args.Complete(["run", "--"]), report.Text)
 }
 
 pub fn candidates_complete_top_level_commands_test() {

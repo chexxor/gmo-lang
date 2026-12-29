@@ -45,9 +45,9 @@ import loam/sandbox
 import simplifile
 import touch_grass/source
 
-const class_guide: String = "../../guides/internals/class_dictionaries.md"
+const class_guide: String = "../../../../guides/internals/class_dictionaries.md"
 
-const syntax_guide: String = "../../guides/learn/syntax.md"
+const syntax_guide: String = "../../../../guides/learn/syntax.md"
 
 /// Two guides, two policies.
 ///

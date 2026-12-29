@@ -1,4 +1,4 @@
-// Self-recursive transformer behind --macros.
+// Self-recursive transformer (always on in gmo).
 //
 // A transformer may return itself applied to a new
 // argument. Expansion re-walks the returned tree, so
@@ -17,11 +17,12 @@
 // with the invocation chain named — see the
 // `macro_composition_test` fuel tests.
 //
-// Without --macros the definition is stripped and
-// `down` is unbound.
+// Under upstream `eyg` there is no expansion: `down` is
+// the transformer record, so the call fails with
+// "function expected got: {effects: [], transformer: ...}".
 //
-//   eyg --macros eval examples/macros/self_recursion_macros.eyg   // 0
-//   eyg eval examples/macros/self_recursion_macros.eyg           // variable undefined: down
+//   gmo eval examples/macros/self_recursion_macros.gmo   // 0
+//   eyg eval examples/macros/self_recursion_macros.gmo   // function expected
 let down = {transformer: (a) -> {
   match a {
     Int(n) -> {

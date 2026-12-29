@@ -1,4 +1,4 @@
-// A transformer with a helper behind --macros (the
+// A transformer with a helper (the
 // "Helpers" section of guides/use/macros.md).
 //
 // A transformer may call ordinary functions defined
@@ -16,11 +16,12 @@
 // A helper defined below the transformer is out of scope
 // for both check and evaluation, and fails by name.
 //
-// Without --macros the transformer definition is
-// stripped and `add(1, 2)` is a partial application.
+// Under upstream `eyg` there is no expansion: the core
+// `let add = (d, x, y) -> ...` below shadows the transformer
+// record, so `add(1, 2)` is a partial application.
 //
-//   eyg --macros eval examples/macros/helper_macros.eyg   // 3
-//   eyg eval examples/macros/helper_macros.eyg           // fn(y) { ... }
+//   gmo eval examples/macros/helper_macros.gmo   // 3
+//   eyg eval examples/macros/helper_macros.gmo   // fn(y) { ... }
 // `var` / `call` are the `eyg_packages/syntax` helpers,
 // copied above the transformer: a transformer body only
 // sees preceding top-level lets.

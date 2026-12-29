@@ -23,6 +23,13 @@
 // as nested `let`s the backend cannot emit. `records` lives in its
 // own single-expression module, `./records.eyg`, and is re-exported
 // here; keep every other namespace inline and let-free.
+//
+// The label-addressed record operations are not here: they are
+// transformers in `./records_macros.gmo`, a sibling module with
+// its own spine, and expansion sees only the home module's spine,
+// so importing it from here would not expand its macros. It is
+// run directly (`dist/gmo script eyg_packages/pantry/records_macros.gmo`)
+// or pinned by content ID; see its header.
 let records = import "./records.eyg"
 
 {

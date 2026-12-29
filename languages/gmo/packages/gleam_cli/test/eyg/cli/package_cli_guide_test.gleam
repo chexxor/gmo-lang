@@ -116,11 +116,11 @@ pub fn package_cli_guide_examples_test() {
     Ok(fixture) ->
       list.append(
         check_guide(
-          "../../guides/use/packages.md",
+          "../../../../guides/use/packages.md",
           package_cases(fixture),
           fixture,
         ),
-        check_eyg_fences("../../guides/use/packages.md"),
+        check_eyg_fences("../../../../guides/use/packages.md"),
       )
   }
   // Each failure names the guide, so the first one is actionable.

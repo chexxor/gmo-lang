@@ -34,6 +34,245 @@ pub fn share_valid_fragment_test() {
   assert json.parse_bits(response.body, dag_json.decoder(Nil)) == Ok(source)
 }
 
+pub fn share_transformer_bearing_fragment_test() {
+  // M4: a well-formed transformer let is stripped before the
+  // gate, so the module publishes; storage keeps the raw tree.
+  let source =
+    ir.let_(
+      "merge",
+      ir.record([
+        #("transformer", ir.lambda("a", ir.variable("a"))),
+        #("effects", ir.list([])),
+      ]),
+      ir.integer(42),
+    )
+  use context <- helpers.web_context()
+  let response = dispatch(client.share_module(source), context)
+  assert response.status == 200
+  let assert Ok(cid) = client.share_response(response)
+  let response = dispatch(client.fetch_module_operation(cid), context)
+  assert response.status == 200
+  assert json.parse_bits(response.body, dag_json.decoder(Nil)) == Ok(source)
+}
+
+pub fn share_self_invoking_transformer_fragment_test() {
+  // The module calls its own macro as its final expression: the
+  // gate's pass-through stands in for the transformer so the
+  // invocation type-checks, while storage keeps the raw tree.
+  let source =
+    ir.let_(
+      "merge",
+      ir.record([
+        #("transformer", ir.lambda("a", ir.lambda("b", ir.variable("a")))),
+        #("effects", ir.list([])),
+      ]),
+      ir.call(ir.variable("merge"), [
+        ir.record([#("x", ir.integer(1))]),
+        ir.record([#("x", ir.integer(2))]),
+      ]),
+    )
+  use context <- helpers.web_context()
+  let response = dispatch(client.share_module(source), context)
+  assert response.status == 200
+  let assert Ok(cid) = client.share_response(response)
+  let response = dispatch(client.fetch_module_operation(cid), context)
+  assert response.status == 200
+  assert json.parse_bits(response.body, dag_json.decoder(Nil)) == Ok(source)
+}
+
+pub fn share_transformer_with_syntax_builder_helper_test() {
+  // The `call` helper from examples/macros/* builds nested
+  // Apply chains by recursion through list_fold, which
+  // inference rejects with `Recursive`. Once the transformer
+  // above it is stripped, the helper is unreachable from the
+  // tail, so the gate prunes it — same treatment as
+  // `gmo check` (macro_expand.prune_unreachable_top_level).
+  let source =
+    ir.let_(
+      "call",
+      ir.lambda(
+        "head",
+        ir.lambda(
+          "args",
+          ir.call(ir.builtin("list_fold"), [
+            ir.variable("args"),
+            ir.variable("head"),
+            ir.lambda(
+              "arg",
+              ir.lambda(
+                "acc",
+                ir.apply(
+                  ir.tag("Apply"),
+                  ir.record([
+                    #("func", ir.variable("acc")),
+                    #("arg", ir.variable("arg")),
+                  ]),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+      ir.let_(
+        "merge",
+        ir.record([
+          #(
+            "transformer",
+            ir.lambda(
+              "a",
+              ir.lambda("b", ir.record([#("Ok", ir.variable("a"))])),
+            ),
+          ),
+          #("effects", ir.list([])),
+        ]),
+        ir.record([
+          #("x", ir.integer(1)),
+          #("y", ir.integer(2)),
+        ]),
+      ),
+    )
+  use context <- helpers.web_context()
+  assert dispatch(client.share_module(source), context).status == 200
+}
+
+pub fn share_transformer_shadowed_by_core_definition_test() {
+  // The add_macros.gmo shape: a 2-argument transformer `add`
+  // shadowed below by a 3-argument core `add` needing a
+  // dictionary. `add(1, 2)` is an invocation of the
+  // transformer (expansion matches by name), so the gate's
+  // head rewrite must route it to the pass-through, not the
+  // core — while storage keeps the raw tree.
+  let source =
+    ir.let_(
+      "add",
+      ir.record([
+        #(
+          "transformer",
+          ir.lambda("a", ir.lambda("b", ir.record([#("Ok", ir.variable("a"))]))),
+        ),
+        #("effects", ir.list([])),
+      ]),
+      ir.let_(
+        "add_int",
+        ir.record([
+          #("op", ir.lambda("x", ir.lambda("y", ir.integer(0)))),
+        ]),
+        ir.let_(
+          "add",
+          ir.lambda(
+            "d",
+            ir.lambda(
+              "x",
+              ir.lambda(
+                "y",
+                ir.apply(
+                  ir.apply(
+                    ir.apply(ir.select("op"), ir.variable("d")),
+                    ir.variable("x"),
+                  ),
+                  ir.variable("y"),
+                ),
+              ),
+            ),
+          ),
+          ir.call(ir.variable("add"), [ir.integer(1), ir.integer(2)]),
+        ),
+      ),
+    )
+  use context <- helpers.web_context()
+  let response = dispatch(client.share_module(source), context)
+  assert response.status == 200
+  let assert Ok(cid) = client.share_response(response)
+  let response = dispatch(client.fetch_module_operation(cid), context)
+  assert response.status == 200
+  assert json.parse_bits(response.body, dag_json.decoder(Nil)) == Ok(source)
+}
+
+pub fn share_module_with_helper_below_transformer_test() {
+  // A plain let after a transformer must survive the strip and
+  // still be checked (here it is sound).
+  let source =
+    ir.let_(
+      "merge",
+      ir.record([
+        #("transformer", ir.lambda("a", ir.variable("a"))),
+        #("effects", ir.list([])),
+      ]),
+      ir.let_("answer", ir.integer(42), ir.variable("answer")),
+    )
+  use context <- helpers.web_context()
+  assert dispatch(client.share_module(source), context).status == 200
+}
+
+pub fn reject_transformer_missing_effects_test() {
+  let source =
+    ir.let_(
+      "merge",
+      ir.record([
+        #("transformer", ir.lambda("a", ir.variable("a"))),
+      ]),
+      ir.integer(42),
+    )
+  use context <- helpers.web_context()
+  let response = dispatch(client.share_module(source), context)
+  assert response.status == 422
+  assert json.parse_bits(response.body, schema.failure_decoder())
+    == Ok("transformer `merge` is missing its `effects` field")
+}
+
+pub fn reject_effectful_transformer_test() {
+  let source =
+    ir.let_(
+      "merge",
+      ir.record([
+        #("transformer", ir.lambda("a", ir.perform("Log"))),
+        #("effects", ir.list([])),
+      ]),
+      ir.integer(42),
+    )
+  use context <- helpers.web_context()
+  let response = dispatch(client.share_module(source), context)
+  assert response.status == 422
+  assert json.parse_bits(response.body, schema.failure_decoder())
+    == Ok(
+      "transformer `merge` body performs an effect; transformer bodies run at expansion time and must be effect-free",
+    )
+}
+
+pub fn reject_transformer_with_nonempty_effects_test() {
+  let source =
+    ir.let_(
+      "merge",
+      ir.record([
+        #("transformer", ir.lambda("a", ir.variable("a"))),
+        #("effects", ir.list([ir.integer(1)])),
+      ]),
+      ir.integer(42),
+    )
+  use context <- helpers.web_context()
+  let response = dispatch(client.share_module(source), context)
+  assert response.status == 422
+  assert json.parse_bits(response.body, schema.failure_decoder())
+    == Ok("transformer `merge` declares effects; only effects: [] is supported")
+}
+
+pub fn reject_non_lambda_transformer_test() {
+  let source =
+    ir.let_(
+      "merge",
+      ir.record([
+        #("transformer", ir.integer(1)),
+        #("effects", ir.list([])),
+      ]),
+      ir.integer(42),
+    )
+  use context <- helpers.web_context()
+  let response = dispatch(client.share_module(source), context)
+  assert response.status == 422
+  assert json.parse_bits(response.body, schema.failure_decoder())
+    == Ok("transformer `merge` should be a lambda")
+}
+
 pub fn reject_json_string_with_nul_test() {
   use context <- helpers.web_context()
   let source = ir.string("before\u{0000}after")

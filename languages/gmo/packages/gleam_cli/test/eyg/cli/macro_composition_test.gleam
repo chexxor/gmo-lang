@@ -17,7 +17,7 @@ import loam/sandbox
 import touch_grass/source
 
 fn macros_config() -> config.Config {
-  config.with_macros(helpers.config, True)
+  helpers.config
 }
 
 fn eval_macros(program: String) {

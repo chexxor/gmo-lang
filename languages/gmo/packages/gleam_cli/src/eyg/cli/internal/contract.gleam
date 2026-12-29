@@ -70,7 +70,7 @@ pub const contract_file = "spec/builtins.json"
 /// The largest number of arguments a host declaration may promise.
 ///
 /// The reference interpreter marshals a host call through `state.Arity1..Arity4`
-/// (`packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam:211-234`); a
+/// (`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam:211-234`); a
 /// declaration above that is accepted by the checker and truncated by the machine,
 /// while the emitted JavaScript gathers arguments to whatever the declaration says.
 /// One number, checked where the declaration is read, is what keeps the two runtimes

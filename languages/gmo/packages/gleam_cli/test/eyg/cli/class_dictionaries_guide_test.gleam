@@ -18,7 +18,7 @@ import touch_grass/source
 
 pub fn class_dictionaries_guide_fence_elaborates_test() {
   let assert Ok(guide) =
-    simplifile.read("../../guides/use/class_dictionaries.md")
+    simplifile.read("../../../../guides/use/class_dictionaries.md")
   let assert Ok(#(program, table)) = fences(guide)
   let assert #(sandbox.Returned(Ok(0)), sandbox) =
     elaborate.execute(

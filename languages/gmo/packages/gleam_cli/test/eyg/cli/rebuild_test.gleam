@@ -51,7 +51,7 @@ const now = 1_734_336_000_000
 // The repository's contract, read from the real file system the way
 // `check_test` reads it: the attestation's contract pin IS this file's
 // address, so the expected statement can be built from the same bytes.
-const contract_path = "../../spec/builtins.json"
+const contract_path = "../../../../spec/builtins.json"
 
 // ---------------------------------------------------------------------------
 // fixtures

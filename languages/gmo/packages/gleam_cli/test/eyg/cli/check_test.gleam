@@ -10,6 +10,79 @@ import multiformats/cid/v1
 import simplifile
 import touch_grass/source
 
+/// The syntax-builder helpers (`var` / `call`) build nested
+/// `Apply` chains by recursion — a shape inference rejects
+/// with `Recursive` because the accumulator type is
+/// self-referential. They are used only inside transformer
+/// bodies, which expansion strips, so after expansion they
+/// are dead code: `check` prunes them and the program
+/// checks as the plain call it expands to.
+pub fn check_accepts_a_macro_with_syntax_builder_helpers_test() {
+  let program =
+    "let var = (name) -> { Var(name) }\n"
+    <> "let call = (head, args) -> { !list_fold(args, head, (arg, acc) -> { Apply({func: acc, arg: arg}) }) }\n"
+    <> "let add = {transformer: (a, b) -> {\n"
+    <> "  match a {\n"
+    <> "    Int(_) -> { match b { Int(_) -> { Ok(call(var(\"add\"), [var(\"add_int\"), a, b])) } | (_) -> { Error(\"add expects two integers\") } } }\n"
+    <> "    Str(_) -> { match b { Str(_) -> { Ok(call(var(\"add\"), [var(\"add_string\"), a, b])) } | (_) -> { Error(\"add expects two strings\") } } }\n"
+    <> "    | (_) -> { Error(\"add expects two integers or two strings\") }\n"
+    <> "  }\n"
+    <> "}, effects: []}\n"
+    <> "let add_int = {op: (x, y) -> { !int_add(x, y) }}\n"
+    <> "let add_string = {op: (x, y) -> { !string_append(x, y) }}\n"
+    <> "let add = (d, x, y) -> { d.op(x, y) }\n"
+    <> "add(1, 2)"
+  let assert #(sandbox.Returned(output), sandbox) =
+    check.execute(source.Code(program), helpers.config, report.Text)
+    |> sandbox.run(sandbox.sandbox())
+  assert Ok(0) == output
+  assert ["Integer"] == sandbox.stdout
+}
+
+/// The prune is gated on expansion having stripped a
+/// transformer: a macro-free program keeps every binding,
+/// including a dead one with a type error.
+pub fn check_still_reports_a_dead_let_in_a_macro_free_program_test() {
+  let assert #(sandbox.Returned(output), sandbox) =
+    check.execute(
+      source.Code("let dead = !int_add(1, \"2\") 3"),
+      helpers.config,
+      report.Text,
+    )
+    |> sandbox.run(sandbox.sandbox())
+  assert Ok(1) == output
+  let assert [message] = sandbox.stderr
+  assert string.contains(message, "type mismatch")
+}
+
+/// Every macro example checks clean under the gmo check path:
+/// expansion strips the transformer, `check` prunes the
+/// syntax-builder helpers the transformer used, and the
+/// plain call that remains infers. This is the gmo-targeted
+/// suite gate.sh runs via the gleam_cli package (beam and
+/// javascript) — `dist/gmo check` is a stale binary by
+/// comparison, so the gate exercises the source.
+/// `pantry_records_macros_test` covers the pantry .gmo
+/// through `script`.
+pub fn every_macro_example_checks_test() {
+  let examples = [
+    "../../../../examples/macros/identity_macros.gmo",
+    "../../../../examples/macros/merge_macros.gmo",
+    "../../../../examples/macros/add_macros.gmo",
+    "../../../../examples/macros/helper_macros.gmo",
+    "../../../../examples/macros/composition_macros.gmo",
+    "../../../../examples/macros/self_recursion_macros.gmo",
+    "../../../../examples/macros/mutual_recursion_macros.gmo",
+  ]
+  list.each(examples, fn(path) {
+    let assert Ok(code) = simplifile.read(path)
+    let assert #(sandbox.Returned(output), _run) =
+      check.execute(source.Code(code), helpers.config, report.Text)
+      |> sandbox.run(sandbox.sandbox())
+    assert Ok(0) == output
+  })
+}
+
 pub fn check_simple_expression_test() {
   let input = source.Code("3")
   let assert #(sandbox.Returned(output), sandbox) =
@@ -432,7 +505,7 @@ pub fn check_rejects_an_undeclared_builtin_test() {
 }
 
 fn declared_names() -> List(String) {
-  let assert Ok(text) = simplifile.read("../../spec/builtins.json")
+  let assert Ok(text) = simplifile.read("../../../../spec/builtins.json")
   let assert Ok(names) =
     json.parse(text, {
       use builtins <- decode.field(

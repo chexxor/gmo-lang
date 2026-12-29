@@ -112,74 +112,80 @@ pub fn command_guide_examples_test() {
       list.append(
         list.append(
           check_guide(
-            "../../guides/learn/first_program.md",
+            "../../../../guides/learn/first_program.md",
             first_program_cases(),
           ),
           check_guide(
-            "../../guides/learn/eyg_for_gleam_users.md",
+            "../../../../guides/learn/eyg_for_gleam_users.md",
             gleam_users_cases(),
           ),
         ),
-        check_guide("../../guides/build/extern.md", extern_cases()),
+        check_guide("../../../../guides/build/extern.md", extern_cases()),
       ),
-      check_guide("../../guides/use/cli.md", cli_cases()),
+      check_guide("../../../../guides/use/cli.md", cli_cases()),
     )
   let generated_failures =
     list.append(
       list.append(
-        check_guide("../../guides/use/commands/shell.md", shell_page_cases()),
-        check_guide("../../guides/use/commands/tui.md", tui_page_cases()),
+        check_guide(
+          "../../../../guides/use/commands/shell.md",
+          shell_page_cases(),
+        ),
+        check_guide("../../../../guides/use/commands/tui.md", tui_page_cases()),
       ),
       list.append(
         check_guide(
-          "../../guides/use/commands/overlay.md",
+          "../../../../guides/use/commands/overlay.md",
           overlay_page_cases(),
         ),
         list.append(
-          check_guide("../../guides/use/commands/help.md", help_page_cases()),
+          check_guide(
+            "../../../../guides/use/commands/help.md",
+            help_page_cases(),
+          ),
           list.append(
             check_guide(
-              "../../guides/use/commands/version.md",
+              "../../../../guides/use/commands/version.md",
               version_page_cases(),
             ),
             list.append(
               check_guide(
-                "../../guides/use/commands/packet-init.md",
+                "../../../../guides/use/commands/packet-init.md",
                 packet_init_page_cases(),
               ),
               list.append(
                 check_guide(
-                  "../../guides/use/commands/packet-publish.md",
+                  "../../../../guides/use/commands/packet-publish.md",
                   packet_publish_page_cases(),
                 ),
                 list.append(
                   check_guide(
-                    "../../guides/use/commands/packet-show.md",
+                    "../../../../guides/use/commands/packet-show.md",
                     packet_show_page_cases(),
                   ),
                   list.append(
                     check_guide(
-                      "../../guides/use/commands/packet-procure.md",
+                      "../../../../guides/use/commands/packet-procure.md",
                       packet_procure_page_cases(),
                     ),
                     list.append(
                       check_guide(
-                        "../../guides/use/commands/packet-resolve.md",
+                        "../../../../guides/use/commands/packet-resolve.md",
                         packet_resolve_page_cases(),
                       ),
                       list.append(
                         check_guide(
-                          "../../guides/use/commands/signatory-initial.md",
+                          "../../../../guides/use/commands/signatory-initial.md",
                           signatory_initial_page_cases(),
                         ),
                         list.append(
                           check_guide(
-                            "../../guides/use/commands/signatory-list.md",
+                            "../../../../guides/use/commands/signatory-list.md",
                             signatory_list_page_cases(),
                           ),
                           list.append(
                             check_guide(
-                              "../../guides/use/commands/signatory-show.md",
+                              "../../../../guides/use/commands/signatory-show.md",
                               signatory_show_page_cases(),
                             ),
                             [],
@@ -775,7 +781,7 @@ fn run_command_example(
   case_entry: Case,
 ) -> Option(String) {
   let sandbox = case guide {
-    "../../guides/build/extern.md" ->
+    "../../../../guides/build/extern.md" ->
       sandbox.with_files(sandbox.sandbox(), extern_files())
     _ -> sandbox.sandbox()
   }
@@ -971,7 +977,7 @@ fn until_fence(
 /// The inline input files of guides/build/extern.md: every ```eyg block whose
 /// first line is `-- <path>`, mounted under `/` like the reading guide's.
 fn extern_files() -> List(#(String, String)) {
-  case simplifile.read("../../guides/build/extern.md") {
+  case simplifile.read("../../../../guides/build/extern.md") {
     Error(_) -> []
     Ok(guide) -> do_extern_files(string.split(guide, "\n"), [])
   }

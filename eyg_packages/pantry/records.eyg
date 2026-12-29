@@ -11,12 +11,12 @@
 // `delete`, `rename`, merging two records) cannot be runtime
 // functions in EYG: there is no record reflection, so a field can
 // only be named at the syntax level. The label-addressed operations
-// live as transformers (opt-in with `--macros`); the runtime
-// functions below work over the partial functions those
-// transformers produce, or over whole records through ordinary
-// functions. A "builder" is just a function `(record) -> record`:
-// compose steps with `records.compose` instead of chaining
-// builder combinators.
+// live as transformers in the sibling module `./records_macros.gmo`
+// (always on in the gmo binary); the runtime functions below work
+// over the partial functions those transformers produce, or over
+// whole records through ordinary functions. A "builder" is just
+// a function `(record) -> record`: compose steps with
+// `records.compose` instead of chaining builder combinators.
 //
 // Policy: the pantry is app-agnostic. Functions here may not
 // hard-code domain field names (admin, age, password, name) or
@@ -110,7 +110,10 @@
   // `get_age = field_get("age")`, the transformer is handed
   // the encoding `Str("age")` — not the string `"age"` —
   // and `str_value` / `need_str` turn that encoding back
-  // into the label text the field operation needs.
+  // into the label text the field operation needs. The
+  // macro module `./records_macros.gmo` carries its own
+  // copies: helpers must live in the same spine as the
+  // transformers they serve.
   //
   // `str_value` extracts the text of a `Str(text)` encoding,
   // or `None` for anything else.

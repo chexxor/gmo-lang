@@ -3,7 +3,7 @@
 //// test 15 (hub descriptor-first refusal) is deferred: `procure` fetches
 //// only a module CID from the hub and never sees a descriptor, so there
 //// is no hub bundle path to refuse yet. Tests 13 and 18 live in
-//// `packages/gleam_parser/test/eyg/parser/sourcemap_test.gleam`;
+//// `languages/gmo/packages/gleam_parser/test/eyg/parser/sourcemap_test.gleam`;
 //// test 10 lives in `gc_test.gleam` beside the other sweep tests.
 
 import eyg/cli/add

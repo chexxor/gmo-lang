@@ -31,7 +31,7 @@ import loam/system
 import simplifile
 import touch_grass/source
 
-const guide_path = "../../guides/use/cli_effects_reference.md"
+const guide_path = "../../../../guides/use/cli_effects_reference.md"
 
 type Expect {
   Expect(exit: Int, stdout_first: Option(String), stderr_first: Option(String))

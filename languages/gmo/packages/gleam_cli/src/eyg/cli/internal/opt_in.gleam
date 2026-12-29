@@ -26,6 +26,7 @@ import eyg/hub/cache
 import eyg/ir/dag_json
 import eyg/ir/tree as ir
 import eyg/parser/location
+import filepath
 import gleam/bit_array
 import gleam/dict.{type Dict}
 import gleam/int
@@ -49,143 +50,38 @@ pub fn blocks(opt_in: config.OptIn) -> Bool {
   opt_in.classes != None
 }
 
-/// The macro-expansion phase, as the commands compose it: the program
-/// arrives already parsed, and the rest of the command runs on the
-/// expanded tree when `--macros` was given, on the tree as it stands
-/// when it was not. Expansion runs upstream of `with_classes`: a
-/// macro-introduced binding is an ordinary binding by the time the
-/// class pass sees the tree. A pass that cannot expand prints its
-/// failures and the command exits 1 without running anything: a
-/// half-expanded program is not a program.
+/// The macro-expansion phase, as the commands compose it: the
+/// program arrives already parsed, and the rest of the command runs
+/// on the expanded tree. Macros are always on in the gmo binary:
+/// there is no flag, and no flag-off view. Expansion runs upstream
+/// of `with_classes`: a macro-introduced binding is an ordinary
+/// binding by the time the class pass sees the tree. A pass that
+/// cannot expand prints its failures and the command exits 1
+/// without running anything: a half-expanded program is not a
+/// program.
 pub fn with_macros(
   tree: ir.Node(source.Location),
   cwd: String,
   config: config.Config,
   then: fn(ir.Node(source.Location)) -> system.Effect(Result(Int, String)),
 ) -> system.Effect(Result(Int, String)) {
-  case config.opt_in.macros {
-    // A `{macro: {...}}` definition is never runnable
-    // code: left in the tree, its pattern and template
-    // variables would be type-checked as ordinary
-    // unbound names. Strip well-formed definitions
-    // before inference in both modes; the flag controls
-    // expansion of calls, not definition removal. A
-    // malformed definition passes through untouched when
-    // the flag is off — flag-off means the old behaviour.
-    False ->
-      case expand.collect_transformers(tree, False) {
-        Ok(#(entries, stripped)) ->
-          case
-            called_transformer(stripped, transformer_names(entries, stripped))
-          {
-            Some(name) ->
-              print_expansion_failures(
-                ["transformer `" <> name <> "` requires --macros"],
-                then,
-                tree,
-              )
-            None -> then(stripped)
-          }
-        Error(_) -> then(tree)
+  use transformers <- system.then(resolve_imported_transformers(
+    tree,
+    cwd,
+    config,
+  ))
+  case transformers {
+    Error(reasons) -> print_expansion_failures(reasons, then, tree)
+    Ok(transformers) ->
+      case macro_expand.expand_transformers(tree, transformers, False) {
+        Ok(expanded) -> then(expanded)
+        Error(failures) ->
+          print_expansion_failures(
+            list.map(failures, fn(failure) { failure.reason }),
+            then,
+            tree,
+          )
       }
-    True -> {
-      use transformers <- system.then(resolve_imported_transformers(
-        tree,
-        cwd,
-        config,
-      ))
-      case transformers {
-        Error(reasons) -> print_expansion_failures(reasons, then, tree)
-        Ok(transformers) ->
-          case
-            macro_expand.expand_transformers(
-              tree,
-              transformers,
-              config.opt_in.macros_tier2,
-            )
-          {
-            Ok(expanded) -> then(expanded)
-            Error(failures) ->
-              print_expansion_failures(
-                list.map(failures, fn(failure) { failure.reason }),
-                then,
-                tree,
-              )
-          }
-      }
-    }
-  }
-}
-
-/// The names whose calls the flag-off check names: local
-/// transformer definitions stripped by collection, plus the
-/// top-level reference imports (CID-pinned transformers the
-/// consumer did not expand).
-/// The names whose calls the flag-off check names: local
-/// transformer definitions that collection stripped and
-/// nothing redefines, plus the CID-pinned reference imports
-/// (transformers the consumer did not expand). An ordinary
-/// import stays an ordinary import (§3.2), and a transformer
-/// shadowed by a real definition calls the definition, so
-/// neither is named.
-fn transformer_names(
-  entries: List(expand.MacroEntry(source.Location)),
-  stripped: ir.Node(source.Location),
-) -> List(String) {
-  let defined = top_level_lets(stripped)
-  let local =
-    entries
-    |> list.filter_map(fn(entry) {
-      case entry {
-        expand.TransformerEntry(transformer) -> Ok(transformer.name)
-        _ -> Error(Nil)
-      }
-    })
-    |> list.filter(fn(name) { !list.contains(defined, name) })
-  let pinned =
-    list.filter_map(macro_imports(stripped), fn(external) {
-      case external.reference {
-        ir.Content(_) | ir.Pinned(_) -> Ok(external.name)
-        _ -> Error(Nil)
-      }
-    })
-  list.append(local, pinned)
-}
-
-/// The labels of the top-level `let` spine of a tree.
-fn top_level_lets(tree: ir.Node(m)) -> List(String) {
-  case tree {
-    #(ir.Let(label, _, body), _) -> [label, ..top_level_lets(body)]
-    _ -> []
-  }
-}
-
-/// The first call in `tree` whose function is a bare variable
-/// named by one of the stripped transformers or imports, in
-/// source order. A definition never called stays flag-off
-/// behaviour; a call is the shape the flag controls.
-fn called_transformer(tree: ir.Node(m), names: List(String)) -> Option(String) {
-  case tree {
-    #(ir.Apply(func, rest), _) ->
-      case func {
-        #(ir.Variable(name), _) ->
-          case list.contains(names, name) {
-            True -> Some(name)
-            False -> called_transformer(rest, names)
-          }
-        _ ->
-          case called_transformer(func, names) {
-            Some(_) as found -> found
-            None -> called_transformer(rest, names)
-          }
-      }
-    #(ir.Let(_, definition, body), _) ->
-      case called_transformer(definition, names) {
-        Some(_) as found -> found
-        None -> called_transformer(body, names)
-      }
-    #(ir.Lambda(_, body), _) -> called_transformer(body, names)
-    _ -> None
   }
 }
 
@@ -214,13 +110,12 @@ fn macro_imports(node: ir.Node(source.Location)) -> List(elaborate.External) {
   }
 }
 
-/// Resolve imported transformers CID-pinned, offline,
-/// named entries are
-/// pinned through the lockfile, only `Content`/`Pinned`
-/// references are read, and a miss is a named failure,
+/// Resolve imported transformers offline: CID-pinned from the
+/// local store, or read from a relative file. Named entries are
+/// pinned through the lockfile, and a miss is a named failure,
 /// never a hub fetch. Store blocks decode with a `Content`
-/// meta so transformer bodies carry the origin they came
-/// from, and are collected with the flag on.
+/// meta so transformer bodies carry the origin they came from,
+/// and are collected unconditionally.
 fn resolve_imported_transformers(
   tree: ir.Node(source.Location),
   cwd: String,
@@ -228,10 +123,33 @@ fn resolve_imported_transformers(
 ) -> system.Effect(
   Result(List(expand.MacroEntry(source.Location)), List(String)),
 ) {
-  let imports = macro_imports(tree)
+  // Expansion is unconditional, so every bare-reference `let`
+  // is a candidate here - including ordinary package imports
+  // (`let {assert, expect} = @aok`, `let pantry = @pantry`,
+  // `let helper = @helper`). Only `Content`, `Pinned` and
+  // `Relative` references are macro imports; `Package` and
+  // `Version` references are ordinary imports, left for the
+  // normal pipeline, which lockfile-gates them itself.
+  // Treating a named import as a transformer would refuse
+  // every bare `@package` call in the language.
+  let imports =
+    list.filter(macro_imports(tree), fn(external) {
+      case external.reference {
+        ir.Content(_) | ir.Pinned(_) | ir.Relative(_) -> True
+        _ -> False
+      }
+    })
   case imports {
     [] -> system.Done(Ok([]))
     _ -> {
+      // Relative imports resolve from the directory of the file
+      // that contains them, falling back to the working
+      // directory for inline code.
+      let base_dir = case tree {
+        #(_, source.Location(origin: source.Host(path), ..)) ->
+          filepath.directory_name(path)
+        _ -> cwd
+      }
       let block_store = store.open(config.dirs)
       use locked <- system.then(project_lock.load(tree, cwd))
       let locked = case locked {
@@ -248,7 +166,13 @@ fn resolve_imported_transformers(
           lock: None,
         )
       let #(pinned, _state) = pin_named_instances(imports, locked, state)
-      resolve_imported_transformers_from(pinned, block_store, [])
+      resolve_imported_transformers_from(
+        pinned,
+        block_store,
+        [],
+        base_dir,
+        config,
+      )
     }
   }
 }
@@ -257,6 +181,8 @@ fn resolve_imported_transformers_from(
   externals: List(elaborate.External),
   block_store: store.Store,
   acc: List(expand.MacroEntry(source.Location)),
+  base_dir: String,
+  config: config.Config,
 ) -> system.Effect(
   Result(List(expand.MacroEntry(source.Location)), List(String)),
 ) {
@@ -276,6 +202,8 @@ fn resolve_imported_transformers_from(
                 rest,
                 block_store,
                 list_append(acc, transformers),
+                base_dir,
+                config,
               )
             Error(reasons) -> system.Done(Error(reasons))
           }
@@ -292,6 +220,33 @@ fn resolve_imported_transformers_from(
                 rest,
                 block_store,
                 list_append(acc, transformers),
+                base_dir,
+                config,
+              )
+            Error(reasons) -> system.Done(Error(reasons))
+          }
+        }
+        // A relative import is read from the local file
+        // system: its transformers (and, transitively, the
+        // relative imports above them) join the expansion.
+        ir.Relative(location) -> {
+          use transformers <- system.then(
+            fetch_relative_transformers(
+              location,
+              base_dir,
+              first.name,
+              config,
+              [],
+            ),
+          )
+          case transformers {
+            Ok(transformers) ->
+              resolve_imported_transformers_from(
+                rest,
+                block_store,
+                list_append(acc, transformers),
+                base_dir,
+                config,
               )
             Error(reasons) -> system.Done(Error(reasons))
           }
@@ -299,8 +254,7 @@ fn resolve_imported_transformers_from(
         // A named import (`@package` or `@package:version`) the
         // lockfile did not pin is a transformer import the host
         // cannot verify: refuse it by name rather than fetching
-        // or executing it. A `Relative` import stays an ordinary
-        // module import and is skipped (§3.2).
+        // or executing it.
         ir.Package(_) | ir.Version(..) ->
           system.Done(
             Error([
@@ -309,7 +263,155 @@ fn resolve_imported_transformers_from(
               <> " is not pinned; run eyg add or eyg lock first",
             ]),
           )
-        _ -> resolve_imported_transformers_from(rest, block_store, acc)
+      }
+  }
+}
+
+/// Collect the transformers of a relatively imported file,
+/// following its own relative imports transitively. `visited`
+/// guards against cycles: a file already collected contributes
+/// nothing twice.
+fn fetch_relative_transformers(
+  location: String,
+  base_dir: String,
+  name: String,
+  config: config.Config,
+  visited: List(String),
+) -> system.Effect(
+  Result(List(expand.MacroEntry(source.Location)), List(String)),
+) {
+  let path = case filepath.is_absolute(location) {
+    True -> location
+    False -> filepath.join(base_dir, location)
+  }
+  case list.contains(visited, path) {
+    True -> system.Done(Ok([]))
+    False -> {
+      let visited = [path, ..visited]
+      use code <- system.then(source_io.read_input(source.File(path)))
+      case code {
+        Error(_) ->
+          system.Done(
+            Error([
+              "macro import "
+              <> name
+              <> " at "
+              <> location
+              <> " could not be read",
+            ]),
+          )
+        Ok(code) -> {
+          let input = source.File(path)
+          case parse_imported_module(code, input, blocks(config.opt_in)) {
+            Error(reason) ->
+              system.Done(
+                Error([
+                  "macro import "
+                  <> name
+                  <> " at "
+                  <> location
+                  <> ": "
+                  <> reason,
+                ]),
+              )
+            Ok(node) -> {
+              use nested <- system.then(fetch_nested_relative_transformers(
+                node,
+                filepath.directory_name(path),
+                config,
+                visited,
+              ))
+              case nested {
+                Error(reasons) -> system.Done(Error(reasons))
+                Ok(nested) ->
+                  case expand.collect_transformers(node, True) {
+                    // The home module's spine travels with its
+                    // transformers, in source order, so a helper
+                    // written above its transformer checks and
+                    // evaluates in the importing program.
+                    Ok(#(entries, _)) ->
+                      system.Done(Ok(list_append(nested, entries)))
+                    Error(failure) -> system.Done(Error([failure.reason]))
+                  }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+fn fetch_nested_relative_transformers(
+  node: ir.Node(source.Location),
+  base_dir: String,
+  config: config.Config,
+  visited: List(String),
+) -> system.Effect(
+  Result(List(expand.MacroEntry(source.Location)), List(String)),
+) {
+  let relatives =
+    list.filter(macro_imports(node), fn(external) {
+      case external.reference {
+        ir.Relative(_) -> True
+        _ -> False
+      }
+    })
+  fetch_relative_list(relatives, base_dir, config, visited, [])
+}
+
+fn fetch_relative_list(
+  externals: List(elaborate.External),
+  base_dir: String,
+  config: config.Config,
+  visited: List(String),
+  acc: List(expand.MacroEntry(source.Location)),
+) -> system.Effect(
+  Result(List(expand.MacroEntry(source.Location)), List(String)),
+) {
+  case externals {
+    [] -> system.Done(Ok(acc))
+    [first, ..rest] ->
+      case first.reference {
+        ir.Relative(location) -> {
+          use found <- system.then(fetch_relative_transformers(
+            location,
+            base_dir,
+            first.name,
+            config,
+            visited,
+          ))
+          case found {
+            Ok(found) ->
+              fetch_relative_list(
+                rest,
+                base_dir,
+                config,
+                visited,
+                list_append(acc, found),
+              )
+            Error(reasons) -> system.Done(Error(reasons))
+          }
+        }
+        _ -> fetch_relative_list(rest, base_dir, config, visited, acc)
+      }
+  }
+}
+
+/// Parse an imported module the way the share path does: the
+/// ordinary expression parse first, falling back to the block
+/// parse so transformer-only modules are accepted.
+fn parse_imported_module(
+  code: String,
+  input: source.Input,
+  blocks: Bool,
+) -> Result(ir.Node(source.Location), String) {
+  case source.parse_input_with(code, input, blocks) {
+    Ok(node) -> Ok(node)
+    Error(reason) ->
+      case source.parse_input_block_with(code, input, blocks) {
+        Ok(node) -> Ok(node)
+        Error(_) -> Error(reason)
       }
   }
 }

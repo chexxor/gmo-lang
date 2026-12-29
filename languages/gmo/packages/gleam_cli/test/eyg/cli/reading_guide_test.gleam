@@ -24,7 +24,7 @@ import loam/system
 import simplifile
 import touch_grass/source
 
-const guide_path = "../../guides/use/reading_error_messages.md"
+const guide_path = "../../../../guides/use/reading_error_messages.md"
 
 /// One documented example: the command line as the guide writes it, the inline
 /// code it carries (`-c`), the file path it names, the `--answer` pairs it

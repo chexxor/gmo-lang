@@ -22,7 +22,7 @@ import gleam/list
 import gleam/string
 import simplifile
 
-const guides_dir: String = "../../guides/use"
+const guides_dir: String = "../../../../guides/use"
 
 // The runtime cwd is the package root (the guides' `../../guides/...` paths
 // say so), so the test sources live here:

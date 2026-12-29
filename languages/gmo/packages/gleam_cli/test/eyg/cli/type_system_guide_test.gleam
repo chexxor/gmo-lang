@@ -25,7 +25,7 @@ import loam/system
 import simplifile
 import touch_grass/source
 
-const guide_path = "../../guides/internals/type_system.md"
+const guide_path = "../../../../guides/internals/type_system.md"
 
 /// One documented example: the `-c` code the guide carries and the recorded
 /// output block that follows it.

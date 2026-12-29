@@ -16,9 +16,9 @@
 // The result of both sides is normalised and compared, so a row that is faster is also
 // a row that still agrees.
 //
-//   node packages/gleam_cli/bin/bench.mjs [--reps 11] [--n 2000] [--list-n 250]
+//   node languages/gmo/packages/gleam_cli/bin/bench.mjs [--reps 11] [--n 2000] [--list-n 250]
 //
-// Requires `gleam build` to have run in packages/gleam_cli. Set EYG_BIN to point the
+// Requires `gleam build` to have run in languages/gmo/packages/gleam_cli. Set EYG_BIN to point the
 // reference side at a different CLI (default: bin/eyg-dev.mjs, the dev build).
 //
 // Every subprocess runs under `ulimit -v` and `timeout`: the reference interpreter has
@@ -200,7 +200,7 @@ function main() {
 
   if (!fs.existsSync(CLI)) {
     console.error("CLI not found at " + CLI);
-    console.error("run `gleam build` in packages/gleam_cli, or set EYG_BIN.");
+    console.error("run `gleam build` in languages/gmo/packages/, or set EYG_BIN.");
     process.exit(1);
   }
 

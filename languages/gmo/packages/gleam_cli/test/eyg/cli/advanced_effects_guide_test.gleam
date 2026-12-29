@@ -25,7 +25,7 @@ import loam/system
 import simplifile
 import touch_grass/source
 
-const guide_path = "../../guides/use/advanced_effects.md"
+const guide_path = "../../../../guides/use/advanced_effects.md"
 
 type Kind {
   Runs(output: String)

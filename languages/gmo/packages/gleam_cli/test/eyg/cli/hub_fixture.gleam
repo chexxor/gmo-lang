@@ -37,7 +37,7 @@ import untethered/ledger/schema as lschema
 
 /// The repository's standard package - the tree the fixture serves as
 /// `@standard`.
-const standard_path = "../../eyg_packages/standard/index.eyg.json"
+const standard_path = "../../../../eyg_packages/standard/index.eyg.json"
 
 /// The two bodies the fixture serves, and the CID they answer for.
 pub type Fixture {
