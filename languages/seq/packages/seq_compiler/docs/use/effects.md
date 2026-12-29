@@ -1,3 +1,10 @@
+---
+name: seq effects: capabilities, not host effects
+description: Effects as explicitly passed capability objects, and the with form that scopes them.
+group: Effects
+order: 200
+languages: SEQ
+---
 # seq effects: capabilities, not host effects
 
 Why this document exists: in `seq`, effects are capability objects

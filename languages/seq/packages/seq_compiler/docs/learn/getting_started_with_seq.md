@@ -1,3 +1,10 @@
+---
+name: Getting started with seq
+description: Compile your first seq program through the staged pipeline, from zero to EYG-IR.
+group: Start here
+order: 10
+languages: SEQ
+---
 # Getting started with seq
 
 Why this document exists: `seq` is a sequent-calculus-inspired
@@ -113,9 +120,19 @@ gleam run --target javascript -m seq_compiler/js_main -- run -c '1 + 2 * 3'
 
 `--runtime <node|bun|quickjs>` picks the JavaScript engine.
 Without it, the engine that invoked the artifact runs the program;
-launchers pick the first of bun, then node, then quickjs found on
-PATH. Naming a runtime that is not installed is a clear exit-2
-usage error, not a silent fallback.
+the launcher `bin/seq.mjs` instead picks the first of bun, then
+node, then quickjs found on PATH:
+
+```sh
+gleam build --target javascript
+node bin/seq.mjs run --trusted -c '1 + 2 * 3'
+```
+
+quickjs alone cannot host `run`/`eval` — it runs as the sandboxed
+guest engine inside the sandbox runner, which needs node or bun —
+so the launcher reports that clearly (exit 2) when only quickjs
+is on PATH. Naming a runtime that is not installed is likewise a
+clear exit-2 usage error, not a silent fallback.
 
 ```sh
 gleam run --target javascript -m seq_compiler/js_main -- run --runtime bun examples/todos.seq

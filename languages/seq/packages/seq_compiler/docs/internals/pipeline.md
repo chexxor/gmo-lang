@@ -1,3 +1,10 @@
+---
+name: seq pipeline
+description: The staged seq compiler pipeline: lex, parse, expand, check, elaborate, lower to EYG-IR.
+group: Semantics
+order: 600
+languages: SEQ
+---
 # seq pipeline
 
 Why this document exists: the stages run in a traditional order and

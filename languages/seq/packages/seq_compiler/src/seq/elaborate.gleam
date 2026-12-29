@@ -102,7 +102,10 @@ fn elaborate_in(
       ast.CodataLit(
         name:,
         methods: list.map(methods, fn(method) {
-          #(method.0, wrap_zero_arg(method.1))
+          // Elaborate the method body first, in the enclosing env:
+          // a nested zero-argument projection (state.todos()) needs
+          // its dummy argument just like one in a top-level fn.
+          #(method.0, wrap_zero_arg(elaborate_in(method.1, zero_arg, env)))
         }),
         span:,
       )
@@ -222,7 +225,8 @@ fn option_map(
 fn wrap_zero_arg(method: ast.Expr) -> ast.Expr {
   // `fn(): T { body }` becomes `fn(_dummy: Unit): T { body }` so the
   // method stays lazy: nothing runs until the codata value is
-  // projected and applied.
+  // projected and applied. The body must already be elaborated by
+  // the caller (elaborate_in), in the enclosing env.
   case method {
     ast.Fn(name:, tparams:, params:, ret:, body:, span:) if params == [] ->
       ast.Fn(
@@ -233,6 +237,6 @@ fn wrap_zero_arg(method: ast.Expr) -> ast.Expr {
         body:,
         span:,
       )
-    _ -> elaborate(method, dict.new())
+    _ -> method
   }
 }

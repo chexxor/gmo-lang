@@ -1,0 +1,184 @@
+data Filter { All, Active, Completed }
+
+data TodoFn { Mk(Todo -> Todo) }
+data Pred { Mk(Todo -> Bool) }
+
+codata Todo { id(): Int, title(): Str, completed(): Bool }
+codata Todos { head(): Todo, tail(): Todos, is_nil(): Bool }
+codata State { todos(): Todos, next_id(): Int, filter(): Filter }
+codata Store {
+  add(title: Str, state: State): State,
+  toggle(id: Int, state: State): State,
+  toggle_all(state: State): State,
+  edit(id: Int, title: Str, state: State): State,
+  remove(id: Int, state: State): State,
+  clear_completed(state: State): State,
+  set_filter(filter: Filter, state: State): State,
+  visible(state: State): Todos,
+  active_count(state: State): Int,
+  completed_count(state: State): Int,
+  all_completed(state: State): Bool,
+  restore(todos: Todos, next_id: Int, filter: Filter): State,
+}
+
+let mk_todo: Int -> Str -> Bool -> Todo = fn(id: Int, title: Str, completed: Bool): Todo {
+  Todo {
+    id = fn(): Int { id },
+    title = fn(): Str { title },
+    completed = fn(): Bool { completed },
+  }
+};
+
+let mk_state: Todos -> Int -> Filter -> State = fn(todos: Todos, next_id: Int, filter: Filter): State {
+  State {
+    todos = fn(): Todos { todos },
+    next_id = fn(): Int { next_id },
+    filter = fn(): Filter { filter },
+  }
+};
+
+let nil: Todos = Todos {
+  head = fn(): Todo { mk_todo(0, "", false) },
+  tail = fn(): Todos { nil },
+  is_nil = fn(): Bool { true },
+};
+
+let cons: Todo -> Todos -> Todos = fn(t: Todo, rest: Todos): Todos {
+  Todos {
+    head = fn(): Todo { t },
+    tail = fn(): Todos { rest },
+    is_nil = fn(): Bool { false },
+  }
+};
+
+let negate: Bool -> Bool = fn(b: Bool): Bool {
+  if b then false else true
+};
+
+let map_todos: TodoFn -> Todos -> Todos = fn(f: TodoFn, todos: Todos): Todos {
+  case (f) {
+    Mk(g) => if todos.is_nil() then nil else cons(g(todos.head()), map_todos(f, todos.tail()))
+  }
+};
+
+let filter_todos: Pred -> Todos -> Todos = fn(pred: Pred, todos: Todos): Todos {
+  case (pred) {
+    Mk(p) =>
+      if todos.is_nil() then nil
+      else
+        let t: Todo = todos.head();
+        if p(t) then cons(t, filter_todos(pred, todos.tail()))
+        else filter_todos(pred, todos.tail())
+  }
+};
+
+let count_if: Pred -> Todos -> Int = fn(pred: Pred, todos: Todos): Int {
+  case (pred) {
+    Mk(p) => if todos.is_nil() then 0 else (if p(todos.head()) then 1 else 0) + count_if(pred, todos.tail())
+  }
+};
+
+let all_completed_rest: Todos -> Bool = fn(todos: Todos): Bool {
+  if todos.is_nil() then true
+  else
+    let t: Todo = todos.head();
+    if t.completed() then all_completed_rest(todos.tail()) else false
+};
+
+let all_completed: Todos -> Bool = fn(todos: Todos): Bool {
+  if todos.is_nil() then false
+  else
+    let t: Todo = todos.head();
+    if t.completed() then all_completed_rest(todos.tail()) else false
+};
+
+let add: Str -> State -> State = fn(title: Str, state: State): State {
+  mk_state(cons(mk_todo(state.next_id(), title, false), state.todos()), state.next_id() + 1, state.filter())
+};
+
+let toggle: Int -> State -> State = fn(id: Int, state: State): State {
+  mk_state(
+    map_todos(Mk(fn(t: Todo): Todo {
+      if t.id() == id then mk_todo(t.id(), t.title(), negate(t.completed())) else t
+    }), state.todos()),
+    state.next_id(),
+    state.filter()
+  )
+};
+
+let toggle_all: State -> State = fn(state: State): State {
+  let target: Bool = if all_completed(state.todos()) then false else true;
+  mk_state(
+    map_todos(Mk(fn(t: Todo): Todo { mk_todo(t.id(), t.title(), target) }), state.todos()),
+    state.next_id(),
+    state.filter()
+  )
+};
+
+let edit: Int -> Str -> State -> State = fn(id: Int, title: Str, state: State): State {
+  mk_state(
+    map_todos(Mk(fn(t: Todo): Todo {
+      if t.id() == id then mk_todo(t.id(), title, t.completed()) else t
+    }), state.todos()),
+    state.next_id(),
+    state.filter()
+  )
+};
+
+let remove: Int -> State -> State = fn(id: Int, state: State): State {
+  mk_state(
+    filter_todos(Mk(fn(t: Todo): Bool { negate(t.id() == id) }), state.todos()),
+    state.next_id(),
+    state.filter()
+  )
+};
+
+let clear_completed: State -> State = fn(state: State): State {
+  mk_state(
+    filter_todos(Mk(fn(t: Todo): Bool { negate(t.completed()) }), state.todos()),
+    state.next_id(),
+    state.filter()
+  )
+};
+
+let set_filter: Filter -> State -> State = fn(filter: Filter, state: State): State {
+  mk_state(state.todos(), state.next_id(), filter)
+};
+
+let visible: State -> Todos = fn(state: State): Todos {
+  case (state.filter()) {
+    All => state.todos(),
+    Active => filter_todos(Mk(fn(t: Todo): Bool { negate(t.completed()) }), state.todos()),
+    Completed => filter_todos(Mk(fn(t: Todo): Bool { t.completed() }), state.todos())
+  }
+};
+
+let active_count: State -> Int = fn(state: State): Int {
+  count_if(Mk(fn(t: Todo): Bool { negate(t.completed()) }), state.todos())
+};
+
+let completed_count: State -> Int = fn(state: State): Int {
+  count_if(Mk(fn(t: Todo): Bool { t.completed() }), state.todos())
+};
+
+let restore: Todos -> Int -> Filter -> State = fn(todos: Todos, next_id: Int, filter: Filter): State {
+  mk_state(todos, next_id, filter)
+};
+
+let empty_state: State = mk_state(nil, 1, All);
+
+let store: Store = Store {
+  add = fn(title: Str, state: State): State { add(title, state) },
+  toggle = fn(id: Int, state: State): State { toggle(id, state) },
+  toggle_all = fn(state: State): State { toggle_all(state) },
+  edit = fn(id: Int, title: Str, state: State): State { edit(id, title, state) },
+  remove = fn(id: Int, state: State): State { remove(id, state) },
+  clear_completed = fn(state: State): State { clear_completed(state) },
+  set_filter = fn(filter: Filter, state: State): State { set_filter(filter, state) },
+  visible = fn(state: State): Todos { visible(state) },
+  active_count = fn(state: State): Int { active_count(state) },
+  completed_count = fn(state: State): Int { completed_count(state) },
+  all_completed = fn(state: State): Bool { all_completed(state.todos()) },
+  restore = fn(todos: Todos, next_id: Int, filter: Filter): State { restore(todos, next_id, filter) },
+};
+{ store: store, empty_state: empty_state }

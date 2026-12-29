@@ -1,3 +1,10 @@
+---
+name: seq to EYG-IR mapping
+description: What each seq construct lowers to in the EYG intermediate representation.
+group: Semantics
+order: 610
+languages: SEQ
+---
 # seq → EYG-IR mapping
 
 Why this document exists: to know what a compiled program looks like

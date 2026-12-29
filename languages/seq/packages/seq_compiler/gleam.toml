@@ -10,6 +10,11 @@ gleam_stdlib = ">= 0.44.0 and < 2.0.0"
 eyg_ir = { path = "../../../gmo/packages/gleam_ir" }
 gleam_json = ">= 3.0.2 and < 4.0.0"
 eyg_interpreter = { path = "../../../gmo/packages/gleam_interpreter" }
+# JavaScript-target only (eyg_compiler declares target = "javascript"): used
+# solely from @target(javascript) modules for the `js` command, which lowers
+# SEQ to EYG-IR and renders it with eyg/compiler.to_js, the same call the
+# EYG CLI makes for `eyg compile`.
+eyg_compiler = { path = "../../../gmo/packages/gleam_compiler" }
 
 [dev-dependencies]
 gleeunit = ">= 1.0.0 and < 2.0.0"

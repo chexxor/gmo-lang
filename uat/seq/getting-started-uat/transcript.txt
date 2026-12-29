@@ -1,4 +1,4 @@
-# seq getting-started UAT transcript - 2026-12-29T06:22:51Z
+# seq getting-started UAT transcript - 2026-12-29T06:49:25Z
 host: Linux 7.3.10-300.fc45.x86_64 x86_64  gleam: gleam 1.19.2
 
 $ node scripts/docs-fence-check.mjs

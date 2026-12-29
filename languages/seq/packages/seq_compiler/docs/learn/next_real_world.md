@@ -1,3 +1,10 @@
+---
+name: Next: a real-world app in seq
+description: Combine data, codata, capability effects and macros into a to-do app, compiled end to end.
+group: Start here
+order: 30
+languages: SEQ
+---
 # Next: a real-world app in seq
 
 Why this document exists: you finished

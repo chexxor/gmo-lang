@@ -26,6 +26,11 @@ pub type Host {
     /// entry point defers (evaluation needs the JavaScript build);
     /// the JavaScript entry point drives `eyg_interpreter`.
     evaluate: fn(List(#(String, String)), Options) -> Nil,
+    /// Emit each source as self-contained JavaScript (the `js`
+    /// command). The Erlang entry point defers (`eyg_compiler` is
+    /// JavaScript-target only); the JavaScript entry point renders
+    /// the lowered EYG-IR with `eyg/compiler.to_js`.
+    emit_js: fn(List(#(String, String)), Options) -> Nil,
     /// Make the requested runtime the one that actually runs this
     /// process, re-executing under it when `--runtime` names a
     /// different engine. Returns an error string to report with
@@ -41,6 +46,7 @@ pub type Command {
   Parse
   Elaborate
   Run
+  Js
 }
 
 pub type Options {
@@ -70,7 +76,7 @@ type ArgError {
 ///
 ///     seq [command] [flags] <file.seq>...
 ///
-/// Commands: compile (default), check, parse, elaborate, run, eval.
+/// Commands: compile (default), check, parse, elaborate, run, eval, js.
 /// Flags: `-c <code>`, `-` (stdin), `--format text|json`, `--out
 /// <file>`, `--help`, `--version`. Exit codes: 0 ok, 1 read/compile
 /// error, 2 usage error.
@@ -111,13 +117,14 @@ fn help_text() -> String {
   <> "  parse       dump the parsed surface AST\n"
   <> "  elaborate   dump the elaborated core (post check + macros)\n"
   <> "  run|eval    evaluate to a printed value (JavaScript build only)\n"
+  <> "  js          emit self-contained JavaScript (JavaScript build only)\n"
   <> "\n"
   <> "flags:\n"
   <> "  -c <code>         compile code instead of a file\n"
   <> "  -                 read the program from stdin\n"
   <> "  --runtime <name>   JS engine for run/eval: node, bun, or quickjs\n"
   <> "                    default: the engine that invoked the artifact;\n"
-  <> "                    launchers pick the first found on PATH,\n"
+  <> "                    bin/seq.mjs picks the first found on PATH,\n"
   <> "                    in the order bun, then node, then quickjs\n"
   <> "  --trusted          run stdin/-c input directly; without it\n"
   <> "                    stdin/-c input runs sandboxed (QuickJS, no FS)\n"
@@ -206,7 +213,13 @@ fn do_parse_args(
           do_parse_args(Options(..acc, trusted: True), rest, flags_open)
         _ ->
           case flag {
-            "compile" | "check" | "parse" | "elaborate" | "run" | "eval" ->
+            "compile"
+            | "check"
+            | "parse"
+            | "elaborate"
+            | "run"
+            | "eval"
+            | "js" ->
               case flags_open && acc.inputs == [] && acc.code == None {
                 True ->
                   do_parse_args(
@@ -242,6 +255,7 @@ fn command_of(word: String) -> Command {
     "parse" -> Parse
     "elaborate" -> Elaborate
     "run" | "eval" -> Run
+    "js" -> Js
     _ -> Compile
   }
 }
@@ -273,7 +287,7 @@ fn load_sources(host: Host, options: Options) -> List(#(String, String)) {
 fn run_command(host: Host, options: Options) -> Nil {
   let single_input = list.length(options.inputs) == 1 || options.code != None
   case options.command {
-    Compile | Check | Parse | Elaborate ->
+    Compile | Check | Parse | Elaborate | Js ->
       case options.out {
         Some(_) if !single_input ->
           usage(host, "usage: --out requires exactly one input file")
@@ -303,6 +317,7 @@ fn run_command(host: Host, options: Options) -> Nil {
             dump_expr,
           )
         Run -> host.evaluate(sources, options)
+        Js -> host.emit_js(sources, options)
       }
   }
 }
@@ -405,6 +420,41 @@ fn do_stage(
       }
     }
   })
+}
+
+/// js deferral for the Erlang entry point: compile first so users still
+/// get real diagnostics, then say so plainly. `eyg_compiler` is
+/// JavaScript-target only.
+pub fn defer_js(host: Host, sources: List(#(String, String))) -> Nil {
+  list.each(sources, fn(pair) {
+    let #(name, source) = pair
+    case pipeline.compile(source) {
+      Ok(_) -> Nil
+      Error(error) -> {
+        report_error(
+          host,
+          name,
+          source,
+          error,
+          Options(
+            command: Js,
+            format_json: False,
+            code: None,
+            inputs: [],
+            out: None,
+            runtime: None,
+            trusted: False,
+          ),
+        )
+        host.halt(1)
+      }
+    }
+  })
+  io.println_error(
+    "seq js needs the JavaScript build: "
+    <> "gleam run --target javascript -m seq_compiler/js_main -- js <file.seq>",
+  )
+  host.halt(1)
 }
 
 /// run/eval deferral for targets without `eyg_interpreter` (the

@@ -3,6 +3,7 @@ import gleam/int
 import gleam/list
 import gleam/string
 import gleeunit
+import seq/ast
 import seq/pipeline
 
 pub fn main() {
@@ -287,6 +288,74 @@ pub fn parse_error_fails_test() {
   case pipeline.compile("let x: Int = ;") {
     Error(pipeline.ParseError(_)) -> Nil
     _ -> panic as "expected ParseError"
+  }
+}
+
+/// Depth-first search over a surface AST for a node matching `pred`.
+fn expr_contains(expr: ast.Expr, pred: fn(ast.Expr) -> Bool) -> Bool {
+  case pred(expr) {
+    True -> True
+    False ->
+      list.any(expr_children(expr), fn(child) { expr_contains(child, pred) })
+  }
+}
+
+fn expr_children(expr: ast.Expr) -> List(ast.Expr) {
+  case expr {
+    ast.IntLit(..)
+    | ast.StrLit(..)
+    | ast.BoolLit(..)
+    | ast.UnitLit(..)
+    | ast.Var(..)
+    | ast.CtorLit(..) -> []
+    ast.Fn(body:, ..) -> [body]
+    ast.Apply(func:, args:, ..) -> [func, ..args]
+    ast.Let(value:, body:, ..) -> [value, body]
+    ast.If(cond:, then:, else_:, ..) -> [cond, then, else_]
+    ast.Case(scrut:, arms:, ..) -> [
+      scrut,
+      ..list.flat_map(arms, fn(arm) { [arm.body] })
+    ]
+    ast.RecordLit(fields:, ..) -> list.map(fields, fn(field) { field.1 })
+    ast.Select(expr:, ..) -> [expr]
+    ast.CodataLit(methods:, ..) -> list.map(methods, fn(method) { method.1 })
+    ast.WithCap(handler:, body:, ..) -> [handler, body]
+    ast.Bin(left:, right:, ..) -> [left, right]
+  }
+}
+
+/// Regression: a codata literal's methods must be elaborated in the
+/// enclosing env, so a nested zero-argument projection inside a
+/// method (`state.todos()`) gets its dummy `Unit` argument — exactly
+/// as one in a top-level fn does. Before the fix, CodataLit methods
+/// went through wrap_zero_arg unelaborated and `state.todos` emitted
+/// as a plain field access, breaking every such method at runtime.
+pub fn codata_literal_method_projection_gets_dummy_arg_test() {
+  let source =
+    "codata Todos { is_nil(): Bool }\n"
+    <> "codata State { todos(): Todos }\n"
+    <> "codata Store { todos_of(state: State): Todos }\n"
+    <> "let store: Store = Store { todos_of = fn(state: State): Todos { state.todos() } };\n"
+    <> "store"
+  case pipeline.elaborate_stage(source) {
+    Error(e) ->
+      panic as { "expected elaboration to succeed: " <> debug_error(e) }
+    Ok(expr) -> {
+      let has_dummy_call =
+        expr_contains(expr, fn(e) {
+          case e {
+            ast.Apply(func:, args:, ..) ->
+              case func, args {
+                ast.Select(expr: ast.Var("state", _), field: "todos", ..),
+                  [ast.UnitLit(_)]
+                -> True
+                _, _ -> False
+              }
+            _ -> False
+          }
+        })
+      assert has_dummy_call
+    }
   }
 }
 

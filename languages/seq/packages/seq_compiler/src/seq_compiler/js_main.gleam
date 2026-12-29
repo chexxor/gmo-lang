@@ -20,7 +20,11 @@ pub fn js_entrypoint() -> Nil {
 }
 
 @target(javascript)
+import seq/diagnostics as seq_diagnostics
+@target(javascript)
 import seq_compiler/cli
+@target(javascript)
+import seq_compiler/emit_js
 
 @target(javascript)
 @external(javascript, "./ffi.mjs", "argv")
@@ -86,8 +90,58 @@ pub fn main() -> Nil {
     read_stdin: read_stdin,
     halt: halt,
     evaluate: fn(sources, options) { evaluate(main_host(), sources, options) },
+    emit_js: emit_js,
     ensure_runtime: ensure_runtime,
   ))
+}
+
+@target(javascript)
+/// Emit each source as self-contained JavaScript. With `--out`, write
+/// the single result to the file instead of stdout (the CLI already
+/// enforced exactly one input). Compile errors report through the
+/// shared diagnostics channel and halt 1, as `compile` does.
+fn emit_js(sources: List(#(String, String)), options: cli.Options) -> Nil {
+  let results =
+    list.map(sources, fn(pair) {
+      let #(name, source) = pair
+      case emit_js.emit(source) {
+        Error(error) -> {
+          io.println_error(seq_diagnostics.report(
+            name,
+            source,
+            error,
+            options.format_json,
+          ))
+          halt(1)
+          Error(Nil)
+        }
+        Ok(text) -> Ok(text)
+      }
+    })
+  case options.out {
+    Some(file) ->
+      case results {
+        [Ok(text)] ->
+          case write_file(file, text) {
+            Ok(_) -> Nil
+            Error(reason) -> {
+              io.println_error("cannot write " <> file <> ": " <> reason)
+              halt(1)
+            }
+          }
+        _ -> {
+          io.println_error("usage: --out requires exactly one input file")
+          halt(2)
+        }
+      }
+    None ->
+      list.each(results, fn(result) {
+        case result {
+          Ok(text) -> io.println(text)
+          Error(_) -> Nil
+        }
+      })
+  }
 }
 
 @target(javascript)
@@ -99,6 +153,7 @@ fn main_host() -> cli.Host {
     read_stdin: read_stdin,
     halt: halt,
     evaluate: fn(_, _) { Nil },
+    emit_js: fn(_, _) { Nil },
     ensure_runtime: fn(_) { Ok(Nil) },
   )
 }

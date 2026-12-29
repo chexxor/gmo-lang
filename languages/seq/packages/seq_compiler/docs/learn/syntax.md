@@ -1,3 +1,10 @@
+---
+name: seq syntax
+description: Reference for the seq surface syntax - the constructs the lexer and parser accept.
+group: Start here
+order: 20
+languages: SEQ
+---
 # seq syntax
 
 Why this document exists: `seq` is a sequent-calculus-inspired surface

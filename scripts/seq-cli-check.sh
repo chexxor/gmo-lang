@@ -97,6 +97,46 @@ assert_fail "$NODE" 2 "--runtime takes node, bun, or quickjs" run --runtime deno
 "$NODE" "$ARTIFACT" --help | grep -q "in the order bun, then node, then quickjs" \
   || fail "--help does not document the default runtime order"
 
+# --- launcher default order (bin/seq.mjs) -----------------------------
+# The launcher scans PATH in the order bun, then node, then quickjs.
+# Fake engines record which one was selected and exec the real one.
+launcher_dir="$(mktemp -d)"
+trap 'rm -rf "$launcher_dir"' EXIT
+printf '#!/bin/sh\necho bun-selected >> "%s/log"\nexec %s "$@"\n' \
+  "$launcher_dir" "$BUN" > "$launcher_dir/bun"
+printf '#!/bin/sh\necho node-selected >> "%s/log"\nexec %s "$@"\n' \
+  "$launcher_dir" "$NODE" > "$launcher_dir/node"
+printf '#!/bin/sh\necho fake-quickjs >&2\n' > "$launcher_dir/quickjs"
+chmod +x "$launcher_dir"/*
+
+# bun beats node when both are on PATH.
+rm -f "$launcher_dir/log"
+out="$(PATH="$launcher_dir" "$NODE" bin/seq.mjs run --trusted -c '1 + 2 * 3' 2>/dev/null)" \
+  || fail "launcher run with bun+node on PATH failed"
+[ "$out" = "9" ] || fail "launcher printed '$out', expected 9"
+[ "$(cat "$launcher_dir/log")" = "bun-selected" ] \
+  || fail "launcher did not prefer bun: $(cat "$launcher_dir/log" 2>/dev/null)"
+
+# node is used when it is the only engine on PATH.
+rm -f "$launcher_dir/log"
+rm "$launcher_dir/bun"
+out="$(PATH="$launcher_dir" "$NODE" bin/seq.mjs run --runtime node examples/todos.seq 2>/dev/null)" \
+  || fail "launcher run with node-only PATH failed"
+[ "$out" = "1" ] || fail "launcher node-only run printed '$out', expected 1"
+[ "$(cat "$launcher_dir/log")" = "node-selected" ] \
+  || fail "launcher did not fall back to node"
+
+# quickjs alone cannot host run/eval: clear exit-2 error, no fallback.
+rm "$launcher_dir/node"
+out="$(PATH="$launcher_dir" "$NODE" bin/seq.mjs run examples/todos.seq 2>&1)" && status=0 || status=$?
+[ "$status" -eq 2 ] || fail "quickjs-only launcher exited $status, expected 2"
+case "$out" in *"quickjs runs as the sandboxed guest engine"*) ;; *) fail "quickjs-only error unclear: $out";; esac
+
+# No runtime at all: clear exit-2 error naming what was searched.
+out="$(PATH=/nonexistent "$NODE" bin/seq.mjs run examples/todos.seq 2>&1)" && status=0 || status=$?
+[ "$status" -eq 2 ] || fail "no-runtime launcher exited $status, expected 2"
+case "$out" in *"no JS runtime found on PATH"*) ;; *) fail "no-runtime error unclear: $out";; esac
+
 # --- run/eval ----------------------------------------------------------
 
 # A program evaluated to a printed value through the interpreter.

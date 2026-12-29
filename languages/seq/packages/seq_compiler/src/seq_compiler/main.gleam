@@ -41,6 +41,7 @@ pub fn main() -> Nil {
     evaluate: fn(sources, options) {
       cli.defer_evaluation(main_host(), sources, options)
     },
+    emit_js: fn(sources, _options) { cli.defer_js(main_host(), sources) },
     // The BEAM build cannot re-exec into a JS engine; defer_evaluation
     // reports that plainly when run/eval is requested.
     ensure_runtime: fn(_) { Ok(Nil) },
@@ -56,6 +57,7 @@ fn main_host() -> cli.Host {
     read_stdin: read_stdin,
     halt: halt,
     evaluate: fn(_, _) { Nil },
+    emit_js: fn(_, _) { Nil },
     ensure_runtime: fn(_) { Ok(Nil) },
   )
 }

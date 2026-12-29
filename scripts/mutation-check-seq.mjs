@@ -38,20 +38,15 @@ try {
     filter: (p) => !p.includes(`${join("packages", "seq_compiler")}/build`),
   });
 
-  // The eyg_ir path dependency is relative to the real tree; re-point it
-  // at the original so the scratch copy can build.
+  // Path dependencies are relative to the real tree; re-point every
+  // one of them at the original so the scratch copy can build.
   const toml = join(scratch, "gleam.toml");
   writeFileSync(
     toml,
-    readFileSync(toml, "utf8")
-      .replace(
-        "../../../gmo/packages/gleam_ir",
-        join(root, "languages/gmo/packages/gleam_ir"),
-      )
-      .replace(
-        "../../../gmo/packages/gleam_interpreter",
-        join(root, "languages/gmo/packages/gleam_interpreter"),
-      ),
+    readFileSync(toml, "utf8").replace(
+      /path = "(\.\.[^\"]+)"/g,
+      (_match, rel) => 'path = "' + join(pkg, rel) + '"',
+    ),
     "utf8",
   );
   // manifest.toml caches dependency paths from the original build.

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>TodoMVC — SEQ</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <section class="todoapp">
+    <header>
+      <h1>todos</h1>
+      <input id="new-todo" class="new-todo" type="text" placeholder="What needs to be done?"
+             aria-label="New to-do title" autofocus>
+    </header>
+    <section id="main" class="main">
+      <input id="toggle-all" class="toggle-all" type="checkbox" aria-label="Mark all as complete">
+      <label for="toggle-all">Mark all as complete</label>
+      <ul id="todo-list" class="todo-list"></ul>
+    </section>
+    <footer id="footer" class="footer">
+      <span id="todo-count" class="todo-count"></span>
+      <ul class="filters">
+        <li><a href="#/" data-filter="all" class="selected">All</a></li>
+        <li><a href="#/active" data-filter="active">Active</a></li>
+        <li><a href="#/completed" data-filter="completed">Completed</a></li>
+      </ul>
+      <button id="clear-completed" class="clear-completed">Clear completed</button>
+    </footer>
+    <footer class="info">
+      The state machine is <a href="todos.seq">SEQ</a>, compiled to
+      JavaScript. This page owns rendering, input and storage; SEQ
+      owns the rules. See <a href="../../languages/seq/packages/seq_compiler/docs/learn/next_real_world.md">the guide</a>.
+    </footer>
+  </section>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
