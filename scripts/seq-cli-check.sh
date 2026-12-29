@@ -66,8 +66,29 @@ if [ -n "$BUN" ]; then
   case "$out" in *"node not found on PATH"*) ;; *) fail "missing node error unclear: $out";; esac
 fi
 
-# quickjs has no standalone ESM CLI: it must say so, not guess.
-assert_fail "$NODE" 2 "sandboxed runner" run --runtime quickjs examples/todos.seq
+# quickjs runs through the sandbox, not by re-exec.
+assert_run "$NODE" "1" run --runtime quickjs examples/todos.seq
+
+# --- sandbox modes ----------------------------------------------------
+
+# Same program, trusted direct and sandboxed by default (-c):
+# identical output, different execution environments.
+assert_run "$NODE" "9" run --trusted -c '1 + 2 * 3'
+assert_run "$NODE" "9" run -c '1 + 2 * 3'
+
+# stdin is sandboxed by default too.
+[ "$(echo '42' | "$NODE" "$ARTIFACT" run - 2>/dev/null)" = "42" ] \
+  || fail "sandboxed stdin run did not print 42"
+
+# The sandbox guest cannot see process/fetch/require/Bun/timers.
+probe_out="$("$NODE" "$PKG/sandbox/runner.mjs" --probe 2>/dev/null)"
+for field in process fetch require Bun setTimeout; do
+  case "$probe_out" in
+    *"\"$field\":\"undefined\""*) ;;
+    *) fail "isolation probe: $field is visible inside the sandbox: $probe_out" ;;
+  esac
+done
+case "$probe_out" in *'"seq":"function"'*) ;; *) fail "host capability seq missing from sandbox: $probe_out";; esac
 
 # Unknown runtime names are usage errors.
 assert_fail "$NODE" 2 "--runtime takes node, bun, or quickjs" run --runtime deno examples/todos.seq
@@ -82,5 +103,11 @@ assert_fail "$NODE" 2 "--runtime takes node, bun, or quickjs" run --runtime deno
 assert_run "$NODE" "30" run examples/basics.seq
 assert_run "$NODE" "42" eval examples/effects.seq
 assert_run "$NODE" "1" run examples/todos.seq
+
+# Every example also runs in the sandbox.
+for example in basics codata data effects macros records todos; do
+  assert_run "$NODE" "$(timeout 10 "$NODE" "$ARTIFACT" run examples/$example.seq 2>/dev/null)" \
+    run --runtime quickjs examples/$example.seq
+done
 
 echo "seq-cli-check: all assertions passed"

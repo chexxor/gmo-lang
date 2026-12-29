@@ -1,4 +1,5 @@
 {
+  "type": "module",
   "dependencies": {
     "run": "^3.0.0"
   }

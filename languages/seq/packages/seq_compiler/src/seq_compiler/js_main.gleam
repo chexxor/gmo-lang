@@ -7,7 +7,7 @@ import gleam/io
 @target(javascript)
 import gleam/list
 @target(javascript)
-import gleam/option.{Some}
+import gleam/option.{None, Some}
 @target(javascript)
 import seq/pipeline
 
@@ -55,6 +55,23 @@ fn find_runtime(name: String) -> Result(String, String)
 fn reexec(engine: String, args: List(String)) -> Result(Int, String)
 
 @target(javascript)
+@external(javascript, "./ffi.mjs", "sandboxRunner")
+fn sandbox_runner() -> String
+
+@target(javascript)
+@external(javascript, "./ffi.mjs", "hostEngine")
+fn host_engine() -> String
+
+@target(javascript)
+@external(javascript, "./ffi.mjs", "spawnInput")
+fn spawn_input(
+  engine: String,
+  script: String,
+  args: List(String),
+  input: String,
+) -> Result(Int, String)
+
+@target(javascript)
 /// JavaScript entry point: `node|bun build/dev/javascript/seq_compiler/seq_compiler/js_main.mjs ...`
 ///
 /// Same command surface as the Erlang entry point, plus a real
@@ -90,10 +107,9 @@ fn main_host() -> cli.Host {
 /// Honour `--runtime` for run/eval: if it names the engine already
 /// running this process, do nothing; otherwise re-execute the
 /// artifact under the named engine (found on PATH) and exit with
-/// its status. `quickjs` has no standalone ESM-capable CLI, so it
-/// is served only by the sandboxed runner; until that lands it
-/// reports a clear error instead of a wrong guess. Called before
-/// any input is read, so the child still sees stdin and the flags.
+/// its status. `quickjs` is served by the sandboxed runner in
+/// `evaluate`, not by re-exec. Called before any input is read, so
+/// the child still sees stdin and the flags.
 fn ensure_runtime(options: cli.Options) -> Result(Nil, String) {
   case options.command, options.runtime {
     cli.Run, Some(wanted) ->
@@ -101,10 +117,7 @@ fn ensure_runtime(options: cli.Options) -> Result(Nil, String) {
         True -> Ok(Nil)
         False ->
           case wanted {
-            "quickjs" ->
-              Error(
-                "--runtime quickjs needs the sandboxed runner, which is not built yet; use --runtime node or --runtime bun",
-              )
+            "quickjs" -> Ok(Nil)
             _ ->
               case find_runtime(wanted) {
                 Error(reason) ->
@@ -135,39 +148,88 @@ fn ensure_runtime(options: cli.Options) -> Result(Nil, String) {
 }
 
 @target(javascript)
+/// Decide whether a run/eval goes through the QuickJS sandbox:
+/// always for `--runtime quickjs`; for stdin/`-c` input unless
+/// `--trusted` opts out. File inputs run directly.
+fn sandboxed(options: cli.Options) -> Bool {
+  case options.runtime {
+    Some("quickjs") -> True
+    _ ->
+      case options.trusted {
+        True -> False
+        False ->
+          case options.code {
+            Some(_) -> True
+            None -> list.contains(options.inputs, "-")
+          }
+      }
+  }
+}
+
+@target(javascript)
+/// Run one source through the sandbox host runner, feeding it on
+/// stdin. The runner compiles and evaluates inside QuickJS; its
+/// exit status becomes ours.
+fn evaluate_sandboxed(source: String) -> Nil {
+  case
+    spawn_input(host_engine(), sandbox_runner(), ["--source-stdin"], source)
+  {
+    Ok(status) -> halt(status)
+    Error(reason) -> {
+      io.println_error(
+        "sandboxed run failed: "
+        <> reason
+        <> " (is `npm install` done in the seq_compiler package?)",
+      )
+      halt(1)
+    }
+  }
+}
+
+@target(javascript)
 /// Compile each source and evaluate it with `eyg_interpreter`,
-/// printing the inspected value. Compile errors go through the shared
-/// diagnostics renderer; runtime errors print the break reason.
+/// printing the inspected value. Sandboxed runs go through the
+/// QuickJS host runner instead. Compile errors go through the
+/// shared diagnostics renderer; runtime errors print the break
+/// reason.
 fn evaluate(
   host: cli.Host,
   sources: List(#(String, String)),
-  _options: cli.Options,
+  options: cli.Options,
 ) -> Nil {
-  list.each(sources, fn(pair) {
-    let #(name, source) = pair
-    case pipeline.compile(source) {
-      Error(error) -> {
-        // Report through the same channel as compile errors.
-        io.println_error(
-          "runtime error in " <> name <> ": " <> compile_error_text(error),
-        )
-        host.halt(1)
-      }
-      Ok(node) ->
-        case expression.execute(node, []) {
-          Ok(value) -> io.println(simple_debug.inspect(value))
-          Error(#(reason, _location, _env, _k)) -> {
+  case sandboxed(options) {
+    True ->
+      list.each(sources, fn(pair) {
+        let #(_, source) = pair
+        evaluate_sandboxed(source)
+      })
+    False ->
+      list.each(sources, fn(pair) {
+        let #(name, source) = pair
+        case pipeline.compile(source) {
+          Error(error) -> {
+            // Report through the same channel as compile errors.
             io.println_error(
-              "runtime error in "
-              <> name
-              <> ": "
-              <> simple_debug.describe(reason),
+              "runtime error in " <> name <> ": " <> compile_error_text(error),
             )
             host.halt(1)
           }
+          Ok(node) ->
+            case expression.execute(node, []) {
+              Ok(value) -> io.println(simple_debug.inspect(value))
+              Error(#(reason, _location, _env, _k)) -> {
+                io.println_error(
+                  "runtime error in "
+                  <> name
+                  <> ": "
+                  <> simple_debug.describe(reason),
+                )
+                host.halt(1)
+              }
+            }
         }
-    }
-  })
+      })
+  }
 }
 
 @target(javascript)

@@ -135,7 +135,7 @@ export function reexec(engine, args) {
 export function sandboxRunner() {
   if (!hasProcess) return "";
   const path = process.getBuiltinModule("node:path");
-  return path.join(path.dirname(process.argv[1]), "..", "..", "..", "sandbox", "runner.mjs");
+  return path.join(path.dirname(process.argv[1]), "..", "..", "..", "..", "sandbox", "runner.mjs");
 }
 
 export function hostEngine() {
