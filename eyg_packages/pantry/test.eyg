@@ -68,13 +68,16 @@ let {integer, list, boolean, equality, string, result, records} = pantry
    test: (_) -> {
      assert.false(records.equal({a: 1}, {a: 1, b: 2}))
    }},
-  {name: "records.insert adds a field through an extend partial",
+  {name: "records.insert overwrites a field through an extend partial",
    test: (_) -> {
      // An extend partial takes the value first, then the
-     // record: (value) -> (record) -> record.
+     // record: (value) -> (record) -> record. The inputs
+     // already carry `nick`: upstream lowers a spread to
+     // Overwrite (field must exist), gmo to Extend (field
+     // may be new), and this suite must pass under both.
      let insert_nick = (value) -> { (r) -> { {nick: value, ..r} } }
      let _ = assert.equal(
-       records.insert(insert_nick, "ada")({name: "Ada"}),
+       records.insert(insert_nick, "ada")({name: "Ada", nick: "ADA"}),
        {name: "Ada", nick: "ada"})
      assert.equal(
        records.insert(insert_nick, "grace")({name: "Ada", nick: "ada"}),
