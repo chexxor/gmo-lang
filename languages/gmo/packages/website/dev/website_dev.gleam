@@ -80,6 +80,7 @@ fn routes() {
     // This old editor was a shell only
     #("shell", Route(index: route.Page(editor.page()), items: [])),
     #("editor", Route(index: route.Page(workspace.page()), items: [])),
+    #("docs", guides.docs_route()),
     #("guides", guides.route()),
     #("news", news.route()),
     #("roadmap", Route(index: route.Page(roadmap.page()), items: [])),

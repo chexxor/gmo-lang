@@ -29,8 +29,7 @@ pub fn header() {
   // z index needed to go over vimeo video embeds
   h.div(
     [
-      a.id("site-header-bar"),
-      a.class("sticky top-0 z-20 bg-white bg-opacity-80 border-b border-white"),
+      a.class("bg-white bg-opacity-80 border-b border-white"),
       a.styles([#("backdrop-filter", "blur(6px)")]),
     ],
     [

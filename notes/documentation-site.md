@@ -98,10 +98,17 @@ Goal: GMO and SEQ appear on the same level as EYG, instead of EYG only.
 
 The sticky language selector on `/guides/` is a stopgap for the
 absence of a sidebar. Once `/docs/` ships, guides pages move under it
-and the sidebar replaces the filter. Until then the filter stays, with
-its sticky behaviour fixed (separate change, this goal): docked under
-the sticky header while the header is stuck, following to `top: 0`
-when the header unsticks.
+and the sidebar replaces the filter. Until then the filter stays
+sticky at `top: 0`.
+
+Decision (2026-12-29, superseding the earlier docking approach): the
+site header is **not sticky** — it scrolls away like ordinary page
+content. An earlier fix docked the language nav under the header by
+measuring its height on scroll; that was rejected in favour of
+removing the header's `sticky top-0`, which makes the two bars never
+compete for the top edge and deletes the docking script entirely.
+The language nav keeps its own stickiness because that is its whole
+purpose on long guides.
 
 ## 6. Migration path
 

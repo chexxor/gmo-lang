@@ -2,6 +2,7 @@ import gleam/bit_array
 import gleam/dict
 import gleam/int
 import gleam/list
+import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import jot
@@ -146,10 +147,11 @@ pub fn index_groups() -> List(#(String, List(Guide))) {
 
 /// Guides grouped for the index, in order of their `order:` frontmatter.
 /// Group headings appear in the curated order, then any others; within a
-/// group guides are sorted.
-fn grouped() {
+/// group guides are sorted. `base` is the URL prefix cards link to
+/// ("/guides" for the legacy index, "/docs" for the docs home).
+fn grouped(base) {
   index_groups()
-  |> list.map(group_section)
+  |> list.map(fn(pair) { group_section(pair, base) })
   |> list.flatten
 }
 
@@ -175,7 +177,7 @@ pub fn route() {
         #(
           slug,
           route_builder.Route(
-            index: route_builder.Page(guide_page(guide)),
+            index: route_builder.Page(redirect_page(slug)),
             items: [],
           ),
         ),
@@ -188,6 +190,72 @@ pub fn route() {
         ),
       ]
     }),
+  )
+}
+
+/// The /docs/ route: home page plus every guide rendered under the
+/// docs shell (sidebar, no language filter). The .md statics keep
+/// serving raw markdown under /docs/ too.
+pub fn docs_route() {
+  route_builder.Route(
+    index: route_builder.Page(docs_index_page()),
+    items: list.flat_map(from_repo(), fn(guide) {
+      let Guide(slug:, document:, ..) = guide
+      let md_content =
+        chunk_containers(document.content, chunk_size)
+        |> list.map(fn(chunk) {
+          djot.to_markup(
+            jot.Document(..document, content: chunk),
+            djot.default(),
+          )(bit_array.from_string)
+        })
+        |> bit_array.concat
+      [
+        #(
+          slug,
+          route_builder.Route(
+            index: route_builder.Page(docs_guide_page(guide)),
+            items: [],
+          ),
+        ),
+        #(
+          slug <> ".md",
+          route_builder.Route(
+            index: route_builder.Static(md_content),
+            items: [],
+          ),
+        ),
+      ]
+    }),
+  )
+}
+
+/// Client-side redirect page for /guides/<slug>: mysig has no server
+/// redirect endpoint, so the page refreshes itself (meta + JS) to the
+/// /docs/ location. The build writes it as index.html, so it resolves
+/// at the bare slug path.
+fn redirect_page(slug) {
+  let target = "/docs/" <> slug
+  asset.done(
+    element.to_document_string(
+      html.doc(
+        [
+          h.title([], "Redirecting to " <> target),
+          h.meta([
+            a.attribute("http-equiv", "refresh"),
+            a.attribute("content", "0; url=" <> target),
+          ]),
+        ],
+        [
+          h.script([], "window.location.replace(\"" <> target <> "\");"),
+          h.p([], [
+            element.text("This guide has moved to "),
+            h.a([a.href(target)], [element.text(target)]),
+            element.text("."),
+          ]),
+        ],
+      ),
+    ),
   )
 }
 
@@ -289,39 +357,22 @@ fn language_selector(languages: List(String)) {
         [element.text(lang)],
       )
     })
-  // Sticky so the filter stays reachable while scrolling a long guide;
-  // the opaque background keeps text from showing through under it.
-  // dock_script keeps the bar docked under the sticky site header while
-  // the header is stuck, and follows it to top: 0 once it unsticks.
+  // Sticky at top: 0 so the filter stays reachable while scrolling a
+  // long guide; the opaque background keeps text from showing through
+  // under it. The site header is not sticky, so the bar never has to
+  // dock under it (see notes/documentation-site.md section 5).
   h.nav(
     [
-      a.id("lang-nav"),
       a.class(
-        "sticky top-4 z-10 mb-6 flex items-center gap-2 bg-white px-2 py-2 shadow-sm",
+        "sticky top-0 z-10 mb-6 flex items-center gap-2 bg-white px-2 py-2 shadow-sm",
       ),
     ],
     [
       element.text("Language: "),
-      ..list.append(buttons, [
-        h.script([], language_script),
-        h.script([], dock_script),
-      ])
+      ..list.append(buttons, [h.script([], language_script)])
     ],
   )
 }
-
-// Docks #lang-nav directly under #site-header-bar while the header is
-// stuck, and at top: 0 when the header scrolls away. The header is
-// sticky within <body>, so it normally stays stuck; the check is by
-// bounding rect so the bar follows whatever the header actually does.
-// Idempotent: re-rendered inline scripts must not stack listeners.
-const dock_script =
-  "(function(){if(window.__langNavDock)return;window.__langNavDock=true;"
-  <> "function dock(){var nav=document.querySelector('#lang-nav'),hdr=document.querySelector('#site-header-bar');"
-  <> "if(!nav||!hdr)return;nav.style.top=(hdr.getBoundingClientRect().top>=-1?hdr.offsetHeight:0)+'px';}"
-  <> "var ticking=false;function onScroll(){if(ticking)return;ticking=true;requestAnimationFrame(function(){ticking=false;dock();});}"
-  <> "window.addEventListener('scroll',onScroll,{passive:true});"
-  <> "window.addEventListener('resize',onScroll);dock();})();"
 
 const language_script =
   "function setLanguage(lang){var els=document.querySelectorAll('[data-languages]');for(var i=0;i<els.length;i++){var ok=lang==='All'||els[i].getAttribute('data-languages').split(',').indexOf(lang)>=0;els[i].classList.toggle('hidden',!ok);}var btns=document.querySelectorAll('[data-lang]');for(var j=0;j<btns.length;j++){var on=btns[j].getAttribute('data-lang')===lang;btns[j].classList.toggle('bg-black',on);btns[j].classList.toggle('text-white',on);}window.__eygLang=lang;}document.querySelectorAll('[data-lang]').forEach(function(b){b.addEventListener('click',function(){setLanguage(b.getAttribute('data-lang'));});});document.querySelectorAll('blockquote').forEach(function(bq){var first=bq.firstElementChild;bq.classList.remove('pamphlet-callout');var m=bq.textContent.match(/^\\s*(EYG|GMO|SEQ)(\\s*\\+\\s*(EYG|GMO|SEQ))*/);if(m){var wrap=document.createElement('div');wrap.setAttribute('data-languages',m[0].replace(/\\s/g,'').replace(/\\+/g,','));wrap.classList.add('language-callout');bq.parentNode.insertBefore(wrap,bq);wrap.appendChild(bq);}});"
@@ -339,25 +390,28 @@ fn index_body() {
         ),
       ]),
       language_selector(["EYG", "GMO", "SEQ"]),
-      ..grouped()
+      ..grouped("/guides")
     ]),
     components.footer(),
   ]
 }
 
-fn group_section(pair) {
+fn group_section(pair, base) {
   let #(group, guides) = pair
   [
     h.h2([a.class("mt-10 text-2xl font-bold")], [element.text(group)]),
-    h.div([a.class("mt-4 grid gap-4 md:grid-cols-2")], list.map(guides, card)),
+    h.div(
+      [a.class("mt-4 grid gap-4 md:grid-cols-2")],
+      list.map(guides, fn(guide) { card(guide, base) }),
+    ),
   ]
 }
 
-fn card(guide) {
+fn card(guide, base) {
   let Guide(slug:, name:, description:, languages:, ..) = guide
   h.a(
     [
-      a.href("/guides/" <> slug),
+      a.href(base <> "/" <> slug),
       a.attribute("data-languages", string.join(languages, ",")),
       a.class(
         "block border-2 border-black bg-white p-4 shadow-md hover:bg-green-100",
@@ -414,50 +468,45 @@ fn render_document(document: jot.Document) {
   }
 }
 
-fn guide_body(guide) {
+/// The article element for a guide, shared by the /guides/ page and
+/// the /docs/ shell. The pipeline guide keeps its dialect selector;
+/// every other guide renders its document once.
+fn article_content(guide) {
   let Guide(document:, slug:, ..) = guide
   case slug {
-    "from-text-to-a-running-program" -> pipeline_body(guide)
-    _ -> {
-      let content = render_document(document)
-      [
-        components.header(),
-        h.main([a.class("mx-auto w-full max-w-4xl px-4 pt-20 pb-16")], [
-          h.a([a.href("/guides"), a.class("font-bold underline")], [
-            element.text("Guides"),
-          ]),
-          language_selector(guide_languages(guide)),
-          h.article([a.class("pamphlet mt-4")], [content]),
-        ]),
-        components.footer(),
-      ]
-    }
+    "from-text-to-a-running-program" -> pipeline_content(guide)
+    _ -> render_document(document)
   }
 }
 
-/// The compiler-pipeline guide is a per-dialect doc set: the upstream
-/// pipeline, then a section marked `## The GMO variant`. Split the parsed
-/// document at that heading and render the two halves under a dialect
-/// selector (EYG upstream / GMO) that switches which half is shown.
-fn pipeline_body(guide) {
-  let Guide(document:, ..) = guide
-  let #(upstream, gmo) = split_at_gmo_variant(document.content)
-  let upstream_el = render_document(jot.Document(..document, content: upstream))
-  let gmo_el = render_document(jot.Document(..document, content: gmo))
+fn guide_body(guide) {
   [
     components.header(),
     h.main([a.class("mx-auto w-full max-w-4xl px-4 pt-20 pb-16")], [
       h.a([a.href("/guides"), a.class("font-bold underline")], [
         element.text("Guides"),
       ]),
-      h.article([a.class("pamphlet mt-4")], [
-        dialect_selector(),
-        h.div([a.id("dialect-eyg")], [upstream_el]),
-        h.div([a.id("dialect-gmo"), a.class("hidden")], [gmo_el]),
-      ]),
+      language_selector(guide_languages(guide)),
+      h.article([a.class("pamphlet mt-4")], [article_content(guide)]),
     ]),
     components.footer(),
   ]
+}
+
+/// The compiler-pipeline guide is a per-dialect doc set: the upstream
+/// pipeline, then a section marked `## The GMO variant`. Split the parsed
+/// document at that heading and render the two halves under a dialect
+/// selector (EYG upstream / GMO) that switches which half is shown.
+fn pipeline_content(guide) {
+  let Guide(document:, ..) = guide
+  let #(upstream, gmo) = split_at_gmo_variant(document.content)
+  let upstream_el = render_document(jot.Document(..document, content: upstream))
+  let gmo_el = render_document(jot.Document(..document, content: gmo))
+  element.fragment([
+    dialect_selector(),
+    h.div([a.id("dialect-eyg")], [upstream_el]),
+    h.div([a.id("dialect-gmo"), a.class("hidden")], [gmo_el]),
+  ])
 }
 
 fn split_at_gmo_variant(containers) {
@@ -509,6 +558,192 @@ pub fn guide_page(guide: Guide) {
     name,
     description,
     guide_body(guide),
+  ))
+  asset.done(element.to_document_string(content))
+}
+
+// ---------------------------------------------------------------------------
+// /docs/ shell (M1 + M2)
+//
+// One left sidebar generated from index_groups(), so it can never drift
+// from the corpus, plus an ecosystem intro. Guide pages under /docs/
+// carry no language filter: the sidebar is the navigation (see
+// notes/documentation-site.md section 2).
+
+fn docs_shell(active: Option(String), content) {
+  [
+    components.header(),
+    h.main([a.class("mx-auto w-full max-w-6xl px-4 pt-10 pb-16")], [
+      h.div([a.class("flex flex-col gap-10 md:flex-row md:gap-8")], [
+        h.aside(
+          [
+            a.class(
+              "md:w-64 md:shrink-0 md:sticky md:top-0 md:max-h-screen md:overflow-y-auto md:py-2",
+            ),
+            a.attribute("aria-label", "Documentation navigation"),
+          ],
+          [sidebar(active)],
+        ),
+        h.div([a.class("min-w-0 flex-1")], content),
+      ]),
+    ]),
+    components.footer(),
+  ]
+}
+
+fn sidebar(active: Option(String)) {
+  h.nav(
+    [],
+    list.flatten([
+      [
+        h.a([a.href("/docs"), a.class("font-bold")], [
+          element.text("Documentation"),
+        ]),
+      ],
+      list.flat_map(index_groups(), fn(pair) {
+        let #(group, guides) = pair
+        [
+          h.h2(
+            [
+              a.class(
+                "mt-6 text-sm font-bold uppercase tracking-wide text-gray-500",
+              ),
+            ],
+            [
+              element.text(group),
+            ],
+          ),
+          ..list.map(guides, fn(guide) { sidebar_link(guide, active) })
+        ]
+      }),
+    ]),
+  )
+}
+
+fn sidebar_link(guide: Guide, active: Option(String)) {
+  let Guide(slug:, name:, ..) = guide
+  let is_active = case active {
+    Some(value) -> value == slug
+    None -> False
+  }
+  h.a(
+    [
+      a.href("/docs/" <> slug),
+      a.class(case is_active {
+        True ->
+          "mt-1 block border-l-2 border-black bg-black px-2 py-1 font-bold text-white"
+        False ->
+          "mt-1 block border-l-2 border-transparent px-2 py-1 hover:bg-green-100"
+      }),
+    ],
+    [element.text(name)],
+  )
+}
+
+/// A Start-here guide for `language`: prefer one whose name mentions
+/// the language ("GMO and EYG", "Getting started with seq"), else the
+/// first Start-here guide naming it in frontmatter. Keeps the intro
+/// blocks pointed at real corpus entries without hardcoding slugs.
+fn start_here_guide(language: String) -> Result(Guide, Nil) {
+  let start_here =
+    index_groups()
+    |> list.find_map(fn(pair) {
+      let #(group, guides) = pair
+      case group == "Start here" {
+        True -> list.first(guides) |> result.map(fn(_) { guides })
+        False -> Error(Nil)
+      }
+    })
+    |> result.unwrap([])
+  let needle = string.lowercase(language)
+  list.find(start_here, fn(guide) {
+    string.contains(string.lowercase(guide.name), needle)
+  })
+  |> result.or(
+    list.find(start_here, fn(guide) { list.contains(guide.languages, language) }),
+  )
+  |> result.or(list.first(start_here))
+}
+
+fn language_block(language, blurb) {
+  let start =
+    start_here_guide(language)
+    |> result.map(fn(guide) {
+      h.a([a.href("/docs/" <> guide.slug), a.class("font-bold underline")], [
+        element.text("Start here: " <> guide.name),
+      ])
+    })
+    |> result.unwrap(element.text(""))
+  h.div([a.class("border-2 border-black bg-white p-4 shadow-md")], [
+    h.h2([a.class("text-xl font-bold")], [element.text(language)]),
+    h.p([a.class("mt-2 leading-6 text-gray-700")], [element.text(blurb)]),
+    h.div([a.class("mt-3 flex flex-col gap-1")], [
+      start,
+      h.a([a.href("/documentation"), a.class("font-bold underline")], [
+        element.text("Interactive examples"),
+      ]),
+    ]),
+  ])
+}
+
+fn docs_index_body() {
+  docs_shell(option.None, [
+    h.h1([a.class("text-4xl font-bold leading-tight")], [
+      element.text("Documentation"),
+    ]),
+    h.p([a.class("mt-3 max-w-2xl text-lg leading-7 text-gray-700")], [
+      element.text(
+        "EYG-IR is the stable interface of the ecosystem: one intermediate representation, shared by every language and tool. EYG is the base language; GMO and SEQ build on the same IR.",
+      ),
+    ]),
+    h.div([a.class("mt-6 grid gap-4 md:grid-cols-3")], [
+      language_block(
+        "EYG",
+        "The base language: predictable, effects-only programming. Start here to write your first program.",
+      ),
+      language_block(
+        "GMO",
+        "EYG with macros and class dictionaries, sharing the EYG IR so GMO programs run on the same runtime.",
+      ),
+      language_block(
+        "SEQ",
+        "A staged compiler front end: write in seq, compile down through stages to EYG-IR.",
+      ),
+    ]),
+    h.h2([a.class("mt-12 text-2xl font-bold")], [
+      element.text("All guides"),
+    ]),
+    ..grouped("/docs")
+  ])
+}
+
+fn docs_guide_body(guide: Guide) {
+  let Guide(slug:, ..) = guide
+  docs_shell(option.Some(slug), [
+    h.a([a.href("/docs"), a.class("font-bold underline")], [
+      element.text("All guides"),
+    ]),
+    h.article([a.class("pamphlet mt-4")], [article_content(guide)]),
+  ])
+}
+
+pub fn docs_index_page() {
+  use content <- asset.do(layout(
+    "/docs",
+    "EYG documentation",
+    "The EYG ecosystem: EYG, GMO and SEQ on one shared EYG-IR.",
+    docs_index_body(),
+  ))
+  asset.done(element.to_document_string(content))
+}
+
+pub fn docs_guide_page(guide: Guide) {
+  let Guide(slug:, name:, description:, ..) = guide
+  use content <- asset.do(layout(
+    "/docs/" <> slug,
+    name,
+    description,
+    docs_guide_body(guide),
   ))
   asset.done(element.to_document_string(content))
 }
