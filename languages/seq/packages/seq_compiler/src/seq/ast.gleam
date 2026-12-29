@@ -28,10 +28,20 @@ pub type Ty {
 pub type Decl {
   /// `data Name<T> { Ctor(T), ... }`
   DataDecl(name: String, params: List(String), ctors: List(Ctor))
-  /// `codata Name { method(args): Ret, ... }`
-  CodataDecl(name: String, methods: List(Method))
+  /// `codata Name<T> { method(args): Ret, ... }`
+  CodataDecl(name: String, params: List(String), methods: List(Method))
   /// `macro name(x, y) = body`
   MacroDecl(name: String, params: List(String), body: Expr)
+  /// `instance Semigroup<Point> { append = fn(a: Point, b: Point): Point { ... } }`
+  /// A codata-dictionary instance: the body is a codata literal for
+  /// the named class, checked against the class declaration and
+  /// bound by a generated let wrapping the main expression.
+  InstanceDecl(
+    class: String,
+    type_args: List(Ty),
+    methods: List(#(String, Expr)),
+    span: Span,
+  )
 }
 
 pub type Ctor {
@@ -78,8 +88,14 @@ pub type Expr {
   /// handler is an ordinary codata value bound lexically, so it can
   /// never escape its scope by construction (second-class by scoping).
   WithCap(name: String, ty: Ty, handler: Expr, body: Expr, span: Span)
-  /// Binary operators: `+ - * < ==` — desugared to builtins.
+  /// Binary operators: `+ - * < == <>` — desugared to builtins and
+  /// class-dictionary method calls during checking.
   Bin(op: BinOp, left: Expr, right: Expr, span: Span)
+  /// A primitive class instance (e.g. `Semigroup<Int>`), produced by
+  /// the checker when an operator dispatches on a built-in type.
+  /// Lowered to a record of IR functions/builtins; never written
+  /// in source.
+  BuiltinDict(class: String, type_args: List(Ty), span: Span)
 }
 
 pub type Arm {
@@ -92,6 +108,8 @@ pub type BinOp {
   Mul
   Lt
   Eq
+  /// `<>`: Semigroup append.
+  Concat
 }
 
 pub type Program {

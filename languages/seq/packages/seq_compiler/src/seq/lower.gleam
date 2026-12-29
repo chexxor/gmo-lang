@@ -114,11 +114,119 @@ pub fn lower(expr: ast.Expr) -> ir.Node(Nil) {
             #("Gt", ir.lambda("__seq_lt_payload", ir.false())),
           ])
         ast.Eq -> ir.call(ir.call(ir.builtin("equal"), [l]), [r])
+        // Unreachable on a checked core: the checker desugars `<>`
+        // to a Semigroup dictionary call. This fallback keeps lower
+        // total if it ever sees a raw Concat.
+        ast.Concat -> ir.call(ir.builtin("string_append"), [l, r])
       }
     }
+    ast.BuiltinDict(class:, type_args:, ..) -> builtin_dict(class, type_args)
     // Elaborated away before lowering; unreachable on a checked core.
     ast.WithCap(..) -> panic as "WithCap reached lowering: elaborate first"
   }
+}
+
+/// Lower a primitive class instance to a record of IR functions:
+/// Int arithmetic via `ir.add`/`ir.subtract`/`ir.multiply`, Str
+/// concatenation via the `string_append` builtin, and zero/one/empty
+/// as nullary (dummy-argument) functions, matching the codata
+/// call-by-name convention. No new IR nodes are involved.
+fn builtin_dict(class: String, type_args: List(ast.Ty)) -> ir.Node(Nil) {
+  let int_binop = fn(op: fn(ir.Node(Nil), ir.Node(Nil)) -> ir.Node(Nil)) {
+    ir.func(["a", "b"], op(ir.variable("a"), ir.variable("b")))
+  }
+  let dummy = fn(value: ir.Node(Nil)) { ir.func(["__dummy"], value) }
+  case class {
+    "Semigroup" ->
+      case type_args {
+        [ast.TInt] -> ir.record([#("append", int_binop(ir.add))])
+        [ast.TStr] ->
+          ir.record([
+            #(
+              "append",
+              ir.func(
+                ["a", "b"],
+                ir.call(ir.builtin("string_append"), [
+                  ir.variable("a"),
+                  ir.variable("b"),
+                ]),
+              ),
+            ),
+          ])
+        other ->
+          unsupported(
+            "no builtin Semigroup instance for: " <> inspect_ty(other),
+          )
+      }
+    "Monoid" ->
+      case type_args {
+        [ast.TStr] ->
+          ir.record([
+            #("empty", dummy(ir.string(""))),
+            #(
+              "append",
+              ir.func(
+                ["a", "b"],
+                ir.call(ir.builtin("string_append"), [
+                  ir.variable("a"),
+                  ir.variable("b"),
+                ]),
+              ),
+            ),
+          ])
+        other ->
+          unsupported("no builtin Monoid instance for: " <> inspect_ty(other))
+      }
+    "Semiring" ->
+      case type_args {
+        [ast.TInt] ->
+          ir.record([
+            #("add", int_binop(ir.add)),
+            #("mul", int_binop(ir.multiply)),
+            #("zero", dummy(ir.integer(0))),
+            #("one", dummy(ir.integer(1))),
+          ])
+        other ->
+          unsupported("no builtin Semiring instance for: " <> inspect_ty(other))
+      }
+    "Ring" ->
+      case type_args {
+        [ast.TInt] ->
+          ir.record([
+            #("add", int_binop(ir.add)),
+            #("mul", int_binop(ir.multiply)),
+            #("zero", dummy(ir.integer(0))),
+            #("one", dummy(ir.integer(1))),
+            #("sub", int_binop(ir.subtract)),
+          ])
+        other ->
+          unsupported("no builtin Ring instance for: " <> inspect_ty(other))
+      }
+    other -> unsupported("unknown builtin class: " <> other)
+  }
+}
+
+/// Unreachable on a checked core: the checker only emits
+/// `BuiltinDict` for the primitive instances above.
+fn unsupported(message: String) -> ir.Node(Nil) {
+  panic as message
+}
+
+fn inspect_ty(tys: List(ast.Ty)) -> String {
+  list.map(tys, fn(ty) {
+    case ty {
+      ast.TInt -> "Int"
+      ast.TStr -> "Str"
+      ast.TBool -> "Bool"
+      ast.TUnit -> "Unit"
+      ast.TVar(name:) -> name
+      ast.TFun(_, _) -> "Fun"
+      ast.TRec(_) -> "Record"
+      ast.TData(name:) -> name
+      ast.TCodata(name:) -> name
+    }
+  })
+  |> string.join(", ")
 }
 
 /// The Z combinator, `λf. (λx. f (λv. x x v)) (λx. f (λv. x x v))`,

@@ -23,6 +23,12 @@ Literals, `let`, `fn`, application, binary operators, `if`, `case`:
 let x: Int = 1 + 2; x * 10
 ```
 
+Binary operators are `== < <> - + *`, loosest to tightest. `<>` is
+string concatenation on `Str` (and any other `Semigroup` instance);
+`+`, `*` and `-` dispatch through the `Semiring` and `Ring`
+dictionaries. See [classes](../use/classes.md) for the classes,
+their instances, and how to declare your own.
+
 Records are literals with field selection:
 
 ```seq
@@ -45,6 +51,22 @@ functions:
 codata Stream { head(): Int, tail(): Stream }
 let s: Stream = Stream { head = fn(): Int { 1 }, tail = fn(): Stream { s } };
 s.head()
+```
+
+Codata types may be generic, like data types:
+
+```seq
+codata Box<T> { get(): T }
+let b: Box = Box { get = fn(): Int { 7 } };
+b.get()
+```
+
+Instances specialize a class for a type ([classes](../use/classes.md)):
+
+```seq
+data Num { N(Int) }
+instance Semigroup<Num> { append = fn(a: Num, b: Num): Num { case a { N(x) => case b { N(y) => N(x + y) } } } }
+case N(1) <> N(2) { N(z) => z }
 ```
 
 ## Effects as capabilities

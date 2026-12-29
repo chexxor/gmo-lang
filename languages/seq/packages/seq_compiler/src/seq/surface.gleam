@@ -146,6 +146,7 @@ fn span_of(expr: ast.Expr) -> #(Int, Int) {
     ast.CtorLit(span:, ..) -> #(span.start, span.end)
     ast.WithCap(span:, ..) -> #(span.start, span.end)
     ast.Bin(span:, ..) -> #(span.start, span.end)
+    ast.BuiltinDict(span:, ..) -> #(span.start, span.end)
   }
 }
 
@@ -167,6 +168,7 @@ fn kind_of(expr: ast.Expr) -> String {
     ast.CtorLit(..) -> "ctor"
     ast.WithCap(..) -> "with"
     ast.Bin(..) -> "bin"
+    ast.BuiltinDict(..) -> "builtin-dict"
   }
 }
 
@@ -191,12 +193,26 @@ fn decl_kind(decl: ast.Decl) -> String {
     ast.DataDecl(..) -> "data"
     ast.CodataDecl(..) -> "codata-decl"
     ast.MacroDecl(..) -> "macro"
+    ast.InstanceDecl(..) -> "instance"
   }
 }
 
 fn decl_span(tokens: List(lexer.Token), decl: ast.Decl) -> #(Int, Int) {
   case decl {
     ast.MacroDecl(body:, ..) -> resolve_span(tokens, body)
+    ast.InstanceDecl(span:, ..) -> {
+      // Instance spans are token indices from `seq/parser.span_of`:
+      // resolve the first and last token they name.
+      let start = case child_at(tokens, span.start) {
+        Ok(first) -> token_start(first)
+        Error(_) -> 0
+      }
+      let end_ = case child_at(tokens, span.end - 1) {
+        Ok(last) -> token_end(last)
+        Error(_) -> start
+      }
+      #(start, end_)
+    }
     _ -> #(0, 0)
   }
 }
@@ -718,9 +734,10 @@ fn decl_text(decl: ast.Decl) -> String {
         ", ",
       )
       <> " }"
-    ast.CodataDecl(name:, methods:) ->
+    ast.CodataDecl(name:, params:, methods:) ->
       "codata "
       <> name
+      <> params_text(params)
       <> " { "
       <> string.join(
         list.map(methods, fn(method) {
@@ -743,6 +760,19 @@ fn decl_text(decl: ast.Decl) -> String {
       <> string.join(params, ", ")
       <> ") = "
       <> render_expr(body)
+    ast.InstanceDecl(class:, type_args:, methods:, ..) ->
+      "instance "
+      <> class
+      <> "<"
+      <> string.join(list.map(type_args, ty_text), ", ")
+      <> "> { "
+      <> string.join(
+        list.map(methods, fn(method) {
+          method.0 <> " = " <> render_expr(method.1)
+        }),
+        ", ",
+      )
+      <> " }"
   }
 }
 
@@ -874,6 +904,9 @@ fn render_expr(expr: ast.Expr) -> String {
       <> render_expr(body)
     ast.Bin(op:, left:, right:, ..) ->
       render_expr(left) <> " " <> binop_text(op) <> " " <> render_expr(right)
+    // BuiltinDict is produced by the checker only; render it in a
+    // form that parses back to the same node.
+    ast.BuiltinDict(class:, ..) -> "<builtin " <> class <> ">"
   }
 }
 
@@ -884,6 +917,7 @@ fn binop_text(op: ast.BinOp) -> String {
     ast.Mul -> "*"
     ast.Lt -> "<"
     ast.Eq -> "=="
+    ast.Concat -> "<>"
   }
 }
 

@@ -58,3 +58,37 @@ pub fn rejects_syntax_error_test() {
     Error(_) -> Nil
   }
 }
+
+@target(javascript)
+/// `<>` on Str lowers through the primitive Semigroup[Str]
+/// dictionary, whose `append` is the `string_append` builtin: the
+/// emitted JavaScript must still name it.
+pub fn emits_string_append_for_concat_test() {
+  case emit_js.emit("\"a\" <> \"b\"") {
+    Error(_) -> panic as "unexpected compile error"
+    Ok(text) ->
+      case string.contains(text, "string_append") {
+        True -> Nil
+        False -> panic as "expected string_append in emitted JS"
+      }
+  }
+}
+
+@target(javascript)
+/// A user instance compiles to a generated `let` wrapping the
+/// main expression, and its method body keeps dispatching through
+/// the primitive Semiring[Int] dictionary.
+pub fn emits_user_instance_test() {
+  let source =
+    "data Num { N(Int) }\n"
+    <> "instance Semigroup<Num> { append = fn(a: Num, b: Num): Num { case a { N(x) => case b { N(y) => N(x + y) } } } }\n"
+    <> "case N(1) <> N(2) { N(z) => z }\n"
+  case emit_js.emit(source) {
+    Error(_) -> panic as "unexpected compile error"
+    Ok(text) ->
+      case string.contains(text, "int_add") {
+        True -> Nil
+        False -> panic as "expected int_add in emitted JS"
+      }
+  }
+}

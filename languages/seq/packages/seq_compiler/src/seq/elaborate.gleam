@@ -122,6 +122,9 @@ fn elaborate_in(
         arg: option_map(elaborate_in, arg, zero_arg, env),
         span:,
       )
+    // A primitive instance produced by the checker: it lowers to
+    // a record of IR functions, so there is nothing to desugar.
+    ast.BuiltinDict(..) -> expr
     _ -> expr
   }
 }

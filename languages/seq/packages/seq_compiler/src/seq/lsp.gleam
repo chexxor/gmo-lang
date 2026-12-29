@@ -918,6 +918,7 @@ fn span_of(expr: ast.Expr) -> ast.Span {
     ast.CtorLit(span:, ..) -> span
     ast.WithCap(span:, ..) -> span
     ast.Bin(span:, ..) -> span
+    ast.BuiltinDict(span:, ..) -> span
   }
 }
 
@@ -994,6 +995,7 @@ fn expr_hints_children(
       }
     ast.WithCap(handler:, body:, ..) -> [handler, body]
     ast.Bin(left:, right:, ..) -> [left, right]
+    ast.BuiltinDict(..) -> []
     _ -> []
   }
   list.fold(children, hints, fn(acc, child) {

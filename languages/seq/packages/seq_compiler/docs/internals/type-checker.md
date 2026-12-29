@@ -38,11 +38,30 @@ pipeline lowers the returned text, not the original source.
    duplicates a linear argument fails at the call site.
 6. **Record fields are closed.** Selecting a field that the
    record does not have is a check error.
+7. **Operators dispatch through codata dictionaries.** `+` and
+   `*` desugar to `Semiring.add` / `Semiring.mul`, `-` to
+   `Ring.sub`, and `<>` to `Semigroup.append` — a method call on
+   a dictionary value. The operand types must unify; a user
+   `instance` for the class wins, a primitive instance falls back
+   to a checker-built `BuiltinDict`, and anything else is a check
+   error naming the missing class. Prelude classes
+   (`Semigroup`, `Monoid`, `Semiring`, `Ring`) are compiler-baked
+   codata declarations with one type parameter; `Monoid`/`Ring`
+   carry their superclass methods directly, since dictionaries are
+   plain codata values. Each user instance is checked as a codata
+   literal against its class and bound by a generated `let` in
+   dependency order, so an instance body may dispatch through
+   other instances; a cycle between instances is a check error.
+   Zero-argument class methods (`empty`, `zero`, `one`) exist in
+   class shapes and instance bodies but are not reachable from
+   user code in v1 — dictionary variables are generated names.
 
 ## Pitfalls
 
 - A bare-variable `case` needs parentheses — `case (todos) { ... }`
-  — because `name {` starts a codata literal.
+  — because `name {` starts a codata literal. (The parser only
+  treats a capitalized name followed by `{` as a codata literal,
+  so this is belt and braces, not a requirement.)
 - Recursive `let` requires an annotation; the lowering encodes
   self-reference through a Z combinator, which needs the type to
   build.

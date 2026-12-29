@@ -23,7 +23,10 @@ source ─▶ lex/parse ─▶ macro expansion ─▶ type check ─▶ elaborat
    see macro syntax.
 3. **Type checking** (`seq/check`) - bidirectional checking plus the
    linearity (use-once) check. Generics are shorthands: `TVar`
-   unifies with anything.
+   unifies with anything. Checking also *rewrites*: `+`, `*`, `-`
+   and `<>` become dictionary method calls, and user instances are
+   checked as codata literals and bound by generated `let`s around
+   the main expression, in dependency order.
 4. **Elaboration** (`seq/elaborate`) - desugars `with` to `let`,
    `if` to a case on the Bool tag, and adds the dummy `Unit`
    parameter to zero-argument codata methods.

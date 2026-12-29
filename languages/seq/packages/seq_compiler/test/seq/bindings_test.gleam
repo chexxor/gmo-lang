@@ -29,12 +29,12 @@ pub fn renders_list_codata_test() {
   let program =
     ast.Program(
       decls: [
-        ast.CodataDecl(name: "Todos", methods: [
+        ast.CodataDecl(name: "Todos", params: [], methods: [
           ast.Method(name: "head", args: [], ret: ast.TCodata("Todo")),
           ast.Method(name: "tail", args: [], ret: ast.TCodata("Todos")),
           ast.Method(name: "is_nil", args: [], ret: ast.TBool),
         ]),
-        ast.CodataDecl(name: "Todo", methods: [
+        ast.CodataDecl(name: "Todo", params: [], methods: [
           ast.Method(name: "id", args: [], ret: ast.TInt),
           ast.Method(name: "completed", args: [], ret: ast.TBool),
         ]),

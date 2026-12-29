@@ -20,12 +20,14 @@ let x: Int = 1; x
 
 ```
 program     = decl* expr
-decl        = data_decl | codata_decl | macro_decl
+decl        = data_decl | codata_decl | macro_decl | instance_decl
 data_decl   = "data" ident ("<" ident ">")? "{" ctor ("," ctor)* "}"
 ctor        = ident ("(" ty ")")?
-codata_decl = "codata" ident "{" method ("," method)* "}"
+codata_decl = "codata" ident ("<" ident ">")? "{" method ("," method)* "}"
 method      = ident "(" params ")" ":" ty
 macro_decl  = "macro" ident "(" params ")" "=" expr
+instance_decl = "instance" ident "<" ty ("," ty)* ">" "{" imethod ("," imethod)* "}"
+imethod     = ident "=" expr
 expr        = "let" ["linear"] ident ":" ty "=" expr ";" expr
             | "fn" "(" params ")" ":" ty "{" expr "}"
             | "if" expr "then" expr "else" expr
@@ -36,7 +38,7 @@ record_lit  = "{" field ("," field)* "}"
 field       = ident ":" expr
 record_sel  = expr "." ident
 app         = primary "(" args? ")"
-infix       = expr ("+" | "-" | "*" | "<" | "==") expr
+infix       = expr ("==" | "<" | "<>" | "-" | "+" | "*") expr
 primary     = int | string | ident | "(" expr ")" | "True" | "False"
 params      = ident ":" ty ("," ident ":" ty)*
 arm         = pattern "=>" expr
@@ -48,10 +50,12 @@ ty          = ident ("<" ty ">")? | ty "->" ty | "Int" | "Str" | "Bool" | "Unit"
 
 - `let` bindings need a type annotation (`let name: Type = ...`).
 - Constructors take at most one argument.
-- A `case` on a bare variable needs parentheses — `case (todos) { ... }`
-  — because `name {` is how a codata literal begins.
-- Binary operators are `+ - * < ==`; there are no infix
-  operators beyond those.
+- Codata literals are written `Name { ... }` with a capitalized
+  name; a lowercase identifier followed by `{` is a variable, so
+  `case a { ... }` matches on the variable directly.
+- Binary operators are `== < <> - + *`, loosest to tightest.
+  `<>`, `+`, `*` and `-` are dictionary dispatches (see
+  [classes](../use/classes.md)); `<` and `==` are builtins.
 - `if` is an expression: `if c then a else b`, not a statement.
 
 The grammar is implemented in `src/seq/parser.gleam`; the parser

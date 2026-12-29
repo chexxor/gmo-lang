@@ -1,13 +1,16 @@
 #!/usr/bin/env node
-// Necessity proof for one committed seq rule: linearity (use-once).
+// Necessity proof for committed seq rules: linearity (use-once) and
+// codata-dictionary dispatch (a missing instance is a check error).
 //
 // The committed suite (test/seq/pipeline_test.gleam,
-// linear_double_use_fails_test) rejects `let linear x = 1; x + x`.
-// Loosening the check in a scratch copy must make the suite fail; if it
-// does not, the rule is unguarded and this script exits 1.
+// linear_double_use_fails_test) rejects `let linear x = 1; x + x`, and
+// test/seq/runtime_test.gleam's missing_instance_error_test rejects
+// `N(1) <> N(2)` with no Semigroup instance for Num. Loosening either
+// check in a scratch copy must make the suite fail; if it does not, the
+// rule is unguarded and this script exits 1.
 //
-//   exit 0 - the committed suite passes and the loosened rule fails it.
-//   exit 1 - the baseline fails, or the mutation is undetected, or the
+//   exit 0 - the committed suite passes and each loosened rule fails it.
+//   exit 1 - the baseline fails, or a mutation is undetected, or the
 //            rule text was not found.
 //
 // Nothing tracked is modified: the scratch tree lives under the system
@@ -59,23 +62,52 @@ try {
   } else {
     const checkFile = join(scratch, "src/seq/check.gleam");
     const source = readFileSync(checkFile, "utf8");
-    const from = "case used == 1 {";
-    if (!source.includes(from)) {
-      console.error(`rule text not found: ${from}`);
-      process.exitCode = 1;
-    } else {
-      writeFileSync(
-        checkFile,
-        source.replace(from, "case True {"),
-        "utf8",
-      );
-      if (runTest(scratch)) {
-        console.error(
+    // Each mutation loosens one committed rule; the suite must fail
+    // under each of them. Restore the pristine file between runs.
+    const mutations = [
+      {
+        name: "linearity",
+        from: "case used == 1 {",
+        to: "case True {",
+        undetected:
           "mutation undetected: linearity check loosened but suite still passes",
-        );
+        detected:
+          "mutation detected: loosening linearity fails the suite",
+      },
+      {
+        name: "dispatch missing instance",
+        from: [
+          '          err(',
+          '            "no "',
+          '              <> class',
+          '              <> " instance for "',
+          '              <> ty_text(operand)',
+          '              <> ": declare `instance "',
+          '              <> class',
+          '              <> "<...>`",',
+          '            span,',
+          '          )',
+        ].join("\n"),
+        to: '          Ok(#(operand, state, call(ast.Var("__no_instance", span))))',
+        undetected:
+          "mutation undetected: missing-instance error removed but suite still passes",
+        detected:
+          "mutation detected: removing the missing-instance error fails the suite",
+      },
+    ];
+    for (const mutation of mutations) {
+      if (!source.includes(mutation.from)) {
+        console.error(`rule text not found (${mutation.name}): ${mutation.from.split("\n")[0]}`);
         process.exitCode = 1;
       } else {
-        console.log("mutation detected: loosening linearity fails the suite");
+        writeFileSync(checkFile, source.replace(mutation.from, mutation.to), "utf8");
+        if (runTest(scratch)) {
+          console.error(mutation.undetected);
+          process.exitCode = 1;
+        } else {
+          console.log(mutation.detected);
+        }
+        writeFileSync(checkFile, source, "utf8");
       }
     }
   }

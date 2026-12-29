@@ -535,11 +535,24 @@ fn dump_decl(decl: ast.Decl) -> String {
       <> "> {"
       <> string.join(list.map(ctors, dump_ctor), ", ")
       <> "})"
-    ast.CodataDecl(name:, methods:) ->
+    ast.CodataDecl(name:, params:, methods:) ->
       "CodataDecl("
       <> name
-      <> " {"
+      <> "<"
+      <> string.join(params, ",")
+      <> "> {"
       <> string.join(list.map(methods, dump_method), ", ")
+      <> "})"
+    ast.InstanceDecl(class:, type_args:, methods:, ..) ->
+      "InstanceDecl("
+      <> class
+      <> "<"
+      <> string.join(list.map(type_args, dump_ty), ",")
+      <> "> {"
+      <> string.join(
+        list.map(methods, fn(pair) { pair.0 <> " = " <> dump_expr(pair.1) }),
+        ", ",
+      )
       <> "})"
     ast.MacroDecl(name:, params:, body:) ->
       "MacroDecl("
@@ -671,6 +684,12 @@ fn dump_expr(expr: ast.Expr) -> String {
       <> dump_expr(body)
     ast.Bin(op:, left:, right:, ..) ->
       dump_expr(left) <> " " <> dump_binop(op) <> " " <> dump_expr(right)
+    ast.BuiltinDict(class:, type_args:, ..) ->
+      "BuiltinDict("
+      <> class
+      <> "<"
+      <> string.join(list.map(type_args, dump_ty), ",")
+      <> ")"
   }
 }
 
@@ -691,5 +710,6 @@ fn dump_binop(op: ast.BinOp) -> String {
     ast.Mul -> "*"
     ast.Lt -> "<"
     ast.Eq -> "=="
+    ast.Concat -> "<>"
   }
 }

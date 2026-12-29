@@ -1,5 +1,6 @@
 import eyg/interpreter/expression
 import eyg/interpreter/simple_debug
+import gleam/string
 import gleeunit
 import seq/pipeline
 
@@ -131,4 +132,82 @@ fn todo_source() -> String {
   <> "\n"
   <> "with log: Logger = Logger { log = fn(msg: Str): Unit { unit } } do\n"
   <> "  with s: Store = store do s.pending_count()\n"
+}
+
+/// Compile a source that must fail checking, and assert the error
+/// message names the expected class.
+fn panic_with(message: String) -> Nil {
+  panic as message
+}
+
+fn expect_check_error(source: String, needle: String) -> Nil {
+  case pipeline.compile(source) {
+    Error(pipeline.CheckError(message)) ->
+      case string.contains(message, needle) {
+        True -> Nil
+        False ->
+          panic_with(
+            "expected check error containing " <> needle <> ", got: " <> message,
+          )
+      }
+    Error(_) -> panic_with("expected a check error, got a parse error")
+    Ok(_) ->
+      panic_with("expected check error containing " <> needle <> ", compiled")
+  }
+}
+
+pub fn string_concat_test() {
+  // `<>` dispatches through the primitive Semigroup[Str] instance.
+  expect("\"a\" <> \"b\"", "\"ab\"")
+  expect("\"a\" <> \"b\" <> \"c\"", "\"abc\"")
+}
+
+pub fn int_arithmetic_dispatch_test() {
+  // `+`, `*` dispatch through Semiring[Int]; `-` through Ring[Int].
+  expect("2 * 3 + 4", "10")
+  expect("10 - 3", "7")
+  expect("2 + 3", "5")
+}
+
+pub fn user_semigroup_instance_test() {
+  // A user instance on a data type, with the inner `+` dispatching
+  // through the primitive Semiring[Int] instance.
+  expect(
+    "data Num { N(Int) }\n"
+      <> "instance Semigroup<Num> {\n"
+      <> "  append = fn(a: Num, b: Num): Num {\n"
+      <> "    case a { N(x) => case b { N(y) => N(x + y) } }\n"
+      <> "  }\n"
+      <> "}\n"
+      <> "case N(1) <> N(2) { N(z) => z }",
+    "3",
+  )
+}
+
+pub fn instance_dependency_order_test() {
+  // The Box instance's body dispatches `<>` through the Num
+  // instance, so the Num dictionary must be bound first even
+  // though the declarations appear Box-first in source.
+  expect(
+    "data Num { N(Int) }\n"
+      <> "data Box { Of(Num) }\n"
+      <> "instance Semigroup<Box> {\n"
+      <> "  append = fn(a: Box, b: Box): Box {\n"
+      <> "    case a { Of(p) => case b { Of(q) => Of(p <> q) } }\n"
+      <> "  }\n"
+      <> "}\n"
+      <> "instance Semigroup<Num> {\n"
+      <> "  append = fn(a: Num, b: Num): Num {\n"
+      <> "    case a { N(x) => case b { N(y) => N(x + y) } }\n"
+      <> "  }\n"
+      <> "}\n"
+      <> "case Of(N(1)) <> Of(N(2)) { Of(p) => case p { N(z) => z } }",
+    "3",
+  )
+}
+
+pub fn missing_instance_error_test() {
+  // No Semigroup instance for a bare data type: the error names the
+  // missing class instead of silently falling back.
+  expect_check_error("data Num { N(Int) }\nN(1) <> N(2)", "Semigroup")
 }

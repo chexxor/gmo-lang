@@ -29,6 +29,9 @@ type Info {
     data: Dict(String, ast.Decl),
     codata: Dict(String, ast.Decl),
     macros: Dict(String, ast.Decl),
+    /// User instances keyed by (class, resolved type args). The
+    /// value is the generated dictionary variable name and the decl.
+    instances: Dict(#(String, List(ast.Ty)), #(String, ast.Decl)),
   )
 }
 
@@ -53,13 +56,101 @@ fn collect(decls: List(ast.Decl)) -> Info {
         Info(..acc, codata: dict.insert(acc.codata, name, decl))
       ast.MacroDecl(name:, ..) ->
         Info(..acc, macros: dict.insert(acc.macros, name, decl))
+      ast.InstanceDecl(..) -> acc
     }
   }
-  list.fold(
-    decls,
-    Info(data: dict.new(), codata: dict.new(), macros: dict.new()),
-    fold,
-  )
+  let base =
+    list.fold(
+      decls,
+      Info(
+        data: dict.new(),
+        codata: dict.new(),
+        macros: dict.new(),
+        instances: dict.new(),
+      ),
+      fold,
+    )
+  // Prelude classes are compiler-baked codata decls. A user-declared
+  // class with the same name wins over the baked one.
+  let with_prelude =
+    list.fold(prelude_classes(), base, fn(acc, decl) {
+      case decl {
+        ast.CodataDecl(name:, ..) ->
+          case dict.has_key(acc.codata, name) {
+            True -> acc
+            False -> Info(..acc, codata: dict.insert(acc.codata, name, decl))
+          }
+        _ -> acc
+      }
+    })
+  // Instances: assign each a generated dictionary variable and key
+  // it by (class, type args resolved against the declarations).
+  let fold_instance = fn(acc: #(Info, Int), decl: ast.Decl) -> #(Info, Int) {
+    case decl {
+      ast.InstanceDecl(class:, type_args:, ..) -> {
+        let dict_name = "__inst_" <> int.to_string(acc.1)
+        let key = #(
+          class,
+          list.map(type_args, fn(ty) { resolve_named_ty(ty, acc.0) }),
+        )
+        #(
+          Info(
+            ..acc.0,
+            instances: dict.insert(acc.0.instances, key, #(dict_name, decl)),
+          ),
+          acc.1 + 1,
+        )
+      }
+      _ -> acc
+    }
+  }
+  let #(info, _counter) = list.fold(decls, #(with_prelude, 0), fold_instance)
+  info
+}
+
+/// The compiler-baked classes, PureScript-Prelude-shaped. Each is
+/// ordinary codata: dictionaries are plain codata values, so
+/// `Monoid` and `Ring` carry their superclass methods directly
+/// rather than inheriting them. `T` is a type parameter like any
+/// other generic shorthand.
+fn prelude_classes() -> List(ast.Decl) {
+  let t = ast.TVar("T")
+  let binop = fn(name: String) {
+    ast.Method(name:, args: [#("a", t), #("b", t)], ret: t)
+  }
+  let nullary = fn(name: String) { ast.Method(name:, args: [], ret: t) }
+  [
+    ast.CodataDecl(name: "Semigroup", params: ["T"], methods: [binop("append")]),
+    ast.CodataDecl(name: "Monoid", params: ["T"], methods: [
+      nullary("empty"),
+      binop("append"),
+    ]),
+    ast.CodataDecl(name: "Semiring", params: ["T"], methods: [
+      binop("add"),
+      binop("mul"),
+      nullary("zero"),
+      nullary("one"),
+    ]),
+    ast.CodataDecl(name: "Ring", params: ["T"], methods: [
+      binop("add"),
+      binop("mul"),
+      nullary("zero"),
+      nullary("one"),
+      binop("sub"),
+    ]),
+  ]
+}
+
+/// Whether a class has a primitive (host-built) instance for the
+/// given type args, lowered by `lower.builtin_dict`. These are the
+/// instances no source declaration can supply.
+fn builtin_instance(class: String, type_args: List(ast.Ty)) -> Bool {
+  case class {
+    "Semigroup" -> type_args == [ast.TInt] || type_args == [ast.TStr]
+    "Monoid" -> type_args == [ast.TStr]
+    "Semiring" | "Ring" -> type_args == [ast.TInt]
+    _ -> False
+  }
 }
 
 // ---------- macro expansion (hygienic) ----------
@@ -358,17 +449,182 @@ pub fn check_program(
 ) -> Result(#(ast.Expr, Dict(String, List(String))), CheckError) {
   let info = collect(program.decls)
   let #(main, _counter) = expand(program.main, info, 0)
-  let state = State(env: dict.new(), uses: dict.new(), counter: 100)
-  case infer(main, info, state) {
-    Ok(_result) -> Ok(#(main, zero_arg_methods(info)))
-    Error(e) -> Error(e)
+  // Every instance dictionary is pre-bound so instance bodies can
+  // dispatch through other instances; the generated lets that give
+  // the bindings runtime meaning are wrapped around the checked
+  // main expression in dependency order below.
+  let base_state =
+    State(
+      env: dict.fold(info.instances, dict.new(), fn(acc, _key, pair) {
+        let #(name, decl) = pair
+        let class = case decl {
+          ast.InstanceDecl(class:, ..) -> class
+          _ -> "?"
+        }
+        dict.insert(acc, name, #(ast.TCodata(class), False))
+      }),
+      uses: dict.new(),
+      counter: 100,
+    )
+  use checked_instances <- result.try(check_instance_bodies(info, base_state))
+  use ordered <- result.try(order_instances(checked_instances))
+  use #(_, _, checked_main) <- result.try(infer(main, info, base_state))
+  Ok(#(wrap_instances(ordered, checked_main), zero_arg_methods(info)))
+}
+
+/// Check every user instance as the codata literal it is. The
+/// checked literal is the value the generated `let` will bind.
+fn check_instance_bodies(
+  info: Info,
+  base_state: State,
+) -> Result(List(#(String, ast.Decl, ast.Expr)), CheckError) {
+  list.try_map(dict.values(info.instances), fn(pair) {
+    let #(name, decl) = pair
+    case decl {
+      ast.InstanceDecl(class:, methods:, span:, ..) -> {
+        let lit = ast.CodataLit(name: class, methods:, span:)
+        let #(expanded, _counter) = expand(lit, info, 0)
+        case infer(expanded, info, base_state) {
+          Ok(#(_, _, checked)) -> Ok(#(name, decl, checked))
+          Error(e) -> Error(e)
+        }
+      }
+      _ -> Error(CheckError("bad instance entry", ast.span(0, 0)))
+    }
+  })
+}
+
+/// Topologically order checked instances so a dictionary is bound
+/// before any instance body that dispatches through it. A cycle
+/// between instances is a check error, not a runtime surprise.
+fn order_instances(
+  instances: List(#(String, ast.Decl, ast.Expr)),
+) -> Result(List(#(String, ast.Decl, ast.Expr)), CheckError) {
+  let by_name =
+    dict.from_list(list.map(instances, fn(entry) { #(entry.0, entry) }))
+  list.try_fold(dict.keys(by_name), #([], []), fn(acc, name) {
+    visit_instance(by_name, name, [], acc.0, acc.1)
+  })
+  |> result.map(fn(pair) { pair.1 })
+}
+
+type InstanceEntry =
+  #(String, ast.Decl, ast.Expr)
+
+fn visit_instance(
+  by_name: Dict(String, InstanceEntry),
+  name: String,
+  stack: List(String),
+  done: List(String),
+  out: List(InstanceEntry),
+) -> Result(#(List(String), List(InstanceEntry)), CheckError) {
+  case list.contains(done, name) {
+    True -> Ok(#(done, out))
+    False ->
+      case list.contains(stack, name) {
+        True -> err("instance cycle involving " <> name, ast.span(0, 0))
+        False ->
+          case dict.get(by_name, name) {
+            Error(_) -> Ok(#(done, out))
+            Ok(entry) -> {
+              let deps =
+                list.filter(dict.keys(by_name), fn(other) {
+                  other != name && mentions_var(other, entry.2)
+                })
+              use #(done, out) <- result.try(
+                list.try_fold(deps, #(done, out), fn(acc, dep) {
+                  visit_instance(by_name, dep, [name, ..stack], acc.0, acc.1)
+                }),
+              )
+              Ok(#(list.append(done, [name]), list.append(out, [entry])))
+            }
+          }
+      }
+  }
+}
+
+/// Wrap the checked main expression in one `let` per instance, in
+/// dependency order (outermost first).
+fn wrap_instances(
+  ordered: List(#(String, ast.Decl, ast.Expr)),
+  main: ast.Expr,
+) -> ast.Expr {
+  list.fold_right(ordered, main, fn(acc, entry) {
+    let #(name, decl, checked) = entry
+    let class = case decl {
+      ast.InstanceDecl(class:, ..) -> class
+      _ -> "?"
+    }
+    ast.Let(
+      name:,
+      linear: False,
+      ty: ast.TCodata(class),
+      value: checked,
+      body: acc,
+      span: ast.span(0, 0),
+    )
+  })
+}
+
+/// Does `expr` mention `name` free, respecting inner binders?
+fn mentions_var(name: String, expr: ast.Expr) -> Bool {
+  case expr {
+    ast.Var(n, _) -> n == name
+    ast.Fn(name: fn_name, params:, body:, ..) ->
+      case list.contains(list.map(params, fn(p) { p.0 }), name) {
+        True -> False
+        False ->
+          case fn_name {
+            Some(n) -> n != name && mentions_var(name, body)
+            None -> mentions_var(name, body)
+          }
+      }
+    ast.Apply(func:, args:, ..) ->
+      mentions_var(name, func)
+      || list.any(args, fn(a) { mentions_var(name, a) })
+    ast.Let(name: inner, value:, body:, ..) ->
+      case inner == name {
+        True -> mentions_var(name, value)
+        False -> mentions_var(name, value) || mentions_var(name, body)
+      }
+    ast.If(cond:, then:, else_:, ..) ->
+      mentions_var(name, cond)
+      || mentions_var(name, then)
+      || mentions_var(name, else_)
+    ast.Case(scrut:, arms:, ..) ->
+      mentions_var(name, scrut)
+      || list.any(arms, fn(arm) {
+        case arm.binder {
+          Some(b) -> b != name && mentions_var(name, arm.body)
+          None -> mentions_var(name, arm.body)
+        }
+      })
+    ast.RecordLit(fields:, ..) ->
+      list.any(fields, fn(f) { mentions_var(name, f.1) })
+    ast.Select(expr:, ..) -> mentions_var(name, expr)
+    ast.CodataLit(methods:, ..) ->
+      list.any(methods, fn(m) { mentions_var(name, m.1) })
+    ast.CtorLit(arg:, ..) ->
+      case arg {
+        Some(a) -> mentions_var(name, a)
+        None -> False
+      }
+    ast.WithCap(name: inner, handler:, body:, ..) ->
+      case inner == name {
+        True -> mentions_var(name, handler)
+        False -> mentions_var(name, handler) || mentions_var(name, body)
+      }
+    ast.Bin(left:, right:, ..) ->
+      mentions_var(name, left) || mentions_var(name, right)
+    ast.BuiltinDict(..) -> False
+    _ -> False
   }
 }
 
 fn zero_arg_methods(info: Info) -> Dict(String, List(String)) {
   let fold = fn(acc, decl) {
     case decl {
-      ast.CodataDecl(name:, methods:) ->
+      ast.CodataDecl(name:, methods:, ..) ->
         dict.insert(
           acc,
           name,
@@ -423,20 +679,24 @@ fn record_use(state: State, name: String) -> State {
   )
 }
 
+/// Check an expression, returning its type, the advanced state and
+/// the *rewritten* expression. Rewriting matters for `Bin`:
+/// operators dispatch to dictionary method calls, and the caller
+/// (elaboration, lowering) only ever sees the desugared form.
 fn infer(
   expr: ast.Expr,
   info: Info,
   state: State,
-) -> Result(#(ast.Ty, State), CheckError) {
+) -> Result(#(ast.Ty, State, ast.Expr), CheckError) {
   case expr {
-    ast.IntLit(_, _) -> Ok(#(ast.TInt, state))
-    ast.StrLit(_, _) -> Ok(#(ast.TStr, state))
-    ast.BoolLit(_, _) -> Ok(#(ast.TBool, state))
-    ast.UnitLit(_) -> Ok(#(ast.TUnit, state))
+    ast.IntLit(_, _) -> Ok(#(ast.TInt, state, expr))
+    ast.StrLit(_, _) -> Ok(#(ast.TStr, state, expr))
+    ast.BoolLit(_, _) -> Ok(#(ast.TBool, state, expr))
+    ast.UnitLit(_) -> Ok(#(ast.TUnit, state, expr))
     ast.Var(name, span: _) ->
       case dict.get(state.env, name) {
         Ok(#(ty, _linear)) ->
-          Ok(#(resolve_named_ty(ty, info), record_use(state, name)))
+          Ok(#(resolve_named_ty(ty, info), record_use(state, name), expr))
         Error(_) -> err("unbound variable " <> name, ast.span(0, 0))
       }
     ast.Fn(name:, tparams: _, params:, ret:, body:, span:) -> {
@@ -453,13 +713,20 @@ fn infer(
         None -> state.env
       }
       let state = State(..state, env:)
-      use #(body_ty, state) <- result.try(infer(body, info, state))
+      use #(body_ty, state, checked_body) <- result.try(infer(body, info, state))
       use _ <- result.try(unify(body_ty, ret, span))
-      Ok(#(fold_fn(params, ret), state))
+      Ok(#(fold_fn(params, ret), state, ast.Fn(..expr, body: checked_body)))
     }
     ast.Apply(func:, args:, span:) -> {
-      use #(func_ty, state) <- result.try(infer(func, info, state))
-      apply_many(func_ty, args, info, state, span)
+      use #(func_ty, state, checked_func) <- result.try(infer(func, info, state))
+      use #(ty, state, checked_args) <- result.try(apply_many(
+        func_ty,
+        args,
+        info,
+        state,
+        span,
+      ))
+      Ok(#(ty, state, ast.Apply(func: checked_func, args: checked_args, span:)))
     }
     ast.Let(name:, linear:, ty:, value:, body:, span:) -> {
       // Bind the name before checking the value so recursive values
@@ -467,9 +734,22 @@ fn infer(
       let state =
         State(..state, env: dict.insert(state.env, name, #(ty, linear)))
       let uses_before = dict.get(state.uses, name)
-      use #(value_ty, state) <- result.try(infer(value, info, state))
+      use #(value_ty, state, checked_value) <- result.try(infer(
+        value,
+        info,
+        state,
+      ))
       use _ <- result.try(unify(value_ty, ty, span))
-      use #(body_ty, state) <- result.try(infer(body, info, state))
+      use #(body_ty, state, checked_body) <- result.try(infer(body, info, state))
+      let rebuilt =
+        ast.Let(
+          name:,
+          linear:,
+          ty:,
+          value: checked_value,
+          body: checked_body,
+          span:,
+        )
       case linear {
         True -> {
           let used =
@@ -485,7 +765,7 @@ fn infer(
               }
             }
           case used == 1 {
-            True -> Ok(#(body_ty, state))
+            True -> Ok(#(body_ty, state, rebuilt))
             False ->
               err(
                 "linear variable "
@@ -497,51 +777,91 @@ fn infer(
               )
           }
         }
-        False -> Ok(#(body_ty, state))
+        False -> Ok(#(body_ty, state, rebuilt))
       }
     }
     ast.If(cond:, then:, else_:, span:) -> {
-      use #(cond_ty, state) <- result.try(infer(cond, info, state))
+      use #(cond_ty, state, checked_cond) <- result.try(infer(cond, info, state))
       use _ <- result.try(unify(cond_ty, ast.TBool, span))
-      use #(then_ty, state) <- result.try(infer(then, info, state))
-      use #(else_ty, state) <- result.try(infer(else_, info, state))
+      use #(then_ty, state, checked_then) <- result.try(infer(then, info, state))
+      use #(else_ty, state, checked_else) <- result.try(infer(
+        else_,
+        info,
+        state,
+      ))
       use _ <- result.try(unify(then_ty, else_ty, span))
-      Ok(#(then_ty, state))
+      Ok(#(
+        then_ty,
+        state,
+        ast.If(
+          cond: checked_cond,
+          then: checked_then,
+          else_: checked_else,
+          span:,
+        ),
+      ))
     }
-    ast.RecordLit(fields:, ..) -> {
-      let tys =
+    ast.RecordLit(fields:, span:) -> {
+      let checked =
         list.fold(fields, Ok(#([], state)), fn(acc, field) {
           case acc {
             Error(e) -> Error(e)
             Ok(#(seen, state)) ->
               case infer(field.1, info, state) {
-                Ok(#(ty, state)) ->
-                  Ok(#(list.append(seen, [#(field.0, ty)]), state))
+                Ok(#(ty, state, checked)) ->
+                  Ok(#(list.append(seen, [#(field.0, #(ty, checked))]), state))
                 Error(e) -> Error(e)
               }
           }
         })
-      case tys {
-        Ok(result) -> Ok(#(ast.TRec(result.0), result.1))
+      case checked {
+        Ok(#(seen, state)) ->
+          Ok(#(
+            ast.TRec(list.map(seen, fn(pair) { #(pair.0, pair.1.0) })),
+            state,
+            ast.RecordLit(
+              fields: list.map(seen, fn(pair) { #(pair.0, pair.1.1) }),
+              span:,
+            ),
+          ))
         Error(e) -> Error(e)
       }
     }
     ast.Select(expr:, field:, span:) -> {
-      use #(base_ty, state) <- result.try(infer(expr, info, state))
+      use #(base_ty, state, checked_base) <- result.try(infer(expr, info, state))
       case base_ty {
         ast.TRec(fields:) ->
           case list.find(fields, fn(f) { f.0 == field }) {
-            Ok(pair) -> Ok(#(pair.1, state))
+            Ok(pair) ->
+              Ok(#(pair.1, state, ast.Select(expr: checked_base, field:, span:)))
             Error(_) -> err("record has no field " <> field, span)
           }
-        ast.TCodata(name:) -> select_codata(info, name, field, span, state)
+        ast.TCodata(name:) ->
+          result.map(select_codata(info, name, field, span, state), fn(pair) {
+            #(pair.0, pair.1, ast.Select(expr: checked_base, field:, span:))
+          })
         ast.TVar(name:) ->
           case dict.get(info.codata, name) {
-            Ok(_) -> select_codata(info, name, field, span, state)
+            Ok(_) ->
+              result.map(
+                select_codata(info, name, field, span, state),
+                fn(pair) {
+                  #(
+                    pair.0,
+                    pair.1,
+                    ast.Select(expr: checked_base, field:, span:),
+                  )
+                },
+              )
             // A wildcard type parameter (e.g. the payload of `Node(X)`)
             // can be anything, so selecting a field on it stays a
             // wildcard: generics are shorthands, not parametricity.
-            Error(_) -> Ok(#(ast.TVar(name), state))
+            Error(_) ->
+              Ok(#(
+                ast.TVar(name),
+                state,
+                ast.Select(expr: checked_base, field:, span:),
+              ))
           }
         _ -> err("field selection on a non-record", span)
       }
@@ -552,27 +872,30 @@ fn infer(
         Error(_) -> err("unknown codata " <> name, span)
       }
       use decl <- result.try(decl)
-      let tys =
+      let checked =
         list.fold(methods, Ok(#([], state)), fn(acc, method) {
           case acc {
             Error(e) -> Error(e)
             Ok(#(seen, state)) ->
               case infer(method.1, info, state) {
-                Ok(#(ty, state)) ->
-                  Ok(#(list.append(seen, [#(method.0, ty)]), state))
+                Ok(#(ty, state, checked_method)) ->
+                  Ok(#(
+                    list.append(seen, [#(method.0, #(ty, checked_method))]),
+                    state,
+                  ))
                 Error(e) -> Error(e)
               }
           }
         })
-      use #(tys, state) <- result.try(tys)
+      use #(seen, state) <- result.try(checked)
       // Each provided method must match the declared signature.
       let check_methods = fn(acc, method: ast.Method) {
         case acc {
           Error(e) -> Error(e)
           Ok(state) ->
-            case list.find(tys, fn(t) { t.0 == method.name }) {
+            case list.find(seen, fn(t) { t.0 == method.name }) {
               Ok(pair) ->
-                case unify(pair.1, fold_fn(method.args, method.ret), span) {
+                case unify(pair.1.0, fold_fn(method.args, method.ret), span) {
                   Ok(_) -> Ok(state)
                   Error(e) -> Error(e)
                 }
@@ -588,8 +911,20 @@ fn infer(
         ast.CodataDecl(methods:, ..) -> methods
         _ -> []
       }
-      use state <- result.try(list.fold(decl_methods, Ok(state), check_methods))
-      Ok(#(ast.TCodata(name:), state))
+      use checked_state <- result.try(list.fold(
+        decl_methods,
+        Ok(state),
+        check_methods,
+      ))
+      Ok(#(
+        ast.TCodata(name:),
+        checked_state,
+        ast.CodataLit(
+          name:,
+          methods: list.map(seen, fn(pair) { #(pair.0, pair.1.1) }),
+          span:,
+        ),
+      ))
     }
     ast.CtorLit(label:, arg:, span:) -> {
       // Qualified `Decl.Ctor` resolves against that declaration only;
@@ -640,13 +975,21 @@ fn infer(
             |> result.unwrap(label)
           case arg {
             Some(value) -> {
-              use #(value_ty, state) <- result.try(infer(value, info, state))
+              use #(value_ty, state, checked_value) <- result.try(infer(
+                value,
+                info,
+                state,
+              ))
               use _ <- result.try(unify(value_ty, expected, span))
-              Ok(#(ast.TData(decl_name), state))
+              Ok(#(
+                ast.TData(decl_name),
+                state,
+                ast.CtorLit(label:, arg: Some(checked_value), span:),
+              ))
             }
             None -> {
               case expected {
-                ast.TUnit -> Ok(#(ast.TData(decl_name), state))
+                ast.TUnit -> Ok(#(ast.TData(decl_name), state, expr))
                 _ ->
                   err("constructor " <> label <> " requires an argument", span)
               }
@@ -656,7 +999,11 @@ fn infer(
       }
     }
     ast.Case(scrut:, arms:, span:) -> {
-      use #(scrut_ty, state) <- result.try(infer(scrut, info, state))
+      use #(scrut_ty, state, checked_scrut) <- result.try(infer(
+        scrut,
+        info,
+        state,
+      ))
       let decl = case scrut_ty {
         ast.TData(name:) ->
           case dict.get(info.data, name) {
@@ -674,7 +1021,7 @@ fn infer(
         ast.DataDecl(ctors:, ..) -> ctors
         _ -> []
       }
-      let tys =
+      let checked =
         list.fold(arms, Ok(#([], state)), fn(acc, arm) {
           case acc {
             Error(e) -> Error(e)
@@ -693,7 +1040,13 @@ fn infer(
                   }
                   let state = State(..state, env:)
                   case infer(arm.body, info, state) {
-                    Ok(#(ty, state)) -> Ok(#(list.append(seen, [ty]), state))
+                    Ok(#(ty, state, checked_body)) ->
+                      Ok(#(
+                        list.append(seen, [
+                          #(ty, ast.Arm(..arm, body: checked_body)),
+                        ]),
+                        state,
+                      ))
                     Error(e) -> Error(e)
                   }
                 }
@@ -705,52 +1058,190 @@ fn infer(
               }
           }
         })
-      case tys {
+      case checked {
         Error(e) -> Error(e)
         Ok(#([], _state)) -> err("case with no arms", span)
         Ok(#([first, ..rest], state)) ->
           case
-            list.fold(rest, Ok(Nil), fn(acc, ty) {
+            list.fold(rest, Ok(Nil), fn(acc, entry) {
               case acc {
                 Ok(_) ->
-                  unify(ty, first, span)
+                  unify(entry.0, first.0, span)
                   |> result.map(fn(_) { Nil })
                 Error(e) -> Error(e)
               }
             })
           {
-            Ok(_) -> Ok(#(first, state))
+            Ok(_) ->
+              Ok(#(
+                first.0,
+                state,
+                ast.Case(
+                  scrut: checked_scrut,
+                  arms: list.map([first, ..rest], fn(entry) { entry.1 }),
+                  span:,
+                ),
+              ))
             Error(e) -> Error(e)
           }
       }
     }
     ast.WithCap(name:, ty:, handler:, body:, span:) -> {
-      use #(handler_ty, state) <- result.try(infer(handler, info, state))
+      use #(handler_ty, state, checked_handler) <- result.try(infer(
+        handler,
+        info,
+        state,
+      ))
       use _ <- result.try(unify(handler_ty, ty, span))
       let state =
         State(..state, env: dict.insert(state.env, name, #(ty, False)))
-      infer(body, info, state)
+      use #(body_ty, state, checked_body) <- result.try(infer(body, info, state))
+      Ok(#(
+        body_ty,
+        state,
+        ast.WithCap(
+          name:,
+          ty:,
+          handler: checked_handler,
+          body: checked_body,
+          span:,
+        ),
+      ))
     }
     ast.Bin(op:, left:, right:, span:) -> {
-      use #(left_ty, state) <- result.try(infer(left, info, state))
-      use #(right_ty, state) <- result.try(infer(right, info, state))
+      use #(left_ty, state, checked_left) <- result.try(infer(left, info, state))
+      use #(right_ty, state, checked_right) <- result.try(infer(
+        right,
+        info,
+        state,
+      ))
       case op {
-        ast.Add | ast.Sub | ast.Mul -> {
-          use _ <- result.try(unify(left_ty, ast.TInt, span))
-          use _ <- result.try(unify(right_ty, ast.TInt, span))
-          Ok(#(ast.TInt, state))
-        }
+        // Arithmetic and concatenation are codata-dictionary
+        // dispatches: `+`/`*` go through Semiring, `-` through Ring,
+        // `<>` through Semigroup. The checked form is a method call
+        // on a dictionary value, so lowering never sees a Bin for
+        // these operators.
+        ast.Add ->
+          dispatch_op(
+            "Semiring",
+            "add",
+            left_ty,
+            right_ty,
+            checked_left,
+            checked_right,
+            info,
+            state,
+            span,
+          )
+        ast.Sub ->
+          dispatch_op(
+            "Ring",
+            "sub",
+            left_ty,
+            right_ty,
+            checked_left,
+            checked_right,
+            info,
+            state,
+            span,
+          )
+        ast.Mul ->
+          dispatch_op(
+            "Semiring",
+            "mul",
+            left_ty,
+            right_ty,
+            checked_left,
+            checked_right,
+            info,
+            state,
+            span,
+          )
+        ast.Concat ->
+          dispatch_op(
+            "Semigroup",
+            "append",
+            left_ty,
+            right_ty,
+            checked_left,
+            checked_right,
+            info,
+            state,
+            span,
+          )
         ast.Lt -> {
           use _ <- result.try(unify(left_ty, ast.TInt, span))
           use _ <- result.try(unify(right_ty, ast.TInt, span))
-          Ok(#(ast.TBool, state))
+          Ok(#(
+            ast.TBool,
+            state,
+            ast.Bin(op:, left: checked_left, right: checked_right, span:),
+          ))
         }
         ast.Eq -> {
           use _ <- result.try(unify(left_ty, right_ty, span))
-          Ok(#(ast.TBool, state))
+          Ok(#(
+            ast.TBool,
+            state,
+            ast.Bin(op:, left: checked_left, right: checked_right, span:),
+          ))
         }
       }
     }
+    ast.BuiltinDict(..) ->
+      // Only the checker produces these; a wildcard type keeps any
+      // accidental re-inference from failing.
+      Ok(#(ast.TVar("__builtin"), state, expr))
+  }
+}
+
+/// Desugar a binary operator to a dictionary method call. Operand
+/// types must unify; then a user instance wins, a primitive
+/// instance falls back to `BuiltinDict`, and anything else is a
+/// check error naming the missing class.
+fn dispatch_op(
+  class: String,
+  method: String,
+  left_ty: ast.Ty,
+  right_ty: ast.Ty,
+  checked_left: ast.Expr,
+  checked_right: ast.Expr,
+  info: Info,
+  state: State,
+  span: ast.Span,
+) -> Result(#(ast.Ty, State, ast.Expr), CheckError) {
+  use _ <- result.try(unify(left_ty, right_ty, span))
+  let operand = resolve_named_ty(left_ty, info)
+  let call = fn(dict: ast.Expr) {
+    ast.Apply(
+      func: ast.Select(expr: dict, field: method, span:),
+      args: [checked_left, checked_right],
+      span:,
+    )
+  }
+  case dict.get(info.instances, #(class, [operand])) {
+    Ok(#(dict_name, _decl)) ->
+      Ok(#(operand, state, call(ast.Var(dict_name, span))))
+    Error(_) ->
+      case builtin_instance(class, [operand]) {
+        True ->
+          Ok(#(
+            operand,
+            state,
+            call(ast.BuiltinDict(class:, type_args: [operand], span:)),
+          ))
+        False ->
+          err(
+            "no "
+              <> class
+              <> " instance for "
+              <> ty_text(operand)
+              <> ": declare `instance "
+              <> class
+              <> "<...>`",
+            span,
+          )
+      }
   }
 }
 
@@ -760,15 +1251,26 @@ fn apply_many(
   info: Info,
   state: State,
   span: ast.Span,
-) -> Result(#(ast.Ty, State), CheckError) {
+) -> Result(#(ast.Ty, State, List(ast.Expr)), CheckError) {
   case args {
-    [] -> Ok(#(func_ty, state))
+    [] -> Ok(#(func_ty, state, []))
     [arg, ..rest] ->
       case func_ty {
         ast.TFun(from:, to:) -> {
-          use #(arg_ty, state) <- result.try(infer(arg, info, state))
+          use #(arg_ty, state, checked_arg) <- result.try(infer(
+            arg,
+            info,
+            state,
+          ))
           use _ <- result.try(unify(arg_ty, from, span))
-          apply_many(to, rest, info, state, span)
+          use #(ty, state, checked_rest) <- result.try(apply_many(
+            to,
+            rest,
+            info,
+            state,
+            span,
+          ))
+          Ok(#(ty, state, [checked_arg, ..checked_rest]))
         }
         _ -> err("applying a non-function", span)
       }

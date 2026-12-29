@@ -57,7 +57,7 @@ pub fn render(program: ast.Program) -> String {
   let needs_box =
     list.any(codatas, fn(decl) {
       case decl {
-        ast.CodataDecl(name:, methods:) ->
+        ast.CodataDecl(name:, methods:, ..) ->
           list.any(methods, fn(method) {
             list.any(method.args, fn(arg) { arg.1 == ast.TBool })
             || method.args == []
@@ -102,7 +102,7 @@ pub fn render(program: ast.Program) -> String {
 @target(javascript)
 fn render_codata(program: ast.Program, decl: ast.Decl) -> String {
   case decl {
-    ast.CodataDecl(name:, methods:) -> {
+    ast.CodataDecl(name:, methods:, ..) -> {
       let entries =
         list.flatten([
           list.map(methods, render_method),

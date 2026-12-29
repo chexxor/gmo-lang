@@ -165,6 +165,10 @@ fn parse_decls(
       use #(decl, p) <- result.try(parse_macro_decl(bump(p)))
       parse_decls(p, list.append(acc, [decl]))
     }
+    lexer.Ident(kw, _) if kw == "instance" -> {
+      use #(decl, p) <- result.try(parse_instance_decl(bump(p)))
+      parse_decls(p, list.append(acc, [decl]))
+    }
     _ -> Ok(#(acc, p))
   }
 }
@@ -234,10 +238,46 @@ fn parse_ctors(
 
 fn parse_codata_decl(p: P) -> Result(#(ast.Decl, P), ParseError) {
   use #(name, p) <- result.try(expect_name(p))
+  use #(params, p) <- result.try(parse_type_params(p))
   use p <- result.try(expect_sym(p, "{"))
   use #(methods, p) <- result.try(parse_methods(p, []))
   use p <- result.try(expect_sym(p, "}"))
-  Ok(#(ast.CodataDecl(name:, methods:), p))
+  Ok(#(ast.CodataDecl(name:, params:, methods:), p))
+}
+
+fn parse_instance_decl(p: P) -> Result(#(ast.Decl, P), ParseError) {
+  let start = p.pos
+  use #(class, p) <- result.try(expect_name(p))
+  use p <- result.try(expect_sym(p, "<"))
+  use #(type_args, p) <- result.try(parse_type_list(p, []))
+  use p <- result.try(expect_sym(p, ">"))
+  use p <- result.try(expect_sym(p, "{"))
+  use #(methods, p) <- result.try(parse_codata_methods(p, []))
+  use p <- result.try(expect_sym(p, "}"))
+  Ok(#(
+    ast.InstanceDecl(
+      class:,
+      type_args:,
+      methods:,
+      span: span_of(P(tokens: p.tokens, pos: start), p),
+    ),
+    p,
+  ))
+}
+
+fn parse_type_list(
+  p: P,
+  acc: List(ast.Ty),
+) -> Result(#(List(ast.Ty), P), ParseError) {
+  use #(ty, p) <- result.try(parse_ty(p))
+  let acc = list.append(acc, [ty])
+  case at_sym(p, ",") {
+    True -> {
+      use p <- result.try(expect_sym(p, ","))
+      parse_type_list(p, acc)
+    }
+    False -> Ok(#(acc, p))
+  }
 }
 
 fn parse_methods(
@@ -482,7 +522,7 @@ fn parse_with(p: P) -> Result(#(ast.Expr, P), ParseError) {
   ))
 }
 
-const prec = [0, 1, 2, 3]
+const prec = [0, 1, 2, 3, 4]
 
 fn parse_binop(p: P, level: Int) -> Result(#(ast.Expr, P), ParseError) {
   case level >= list.length(prec) {
@@ -528,6 +568,11 @@ fn binop_for_level(p: P, level: Int) -> Option(ast.BinOp) {
       }
     2 ->
       case peek(p) {
+        lexer.Sym("<>", _) -> Some(ast.Concat)
+        _ -> None
+      }
+    3 ->
+      case peek(p) {
         lexer.Sym("-", _) -> Some(ast.Sub)
         _ -> None
       }
@@ -559,6 +604,7 @@ fn op_symbol(op: ast.BinOp) -> String {
     ast.Mul -> "*"
     ast.Lt -> "<"
     ast.Eq -> "=="
+    ast.Concat -> "<>"
   }
 }
 
@@ -684,7 +730,14 @@ fn parse_atom(p: P) -> Result(#(ast.Expr, P), ParseError) {
         True -> Error(ParseError("unexpected keyword " <> name, span))
         False ->
           case list.drop(p.tokens, p.pos + 1) {
-            [lexer.Sym("{", _), ..] -> parse_codata_literal(p, name)
+            // A codata literal is `Name { ... }` with a capitalized
+            // name; a lowercase identifier followed by `{` is a
+            // variable (e.g. the scrutinee of `case a { ... }`).
+            [lexer.Sym("{", _), ..] ->
+              case starts_uppercase(name) {
+                True -> parse_codata_literal(p, name)
+                False -> Ok(#(ast.Var(name:, span:), bump(p)))
+              }
             [lexer.Sym("(", _), ..] ->
               case starts_uppercase(name) {
                 True -> {

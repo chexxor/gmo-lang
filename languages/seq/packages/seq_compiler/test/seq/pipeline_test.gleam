@@ -343,6 +343,7 @@ fn expr_children(expr: ast.Expr) -> List(ast.Expr) {
     ast.CodataLit(methods:, ..) -> list.map(methods, fn(method) { method.1 })
     ast.WithCap(handler:, body:, ..) -> [handler, body]
     ast.Bin(left:, right:, ..) -> [left, right]
+    ast.BuiltinDict(..) -> []
   }
 }
 
@@ -389,4 +390,83 @@ pub fn root_is_helper_test() {
       _ -> False
     }
   })
+}
+
+pub fn concat_parses_as_binop_test() {
+  case pipeline.parse_stage("\"a\" <> \"b\"") {
+    Ok(ast.Program(
+      main: ast.Bin(
+        op: ast.Concat,
+        left: ast.StrLit("a", _),
+        right: ast.StrLit("b", _),
+        ..,
+      ),
+      ..,
+    )) -> Nil
+    Error(e) -> panic as debug_error(e)
+    _ -> panic as "expected Bin(Concat, \"a\", \"b\")"
+  }
+}
+
+pub fn instance_decl_parses_test() {
+  case
+    pipeline.parse_stage(
+      "data Num { N(Int) }\n"
+      <> "instance Semigroup<Num> { append = fn(a: Num, b: Num): Num { a } }\n"
+      <> "1",
+    )
+  {
+    Ok(ast.Program(decls:, ..)) ->
+      case
+        list.any(decls, fn(decl) {
+          case decl {
+            ast.InstanceDecl(
+              class: "Semigroup",
+              type_args: [ast.TVar("Num")],
+              methods: [#("append", _)],
+              ..,
+            ) -> True
+            _ -> False
+          }
+        })
+      {
+        True -> Nil
+        False -> panic as "expected an InstanceDecl for Semigroup<Num>"
+      }
+    Error(e) -> panic as debug_error(e)
+  }
+}
+
+pub fn concat_lowers_to_string_append_test() {
+  // `<>` desugars to a Semigroup dictionary method call; the
+  // primitive Str instance lowers to the `string_append` builtin.
+  let node = compile_ok("\"a\" <> \"b\"")
+  let has_append =
+    contains(node, fn(exp) {
+      case exp {
+        ir.Builtin(identifier:) -> identifier == "string_append"
+        _ -> False
+      }
+    })
+  case has_append {
+    True -> Nil
+    False -> panic as "expected a string_append builtin in the lowered concat"
+  }
+}
+
+pub fn int_add_lowers_to_builtin_dict_test() {
+  // `1 + 2` dispatches through Semiring[Int] and lowers to the
+  // primitive dictionary record, which still contains int_add.
+  let node = compile_ok("1 + 2")
+  let has_add =
+    contains(node, fn(exp) {
+      case exp {
+        ir.Builtin(identifier:) -> identifier == "int_add"
+        _ -> False
+      }
+    })
+  case has_add {
+    True -> Nil
+    False -> panic as "expected an int_add builtin in the lowered add"
+  }
 }

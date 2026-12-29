@@ -187,6 +187,8 @@ fn scan_symbol(
       do_scan(bytes, start + 2, [Sym("==", span(start, start + 2)), ..tokens])
     Ok(<<60, 61>>) ->
       do_scan(bytes, start + 2, [Sym("<=", span(start, start + 2)), ..tokens])
+    Ok(<<60, 62>>) ->
+      do_scan(bytes, start + 2, [Sym("<>", span(start, start + 2)), ..tokens])
     _ ->
       case byte_at(bytes, start) {
         None -> Ok([Eof(span(start, start))])
