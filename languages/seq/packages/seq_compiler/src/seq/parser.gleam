@@ -3,6 +3,7 @@ import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
+import gleam/string
 import seq/ast
 import seq/lexer
 
@@ -567,6 +568,71 @@ fn parse_postfix(p: P) -> Result(#(ast.Expr, P), ParseError) {
 }
 
 fn parse_postfix_rest(
+  p: P,
+  expr: ast.Expr,
+) -> Result(#(ast.Expr, P), ParseError) {
+  // `Decl.Ctor` / `Decl.Ctor(arg)` — a bare constructor name followed
+  // by `.` and another uppercase name is a qualified constructor,
+  // not a field selection. Fold it into one CtorLit so the checker
+  // can resolve it against its declaration; case arms stay bare.
+  case is_qualified_ctor_head(p, expr) {
+    True ->
+      case expr {
+        ast.CtorLit(label:, span:, ..) -> parse_qualified_ctor(p, label, span)
+        _ -> parse_postfix_dot(p, expr)
+      }
+    False -> parse_postfix_dot(p, expr)
+  }
+}
+
+/// True when a bare constructor literal is followed by `.` and an
+/// uppercase name — a qualified `Decl.Ctor`, not a field selection.
+fn is_qualified_ctor_head(p: P, expr: ast.Expr) -> Bool {
+  case expr {
+    ast.CtorLit(arg: None, label:, ..) -> {
+      case string.contains(label, ".") {
+        True -> False
+        False ->
+          case list.drop(p.tokens, p.pos) {
+            [lexer.Sym(".", _), lexer.Ident(field, _), ..] ->
+              starts_uppercase(field)
+            _ -> False
+          }
+      }
+    }
+    _ -> False
+  }
+}
+
+fn parse_qualified_ctor(
+  p: P,
+  decl: String,
+  span: ast.Span,
+) -> Result(#(ast.Expr, P), ParseError) {
+  // The decl ident was already consumed by parse_atom; p is at `.`.
+  use p <- result.try(expect_sym(p, "."))
+  use #(field, p) <- result.try(expect_name(p))
+  let label = decl <> "." <> field
+  case at_sym(p, "(") {
+    False -> Ok(#(ast.CtorLit(label:, arg: None, span:), p))
+    True -> {
+      use p <- result.try(expect_sym(p, "("))
+      use #(args, p) <- result.try(parse_call_args(p, []))
+      use p <- result.try(expect_sym(p, ")"))
+      case args {
+        [] -> Ok(#(ast.CtorLit(label:, arg: None, span:), p))
+        [arg] -> Ok(#(ast.CtorLit(label:, arg: Some(arg), span:), p))
+        _ ->
+          Error(ParseError(
+            "constructor " <> label <> " takes at most one argument",
+            span,
+          ))
+      }
+    }
+  }
+}
+
+fn parse_postfix_dot(
   p: P,
   expr: ast.Expr,
 ) -> Result(#(ast.Expr, P), ParseError) {

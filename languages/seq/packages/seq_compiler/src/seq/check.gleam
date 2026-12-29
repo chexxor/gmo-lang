@@ -592,6 +592,12 @@ fn infer(
       Ok(#(ast.TCodata(name:), state))
     }
     ast.CtorLit(label:, arg:, span:) -> {
+      // Qualified `Decl.Ctor` resolves against that declaration only;
+      // a bare label keeps first-match semantics across declarations.
+      let #(qualifier, short) = case string.split_once(label, ".") {
+        Ok(#(decl, ctor)) -> #(Some(decl), ctor)
+        Error(Nil) -> #(None, label)
+      }
       let found =
         dict.to_list(info.data)
         |> list.fold(None, fn(acc, entry) {
@@ -600,9 +606,13 @@ fn infer(
             None ->
               case entry.1 {
                 ast.DataDecl(ctors:, ..) ->
-                  case list.find(ctors, fn(c) { c.label == label }) {
-                    Ok(c) -> Some(c)
-                    Error(_) -> None
+                  case qualifier {
+                    Some(decl) if entry.0 != decl -> None
+                    _ ->
+                      case list.find(ctors, fn(c) { c.label == short }) {
+                        Ok(c) -> Some(c)
+                        Error(_) -> None
+                      }
                   }
                 _ -> None
               }
@@ -799,11 +809,15 @@ fn instantiate(
 }
 
 fn found_decl_params(info: Info, label: String) -> Result(List(String), Nil) {
+  let short = case string.split_once(label, ".") {
+    Ok(#(_, ctor)) -> ctor
+    Error(Nil) -> label
+  }
   dict.to_list(info.data)
   |> list.find_map(fn(entry) {
     case entry.1 {
       ast.DataDecl(params:, ctors:, ..) ->
-        case list.any(ctors, fn(c) { c.label == label }) {
+        case list.any(ctors, fn(c) { c.label == short }) {
           True -> Ok(params)
           False -> Error(Nil)
         }

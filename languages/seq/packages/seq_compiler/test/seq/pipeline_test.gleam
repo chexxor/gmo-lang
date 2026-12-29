@@ -111,6 +111,28 @@ pub fn data_ctor_and_case_test() {
   }
 }
 
+/// Qualified `Decl.Ctor` literals resolve against their declaration
+/// and lower to the short tag, so case arms stay bare.
+pub fn qualified_ctor_test() {
+  let node =
+    compile_ok(
+      "data Filter { All, Active }\n"
+      <> "case Filter.Active { All => 1, Active => 2 }",
+    )
+  case node {
+    #(ir.Apply(_, _), _) -> Nil
+    _ -> panic as "expected match"
+  }
+  let scrutinee = case node {
+    #(ir.Apply(_, scrut), _) -> scrut
+    _ -> panic as "unreachable"
+  }
+  case scrutinee {
+    #(ir.Apply(#(ir.Tag("Active"), _), _), _) -> Nil
+    _ -> panic as "expected Tag(Active)"
+  }
+}
+
 pub fn codata_is_record_of_functions_test() {
   let node =
     compile_ok(

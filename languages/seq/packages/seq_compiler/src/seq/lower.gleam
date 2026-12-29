@@ -1,6 +1,7 @@
 import eyg/ir/tree as ir
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/string
 import seq/ast
 
 /// Lowering: elaborated core -> EYG-IR.
@@ -74,7 +75,7 @@ pub fn lower(expr: ast.Expr) -> ir.Node(Nil) {
     ast.CodataLit(methods:, ..) ->
       ir.record(list.map(methods, fn(m) { #(m.0, lower(m.1)) }))
     ast.CtorLit(label:, arg:, ..) ->
-      ir.tagged(label, case arg {
+      ir.tagged(short_label(label), case arg {
         Some(a) -> lower(a)
         None -> ir.unit()
       })
@@ -293,5 +294,14 @@ fn subst_self(from: String, to: String, expr: ast.Expr) -> ast.Expr {
     ast.Bin(op:, left:, right:, span:) ->
       ast.Bin(op, subst_self(from, to, left), subst_self(from, to, right), span)
     _ -> expr
+  }
+}
+
+/// Qualified `Decl.Ctor` literals lower to the short tag: case arms
+/// (and the IR match they become) key on the bare constructor label.
+fn short_label(label: String) -> String {
+  case string.split_once(label, ".") {
+    Ok(#(_, short)) -> short
+    Error(Nil) -> label
   }
 }
