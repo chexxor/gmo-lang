@@ -701,6 +701,23 @@ pub fn insert_hole(
   at_hole(doc, path, ir.vacant())
 }
 
+/// A record spread tail: `{a: 1, ..base}` ends its spine in the spread
+/// expression instead of `Empty` — this replaces the `Empty` terminator of
+/// the record spine at `path` with a fresh hole. This branch's parser
+/// builds spread records as `Extend` chains over the spread expression
+/// (not `Overwrite` chains), so the record spine's terminator swap is
+/// the record form of `insert_spread`.
+pub fn insert_record_spread(
+  doc: ir.Node(Nil),
+  path: List(Int),
+) -> Result(ir.Node(Nil), Refusal) {
+  use node <- result.try(here(doc, path))
+  case spine_edit(node, end(#(ir.Empty, Nil))) {
+    Ok(members) -> replace(doc, path, rebuild(members, [], ir.vacant()))
+    Error(refusal) -> Error(refusal)
+  }
+}
+
 /// A spread tail: `[head, ..tail]` ends its spine in the tail expression
 /// instead of `Tail` — this replaces the `Tail` terminator of the list spine
 /// at `path` with a fresh hole.

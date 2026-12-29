@@ -758,13 +758,27 @@ fn build_record_spine(
   path: List(Int),
 ) -> Result(ir.Node(Nil), Refusal) {
   case go_record_spine(target, []) {
-    Some([]) -> Error(create.MissingAction(what: "an empty record spine"))
-    Some([first, ..rest]) ->
+    Some(#([], _)) -> Error(create.MissingAction(what: "an empty record spine"))
+    Some(#([first, ..rest], tail)) ->
       case first {
         #(ir.Apply(#(ir.Extend(label), _), value), _) -> {
           use doc <- result.try(create.wrap(doc, path, create.WrapRecord, label))
           use doc <- result.try(build(value, doc, list.append(path, [0, 1])))
-          go_record_rest(rest, doc, path, 1)
+          use doc <- result.try(go_record_rest(rest, doc, path, 1))
+          case tail {
+            #(ir.Empty, _) -> Ok(doc)
+            _ -> {
+              // A spread record: the tail is the spread expression, not
+              // `Empty`. Swap the terminator for a hole and build the
+              // spread into it.
+              use doc <- result.try(create.insert_record_spread(doc, path))
+              build(
+                tail,
+                doc,
+                list.append(path, list.append(repeat1(list.length(rest)), [1])),
+              )
+            }
+          }
         }
         _ ->
           Error(create.Inherent(
@@ -1044,14 +1058,17 @@ fn build_tagged_spine(
 
 // -- spine walks (the builder's own, over the target) ------------------------
 
+/// Peel a record chain down the argument position: the members in order
+/// and the bottom — `Empty` for a plain record, the spread expression
+/// for a spread record (`{a: 1, ..base}` is an `Extend` chain over the
+/// spread on this branch, not an `Overwrite` chain).
 fn go_record_spine(
   node: ir.Node(Nil),
   acc: List(ir.Node(Nil)),
-) -> Option(List(ir.Node(Nil))) {
+) -> Option(#(List(ir.Node(Nil)), ir.Node(Nil))) {
   case node {
     #(ir.Apply(func, argument), _) -> go_record_spine(argument, [func, ..acc])
-    #(ir.Empty, _) -> Some(list.reverse(acc))
-    _ -> None
+    _ -> Some(#(list.reverse(acc), node))
   }
 }
 
