@@ -9,6 +9,7 @@ import morph/repl/history
 import ogre/origin
 import pal/system
 import website/config
+import website/routes/documentation/language
 import website/routes/workspace/state.{State}
 
 pub fn execute_expression_test() {
@@ -67,5 +68,5 @@ fn repl_context(_state) {
 }
 
 fn config() {
-  config.Config(origin: origin.https("eyg.text"))
+  config.Config(origin: origin.https("eyg.text"), language: language.Eyg)
 }

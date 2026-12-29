@@ -146,7 +146,7 @@ fn set_buffer(state, buffer) {
 }
 
 pub fn init(config: config.Config) -> #(State, List(system.Effect(Message))) {
-  let config.Config(origin:) = config
+  let config.Config(origin:, ..) = config
   let cache = cache.ready()
   let #(cache, effects) = flush_cache(cache, origin)
   let scope = []

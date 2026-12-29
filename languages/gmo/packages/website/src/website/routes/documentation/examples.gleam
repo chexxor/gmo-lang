@@ -3,11 +3,22 @@ import gleam/json
 import gleam/option.{None, Some}
 import morph/editable as e
 import non_empty_list.{NonEmptyList}
+import website/routes/documentation/language
 
 fn from_source(source) {
   let assert Ok(source) = json.parse(source, dag_json.decoder(Nil))
   source
   |> e.from_annotated
+}
+
+/// Examples for one language tree. GMO shares the EYG IR examples
+/// verbatim (GMO programs run on the same runtime); SEQ has no
+/// browser-runnable examples, so its tree links out to guides.
+pub fn for_language(language: language.Language) {
+  case language {
+    language.Seq -> []
+    _ -> all()
+  }
 }
 
 pub fn all() {

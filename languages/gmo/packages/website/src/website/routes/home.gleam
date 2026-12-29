@@ -16,6 +16,7 @@ import plinth/browser/document
 import plinth/browser/event as browser_event
 import website/config
 import website/routes/common
+import website/routes/documentation/language
 import website/routes/home/state
 import website/routes/home/view
 
@@ -24,7 +25,8 @@ import website/routes/home/view
 pub fn app(module, func) {
   use script <- asset.do(asset.bundle(module, func))
   use ssr <- asset.do(view.view())
-  let config = config.Config(origin.Origin(http.Https, "eyg.run", None))
+  let config =
+    config.Config(origin.Origin(http.Https, "eyg.run", None), language.Eyg)
   let #(state, _eff) = state.init(config)
 
   layout([

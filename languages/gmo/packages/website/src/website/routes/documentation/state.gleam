@@ -27,9 +27,11 @@ import touch_grass/harness/browser as harness
 import touch_grass/interface
 import website/config
 import website/routes/documentation/examples
+import website/routes/documentation/language.{type Language}
 
 pub type State {
   State(
+    language: Language,
     mode: Mode,
     examples: Dict(String, buffer.Buffer),
     // hub and current page origin.
@@ -108,11 +110,13 @@ fn continue(
 
 // snippet failure goes at top level
 pub fn init(config: config.Config) -> #(State, List(system.Effect(Message))) {
-  let config.Config(origin:) = config
-  let #(examples, cache) = init_collection(examples.all(), cache.ready())
+  let config.Config(origin:, language:) = config
+  let #(examples, cache) =
+    init_collection(examples.for_language(language), cache.ready())
   let #(cache, effects) = flush_cache(cache, origin)
   let state =
     State(
+      language:,
       mode: UnFocused,
       examples:,
       origin:,

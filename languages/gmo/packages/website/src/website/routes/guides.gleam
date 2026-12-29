@@ -1,6 +1,7 @@
 import gleam/bit_array
 import gleam/dict
 import gleam/int
+import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
@@ -155,9 +156,12 @@ fn grouped(base) {
   |> list.flatten
 }
 
+/// The /guides/ route, retired at the M5 cutover: the index redirects
+/// to /docs/ and each slug redirects to its /docs/ page. The .md
+/// statics keep serving raw markdown for tooling.
 pub fn route() {
   route_builder.Route(
-    index: route_builder.Page(index_page()),
+    index: route_builder.Page(redirect_page("/docs")),
     items: list.flat_map(from_repo(), fn(guide) {
       let Guide(slug:, document:, ..) = guide
       // Convert in chunks, as render_document does: to_markup's
@@ -177,7 +181,7 @@ pub fn route() {
         #(
           slug,
           route_builder.Route(
-            index: route_builder.Page(redirect_page(slug)),
+            index: route_builder.Page(redirect_page("/docs/" <> slug)),
             items: [],
           ),
         ),
@@ -230,12 +234,10 @@ pub fn docs_route() {
   )
 }
 
-/// Client-side redirect page for /guides/<slug>: mysig has no server
-/// redirect endpoint, so the page refreshes itself (meta + JS) to the
-/// /docs/ location. The build writes it as index.html, so it resolves
-/// at the bare slug path.
-fn redirect_page(slug) {
-  let target = "/docs/" <> slug
+/// Client-side redirect page: mysig has no server redirect endpoint,
+/// so the page refreshes itself (meta + JS) to the target. The build
+/// writes it as index.html, so it resolves at the bare path.
+fn redirect_page(target) {
   asset.done(
     element.to_document_string(
       html.doc(
@@ -582,10 +584,14 @@ fn docs_shell(active: Option(String), content) {
             ),
             a.attribute("aria-label", "Documentation navigation"),
           ],
-          [sidebar(active)],
+          [
+            h.div([a.id("pinned-slot")], []),
+            sidebar(active),
+          ],
         ),
         h.div([a.class("min-w-0 flex-1")], content),
       ]),
+      h.script([], pin_script(known_slugs_json())),
     ]),
     components.footer(),
   ]
@@ -723,8 +729,54 @@ fn docs_guide_body(guide: Guide) {
     h.a([a.href("/docs"), a.class("font-bold underline")], [
       element.text("All guides"),
     ]),
+    pin_button(slug),
     h.article([a.class("pamphlet mt-4")], [article_content(guide)]),
   ])
+}
+
+/// Pin/unpin control at the top of the article. State lives in
+/// localStorage (key eyg.docs.pinned); pin_script wires the button
+/// and renders the sidebar's Pinned section.
+fn pin_button(slug) {
+  h.button(
+    [
+      a.id("pin-btn"),
+      a.attribute("data-pin-slug", slug),
+      a.class("mb-4 border-2 border-black px-3 py-1 font-bold"),
+    ],
+    [element.text("Pin")],
+  )
+}
+
+/// slug -> name map for the current corpus, as JSON. The client script
+/// resolves pinned slugs against it and silently drops stale entries.
+fn known_slugs_json() {
+  from_repo()
+  |> list.map(fn(guide) { #(guide.slug, json.string(guide.name)) })
+  |> json.object
+  |> json.to_string
+  |> js_string_escape
+}
+
+fn js_string_escape(text) {
+  text
+  |> string.replace("\\", "\\\\")
+  |> string.replace("\"", "\\\"")
+}
+
+/// Reads/writes eyg.docs.pinned (JSON array of slugs, in pin order),
+/// renders the Pinned section into #pinned-slot (hidden when empty),
+/// and toggles pin buttons. Purely client-side: docs pages are
+/// static HTML with no SPA runtime.
+fn pin_script(known_json) {
+  "var KNOWN = JSON.parse(\""
+  <> known_json
+  <> "\");"
+  <> "var KEY = 'eyg.docs.pinned';"
+  <> "function readPins(){try{var v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v.filter(function(s){return typeof s==='string'&&KNOWN[s]}):[];}catch(e){return [];}}"
+  <> "function writePins(p){localStorage.setItem(KEY,JSON.stringify(p));}"
+  <> "function renderPins(){var pins=readPins();var slot=document.getElementById('pinned-slot');if(!slot)return;if(!pins.length){slot.innerHTML='';return;}var html='<h2 class=\\\"mt-2 text-sm font-bold uppercase tracking-wide text-gray-500\\\">Pinned</h2>';pins.forEach(function(s){html+='<a class=\\\"mt-1 block border-l-2 border-transparent px-2 py-1 hover:bg-green-100\\\" href=\\\"/docs/'+s+'\\\">'+KNOWN[s]+'</a>';});slot.innerHTML=html;document.querySelectorAll('[data-pin-slug]').forEach(function(b){var on=pins.indexOf(b.getAttribute('data-pin-slug'))>=0;b.textContent=on?'Pinned':'Pin';b.classList.toggle('bg-black',on);b.classList.toggle('text-white',on);});}"
+  <> "document.querySelectorAll('[data-pin-slug]').forEach(function(b){b.addEventListener('click',function(){var s=b.getAttribute('data-pin-slug');var p=readPins();var i=p.indexOf(s);if(i>=0){p.splice(i,1);}else{p.push(s);}writePins(p);renderPins();});});renderPins();"
 }
 
 pub fn docs_index_page() {

@@ -15,6 +15,7 @@ import morph/picker
 import multiformats/cid/v1
 import ogre/origin
 import pal/system
+import website/routes/documentation/language
 import website/routes/documentation/state.{State}
 
 pub fn analyse_web_effect_test() {
@@ -79,6 +80,7 @@ fn with_source(source) {
   let mode = state.Navigating(id: "default", failure: None)
   let state =
     State(
+      language: language.Eyg,
       mode:,
       examples:,
       origin: origin.https("eyg.test"),

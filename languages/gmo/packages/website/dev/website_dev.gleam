@@ -75,7 +75,11 @@ fn routes() {
     #("pea.webp", Route(route.Static(pea), [])),
     #(
       "documentation",
-      Route(index: route.Page(documentation.page()), items: []),
+      Route(index: route.Page(documentation.page()), items: [
+        #("eyg", Route(index: route.Page(documentation.page()), items: [])),
+        #("gmo", Route(index: route.Page(documentation.page()), items: [])),
+        #("seq", Route(index: route.Page(documentation.page()), items: [])),
+      ]),
     ),
     // This old editor was a shell only
     #("shell", Route(index: route.Page(editor.page()), items: [])),

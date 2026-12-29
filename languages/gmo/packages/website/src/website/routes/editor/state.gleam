@@ -26,7 +26,7 @@ type Meta =
   List(Int)
 
 pub fn init(config) {
-  let config.Config(origin:) = config
+  let config.Config(origin:, ..) = config
 
   let cache = cache.ready()
   let buffer =

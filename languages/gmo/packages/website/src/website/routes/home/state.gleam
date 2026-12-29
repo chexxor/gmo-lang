@@ -42,7 +42,7 @@ pub type State {
 }
 
 pub fn init(config) {
-  let config.Config(origin:) = config
+  let config.Config(origin:, ..) = config
   let #(examples, cache) = doc.init_collection(examples.all(), cache.ready())
   let #(cache, effects) = flush_cache(cache, origin)
   let state =

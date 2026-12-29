@@ -37,8 +37,7 @@ pub fn header() {
         h.a([a.class("font-bold text-4xl"), a.href("/")], [element.text("EYG")]),
         h.div([a.class("site-nav")], [
           // header_link("/editor", "Editor"),
-          header_link("/documentation", "Documentation"),
-          header_link("/guides", "Guides"),
+          header_link("/docs", "Docs"),
           header_link("/roadmap", "Roadmap"),
           header_link("/news", "News"),
         ]),
