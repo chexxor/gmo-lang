@@ -1,0 +1,12 @@
+@prompt
+Make the program compute 2 by adding 1 to the hole. The test runs
+your document as `__answer__`, so the document itself is the answer.
+@code
+!int_add(todo, 1)
+@test adds to two | 2
+__answer__
+@hints
+- The hole expects an Integer — the argument of `!int_add`.
+- Fill it with the integer literal `1`.
+@solution
+!int_add(1, 1)

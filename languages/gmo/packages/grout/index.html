@@ -1,0 +1,365 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <!-- python3 -m http.server sends no Cache-Control; without this a
+         cached index.html keeps serving the pre-highlight build after
+         `gleam build`. Revalidate on every load. -->
+    <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
+    <title>grout — structured editor</title>
+    <style>
+      /* Hazel conventions (observed, demo/hazel-survey.md): warm cream
+         paper, slate-blue code, pale selection, hexagon holes, olive
+         monospace status bar. Presentation only — no editor logic here. */
+      :root {
+        --paper: oklch(0.94 0.025 90);
+        --paper-light: #faf6ea;
+        --ink: oklch(0.52 0.03 220);
+        --olive: oklch(0.5 0.07 90);
+        --line: #d8cfb0;
+        --green: #3d8b4f;
+        --hole-red: #b3261e;
+      }
+      body { font-family: "IBM Plex Sans", system-ui, sans-serif; margin: 1rem; background: var(--paper); color: #3f463d; }
+      h1 { color: var(--green); margin: 0 0 0.5rem; }
+      .canvas { border: 1px solid var(--line); border-left: 3px solid transparent; background: var(--paper-light); padding: 0.75rem; font-family: "Source Code Pro", monospace; font-size: 1.1rem; font-weight: 700; line-height: 1.8; white-space: pre-wrap; min-height: 3rem; color: var(--ink); }
+      .canvas.has-membrane { border-left-color: var(--hole-red); }
+      /* No horizontal padding: the highlight overlay maps grapheme
+         columns to pixels with a measured char width, and per-shard
+         padding would drift every column to the right of it. */
+      /* Edit modes (host routing, web/app.mjs): text mode is
+         Hazel-like — text cursor, no hover fill, the `|` caret
+         shows. Node mode is the shard-selection posture — pointer
+         cursor, hover fill, caret hidden behind the outline. */
+      /* Syntax highlighting: Hazel's sort colors (theme-generated.css
+         `--token-*`, editor.css `.token.*`), by role proxy (web/app.mjs
+         `syntaxClass`). Values are Hazel's, verbatim; only the mapping
+         from grout roles to sorts is ours. */
+      /* Hex fallbacks first: a browser without oklch() (pre-2023
+         engines) drops an oklch() declaration and inherits --ink,
+         which made `let`/`=` look unhighlighted. Hex values are the
+         sRGB conversion of the oklch() values that follow. */
+      .shard.syn-exp { color: #566d75; }
+      .shard.syn-pat { color: #0093d8; }
+      .shard.syn-label { color: #00a385; }
+      .shard.syn-tag { color: #955be3; }
+      .shard.syn-string { color: #c99c00; }
+      .shard.syn-drv { color: #009342; }
+      /* Hazel `let`/`=` are Drv-sort delimiters: green, keyword-bold.
+         Deliberately saturated past Hazel's --token-drv
+         (oklch(60.1% 0.1005 150)): at Hazel's chroma `let` reads as
+         unhighlighted next to the slate ink (operator, 2026-12-23). */
+      .shard.syn-keyword { color: #009342; font-weight: 700; }
+      .shard.syn-exp { color: oklch(52% 0.03 220); }
+      .shard.syn-pat { color: oklch(60% 0.2 225); }
+      .shard.syn-label { color: oklch(60% 0.2 180); }
+      .shard.syn-tag { color: oklch(60% 0.2 300); }
+      .shard.syn-string { color: oklch(71% 0.2 95); }
+      .shard.syn-drv { color: oklch(58% 0.16 150); }
+      .shard.syn-keyword { color: oklch(58% 0.16 150); font-weight: 700; }
+      /* Indicated tokens: a pale tinted wash behind the selected
+         token in its sort's hue, as Hazel's
+         `svg.shard.indicated.* > path` fills (--shard-pat,
+         --shard-drv, ...). `let` and `=` wash together
+         (web/app.mjs kw-wash), so selecting either washes both.
+         Unselected tokens stay bare. Holes and invalid in-progress
+         tokens keep their red styling below. */
+      .shard.selected.syn-pat { background: #ccf6ff; }
+      .shard.selected.syn-label { background: #ccfbf0; }
+      .shard.selected.syn-tag { background: #f3e8ff; }
+      .shard.selected.syn-string { background: #f9efc9; }
+      .shard.selected.syn-exp { background: #f2ebd9; }
+      .shard.selected.syn-drv { background: #def7e2; }
+      .shard.kw-wash { background: #def7e2; }
+      .shard.selected.syn-pat { background: oklch(95% 0.05 225); }
+      .shard.selected.syn-label { background: oklch(95.2% 0.05 180); }
+      .shard.selected.syn-tag { background: oklch(95% 0.05 300); }
+      .shard.selected.syn-string { background: oklch(95% 0.05 95); }
+      .shard.selected.syn-exp { background: oklch(94% 0.025 90); }
+      .shard.selected.syn-drv { background: oklch(95.2% 0.0375 150); }
+      .shard.kw-wash { background: oklch(95.2% 0.0375 150); }
+      /* Right-edge drop-shadow on the wash (box-shadow, not a
+         border: a border would shift the highlight overlay's
+         column measurements). A little darker than the wash. */
+      .shard.selected.syn-pat { box-shadow: 2px 0 0 #5ec6ec; }
+      .shard.selected.syn-label { box-shadow: 2px 0 0 #59ceba; }
+      .shard.selected.syn-tag { box-shadow: 2px 0 0 #c2a7f4; }
+      .shard.selected.syn-string { box-shadow: 2px 0 0 #cdb760; }
+      .shard.selected.syn-exp { box-shadow: 2px 0 0 #d4bc79; }
+      .shard.selected.syn-drv, .shard.kw-wash { box-shadow: 2px 0 0 #82cb92; }
+      .shard.selected.syn-pat { box-shadow: 2px 0 0 oklch(78% 0.11 225); }
+      .shard.selected.syn-label { box-shadow: 2px 0 0 oklch(78% 0.11 180); }
+      .shard.selected.syn-tag { box-shadow: 2px 0 0 oklch(78% 0.11 300); }
+      .shard.selected.syn-string { box-shadow: 2px 0 0 oklch(78% 0.11 95); }
+      .shard.selected.syn-exp { box-shadow: 2px 0 0 oklch(80% 0.09 90); }
+      .shard.selected.syn-drv, .shard.kw-wash { box-shadow: 2px 0 0 oklch(78% 0.11 150); }
+      /* Paired delimiters (web/app.mjs): the sibling of a selected
+         `Key`/`Colon` or `{`/`}` washes in the pair's hue, same
+         wash + right-edge shadow as a selected token. */
+      .shard.selected.label-wash, .shard.label-wash { background: #ccfbf0; box-shadow: 2px 0 0 #59ceba; }
+      .shard.selected.label-wash, .shard.label-wash { background: oklch(95.2% 0.05 180); box-shadow: 2px 0 0 oklch(78% 0.11 180); }
+      .shard.selected.brace-wash, .shard.brace-wash { background: #f2ebd9; box-shadow: 2px 0 0 #d4bc79; }
+      .shard.selected.brace-wash, .shard.brace-wash { background: oklch(94% 0.025 90); box-shadow: 2px 0 0 oklch(80% 0.09 90); }
+      .shard.selected.hole, .shard.selected.token-invalid { background: #fdecec; box-shadow: none; }
+      /* Single binding-name click (web/app.mjs): a wash in the
+         token's hue with a right-edge shadow and a bottom
+         border — right and bottom only, no chevron box. */
+      .shard.name-indicated { border-bottom: 2px solid oklch(78% 0.11 225); box-shadow: 2px 0 0 oklch(78% 0.11 225); }
+      .shard.name-indicated.syn-pat { background: oklch(95% 0.05 225); }
+      .shard.name-indicated.syn-exp { background: oklch(94% 0.025 90); border-bottom-color: oklch(80% 0.09 90); box-shadow: 2px 0 0 oklch(80% 0.09 90); }
+      .shard.name-indicated.syn-string { background: oklch(95% 0.05 95); border-bottom-color: oklch(78% 0.11 95); box-shadow: 2px 0 0 oklch(78% 0.11 95); }
+      .shard.name-indicated.syn-tag { background: oklch(95% 0.05 300); border-bottom-color: oklch(78% 0.11 300); box-shadow: 2px 0 0 oklch(78% 0.11 300); }
+      .shard.name-indicated.syn-label { background: oklch(95.2% 0.05 180); border-bottom-color: oklch(78% 0.11 180); box-shadow: 2px 0 0 oklch(78% 0.11 180); }
+      .shard { border-radius: 3px; position: relative; z-index: 1; }
+      body.mode-text .shard { cursor: text; }
+      body.mode-node .shard { cursor: pointer; }
+      body.mode-node .shard-caret { display: none; }
+      /* Highlight fills live in the underlay (z-index 0) behind the
+         shard text, so they never occlude it. */
+      .highlight-underlay { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+      /* Blinking caret: where the next keystroke lands, at the
+         focus shard's grapheme caret. */
+      .shard-caret { display: inline-block; width: 0; height: 1.1em; vertical-align: -0.15em; border-left: 2px solid var(--ink); animation: caret-blink 1.06s step-end infinite; }
+      @keyframes caret-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+      body.mode-node .shard:hover { background: #efe8cf; }
+      /* P2-2 spike: Hazel-style SVG highlight overlay (grout/highlight).
+         Selection is drawn only by the SVG `selected`/`indicated`
+         outlines: a DOM `.selected` background painted over them
+         (shards sit above the underlay) as a second, peach layer. */
+      .highlight-overlay { pointer-events: none; }
+      .highlight-overlay .hl-path { fill: transparent; stroke: rgba(122, 106, 52, 0.7); stroke-width: 0.08; }
+      .highlight-overlay.indicated .hl-path { fill: rgba(205, 220, 235, 0.6); stroke: #6a8ab0; stroke-width: 0.1; }
+      /* Var-highlight is Hazel's dotted underline under the other
+         occurrences of the selected name (drawn as hl-underline
+         paths, not outlines). Error keeps its dashed stroke as the
+         invalid-state signal. */
+      /* Dotted, not solid: dash+gap (0.1 + 0.2 columns) fits several
+         dots per token, so even a 1-column name reads as dots, not
+         a single tick. */
+      .highlight-overlay.var-highlight .hl-underline { fill: none; stroke: #7a6a34; stroke-width: 2px; stroke-dasharray: 0.1 0.2; stroke-linecap: round; }
+      /* `let`/`=` selection: one 1px solid underline under the
+         whole level (header plus definition, both sides of `=`),
+         a little darker than the Drv wash (highlight) color. */
+      .highlight-overlay.let-underline .hl-underline { fill: none; stroke: #82cb92; stroke-width: 1px; }
+      .highlight-overlay.let-underline .hl-underline { fill: none; stroke: oklch(78% 0.11 150); stroke-width: 1px; }
+      .highlight-overlay.selected-expanded .hl-path { fill: transparent; stroke: #8a7a3a; stroke-width: 0.1; }
+      .highlight-overlay.error .hl-path { fill: rgba(179, 38, 30, 0.12); stroke: var(--hole-red); stroke-width: 0.14; stroke-dasharray: 0.35 0.25; }
+      .shard.hole { display: inline-block; color: var(--hole-red); background: #fdecec; padding: 0 0.35em; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+      /* Inline `? : T` decoration (T1A): sibling of the hole shard, outside
+         its span; presentation only, never a shard and never clickable. */
+      .decoration { color: var(--olive); font-size: 0.85em; margin: 0 0.25em; pointer-events: none; }
+      /* In-progress token (§6b): shown live on the hole before Enter. */
+      .shard.token { text-decoration: underline dashed var(--olive); text-underline-offset: 3px; }
+      /* Invalid preview: not yet a token shape the core will accept —
+         Hazel-style red dashed outline, localized to this shard only. */
+      .shard.token-invalid { color: var(--hole-red); outline: 1px dashed var(--hole-red); outline-offset: 2px; background: #fdecec; }
+      .status { margin-top: 0.5rem; font-family: "Source Code Pro", monospace; color: var(--olive); border-top: 1px dotted var(--line); padding-top: 0.35rem; }
+      /* Focus readout: the selected node's path, kind and type, plus
+         its probe value when the run produced one (web/app.mjs). */
+      .focus-probe { margin-top: 0.35rem; font-family: "Source Code Pro", monospace; color: var(--olive); }
+      .probe-cells { white-space: nowrap; }
+      .probe-cell { display: inline-block; margin: 0 0.15rem; padding: 0 0.4rem; border: 1px solid var(--green); border-radius: 999px; color: var(--green); font-size: 0.85em; }
+      .probe-cell.probe-empty { border-style: dashed; color: var(--hole-red); }
+      .panel { margin-top: 0.5rem; border: 1px solid var(--line); background: var(--paper-light); padding: 0.5rem; font-family: "Source Code Pro", monospace; white-space: pre-wrap; }
+      .toolbar, .inserts { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; align-items: center; }
+      button, input, select, textarea { font-family: "Source Code Pro", monospace; background: var(--paper-light); border: 1px solid var(--line); border-radius: 999px; padding: 0.25rem 0.7rem; color: var(--ink); }
+      button:hover { background: #efe8cf; }
+      /* T3C: the keyboard-selected suggestion button. */
+      button.suggestion-selected { background: #d9c98a; font-weight: 700; }
+      #palette { display: flex; flex-direction: column; gap: 0.3rem; }
+      button.palette-active { background: #d9c98a; font-weight: 700; }
+      /* Chrome variations (host-only, web/app.mjs applyChrome): A collapses
+         the secondary panels behind toggles, B folds button rows into
+         <details> groups (palette-first), C hides controls irrelevant to
+         the current mode. `.chrome-hidden` is the single hiding rule;
+         every control stays reachable by switching variation. */
+      .chrome-hidden { display: none !important; }
+      .chrome-group { margin-top: 0.5rem; }
+      .chrome-group summary { cursor: pointer; font-family: "Source Code Pro", monospace; color: var(--olive); }
+      .chrome-group .toolbar, .chrome-group .inserts { margin-top: 0.35rem; }
+      #panel-toggles { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; align-items: center; }
+      button.panel-toggle[aria-expanded="true"] { background: #d9c98a; font-weight: 700; }
+      /* D embed: no intro chrome, tighter frame (Hazel task-cell density). */
+      body.variation-d { margin: 0.5rem; }
+      body.variation-d h1, body.variation-d h1 + p { display: none; }
+      body.variation-d .canvas { font-size: 1rem; padding: 0.5rem; }
+      /* E Hazel-like: result attached under the canvas, status pinned
+         to the bottom of the column (Hazel bottom bar). */
+      body.variation-e { display: flex; flex-direction: column; }
+      body.variation-e #panel { margin-top: 0; border-top: 1px dotted var(--line); }
+      body.variation-e #status { order: 100; position: sticky; bottom: 0; background: var(--paper); }
+      /* F tabbed: groups folded, panels one-at-a-time. The export/
+         import textarea lives in its own <details> group, folded
+         in F (and D/E) but open in quiet, so it stays reachable. */
+      /* G studio (default) / docs: canvas + attached result + slim
+         status only. No h1, intro, layout switcher, panel toggles or
+         palette button row; every chrome group and toggle lives in
+         the one #drawer (web/app.mjs setGChrome), palette behind
+         Ctrl+K. Docs is G plus palette-only lesson/feature launchers. */
+      body.variation-g, body.variation-docs { display: flex; flex-direction: column; margin: 0.5rem; }
+      body.variation-g h1, body.variation-g h1 + p,
+      body.variation-docs h1, body.variation-docs h1 + p,
+      body.variation-g .inserts[aria-label="chrome variation"],
+      body.variation-docs .inserts[aria-label="chrome variation"],
+      body.variation-g #panel-toggles, body.variation-docs #panel-toggles,
+      body.variation-g #palette-row, body.variation-docs #palette-row { display: none !important; }
+      body.variation-g #panel, body.variation-docs #panel { margin-top: 0; border-top: 1px dotted var(--line); }
+      body.variation-g #status, body.variation-docs #status { order: 100; position: sticky; bottom: 0; background: var(--paper); }
+      body.variation-g #drawer, body.variation-docs #drawer { display: block; }
+      body.variation-g #drawer #panel-toggles, body.variation-docs #drawer #panel-toggles { display: flex !important; }
+      body.variation-g.palette-open #palette-row, body.variation-docs.palette-open #palette-row { display: flex !important; }
+      #drawer { display: none; }
+      #drawer summary { cursor: pointer; font-family: "Source Code Pro", monospace; color: var(--olive); }
+      input, select, textarea { border-radius: 6px; }
+    </style>
+  </head>
+  <body class="mode-text">
+    <h1>grout</h1>
+    <p>Build a program from the empty root hole. Click a shard to move there, type at a
+       hole, or use the buttons. Every edit goes through the Gleam core; refusals
+       are reported in the status line, never silent.</p>
+    <div class="inserts" aria-label="chrome variation">
+      <label for="chrome-variation">layout</label>
+      <select id="chrome-variation" aria-label="chrome variation">
+        <option value="g" selected>G — studio (editor only)</option>
+        <option value="docs">docs — G + lesson launcher</option>
+        <option value="quiet">quiet — A panels + B groups</option>
+        <option value="a">A — collapsible panels</option>
+        <option value="b">B — grouped toolbar</option>
+        <option value="c">C — mode-scoped</option>
+        <option value="d">D — embed (compact)</option>
+        <option value="e">E — Hazel-like</option>
+        <option value="f">F — tabbed panels</option>
+        <option value="all">all chrome (legacy)</option>
+      </select>
+    </div>
+    <div id="panel-toggles" aria-label="secondary panels">
+      <button class="panel-toggle" data-panel-toggle="holes" aria-expanded="false">holes</button>
+      <button class="panel-toggle" data-panel-toggle="membranes" aria-expanded="false">membranes</button>
+      <button class="panel-toggle" data-panel-toggle="suggestions" aria-expanded="false">suggestions</button>
+      <button class="panel-toggle" data-panel-toggle="probes" aria-expanded="false">probes</button>
+      <button class="panel-toggle" data-panel-toggle="stepper" aria-expanded="false">stepper</button>
+    </div>
+    <!-- G/docs only: the one drawer. applyChrome moves every
+         chrome-group and #panel-toggles into #drawer-body while
+         variation is g/docs; leaving restores them in place. -->
+    <details id="drawer"><summary>▾ drawer</summary><div id="drawer-body"></div></details>
+    <div id="prompt" class="panel" aria-label="exercise prompt" style="display:none"></div>
+    <div id="canvas" class="canvas" aria-label="program"></div>
+    <div id="focus-probe" class="focus-probe" aria-label="selected node type and probe value"></div>
+    <div id="status" class="status"></div>
+    <div id="panel" class="panel"></div>
+    <div id="grade" class="panel" aria-label="exercise grade" style="display:none"></div>
+    <div id="holes" class="panel" aria-label="hole expectations"></div>
+    <div id="membranes" class="panel" aria-label="membrane verdicts"></div>
+    <div id="suggestions" class="panel" aria-label="type-hole suggestions"></div>
+    <div id="probes" class="panel" aria-label="scoped probes" data-chrome-scope="scratch-only"></div>
+    <div id="stepper" class="panel" aria-label="evaluation stepper" data-chrome-scope="scratch-only"></div>
+    <div id="palette" class="panel" aria-label="command palette" style="display:none"></div>
+    <div class="inserts" id="palette-row">
+      <button id="palette-open">commands (Ctrl+K)</button>
+      <button id="palette-close">close palette</button>
+      <input id="palette-filter" placeholder="filter commands…" aria-label="command palette filter" />
+    </div>
+    <details class="chrome-group" id="group-motion">
+      <summary>motion &amp; file</summary>
+    <div class="toolbar">
+      <button data-motion="left">←</button>
+      <button data-motion="right">→</button>
+      <button data-motion="up">↑</button>
+      <button data-motion="tab">tab</button>
+      <button data-motion="shift-tab">shift-tab</button>
+      <button data-motion="expand">expand</button>
+      <button data-motion="shrink">shrink</button>
+      <button data-motion="undo">undo</button>
+      <button data-motion="redo">redo</button>
+      <button data-motion="delete">delete</button>
+      <button data-motion="hole">hole</button>
+      <button data-motion="empty">empty</button>
+      <button data-motion="nocases">nocases</button>
+      <button data-motion="else">else</button>
+      <button id="new">new</button>
+      <button id="save">save</button>
+      <button id="load">load saved</button>
+      <button id="export">export</button>
+      <button id="import">import</button>
+    </div>
+    </details>
+    <details class="chrome-group" id="group-inserts" data-chrome-scope="text-only">
+      <summary>insert &amp; wrap</summary>
+    <div class="inserts">
+      <input id="label" placeholder="label / value" value="A" />
+      <button id="insert-variable">var</button>
+      <button id="insert-integer">int</button>
+      <button id="insert-string">string</button>
+      <button id="fill-string">fill string (membrane)</button>
+      <button id="fill-integer">fill integer (membrane)</button>
+      <select id="member-kind">
+        <option value="record">record</option>
+        <option value="list">list</option>
+        <option value="match">match</option>
+        <option value="argument">argument</option>
+      </select>
+      <button id="insert-member">member</button>
+      <select id="wrap-kind">
+        <option value="lambda">lambda</option>
+        <option value="list">list</option>
+        <option value="record">record</option>
+        <option value="let">let</option>
+        <option value="apply_fun">apply_fun</option>
+        <option value="apply_arg">apply_arg</option>
+        <option value="match">match</option>
+      </select>
+      <button id="wrap">wrap</button>
+    </div>
+    </details>
+    <details class="chrome-group" id="group-corpus">
+      <summary>corpus</summary>
+    <div class="inserts">
+      <select id="corpus" aria-label="corpus program"></select>
+      <button id="load-corpus">load corpus program</button>
+    </div>
+    </details>
+    <details class="chrome-group" id="group-modes">
+      <summary>modes</summary>
+    <div class="inserts">
+      <button id="mode-text">text mode (F2)</button>
+      <button id="mode-node">node mode (F2)</button>
+      <button id="mode-scratch">scratch</button>
+      <button id="mode-exercise">exercise</button>
+    </div>
+    </details>
+    <details class="chrome-group" id="group-lessons" data-chrome-scope="exercise-only">
+      <summary>lessons</summary>
+    <div class="inserts">
+      <select id="lesson" aria-label="exercise lesson"></select>
+      <button id="load-lesson">load lesson</button>
+      <button id="hint">hint</button>
+      <button id="grade-btn">grade</button>
+    </div>
+    </details>
+    <details class="chrome-group" id="group-probes" data-chrome-scope="scratch-only">
+      <summary>probes</summary>
+    <div class="inserts">
+      <button id="probe-one">probe: show one</button>
+      <button id="probe-all">probe: show all</button>
+    </div>
+    </details>
+    <details class="chrome-group" id="group-stepper" data-chrome-scope="scratch-only">
+      <summary>stepper</summary>
+    <div class="inserts">
+      <button id="step-forward">step ▶</button>
+      <button id="step-backward">◀ step</button>
+      <button id="step-restart">restart</button>
+      <input id="stepper-path" placeholder="stepper filter: path e.g. 0" aria-label="stepper filter path" />
+    </div>
+    </details>
+    <details class="chrome-group" id="group-text-io">
+      <summary>export / import text</summary>
+      <textarea id="saved-text" rows="3" cols="60" aria-label="exported document text" placeholder="exported / pasted document text"></textarea>
+    </details>
+    <!-- Version-busted: bump the query on every web/app.mjs change so a
+         cached module is never served stale. -->
+    <script type="module" src="./web/app.mjs?v=g-studio"></script>
+  </body>
+</html>

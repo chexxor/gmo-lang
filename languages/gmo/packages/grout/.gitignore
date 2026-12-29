@@ -1,2 +1,3 @@
-/build/
-/manifest.toml.bak
+/build
+*.beam
+*.ez

@@ -1,0 +1,15 @@
+@prompt
+Complete the doubling function so `f(21)` evaluates to 42. The
+test runs your document as `__answer__`, so the document itself is
+the answer.
+@code
+let f = (x) -> { !int_multiply(x, todo) }
+f(21)
+@test doubles 21 | 42
+__answer__
+@hints
+- The hole is the second argument of `!int_multiply`, so it expects an Integer.
+- A doubling function multiplies by 2.
+@solution
+let f = (x) -> { !int_multiply(x, 2) }
+f(21)
