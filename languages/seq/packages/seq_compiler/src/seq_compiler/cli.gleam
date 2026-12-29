@@ -56,6 +56,9 @@ pub type Options {
     code: Option(String),
     inputs: List(String),
     out: Option(String),
+    /// `--bindings <file>`: also write the generated bindings module
+    /// (one exported object per codata/data type) here.
+    bindings: Option(String),
     /// `--runtime <node|bun|quickjs>`: which JS engine runs this
     /// process. None means the engine that invoked the artifact.
     runtime: Option(String),
@@ -145,6 +148,7 @@ fn parse_args(args: List(String)) -> Result(Options, ArgError) {
       code: None,
       inputs: [],
       out: None,
+      bindings: None,
       runtime: None,
       trusted: False,
     ),
@@ -190,6 +194,16 @@ fn do_parse_args(
             [file, ..more] ->
               do_parse_args(Options(..acc, out: Some(file)), more, flags_open)
             [] -> Error(Usage("usage: --out takes a file argument"))
+          }
+        "--bindings" ->
+          case rest {
+            [file, ..more] ->
+              do_parse_args(
+                Options(..acc, bindings: Some(file)),
+                more,
+                flags_open,
+              )
+            [] -> Error(Usage("usage: --bindings takes a file argument"))
           }
         "--runtime" ->
           case rest {
@@ -413,6 +427,7 @@ fn do_stage(
             inputs: [],
             out: None,
             runtime: None,
+            bindings: None,
             trusted: False,
           ),
         )
@@ -442,6 +457,7 @@ pub fn defer_js(host: Host, sources: List(#(String, String))) -> Nil {
             code: None,
             inputs: [],
             out: None,
+            bindings: None,
             runtime: None,
             trusted: False,
           ),

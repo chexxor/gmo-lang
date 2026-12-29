@@ -189,6 +189,13 @@ for pkg in "${pkgs[@]}"; do
         gleam test --target javascript --runtime bun
       fi
     done
+    # Extra checks a gleam loop cannot express (a stdio server, a
+    # generated artifact). A package opts in by shipping an
+    # executable scripts/check.sh; absence is not a failure.
+    if [ -x scripts/check.sh ]; then
+      echo "   extra checks: scripts/check.sh"
+      ./scripts/check.sh || exit 1
+    fi
   ) && { echo "   PASS"; pass=$((pass + 1)); } \
     || { echo "   FAIL"; fail=$((fail + 1)); }
 done

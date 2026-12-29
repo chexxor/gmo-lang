@@ -1,5 +1,7 @@
 @target(erlang)
 import seq_compiler/cli
+@target(erlang)
+import seq_compiler/lsp_main
 
 @target(erlang)
 @external(erlang, "seq_compiler_ffi", "argv")
@@ -32,6 +34,12 @@ pub fn javascript_stub() -> Nil {
 
 @target(erlang)
 pub fn main() -> Nil {
+  // `seq lsp` is its own stdio server (seq_compiler/lsp_main); the rest of
+  // the CLI goes through cli.main.
+  case argv() {
+    ["lsp", ..] -> lsp_main.main()
+    _ -> Nil
+  }
   cli.main(cli.Host(
     argv: argv,
     read_file: read_file,

@@ -1,5 +1,6 @@
 -module(seq_compiler_ffi).
--export([argv/0, read_file/1, write_file/2, read_stdin/0, halt/1]).
+-export([argv/0, read_file/1, write_file/2, read_stdin/0, halt/1,
+         read_line/0, read_exact/1, write_stdout/1]).
 
 -spec argv() -> list(string()).
 argv() ->
@@ -38,3 +39,28 @@ read_stdin_lines() ->
 -spec halt(integer()) -> no_return().
 halt(Code) ->
     erlang:halt(Code).
+
+%% LSP stdio shell (seq_compiler/lsp_main): byte-exact reads and writes
+%% over standard_io, which io:get_line / io:format handle as raw bytes.
+% The Gleam declarations promise Result(String, Nil), i.e. {ok, _} |
+% {error, nil} - a bare eof atom does not match that shape and crashes
+% the caller's case. Map every EOF / read failure onto {error, nil}.
+-spec read_line() -> {ok, string()} | {error, nil}.
+read_line() ->
+    case io:get_line("") of
+        eof -> {error, nil};
+        {error, _Reason} -> {error, nil};
+        Line -> {ok, Line}
+    end.
+
+-spec read_exact(integer()) -> {ok, string()} | {error, nil}.
+read_exact(N) ->
+    case file:read(standard_io, N) of
+        {ok, Bin} -> {ok, Bin};
+        {error, _Reason} -> {error, nil}
+    end.
+
+-spec write_stdout(string()) -> ok.
+write_stdout(Bin) ->
+    ok = io:format("~s", [Bin]),
+    ok.

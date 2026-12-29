@@ -4,7 +4,11 @@ import eyg/compiler
 import eyg/compiler/js
 @target(javascript)
 import gleam/dict
+@target(javascript)
+import gleam/result
 import seq/pipeline
+@target(javascript)
+import seq_compiler/bindings
 
 @target(javascript)
 /// Compile SEQ source to a self-contained JavaScript file: lower to
@@ -18,6 +22,22 @@ pub fn emit(source: String) -> Result(String, pipeline.CompileError) {
   case pipeline.compile(source) {
     Error(error) -> Error(error)
     Ok(node) -> Ok(compiler.to_js(node, dict.new(), js.basic()))
+  }
+}
+
+@target(javascript)
+/// Render the bindings module for a source: one exported object per
+/// declared codata/data type, with uncurried, unboxed accessors
+/// derived from the declarations (see `seq_compiler/bindings`).
+/// The source is compiled first so a broken program reports through
+/// the same diagnostics as `emit`; the declarations themselves are
+/// read from the surface AST.
+pub fn emit_bindings(source: String) -> Result(String, pipeline.CompileError) {
+  case pipeline.compile(source) {
+    Error(error) -> Error(error)
+    Ok(_) ->
+      pipeline.parse_stage(source)
+      |> result.map(bindings.render)
   }
 }
 

@@ -169,6 +169,58 @@ export function spawnInput(engine, script, args, input) {
   }
 }
 
+// Incremental stdio for the JS `seq lsp` shell: read up to `size`
+// bytes from fd 0 without waiting for EOF. Ok(chunk) when at least
+// one byte arrived; Error("eof") at end of stream; Error(reason)
+// when there is no stdio to read from (e.g. QuickJS).
+export function readChunk(size) {
+  try {
+    const f = nodeFs();
+    if (f) {
+      const buffer = Buffer.alloc(size);
+      const read = f.readSync(0, buffer, 0, size, null);
+      if (read === 0) return new Error("eof");
+      return new Ok(buffer.toString("utf8", 0, read));
+    }
+    if (typeof std !== "undefined") {
+      const handle = std.fdopen(0, "r");
+      try {
+        const line = handle.readline();
+        if (line === null || line === undefined) return new Error("eof");
+        return new Ok(line + "\n");
+      } finally {
+        handle.close();
+      }
+    }
+  } catch (error) {
+    const message = String(error?.message ?? error);
+    if (message.includes("EOF")) return new Error("eof");
+    return new Error(message);
+  }
+  return new Error("no stdio available on this runtime");
+}
+
+export function writeStdout(text) {
+  if (hasProcess) {
+    // Synchronous on purpose: the LSP shell halts immediately after
+    // answering (exit, EOF), and process.stdout.write is async - an
+    // exit would truncate the framed reply before it flushes.
+    const f = nodeFs();
+    if (f) {
+      f.writeSync(1, text);
+      return;
+    }
+    process.stdout.write(text);
+  } else if (typeof std !== "undefined") {
+    const handle = std.fdopen(1, "w");
+    try {
+      handle.write(text);
+    } finally {
+      handle.close();
+    }
+  }
+}
+
 export function halt(code) {
   if (hasProcess) {
     process.exit(code);

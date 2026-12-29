@@ -75,3 +75,22 @@ gleam format --check src test
 gleam build --warnings-as-errors
 gleam test
 ```
+
+The `seq lsp` stdio shells (`src/seq_compiler/lsp_main.gleam`,
+`src/seq_compiler/js_lsp_main.gleam`) are not reachable from the
+in-process tests, so they have their own end-to-end checks alongside
+the gleam gates:
+
+```sh
+scripts/check.sh        # both shells
+scripts/check-lsp.sh     # BEAM shell only
+scripts/check-lsp-js.sh # JavaScript shell only
+```
+
+`gate.sh` runs `scripts/check.sh` automatically after this package's
+gleam loops. Each check builds its target, then drives the real
+server over Content-Length framed stdio (`scripts/lsp_e2e.mjs`):
+initialize, open every `examples/*.seq` corpus file with zero
+diagnostics, select and wrap a node, feed the server's own
+re-rendered text back as a full-sync didChange, check inlay hints
+and a `-32602` refusal, and shut down cleanly.

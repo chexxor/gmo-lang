@@ -25,6 +25,8 @@ import seq/diagnostics as seq_diagnostics
 import seq_compiler/cli
 @target(javascript)
 import seq_compiler/emit_js
+@target(javascript)
+import seq_compiler/js_lsp_main
 
 @target(javascript)
 @external(javascript, "./ffi.mjs", "argv")
@@ -83,6 +85,12 @@ fn spawn_input(
 /// this artifact under the named engine (Node or Bun); QuickJS is
 /// served only by the sandboxed runner.
 pub fn main() -> Nil {
+  // `seq lsp` is its own stdio server (seq_compiler/js_lsp_main);
+  // the rest of the CLI goes through cli.main.
+  case argv() {
+    ["lsp", ..] -> js_lsp_main.main()
+    _ -> Nil
+  }
   cli.main(cli.Host(
     argv: argv,
     read_file: read_file,
@@ -141,6 +149,36 @@ fn emit_js(sources: List(#(String, String)), options: cli.Options) -> Nil {
           Error(_) -> Nil
         }
       })
+  }
+  case options.bindings {
+    Some(file) ->
+      case sources {
+        [#(_, source)] ->
+          case emit_js.emit_bindings(source) {
+            Error(error) -> {
+              io.println_error(seq_diagnostics.report(
+                "<bindings>",
+                source,
+                error,
+                options.format_json,
+              ))
+              halt(1)
+            }
+            Ok(text) ->
+              case write_file(file, text) {
+                Ok(_) -> Nil
+                Error(reason) -> {
+                  io.println_error("cannot write " <> file <> ": " <> reason)
+                  halt(1)
+                }
+              }
+          }
+        _ -> {
+          io.println_error("usage: --bindings requires exactly one input file")
+          halt(2)
+        }
+      }
+    None -> Nil
   }
 }
 
