@@ -23,10 +23,18 @@ if [ "${1:-}" != "--no-build" ]; then
   node bin/build-quickjs.mjs >/dev/null
 fi
 
-ARTIFACT="build/dev/javascript/seq_compiler/gleam@@private_main_v1.19.2.mjs"
-[ -f "$ARTIFACT" ] || { echo "missing artifact: $ARTIFACT" >&2; exit 1; }
 NODE="$(command -v node || true)"
 BUN="$(command -v bun || true)"
+
+# Resolve a runnable CLI entry: the gleam@@private_main artifact when
+# a `gleam run` produced one, else the wrapper bin/seq.mjs synthesizes
+# over js_main.mjs (a plain `gleam build` ships no runnable entry).
+ARTIFACT="$(ls build/dev/javascript/seq_compiler/gleam@@private_main_*.mjs 2>/dev/null | head -1 || true)"
+if [ -z "$ARTIFACT" ]; then
+  "$NODE" bin/seq.mjs --version >/dev/null 2>&1 || true
+  ARTIFACT="build/dev/javascript/seq_compiler/seq_entry.mjs"
+fi
+[ -f "$ARTIFACT" ] || { echo "missing artifact: $ARTIFACT" >&2; exit 1; }
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
@@ -141,7 +149,7 @@ rm "$launcher_dir/node"
 rm -f "$launcher_dir/log"
 PATH="$launcher_dir" "$NODE" bin/seq.mjs run examples/todos.seq >/dev/null 2>&1 \
   || fail "quickjs-tier launcher run failed"
-case "$(cat "$launcher_dir/log")" in *qjs-selected*--std*build/quickjs/seq_compiler/gleam@@private_main_*) ;; *) fail "quickjs tier did not exec qjs --std on the transformed tree: $(cat "$launcher_dir/log")";; esac
+case "$(cat "$launcher_dir/log")" in *qjs-selected*--std*build/quickjs/seq_compiler/gleam@@private_main_*|*qjs-selected*--std*build/quickjs/seq_compiler/js_entry.mjs) ;; *) fail "quickjs tier did not exec qjs --std on the transformed tree: $(cat "$launcher_dir/log")";; esac
 
 # quickjs tier without the transformed tree: clear exit-2 error
 # naming the one-time build step.
@@ -160,11 +168,13 @@ case "$out" in *"no JS runtime found on PATH"*) ;; *) fail "no-runtime error unc
 # SEQ_QJS overrides detection; otherwise look on PATH.
 QJS="${SEQ_QJS:-$(command -v qjs || command -v quickjs || true)}"
 if [ -n "$QJS" ]; then
-  "$QJS" --std build/quickjs/seq_compiler/gleam@@private_main_v1.19.2.mjs run examples/todos.seq 2>/dev/null \
+  QJS_ENTRY="$(ls build/quickjs/seq_compiler/gleam@@private_main_*.mjs build/quickjs/seq_compiler/js_entry.mjs 2>/dev/null | head -1 || true)"
+  [ -n "$QJS_ENTRY" ] || fail "no QuickJS entry in build/quickjs/seq_compiler"
+  "$QJS" --std "$QJS_ENTRY" run examples/todos.seq 2>/dev/null \
     | grep -qx 1 || fail "direct qjs run of todos.seq did not print 1"
-  "$QJS" --std build/quickjs/seq_compiler/gleam@@private_main_v1.19.2.mjs run --trusted -c '1 + 2 * 3' 2>/dev/null \
+  "$QJS" --std "$QJS_ENTRY" run --trusted -c '1 + 2 * 3' 2>/dev/null \
     | grep -qx 9 || fail "direct qjs -c run did not print 9"
-  [ "$(echo '42' | "$QJS" --std build/quickjs/seq_compiler/gleam@@private_main_v1.19.2.mjs run - 2>/dev/null)" = "42" ] \
+  [ "$(echo '42' | "$QJS" --std "$QJS_ENTRY" run - 2>/dev/null)" = "42" ] \
     || fail "direct qjs stdin run did not print 42"
   # The launcher's quickjs tier end-to-end.
   qjs_dir="$(mktemp -d)"

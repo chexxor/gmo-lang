@@ -162,6 +162,27 @@ pub fn renders_json_codec_test() {
 }
 
 @target(javascript)
+/// Every codata type gains `bind`: methods as plain multi-argument
+/// functions closed over the receiver, with the same boxing and
+/// unboxing as the uncurried accessors.
+pub fn renders_bind_test() {
+  let source =
+    "codata Store { set(flag: Bool, n: Int): Bool, count(): Int }\n"
+    <> "let s: Store = Store { set = fn(flag: Bool, n: Int): Bool { flag }, count = fn(): Int { 0 } };\n"
+    <> "s\n"
+  case emit_js.emit_bindings(source) {
+    Error(_) -> panic as { "unexpected bindings error" }
+    Ok(text) -> {
+      assert string.contains(
+        text,
+        "bind: (self) => ({\n    set: (flag, n) => unbox(self.set(box(flag))(n)),",
+      )
+      assert string.contains(text, "count: () => self.count({})")
+    }
+  }
+}
+
+@target(javascript)
 /// A broken program reports as Error, never as half-written bindings.
 pub fn rejects_broken_source_test() {
   case emit_js.emit_bindings("let x = ;\n") {

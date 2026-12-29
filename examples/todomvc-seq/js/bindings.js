@@ -14,6 +14,11 @@ export const Todo = {
   id: (self) => self.id({}),
   title: (self) => self.title({}),
   completed: (self) => unbox(self.completed({})),
+  bind: (self) => ({
+    id: () => self.id({}),
+    title: () => self.title({}),
+    completed: () => unbox(self.completed({}))
+  }),
   make: (fields) => ({
   id: () => fields.id,
   title: () => fields.title,
@@ -44,6 +49,11 @@ export const Todos = {
   head: (self) => self.head({}),
   tail: (self) => self.tail({}),
   is_nil: (self) => unbox(self.is_nil({})),
+  bind: (self) => ({
+    head: () => self.head({}),
+    tail: () => self.tail({}),
+    is_nil: () => unbox(self.is_nil({}))
+  }),
   make: (fields) => ({
   head: () => fields.head,
   tail: () => fields.tail,
@@ -92,6 +102,11 @@ export const State = {
   todos: (self) => self.todos({}),
   next_id: (self) => self.next_id({}),
   filter: (self) => self.filter({}),
+  bind: (self) => ({
+    todos: () => self.todos({}),
+    next_id: () => self.next_id({}),
+    filter: () => self.filter({})
+  }),
   make: (fields) => ({
   todos: () => fields.todos,
   next_id: () => fields.next_id,
@@ -130,7 +145,21 @@ export const Store = {
   active_count: (self, state) => self.active_count(state),
   completed_count: (self, state) => self.completed_count(state),
   all_completed: (self, state) => unbox(self.all_completed(state)),
-  restore: (self, todos, next_id, filter) => self.restore(todos)(next_id)(filter)
+  restore: (self, todos, next_id, filter) => self.restore(todos)(next_id)(filter),
+  bind: (self) => ({
+    add: (title, state) => self.add(title)(state),
+    toggle: (id, state) => self.toggle(id)(state),
+    toggle_all: (state) => self.toggle_all(state),
+    edit: (id, title, state) => self.edit(id)(title)(state),
+    remove: (id, state) => self.remove(id)(state),
+    clear_completed: (state) => self.clear_completed(state),
+    set_filter: (filter, state) => self.set_filter(filter)(state),
+    visible: (state) => self.visible(state),
+    active_count: (state) => self.active_count(state),
+    completed_count: (state) => self.completed_count(state),
+    all_completed: (state) => unbox(self.all_completed(state)),
+    restore: (todos, next_id, filter) => self.restore(todos)(next_id)(filter)
+  })
 }
 
 export const Filter = {

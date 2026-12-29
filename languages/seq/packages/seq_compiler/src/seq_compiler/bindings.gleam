@@ -106,6 +106,7 @@ fn render_codata(program: ast.Program, decl: ast.Decl) -> String {
       let entries =
         list.flatten([
           list.map(methods, render_method),
+          [render_bind(methods)],
           case makeable(methods) {
             True -> [render_make(name, methods)]
             False -> []
@@ -138,14 +139,14 @@ fn render_codata(program: ast.Program, decl: ast.Decl) -> String {
 }
 
 @target(javascript)
-/// An accessor for one codata method: uncurried over the receiver and
-/// its arguments, Bool results unboxed, Bool arguments boxed.
-fn render_method(method: ast.Method) -> String {
-  let params = ["self", ..list.map(method.args, fn(arg) { arg.0 })]
+/// The curried call for one codata method, with Bool arguments boxed
+/// and a Bool result unboxed — the body shared by the uncurried
+/// accessor and by `bind`.
+fn method_body(method: ast.Method) -> String {
   // Only zero-argument methods take the dummy `Unit` argument in the
   // emitted core (elaboration adds it so they stay lazy); methods
   // with arguments are plain curried functions of their declared
-  // arguments, so the accessor applies the arguments directly.
+  // arguments, so the call applies the arguments directly.
   let applied = case method.args {
     [] -> "self." <> method.name <> "({})"
     _ ->
@@ -156,11 +157,41 @@ fn render_method(method: ast.Method) -> String {
         }
       })
   }
-  let body = case method.ret == ast.TBool {
+  case method.ret == ast.TBool {
     True -> "unbox(" <> applied <> ")"
     False -> applied
   }
-  "  " <> method.name <> ": (" <> string.join(params, ", ") <> ") => " <> body
+}
+
+@target(javascript)
+/// An accessor for one codata method: uncurried over the receiver
+/// and its arguments.
+fn render_method(method: ast.Method) -> String {
+  let params = ["self", ..list.map(method.args, fn(arg) { arg.0 })]
+  "  "
+  <> method.name
+  <> ": ("
+  <> string.join(params, ", ")
+  <> ") => "
+  <> method_body(method)
+}
+
+@target(javascript)
+/// `bind` returns every method as a plain multi-argument function
+/// closed over the receiver, so a host writes
+/// `const ops = Store.bind(store)` and calls `ops.add(title, state)`
+/// instead of hand-aliasing each accessor.
+fn render_bind(methods: List(ast.Method)) -> String {
+  let entries =
+    list.map(methods, fn(method) {
+      "    "
+      <> method.name
+      <> ": ("
+      <> string.join(list.map(method.args, fn(arg) { arg.0 }), ", ")
+      <> ") => "
+      <> method_body(method)
+    })
+  "  bind: (self) => ({\n" <> string.join(entries, ",\n") <> "\n  })"
 }
 
 @target(javascript)
