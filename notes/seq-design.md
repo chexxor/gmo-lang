@@ -91,10 +91,10 @@ types; dependent types are deliberately excluded from v1.
   (docs-only persona that compiles the getting-started program and
   `examples/todos.seq` through the shell entry point).
 
-Remaining gaps, honestly recorded in `uat/seq/report.md`: no `eyg seq`
-CLI subcommand (the standalone entry point above is the shell route),
-and evaluation is proven by dag_json round trip rather than execution
-(`gleam_interpreter` is JavaScript-target only).
+Remaining gap, honestly recorded in `uat/seq/report.md`: no `eyg seq`
+CLI subcommand (the standalone entry point above is the shell route).
+Evaluation shipped 2026-12-29 as the JavaScript build driving
+`eyg_interpreter` (see the `run`/`eval` section below).
 
 ## CLI surface (done 2026-12-29)
 
@@ -105,10 +105,30 @@ The standalone entry point grew a command surface mirroring the
 Diagnostics render source excerpts (parse errors carry byte spans);
 rendering lives in `seq/diagnostics.gleam` with golden tests.
 
-**Decision: `run`/`eval` deferred.** The command compiles first (so
-users still get real diagnostics), then reports that no BEAM
-interpreter exists and exits 1. `gleam_interpreter` is
-JavaScript-target only, and porting it to BEAM is a runtime decision
-for the operator, not an implementation detail. Trigger to revisit:
-a BEAM interpreter port of `gleam_interpreter`, or a JS-target
-build of `seq_compiler` that can shell out to the interpreter.
+**`run`/`eval` shipped 2026-12-29** via a JS-target build of
+`seq_compiler` (`src/seq_compiler/js_main.gleam` + `ffi.mjs`, shared
+surface in `src/seq_compiler/cli.gleam`, BEAM keeps
+`cli.defer_evaluation`). The JS host drives `eyg_interpreter`
+(`expression.execute` + `simple_debug.inspect`) and prints the value.
+No new IR nodes: self-referential `let` is lowered through a
+strict-evaluation Z combinator (see `src/seq/lower.gleam`); recursive
+`let` still requires an annotation.
+
+- **Runtimes**: `--runtime <node|bun|quickjs>`. The JS host re-execs
+  under the named engine (PATH lookup, exit-2 usage error when
+  absent); without `--runtime`, the invoking engine runs it and
+  launchers pick the first of bun, node, quickjs found on PATH.
+- **Two execution modes**: trusted direct execution, and sandboxed
+  by default. Files run directly; stdin/`-c` input is sandboxed
+  (QuickJS via `vercel-labs/run` in `sandbox/runner.mjs`) unless
+  `--trusted` opts in. The guest compiles+evaluates inside the
+  sandbox through a `seq.source()` host function and an allowlist
+  moduleLoader of build-tree `.mjs` files; no ambient FS/network/env.
+  Per-run caps: 30 s wall / 10 s CPU / 64 MiB / 16 MiB stack.
+  `--probe` asserts process/fetch/require/Bun/timers are invisible.
+  Gotchas: Gleam JS `Result` payload is at index `[0]`; QuickJS lacks
+  `TextEncoder`/`TextDecoder` (host prepends pure-JS codecs); the
+  lexer uses bounded native slices (rest-of-file copies were O(n²)).
+- Checks: `scripts/seq-cli-check.sh` builds the JS artifact, asserts
+  both re-exec directions, missing-runtime, sandbox isolation, and
+  every example running in both modes.

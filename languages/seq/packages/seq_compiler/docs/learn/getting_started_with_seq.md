@@ -94,6 +94,49 @@ macro twice(x) = let y: Int = x; y + y
 let y: Int = 100; twice(21)
 ```
 
+## 7. Running programs
+
+`compile` and `check` only produce IR. To execute a program, use
+`run` or `eval`, which compile first and then evaluate the IR with
+`eyg_interpreter` and print the resulting value. `run`/`eval` need the
+JavaScript build of `seq_compiler`; the Erlang entry point above
+reports that evaluation is unavailable there instead of guessing.
+
+From `languages/seq/packages/seq_compiler/`:
+
+```sh
+gleam run --target javascript -m seq_compiler/js_main -- run hello.seq
+gleam run --target javascript -m seq_compiler/js_main -- run -c '1 + 2 * 3'
+```
+
+### Which engine runs it
+
+`--runtime <node|bun|quickjs>` picks the JavaScript engine.
+Without it, the engine that invoked the artifact runs the program;
+launchers pick the first of bun, then node, then quickjs found on
+PATH. Naming a runtime that is not installed is a clear exit-2
+usage error, not a silent fallback.
+
+```sh
+gleam run --target javascript -m seq_compiler/js_main -- run --runtime bun examples/todos.seq
+```
+
+### Trusted vs sandboxed
+
+Programs read from files run directly. Programs read from stdin or
+`-c` are untrusted by default and run in a sandbox: QuickJS via
+`vercel-labs/run`, with the compiler and interpreter loaded as
+allowlisted modules and only one host capability, `seq.source()`,
+which hands source text to the guest. Inside the sandbox there is
+no filesystem, no network, no environment, and no `process`,
+`fetch`, `require` or `Bun`; each run is capped at 30 s wall,
+10 s CPU, 64 MiB of memory and 16 MiB of stack. `--trusted` opts
+stdin/`-c` input into direct execution instead.
+
+```sh
+gleam run --target javascript -m seq_compiler/js_main -- run --trusted -c '1 + 2 * 3'
+```
+
 ## Next
 
 Build something real with these pieces: the

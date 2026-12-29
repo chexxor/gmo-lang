@@ -44,6 +44,22 @@ out="uat/seq/getting-started-uat/transcript.txt"
   (cd "$pkg" && gleam run -m seq_compiler/main -- examples/todos.seq) >/dev/null
   echo "todos.seq CLI exit: $?"
   echo
+  # Run mode: the JS build evaluates IR through eyg_interpreter. The
+  # artifact was built by scripts/seq-cli-check.sh above.
+  artifact="$root/$pkg/build/dev/javascript/seq_compiler/gleam@@private_main_v1.19.2.mjs"
+  node_bin="$(command -v node || true)"
+  echo "\$ cd $pkg && $node_bin $artifact run --runtime node examples/todos.seq"
+  (cd "$pkg" && "$node_bin" "$artifact" run --runtime node examples/todos.seq)
+  echo "todos.seq run exit: $?"
+  echo
+  echo "\$ cd $pkg && $node_bin $artifact run --trusted -c '1 + 2 * 3'"
+  (cd "$pkg" && "$node_bin" "$artifact" run --trusted -c '1 + 2 * 3')
+  echo "-c trusted run exit: $?"
+  echo
+  echo "\$ cd $pkg && $node_bin $artifact run -c '1 + 2 * 3' (sandboxed by default)"
+  (cd "$pkg" && "$node_bin" "$artifact" run -c '1 + 2 * 3')
+  echo "-c sandboxed run exit: $?"
+  echo
   echo "\$ bin/agent/gate.sh seq_compiler"
   bin/agent/gate.sh seq_compiler
   echo "gate exit: $?"

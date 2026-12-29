@@ -52,6 +52,17 @@ Prints the compiled EYG-IR as DAG-JSON. The standalone entry point
 (`src/seq_compiler/main.gleam`, FFI in `seq_compiler_ffi.erl`) does not
 touch `gleam_cli`; `scripts/seq-cli-check.sh` exercises it.
 
+Commands: `compile` (default), `check`, `parse`, `elaborate`, plus
+`run`/`eval`, which evaluate the IR with `eyg_interpreter` and print
+the value. `run`/`eval` need the JavaScript build
+(`src/seq_compiler/js_main.gleam`): `--runtime <node|bun|quickjs>`
+picks the engine (default: the invoking one; launchers prefer bun,
+then node, then quickjs), and stdin/`-c` input runs sandboxed in
+QuickJS via `sandbox/runner.mjs` unless `--trusted` opts into direct
+execution. The sandbox exposes only a `seq.source()` host capability —
+no filesystem, network, or environment. See
+`docs/learn/getting_started_with_seq.md` section 7.
+
 ## Build and test
 
 ```sh

@@ -1,4 +1,4 @@
-# seq getting-started UAT transcript - 2026-12-29T04:00:03Z
+# seq getting-started UAT transcript - 2026-12-29T06:22:51Z
 host: Linux 7.3.10-300.fc45.x86_64 x86_64  gleam: gleam 1.19.2
 
 $ node scripts/docs-fence-check.mjs
@@ -6,7 +6,9 @@ docs fences: all seq fences compile
 docs-fence exit: 0
 
 $ scripts/seq-cli-check.sh
-seq CLI check: PASS
+[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m
+39 passed, no failures[39m
+seq-cli-check: all assertions passed
 cli exit: 0
 
 $ cd languages/seq/packages/seq_compiler && gleam run -m seq_compiler/main -- /tmp/hello.seq
@@ -21,12 +23,24 @@ hello.seq -c check exit: 0
 $ cd languages/seq/packages/seq_compiler && gleam run -m seq_compiler/main -- examples/todos.seq
 todos.seq CLI exit: 0
 
+$ cd languages/seq/packages/seq_compiler && /home/chexxor/.nvm/versions/node/v24.22.1/bin/node /home/chexxor/Git/eyg-lang/languages/seq/packages/seq_compiler/build/dev/javascript/seq_compiler/gleam@@private_main_v1.19.2.mjs run --runtime node examples/todos.seq
+1
+todos.seq run exit: 0
+
+$ cd languages/seq/packages/seq_compiler && /home/chexxor/.nvm/versions/node/v24.22.1/bin/node /home/chexxor/Git/eyg-lang/languages/seq/packages/seq_compiler/build/dev/javascript/seq_compiler/gleam@@private_main_v1.19.2.mjs run --trusted -c '1 + 2 * 3'
+9
+-c trusted run exit: 0
+
+$ cd languages/seq/packages/seq_compiler && /home/chexxor/.nvm/versions/node/v24.22.1/bin/node /home/chexxor/Git/eyg-lang/languages/seq/packages/seq_compiler/build/dev/javascript/seq_compiler/gleam@@private_main_v1.19.2.mjs run -c '1 + 2 * 3' (sandboxed by default)
+9
+-c sandboxed run exit: 0
+
 $ bin/agent/gate.sh seq_compiler
 == seq_compiler  targets: beam
-[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m
-35 passed, no failures[39m
+[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m
+39 passed, no failures[39m
    PASS
-gate summary: pass=1 fail=0 unverified=0 uncovered=0 in 2s
+gate summary: pass=1 fail=0 unverified=0 uncovered=0 in 1s
 gate exit: 0
 
 $ node scripts/mutation-check-seq.mjs
