@@ -549,7 +549,7 @@ fn render_to_json(
     False -> {
       let fields =
         list.map(methods, fn(method) {
-          method.name <> ": " <> encode_expr(name, method, program)
+          "    " <> method.name <> ": " <> encode_expr(name, method, program)
         })
       "  toJson: (self) => ({\n" <> string.join(fields, ",\n") <> "\n  })"
     }

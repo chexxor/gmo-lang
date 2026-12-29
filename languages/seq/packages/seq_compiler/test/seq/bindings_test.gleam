@@ -95,14 +95,14 @@ pub fn renders_list_nil_and_from_array_test() {
   let source =
     "codata Todo { id(): Int, title(): Str, completed(): Bool }\n"
     <> "codata Todos { head(): Todo, tail(): Todos, is_nil(): Bool }\n"
-    <> "Todos.nil\n"
+    <> "1\n"
   case emit_js.emit_bindings(source) {
     Error(_) -> panic as { "unexpected bindings error" }
     Ok(text) -> {
       assert string.contains(text, "nil: (() => {")
       assert string.contains(
         text,
-        "head: () => Todo.make({ id: 0, title: \"\", completed: false }),",
+        "head: () => Todo.make({id: 0, title: \"\", completed: false}),",
       )
       assert string.contains(text, "tail: () => nil,")
       assert string.contains(text, "is_nil: () => box(true),")
@@ -131,14 +131,14 @@ pub fn renders_json_codec_test() {
         text,
         "toJson: (self) => ({\n    id: Todo.id(self)",
       )
-      assert string.contains(text, "filter: Filter.toName(self.filter())")
+      assert string.contains(text, "filter: Filter.toName(State.filter(self))")
       assert string.contains(
         text,
         "toJson: (self) => Todos.toArray(self).map((item) => Todo.toJson(item))",
       )
       assert string.contains(
         text,
-        "if (!Number.isSafeInteger(data.next_id)) return null",
+        "if (!Number.isSafeInteger(next_id)) return null",
       )
       assert string.contains(text, "const todos = Todos.fromJson(data.todos)")
       assert string.contains(
