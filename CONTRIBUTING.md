@@ -31,7 +31,7 @@ repository can pull from.
 
 To test all the packages on the JavaScript environment.
 ```sh
-for pkg in languages/gmo/packages/{gleam_analysis,gleam_cli,gleam_compiler,gleam_hub,gleam_interpreter,gleam_ir,gleam_parser,gleam_x,grout,intelligence,loam,morph,overlay_llm,topological,touch_grass,untethered,website}; do
+for pkg in languages/gmo/packages/{gleam_analysis,gleam_cli,gleam_compiler,gleam_hub,gleam_interpreter,gleam_ir,gleam_parser,gleam_x,grout,holes,intelligence,loam,morph,tiles,topological,touch_grass,untethered,website}; do
   ( cd "$pkg" && gleam format --check src test && gleam build --target javascript --warnings-as-errors && gleam test --target javascript --runtime bun )
 done
 ```
