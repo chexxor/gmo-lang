@@ -1,4 +1,4 @@
-# seq getting-started UAT transcript - 2026-12-29T06:49:25Z
+# seq getting-started UAT transcript - 2026-12-29T07:26:42Z
 host: Linux 7.3.10-300.fc45.x86_64 x86_64  gleam: gleam 1.19.2
 
 $ node scripts/docs-fence-check.mjs
@@ -6,8 +6,9 @@ docs fences: all seq fences compile
 docs-fence exit: 0
 
 $ scripts/seq-cli-check.sh
-[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m
-39 passed, no failures[39m
+[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m
+40 passed, no failures[39m
+note: no qjs/quickjs binary on PATH (set SEQ_QJS to test direct QuickJS)
 seq-cli-check: all assertions passed
 cli exit: 0
 
@@ -35,10 +36,14 @@ $ cd languages/seq/packages/seq_compiler && /home/chexxor/.nvm/versions/node/v24
 9
 -c sandboxed run exit: 0
 
+$ cd languages/seq/packages/seq_compiler && /home/chexxor/.nvm/versions/node/v24.22.1/bin/node bin/seq.mjs run --trusted -c '1 + 2 * 3'
+9
+launcher run exit: 0
+
 $ bin/agent/gate.sh seq_compiler
 == seq_compiler  targets: beam
-[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m
-39 passed, no failures[39m
+[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m.[39m[32m
+40 passed, no failures[39m
    PASS
 gate summary: pass=1 fail=0 unverified=0 uncovered=0 in 1s
 gate exit: 0

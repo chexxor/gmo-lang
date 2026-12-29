@@ -8,8 +8,6 @@ order: 276
 
 # Name resolution
 
-## Why this page exists
-
 `guides/use/packages.md` describes how `@name` resolves in the CLI today: lockfile,
 record registry, hub. That ladder is the surface. Under it sits the model this
 page documents: a name is registered as a signed, sequence-chained record and

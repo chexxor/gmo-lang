@@ -60,6 +60,12 @@ out="uat/seq/getting-started-uat/transcript.txt"
   (cd "$pkg" && "$node_bin" "$artifact" run -c '1 + 2 * 3')
   echo "-c sandboxed run exit: $?"
   echo
+  # Canonical route: the launcher picks the first engine on PATH
+  # (bun, then node, then quickjs) and runs the same artifact.
+  echo "\$ cd $pkg && $node_bin bin/seq.mjs run --trusted -c '1 + 2 * 3'"
+  (cd "$pkg" && "$node_bin" bin/seq.mjs run --trusted -c '1 + 2 * 3')
+  echo "launcher run exit: $?"
+  echo
   echo "\$ bin/agent/gate.sh seq_compiler"
   bin/agent/gate.sh seq_compiler
   echo "gate exit: $?"

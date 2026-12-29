@@ -6,7 +6,7 @@ languages: EYG, GMO
 
 # From text to a running program
 
-**Why this document exists.** EYG is not one compiler; it is a chain of packages, and the thing
+EYG is not one compiler; it is a chain of packages, and the thing
 you type is only an adapter for the real program. When a program fails, the question is *which
 stage failed* — the lexer, the elaboration pass, the type checker, the interpreter, the host
 effect layer, or the hub that resolves a reference. This document names each stage and the file

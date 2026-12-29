@@ -11,7 +11,7 @@ order: 350
 is partly covered by pages that exist, partly missing. It deliberately does not
 pretend the index is complete.
 
-**Why this page exists.** The documentation skeleton names an error index as an
+The documentation skeleton names an error index as an
 artefact: one place that says, for any diagnostic a tool can emit, what it
 means and how to recover. Today that artefact is covered in two pieces, and
 neither is the whole:

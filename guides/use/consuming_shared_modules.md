@@ -6,8 +6,6 @@ languages: EYG, GMO
 
 # Using modules other people published
 
-## Why this guide exists
-
 Every published EYG module is a content address. That makes sharing dependable, but it also
 means the usual habits - "look at the repo", "read the README", "file an issue" - sit outside
 the thing you actually installed. This guide says what you can verify from the address, and

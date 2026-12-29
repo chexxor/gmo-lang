@@ -6,8 +6,6 @@ languages: EYG, GMO
 
 # Publishing and maintaining modules
 
-## Why this guide exists
-
 Publishing an EYG module is not uploading a file. It is publishing a **content address**, and
 the address is the program. The rules that follow all come from that one fact, and none of
 them are visible from the CLI help.

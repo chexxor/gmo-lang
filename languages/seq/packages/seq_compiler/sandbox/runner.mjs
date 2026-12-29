@@ -8,6 +8,9 @@
 // (guest.mjs) inside a hardened QuickJS sandbox via vercel-labs/run.
 // The host's only capabilities are:
 //   * seq.source()          - hands the program text to the guest
+//   * seq.log(message)      - writes one line to the host's stderr
+//                              (the guest has no console; diagnostics
+//                              cross the boundary as host-function calls)
 //   * a moduleLoader         - serves .mjs files from the Gleam build
 //                              tree (build/dev/javascript) and nothing
 //                              else; the guest cannot name any path
@@ -122,9 +125,15 @@ async function main() {
           Bun: typeof Bun,
           setTimeout: typeof setTimeout,
           seq: typeof seq,
+          seqLog: typeof seq.log,
         };
       `,
-      hostFunctions: { seq: { source: () => "" } },
+      hostFunctions: {
+      seq: {
+        source: () => "",
+        log: (message) => process.stderr.write(String(message) + "\n"),
+      },
+    },
       limits: LIMITS,
     });
     if (probe.status !== "completed") {
@@ -139,19 +148,22 @@ async function main() {
     ? readStdin()
     : readFileSync(args[0], "utf8");
   const modules = loadBuildTree();
+  // QuickJS guests have no TextEncoder/TextDecoder, which the Gleam
+  // prelude and stdlib use for string<->bytes conversions. The
+  // shared pure-JS codecs (sandbox/quickjs-polyfills.js) are prepended
+  // to the guest source by the host.
   const guest =
-    // QuickJS guests have no TextEncoder/TextDecoder, which the
-    // Gleam prelude and stdlib use for string<->bytes conversions.
-    // Pure-JS UTF-8 codecs, prepended to the guest source by the
-    // host, supply them (fatal errors throw, like the real ones).
-    `globalThis.TextEncoder = class { encode(s) { const out = []; for (let i = 0; i < s.length; i++) { let cp = s.charCodeAt(i); if (cp >= 0xd800 && cp <= 0xdbff && i + 1 < s.length) { const lo = s.charCodeAt(i + 1); if (lo >= 0xdc00 && lo <= 0xdfff) { cp = 0x10000 + ((cp - 0xd800) << 10) + (lo - 0xdc00); i++; } } if (cp < 0x80) out.push(cp); else if (cp < 0x800) out.push(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f)); else if (cp < 0x10000) out.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f)); else out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f)); } return new Uint8Array(out); } };\n` +
-    `globalThis.TextDecoder = class { constructor() {} decode(bytes) { let out = ""; let i = 0; while (i < bytes.length) { const b = bytes[i++]; if (b < 0x80) { out += String.fromCharCode(b); } else if (b >= 0xc2 && b < 0xe0) { if (i + 1 > bytes.length) throw new Error("unexpected end of UTF-8 sequence"); const b2 = bytes[i++]; if (b2 < 0x80 || b2 > 0xbf) throw new Error("invalid UTF-8 continuation byte"); out += String.fromCharCode(((b & 0x1f) << 6) | (b2 & 0x3f)); } else if (b >= 0xe0 && b < 0xf0) { if (i + 2 > bytes.length) throw new Error("unexpected end of UTF-8 sequence"); const b2 = bytes[i++], b3 = bytes[i++]; if (b2 < 0x80 || b2 > 0xbf || b3 < 0x80 || b3 > 0xbf) throw new Error("invalid UTF-8 continuation byte"); out += String.fromCharCode(((b & 0x0f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f)); } else if (b >= 0xf0 && b < 0xf5) { if (i + 3 > bytes.length) throw new Error("unexpected end of UTF-8 sequence"); const b2 = bytes[i++], b3 = bytes[i++], b4 = bytes[i++]; if (b2 < 0x80 || b2 > 0xbf || b3 < 0x80 || b3 > 0xbf || b4 < 0x80 || b4 > 0xbf) throw new Error("invalid UTF-8 continuation byte"); const cp = ((b & 0x07) << 18) | ((b2 & 0x3f) << 12) | ((b3 & 0x3f) << 6) | (b4 & 0x3f); out += cp > 0xffff ? String.fromCharCode(0xd800 + ((cp - 0x10000) >> 10), 0xdc00 + ((cp - 0x10000) & 0x3ff)) : String.fromCharCode(cp); } else { throw new Error("invalid UTF-8 start byte"); } } return out; } };\n` +
+    readFileSync(join(here, "quickjs-polyfills.js"), "utf8") +
     readFileSync(guestPath, "utf8");
-
   const result = await run({
     source: guest,
     sourceType: "function-body",
-    hostFunctions: { seq: { source: () => source } },
+    hostFunctions: {
+      seq: {
+        source: () => source,
+        log: (message) => process.stderr.write(String(message) + "\n"),
+      },
+    },
     moduleLoader: makeModuleLoader(modules),
     limits: LIMITS,
   });
@@ -162,7 +174,9 @@ async function main() {
   }
   const { ok, value, message } = result.value;
   if (!ok) {
-    console.error(message);
+    // The guest already reported the diagnostic through seq.log;
+    // print only when it did not (defensive).
+    if (message) console.error(message);
     process.exit(1);
   }
   console.log(value);

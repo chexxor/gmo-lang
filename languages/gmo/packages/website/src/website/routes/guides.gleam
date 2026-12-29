@@ -222,14 +222,59 @@ pub fn for_language(guides: List(Guide), language: String) -> List(Guide) {
   }
 }
 
+/// Languages a guide actually uses: its frontmatter `languages:` unioned
+/// with languages named by `> **LANG**` callouts in the body, in the
+/// canonical EYG, GMO, SEQ order. A guide with no filterable content
+/// beyond its frontmatter shows exactly those buttons.
+pub fn guide_languages(guide: Guide) -> List(String) {
+  let callouts = callout_languages(guide.document.content)
+  ["EYG", "GMO", "SEQ"]
+  |> list.filter(fn(lang) {
+    list.contains(guide.languages, lang) || list.contains(callouts, lang)
+  })
+}
+
+/// Collects languages named by callout blockquotes: a `> **GMO** ...`
+/// blockquote (or `> **EYG + GMO** ...`) is a BlockQuote whose first
+/// paragraph opens with a Strong of the language tag.
+fn callout_languages(containers: List(jot.Container)) -> List(String) {
+  list.flat_map(containers, fn(container) {
+    case container {
+      jot.BlockQuote(items:, ..) ->
+        case items {
+          [jot.Paragraph(content:, ..), ..] ->
+            // jot leaves the ** delimiters as literal Text("*")
+            // around the Strong, e.g. [Text("*"), Strong([Text("SEQ")]),
+            // Text("* — note")].
+            case content {
+              [jot.Text("*"), jot.Strong(content: [jot.Text(tag)]), ..] ->
+                tag
+                |> string.split("+")
+                |> list.map(string.trim)
+                |> list.filter(fn(lang) {
+                  lang == "EYG" || lang == "GMO" || lang == "SEQ"
+                })
+              _ -> []
+            }
+          _ -> []
+        }
+        |> list.append(callout_languages(items))
+      jot.BulletList(items:, ..) -> list.flat_map(items, callout_languages)
+      jot.OrderedList(items:, ..) -> list.flat_map(items, callout_languages)
+      jot.Div(items:, ..) -> callout_languages(items)
+      _ -> []
+    }
+  })
+}
+
 /// The language selector, shared by the index and guide pages. Buttons
 /// drive `setLanguage`, which hides every `[data-languages]` element that
 /// does not name the selected language and shows the rest. On the index
 /// the elements are guide cards; inside a guide they are per-section
 /// callouts (see `guides/use/writing_guides.md`).
-fn language_selector() {
+fn language_selector(languages: List(String)) {
   let buttons =
-    ["All", "EYG", "GMO", "SEQ"]
+    ["All", ..languages]
     |> list.map(fn(lang) {
       h.button(
         [
@@ -244,10 +289,19 @@ fn language_selector() {
         [element.text(lang)],
       )
     })
-  h.nav([a.class("mb-6 flex items-center gap-2")], [
-    element.text("Language: "),
-    ..list.append(buttons, [h.script([], language_script)])
-  ])
+  // Sticky so the filter stays reachable while scrolling a long guide;
+  // the opaque background keeps text from showing through under it.
+  h.nav(
+    [
+      a.class(
+        "sticky top-4 z-10 mb-6 flex items-center gap-2 bg-white px-2 py-2 shadow-sm",
+      ),
+    ],
+    [
+      element.text("Language: "),
+      ..list.append(buttons, [h.script([], language_script)])
+    ],
+  )
 }
 
 const language_script =
@@ -265,7 +319,7 @@ fn index_body() {
           "Static references for installing EYG, writing programs, using effects, and embedding the runtime.",
         ),
       ]),
-      language_selector(),
+      language_selector(["EYG", "GMO", "SEQ"]),
       ..grouped()
     ]),
     components.footer(),
@@ -353,7 +407,7 @@ fn guide_body(guide) {
           h.a([a.href("/guides"), a.class("font-bold underline")], [
             element.text("Guides"),
           ]),
-          language_selector(),
+          language_selector(guide_languages(guide)),
           h.article([a.class("pamphlet mt-4")], [content]),
         ]),
         components.footer(),

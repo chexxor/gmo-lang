@@ -8,8 +8,6 @@ order: 560
 
 # Running name-resolution services
 
-## Why this page exists
-
 A name in EYG exists only where someone runs a service. The model - what a
 directory is, what the ladder does, what trust refuses - lives in
 [`guides/use/name_resolution.md`](/guides/name-resolution); this page is the operator's

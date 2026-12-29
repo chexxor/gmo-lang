@@ -6,8 +6,6 @@ date: 2026-12-17
 
 # Naming principles
 
-## Why this doc exists
-
 EYG is coining a package-sharing vocabulary - cultivar, directory, procure,
 chain, succession, pedigree, deaccession - and more naming decisions will
 follow. Without a standing rule, every one re-litigates the same question.

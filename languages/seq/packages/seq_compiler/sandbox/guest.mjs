@@ -20,17 +20,20 @@ const source = await seq.source();
 
 const compiled = pipeline.compile(source);
 if (compiled instanceof prelude.Error) {
-  // Gleam JS Result stores its payload at index 0.
-  return {
-    ok: false,
-    message: "runtime error: " + pipeline.CompileError$message(compiled[0]),
-  };
+  // Gleam JS Result stores its payload at index 0. The diagnostic
+  // crosses back through the seq.log host function: the guest has
+  // no console or stderr of its own.
+  const message = "runtime error: " + pipeline.CompileError$message(compiled[0]);
+  await seq.log(message);
+  return { ok: false, message: "" };
 }
 
 const evaluated = expression.execute(compiled[0], []);
 if (evaluated instanceof prelude.Error) {
   const [reason] = evaluated[0];
-  return { ok: false, message: "runtime error: " + simple_debug.describe(reason) };
+  const message = "runtime error: " + simple_debug.describe(reason);
+  await seq.log(message);
+  return { ok: false, message: "" };
 }
 
 return { ok: true, value: simple_debug.inspect(evaluated[0]) };

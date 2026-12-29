@@ -6,8 +6,6 @@ languages: GMO
 
 # Sharing transformer macros
 
-## Why this guide exists
-
 A transformer macro lives in a module, but a module is only shareable once it
 has a content identifier. This guide walks the whole path from "I wrote a
 macro" to "someone else expanded it" using only local commands — no hub,

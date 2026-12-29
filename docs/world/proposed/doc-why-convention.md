@@ -2,9 +2,9 @@
 id: doc-why-convention
 type: adr
 owner: delegate
-status: proposed
+status: superseded
 verified_at: 2026-12-29
-verify: "test -f guides/internals/ir.md && grep -q 'no surface syntax' guides/internals/ir.md && grep -q 'no syntax' spec/README.md && [ \"$(grep -L '## Why' guides/*/*.md | wc -l)\" -gt 20 ] && [ \"$(grep -il 'why this guide exists' guides/*/*.md | wc -l)\" -eq 4 ] && grep -q 'Why this guide exists' guides/use/publishing_modules.md && grep -q 'Why this guide exists' guides/use/consuming_shared_modules.md && grep -q 'Why this guide exists' guides/build/ffi_overview.md && grep -q 'Why this guide exists' guides/use/sharing_macros.md"
+verify: "test -f guides/internals/ir.md && grep -q 'no surface syntax' guides/internals/ir.md && grep -q 'no syntax' spec/README.md && [ \"$(grep -rliE 'why this (document|guide|page|doc) exists' guides/ languages/seq/packages/seq_compiler/docs/ notes/naming-principles.md 2>/dev/null | wc -l)\" -eq 0 ]"
 confidence: high
 sources: [guides/internals/ir.md, guides/learn/syntax.md, guides/build/ir_backends.md, guides/use/publishing_modules.md, guides/use/consuming_shared_modules.md, guides/build/ffi_overview.md, guides/use/sharing_macros.md, spec/README.md, docs/world/decisions/ADR-001-ir-as-the-stable-interface.md, docs/world/entities/guide.fence-gate.md, docs/world/decisions/ADR-000-world-model.md]
 supersedes: null
@@ -12,6 +12,8 @@ superseded_by: null
 ---
 
 # doc-why-convention
+
+> **Superseded 2026-12-29 by operator decision.** The meta phrasing ("Why this guide exists", "Why this page exists", ...) was removed from all guides; the reasons themselves were kept as opening prose. This proposal's `why:` frontmatter step was not adopted. The verify command below now asserts the removal instead of the presence of the sections.
 
 Proposal: every end-user document in `guides/` must state, in its first screen, **why the
 document exists**, not only what it contains. A guide that exists because of a design

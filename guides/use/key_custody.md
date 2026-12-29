@@ -8,7 +8,7 @@ order: 315
 
 # Key custody
 
-**Why this page exists.** A signed record is the security unit of the
+A signed record is the security unit of the
 namespace: whoever holds a record's signing key can mint resolution evidence
 under that name - a packet, EYG's word for the named, published
 unit - and directories, resolvers and the upgrade path all believe it.

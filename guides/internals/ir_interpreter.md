@@ -6,7 +6,7 @@ languages: EYG, GMO, SEQ
 
 # How the EYG-IR interpreter runs a program
 
-**Why this document exists.** EYG programs are IR documents, and the reference implementation that
+EYG programs are IR documents, and the reference implementation that
 runs them is a small, explicit machine: a control expression, an environment, and a continuation
 stack. Almost every surprising EYG behaviour — why `perform` does not need an effect declaration,
 why a handler can wrap a computation, why `f(a, b)` is `f(a)(b)`, why an unbounded `!fix` can eat

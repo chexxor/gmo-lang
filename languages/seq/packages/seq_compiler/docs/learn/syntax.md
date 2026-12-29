@@ -7,7 +7,7 @@ languages: SEQ
 ---
 # seq syntax
 
-Why this document exists: `seq` is a sequent-calculus-inspired surface
+`seq` is a sequent-calculus-inspired surface
 language that compiles to EYG-IR. This guide is the reference for its
 surface syntax - the constructs the lexer and parser accept - before
 you read about how they are checked or lowered.

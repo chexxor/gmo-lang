@@ -6,8 +6,6 @@ languages: EYG, GMO
 
 # Comparing the package system to familiar package systems
 
-## Why this page exists
-
 From a distance, EYG's sharing model reads as "npm, but decentralized".
 That reading is wrong at the root, and the wrongness is the design. In
 npm, PyPI and Cargo, the registry's database is what makes a name true.

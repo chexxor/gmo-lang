@@ -7,7 +7,7 @@ languages: SEQ
 ---
 # Next: a real-world app in seq
 
-Why this document exists: you finished
+you finished
 [getting started with seq](getting_started_with_seq.md) and want to
 see the pieces combined. This guide builds a to-do core — data,
 codata, capability effects and macros — and finishes by compiling

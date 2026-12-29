@@ -7,7 +7,7 @@ languages: SEQ
 ---
 # seq → EYG-IR mapping
 
-Why this document exists: to know what a compiled program looks like
+to know what a compiled program looks like
 without reading `seq/lower.gleam`. All mappings use existing EYG-IR
 nodes; `seq` introduces none.
 

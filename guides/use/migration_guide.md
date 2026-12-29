@@ -11,7 +11,7 @@ order: 340
 the artefact is named and its trigger is on the record; it deliberately has no
 content.
 
-**Why this page exists.** When a new EYG version changes the language contract,
+When a new EYG version changes the language contract,
 the IR or a diagnostic, there is no document that tells an upgrader what broke
 in their published programs and what to change. The word "migration" appears in
 guides/ only incidentally - in [publishing and maintaining modules](/guides/publishing-and-maintaining-modules),

@@ -7,7 +7,7 @@ languages: SEQ
 ---
 # seq effects: capabilities, not host effects
 
-Why this document exists: in `seq`, effects are capability objects
+in `seq`, effects are capability objects
 passed explicitly - never host effects. This guide explains the
 `with` form so you do not reach for a new effect when one is not
 needed.

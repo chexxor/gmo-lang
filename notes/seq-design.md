@@ -118,10 +118,16 @@ strict-evaluation Z combinator (see `src/seq/lower.gleam`); recursive
   under the named engine (PATH lookup, exit-2 usage error when
   absent); without `--runtime`, the invoking engine runs it. The
   launcher `bin/seq.mjs` implements the PATH-order default: first of
-  bun, node, quickjs found on PATH wins; quickjs alone is a clear
-  exit-2 error because QuickJS is the sandboxed guest engine and
-  needs node or bun as host. `scripts/seq-cli-check.sh` asserts the
-  order with recording fake engines.
+  bun, node, quickjs found on PATH wins. The quickjs tier runs the
+  artifact directly under `qjs --std` on a transformed build tree
+  (`bin/build-quickjs.mjs`: node:* imports rewritten to stubs, shared
+  `sandbox/quickjs-polyfills.js` prepended; FFI uses `scriptArgs`,
+  `std.open(...).readAsString()`, `std.fdopen(0, ...)`). Direct
+  QuickJS is itself a sandboxed engine, so stdin/`-c` runs directly
+  there; `--runtime quickjs` under node/bun still goes through
+  `sandbox/runner.mjs`. `scripts/seq-cli-check.sh` asserts the order
+  with recording fake engines and, when `SEQ_QJS` or a `qjs` binary
+  is available, runs the artifact end-to-end under real QuickJS.
 - **Two execution modes**: trusted direct execution, and sandboxed
   by default. Files run directly; stdin/`-c` input is sandboxed
   (QuickJS via `vercel-labs/run` in `sandbox/runner.mjs`) unless

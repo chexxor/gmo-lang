@@ -8,8 +8,6 @@ languages: EYG, GMO
 
 # Writing guides
 
-## Why this guide exists
-
 Three languages compile to the EYG-IR — EYG (upstream), GMO (the fork) and
 SEQ (the sequent-calculus surface). A reader who has picked one should not
 wade through pages about the other two. The website filters guides by the

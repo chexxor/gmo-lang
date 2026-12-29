@@ -11,7 +11,7 @@ order: 360
 the artefact is named and its trigger is on the record; it deliberately has no
 content.
 
-**Why this page exists.** A web playground - write and run EYG in the browser -
+A web playground - write and run EYG in the browser -
 is a concept in this repository, but there is no playground, and no page that
 describes one. The only mention in the tree is a commented-out sentence in the
 website's documentation view:

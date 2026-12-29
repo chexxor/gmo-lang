@@ -6,8 +6,6 @@ languages: EYG, GMO
 
 # The foreign boundary, in one page
 
-## Why this guide exists
-
 EYG has no syntax for calling anything outside the language, so a reader cannot see from a program
 how `!int_add` or `perform Fetch(...)` actually reach the machine. The rule behind that reach is
 written down in four decision pages, spread across `docs/world/decisions/`, and it is easy to

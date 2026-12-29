@@ -7,7 +7,7 @@ languages: SEQ
 ---
 # seq pipeline
 
-Why this document exists: the stages run in a traditional order and
+the stages run in a traditional order and
 each consumes only the previous stage's output, so a stage can be
 tested, snapshotted and mutated independently. Driver:
 `src/seq/pipeline.gleam`.

@@ -86,7 +86,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 | cli-help-per-command | Proposal: give every command a `--help` of its own, generated from the same definition that generates the website's ... | delegate | 2026-12-29 |
 | cloudflare-workers-hosting | Roadmap item: host the cultivar anchor services publicly on Cloudflare Workers on the free plan, if the free plan's ... | delegate | 2026-12-29 |
 | custom-ast-macro-frontend | ## Why `spec/README.md` (pinned at `8da8eb6`) states the design directly: "EYG does not have an official syntax… Want ... | delegate | 2026-12-29 |
-| doc-why-convention | Proposal: every end-user document in `guides/` must state, in its first screen, **why the document exists**, not only ... | delegate | 2026-12-29 |
+| doc-why-convention | > **Superseded 2026-12-29 by operator decision.** The meta phrasing ("Why this guide exists", "Why this page exists", ... | delegate | 2026-12-29 |
 | ffi-layer | **Superseded by [ADR-002-ffi-two-axes](../decisions/ADR-002-ffi-two-axes.md).** The decision below still holds - ... | delegate | 2026-12-29 |
 | hole-vs-unreadable | A milestone plan, not a change. | delegate | 2026-12-29 |
 | hygienic-macro-layer | Proposal: a general-purpose hygienic macro layer for EYG, built first as spikes and docpages, usable for automatic ... | delegate | 2026-12-29 |
@@ -121,6 +121,6 @@ the command that re-checks each one. Task state and session narrative do not bel
 ## Where to look for a claim
 
 - entities: 29 · invariants: 10 · decisions: 44 · runbooks: 4 · traps: 13
-- suspect right now: ADR-001-ir-as-the-stable-interface, ADR-007-one-report-two-encodings, cli.effect-surface, formal.audit-register, formal.lean-proof, formal.mirror-coverage, formal.proof-guide, invariant.cli.diagnostic-channel, invariant.world-model.project-local, surface-ir-bridge
+- suspect right now: ADR-001-ir-as-the-stable-interface, ADR-007-one-report-two-encodings, cli.effect-surface, formal.audit-register, formal.lean-proof, formal.mirror-coverage, formal.proof-guide, guide.ffi-overview, invariant.cli.diagnostic-channel, invariant.world-model.project-local, surface-ir-bridge
 - re-check everything: `npm run world` · gate: `npm run world:lint` · regenerate this index: `npm run world:map`
 <!-- END GENERATED -->

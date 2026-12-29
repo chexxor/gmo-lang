@@ -15,8 +15,10 @@ function toList(items) {
 
 export function argv() {
   if (hasProcess) return toList(process.argv.slice(2));
-  if (typeof std !== "undefined" && Array.isArray(std.args)) {
-    return toList(std.args.slice(1));
+  // QuickJS exposes the command line as the global `scriptArgs`
+  // (scriptArgs[0] is the script itself).
+  if (typeof scriptArgs !== "undefined" && Array.isArray(scriptArgs)) {
+    return toList(scriptArgs.slice(1));
   }
   return new Array();
 }
@@ -35,7 +37,15 @@ export function readFile(path) {
   try {
     const f = nodeFs();
     if (f) return new Ok(f.readFileSync(path, "utf8"));
-    if (typeof std !== "undefined") return new Ok(std.loadfile(path));
+    // QuickJS std has no loadfile; std.open returns a file object.
+    if (typeof std !== "undefined") {
+      const handle = std.open(path, "r");
+      try {
+        return new Ok(handle.readAsString());
+      } finally {
+        handle.close();
+      }
+    }
   } catch (error) {
     return new Error(String(error?.message ?? error));
   }
@@ -65,14 +75,14 @@ export function readStdin() {
   try {
     const f = nodeFs();
     if (f) return f.readFileSync(0, "utf8");
+    // QuickJS std has no readline; fdopen(0) gives a file object.
     if (typeof std !== "undefined") {
-      let out = "";
-      for (;;) {
-        const line = std.readline();
-        if (line === null) break;
-        out += line + "\n";
+      const handle = std.fdopen(0, "r");
+      try {
+        return handle.readAsString();
+      } finally {
+        handle.close();
       }
-      return out;
     }
   } catch {
     return "";

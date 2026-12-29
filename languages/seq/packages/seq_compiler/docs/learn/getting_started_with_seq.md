@@ -7,7 +7,7 @@ languages: SEQ
 ---
 # Getting started with seq
 
-Why this document exists: `seq` is a sequent-calculus-inspired
+`seq` is a sequent-calculus-inspired
 surface language that compiles to EYG-IR through a staged compiler
 pipeline (lex → parse → check → elaborate → lower). This guide takes
 you from zero to a compiled program using only this directory's docs
@@ -128,11 +128,20 @@ gleam build --target javascript
 node bin/seq.mjs run --trusted -c '1 + 2 * 3'
 ```
 
-quickjs alone cannot host `run`/`eval` — it runs as the sandboxed
-guest engine inside the sandbox runner, which needs node or bun —
-so the launcher reports that clearly (exit 2) when only quickjs
-is on PATH. Naming a runtime that is not installed is likewise a
-clear exit-2 usage error, not a silent fallback.
+The quickjs tier runs the artifact directly under a `qjs` binary:
+build the QuickJS-transformed tree once (needs node), then the
+launcher execs `qjs --std` on it:
+
+```sh
+node bin/build-quickjs.mjs
+node bin/seq.mjs run examples/todos.seq
+```
+
+Direct QuickJS is itself a sandboxed engine — no network, no
+`process`, no host filesystem beyond `std` — so stdin/`-c` input
+runs directly there instead of going through the sandbox runner.
+Naming a runtime that is not installed is a clear exit-2 usage
+error, not a silent fallback.
 
 ```sh
 gleam run --target javascript -m seq_compiler/js_main -- run --runtime bun examples/todos.seq

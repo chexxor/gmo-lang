@@ -205,17 +205,24 @@ fn ensure_runtime(options: cli.Options) -> Result(Nil, String) {
 @target(javascript)
 /// Decide whether a run/eval goes through the QuickJS sandbox:
 /// always for `--runtime quickjs`; for stdin/`-c` input unless
-/// `--trusted` opts out. File inputs run directly.
+/// `--trusted` opts out. File inputs run directly. Under direct
+/// QuickJS (no host process) nothing can spawn a sandbox runner,
+/// and QuickJS itself is already a sandboxed engine with no FS,
+/// network or process, so stdin/`-c` run directly there.
 fn sandboxed(options: cli.Options) -> Bool {
-  case options.runtime {
-    Some("quickjs") -> True
+  case current_runtime() {
+    "quickjs" -> False
     _ ->
-      case options.trusted {
-        True -> False
-        False ->
-          case options.code {
-            Some(_) -> True
-            None -> list.contains(options.inputs, "-")
+      case options.runtime {
+        Some("quickjs") -> True
+        _ ->
+          case options.trusted {
+            True -> False
+            False ->
+              case options.code {
+                Some(_) -> True
+                None -> list.contains(options.inputs, "-")
+              }
           }
       }
   }

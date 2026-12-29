@@ -11,7 +11,7 @@ order: 330
 the artefact is named and its trigger is on the record; it deliberately has no
 content, and nothing here should be read as a change record.
 
-**Why this page exists.** EYG ships releases, but there is no human-readable
+EYG ships releases, but there is no human-readable
 record of what changed between them: a user upgrading a program cannot ask
 what a new version added, changed or broke without reading the source. The
 placement map (notes/guides-placement-map.md) found no changelog anywhere in
