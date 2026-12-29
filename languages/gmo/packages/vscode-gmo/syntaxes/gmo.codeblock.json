@@ -5,38 +5,54 @@
     {
       "name": "markup.fenced_code.block.markdown",
       "contentName": "meta.embedded.block.gmo",
-      "begin": "^[ \\t]*(`{3,})[ \\t]*(?i:gmo)[ \\t]*$",
+      "begin": "^[ \\t]*(`{3,})[ \\t]*(?i:gmo)(?:[ \\t]+\\S+)*[ \\t]*$",
       "end": "^[ \\t]*\\1`*[ \\t]*$",
       "beginCaptures": {
-        "0": { "name": "punctuation.definition.fenced.markdown" }
+        "0": {
+          "name": "punctuation.definition.fenced.markdown"
+        }
       },
       "endCaptures": {
-        "0": { "name": "punctuation.definition.fenced.markdown" }
+        "0": {
+          "name": "punctuation.definition.fenced.markdown"
+        }
       },
       "patterns": [
         {
           "begin": "(^|\\G)(?![ \\t]*`{3,}[ \\t]*$)",
           "while": "(^|\\G)(?![ \\t]*`{3,}[ \\t]*$)",
-          "patterns": [{ "include": "source.gmo" }]
+          "patterns": [
+            {
+              "include": "source.gmo"
+            }
+          ]
         }
       ]
     },
     {
       "name": "markup.fenced_code.block.markdown",
       "contentName": "meta.embedded.block.gmo",
-      "begin": "^[ \\t]*(~{3,})[ \\t]*(?i:gmo)[ \\t]*$",
+      "begin": "^[ \\t]*(~{3,})[ \\t]*(?i:gmo)(?:[ \\t]+\\S+)*[ \\t]*$",
       "end": "^[ \\t]*\\1~*[ \\t]*$",
       "beginCaptures": {
-        "0": { "name": "punctuation.definition.fenced.markdown" }
+        "0": {
+          "name": "punctuation.definition.fenced.markdown"
+        }
       },
       "endCaptures": {
-        "0": { "name": "punctuation.definition.fenced.markdown" }
+        "0": {
+          "name": "punctuation.definition.fenced.markdown"
+        }
       },
       "patterns": [
         {
           "begin": "(^|\\G)(?![ \\t]*~{3,}[ \\t]*$)",
           "while": "(^|\\G)(?![ \\t]*~{3,}[ \\t]*$)",
-          "patterns": [{ "include": "source.gmo" }]
+          "patterns": [
+            {
+              "include": "source.gmo"
+            }
+          ]
         }
       ]
     }
