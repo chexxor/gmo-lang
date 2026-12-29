@@ -3,10 +3,10 @@ id: guide.ir-interpreter
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-28
-verify: "test -f guides/internals/ir_interpreter.md && grep -c '^```mermaid' guides/internals/ir_interpreter.md | grep -qx 4 && grep -c 'dict.insert' packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam | grep -qx 30 && grep -q 'pub fn deep(label, handle, exec, meta, env, k)' packages/gleam_interpreter/src/eyg/interpreter/state.gleam && grep -q 'UnhandledEffect' packages/gleam_interpreter/src/eyg/interpreter/break.gleam"
+verified_at: 2026-12-29
+verify: "test -f guides/internals/ir_interpreter.md && grep -c '^```mermaid' guides/internals/ir_interpreter.md | grep -qx 4 && grep -c 'dict.insert' languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam | grep -qx 30 && grep -q 'pub fn deep(label, handle, exec, meta, env, k)' languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam && grep -q 'UnhandledEffect' languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/break.gleam"
 confidence: high
-sources: [guides/internals/ir_interpreter.md, packages/gleam_interpreter/src/eyg/interpreter/state.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_interpreter/src/eyg/interpreter/break.gleam, packages/loam/src/loam/execute.gleam]
+sources: [guides/internals/ir_interpreter.md, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/break.gleam, languages/gmo/packages/loam/src/loam/execute.gleam]
 supersedes: null
 superseded_by: null
 ---
@@ -14,7 +14,7 @@ superseded_by: null
 # guide.ir-interpreter
 
 `guides/internals/ir_interpreter.md` documents the reference runtime: an explicit CEK machine in
-`packages/gleam_interpreter/src/eyg/interpreter/`. Control (`E` expression or `V` value),
+`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/`. Control (`E` expression or `V` value),
 environment (scope plus a builtin dict), and a continuation stack of `Kontinue` frames.
 
 The load-bearing properties the guide asserts, and where they live:
@@ -25,11 +25,11 @@ The load-bearing properties the guide asserts, and where they live:
 - Only deep handlers exist: the shallow variant is commented out at `state.gleam:277-280`, and the
   `shallow` flag is always false (`state.gleam:250`).
 - Two breaks are requests, not failures - `UnhandledEffect` and `UndefinedReference` - and the host
-  loop in `packages/loam/src/loam/execute.gleam` answers them with harness effects and the hub cache.
+  loop in `languages/gmo/packages/loam/src/loam/execute.gleam` answers them with harness effects and the hub cache.
 
 ## Not this
 
 Not the user-facing effect syntax; that is `guides/use/advanced_effects.md` and
 `guides/use/cli_effects_reference.md`. Not the contract a *second* backend must honour, which is
-`guides/build/ir_backends.md`. Not the type system: inference is `packages/gleam_analysis`, and it is not
+`guides/build/ir_backends.md`. Not the type system: inference is `languages/gmo/packages/`, and it is not
 part of the run path.

@@ -3,10 +3,10 @@ id: ADR-007-one-report-two-encodings
 type: adr
 owner: human
 status: suspect
-verified_at: 2026-12-28
-verify: "grep -q 'pub type Format' packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'pub fn to_json' packages/gleam_parser/src/eyg/parser/diagnostic.gleam && grep -q 'take_format' packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'diagnostic.host(' packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'split_host_words' packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'pub type Severity' packages/gleam_parser/src/eyg/parser/diagnostic.gleam && test -f guides/use/cli.md && grep -q '\"stage\"' guides/use/cli.md"
+verified_at: 2026-12-29
+verify: "grep -q 'pub type Format' languages/gmo/packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'pub fn to_json' languages/gmo/packages/gleam_parser/src/eyg/parser/diagnostic.gleam && grep -q 'take_format' languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'diagnostic.host(' languages/gmo/packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'split_host_words' languages/gmo/packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'pub type Severity' languages/gmo/packages/gleam_parser/src/eyg/parser/diagnostic.gleam && test -f guides/use/cli.md && grep -q '\"stage\"' guides/use/cli.md"
 confidence: high
-sources: [packages/gleam_cli/src/eyg/cli/report.gleam, packages/gleam_cli/src/eyg/cli/args.gleam, packages/gleam_parser/src/eyg/parser/diagnostic.gleam, guides/use/cli.md, packages/gleam_cli/test/eyg/cli/machine_form_test.gleam]
+sources: [languages/gmo/packages/gleam_cli/src/eyg/cli/report.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam, languages/gmo/packages/gleam_parser/src/eyg/parser/diagnostic.gleam, guides/use/cli.md, languages/gmo/packages/gleam_cli/test/eyg/cli/machine_form_test.gleam]
 supersedes: null
 superseded_by: null
 ---
@@ -74,7 +74,7 @@ One container (`eyg/parser/diagnostic`), one renderer (`diagnostic.render`), one
 ## Consequences
 
 [`guides/use/cli.md`](../../../guides/use/cli.md) documents the array and the flag position rule, and
-`packages/gleam_cli/README.md` points at it. Adding a command means calling `report.write`, not
+`languages/gmo/packages/cloud/README.md` points at it. Adding a command means calling `report.write`, not
 choosing a stream - that is `invariant.cli.diagnostic-channel`, whose verify greps the writer and the
 commands that use it. `machine_form_test.gleam` drives real commands and asserts the array parses with
 stdout empty; `diagnostic_test.gleam` pins the encoding field by field.

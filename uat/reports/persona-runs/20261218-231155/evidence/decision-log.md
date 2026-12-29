@@ -165,11 +165,11 @@ Walls:
   documentation (learn/use/build) and off-limits for this run; recorded, not climbed.
   (Tier attribution is by name/URL-slug from the directory listing; internals was
   not read.)
-- **W2 — source/spec pointers, not tier docs.** Step 1: `packages/gleam_parser`,
-  `packages/gleam_hub`. Step 3: `packages/touch_grass`, and "a complete computer
-  implementation to copy from is `packages/loam/src/loam/platform/computer.gleam`".
+- **W2 — source/spec pointers, not tier docs.** Step 1: `languages/gmo/packages/`,
+  `languages/gmo/packages/`. Step 3: `languages/gmo/packages/`, and "a complete computer
+  implementation to copy from is `languages/gmo/packages/loam/src/loam/platform/computer.gleam`".
   Step 4: precedents are test files inside `packages/`. ir_backends.md: node shape
-  "fixed by `packages/gleam_ir/src/eyg/ir/tree.gleam`", `spec/README.md`,
+  "fixed by `languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam`", `spec/README.md`,
   `formal/lean/Theorems.lean`, and `docs/world/runbooks/adding-an-ir-node.md`
   (docs/world is outside the tiers entirely). The four conformance suites are spec/
   JSON files the tier describes but does not carry.

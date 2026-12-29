@@ -35,8 +35,8 @@ names the payload the break carries, not just its label. For example the suite p
 `int_multiply past the safe integer range breaks with the operands` as
 `{"Unrepresentable": {"builtin": "int_multiply", "args": [{"integer": 4503599627370496}, {"integer": 2}]}}`
 in both runtimes
-(`packages/gleam_interpreter/test/eyg/interpreter_test.gleam:118`,
-`packages/gleam_compiler/test/eyg/compile/spec_test.gleam:97`).
+(`languages/gmo/packages/gleam_interpreter/test/eyg/interpreter_test.gleam:118`,
+`languages/gmo/packages/gleam_compiler/test/eyg/compile/spec_test.gleam:97`).
 
 The rule a backend is meant to follow is that a faster body may replace a definition only where it
 *refines* it - the same results, never more results - under a precondition the checker can discharge.
@@ -47,7 +47,7 @@ and part of it is built. What exists today: the emitted bodies carry the same gu
 reference runtime carries, so a fast path does not contradict the declared definition
 (`eyg compile -c '!int_multiply(4503599627370496, 2)'` emits `Number.isSafeInteger`), and the guard is
 *omitted* where the checker proves the call site safe: `eyg compile -c '!int_multiply(6, 7)'` emits
-`(6 * 7)`. The rule lives in `packages/gleam_analysis/src/eyg/analysis/precondition.gleam`, and the
+`(6 * 7)`. The rule lives in `languages/gmo/packages/gleam_analysis/src/eyg/analysis/precondition.gleam`, and the
 call sites it discharges are pinned in `spec/evaluation/builtins_suite.json` by fixtures that assert the
 emitted text as well as the result. What does not exist: a manifest beside the module saying which body
 was used, and a row for any builtin other than `int_multiply`. Until those exist the refinement rule is

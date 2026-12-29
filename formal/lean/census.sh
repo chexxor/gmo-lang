@@ -48,9 +48,9 @@ while read -r name sha; do
   [ "$live" = "$sha" ] || fail "cited blob $sha is not the current hash of $path (it is $live): the mirror describes a stale reading of the Gleam code"   # @gate blob-sha-equality
   mirrored_files=$((mirrored_files + 1))
   case "$path" in
-    packages/gleam_ir/src/*) mirrored_ir=$((mirrored_ir + 1)) ;;
-    packages/gleam_parser/src/*) mirrored_parser=$((mirrored_parser + 1)) ;;
-    packages/gleam_analysis/src/*) mirrored_analysis=$((mirrored_analysis + 1)) ;;
+    languages/gmo/packages/gleam_ir/src/*) mirrored_ir=$((mirrored_ir + 1)) ;;
+    languages/gmo/packages/gleam_parser/src/*) mirrored_parser=$((mirrored_parser + 1)) ;;
+    languages/gmo/packages/gleam_analysis/src/*) mirrored_analysis=$((mirrored_analysis + 1)) ;;
   esac
   live_shas="$live_shas $live"
   say "  blob sha current: $path" "$sha"
@@ -101,11 +101,11 @@ say "type_/binding/error.gleam#Reason constructors, live vs Lean Reason" "$(gct 
 elab=$repo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam
 [ -f "$elab" ] || fail "$elab is missing (the census needs the live pass)"
 say "class_/elaborate.gleam#Failure constructors, live vs Lean Failure" "$(gct "$elab" Failure) vs $(lct Failure) (stuck is mirror-only: obligation 3)"
-glit 'packages/gleam_ir/src/*.gleam' 'packages/gleam_ir'
+glit 'languages/gmo/packages/gleam_ir/src/*.gleam' 'languages/gmo/packages/'
 say "  of those, mirrored by this file" "$mirrored_ir"
-glit 'packages/gleam_parser/src/*.gleam' 'packages/gleam_parser'
+glit 'languages/gmo/packages/gleam_parser/src/*.gleam' 'languages/gmo/packages/'
 say "  of those, mirrored by this file" "$mirrored_parser (no surface-syntax theorem: the gap claim docs/world/proposed/surface-ir-bridge.md)"
-glit 'packages/gleam_analysis/src/*.gleam' 'packages/gleam_analysis'
+glit 'languages/gmo/packages/gleam_analysis/src/*.gleam' 'languages/gmo/packages/'
 say "  of those, mirrored by this file" "$mirrored_analysis"
 ctx=$repo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam
 [ -f "$ctx" ] || fail "$ctx is missing (the census names its size: obligation 9)"

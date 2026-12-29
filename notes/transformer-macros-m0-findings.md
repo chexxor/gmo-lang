@@ -19,7 +19,7 @@ M0.5). The M0.5 patches required are listed at the end.
 ## Q1 — interpreter entry point and `Env` construction (kills §2.3)
 
 **Confirmed — no patch needed.** `expression.call(f, args)`
-exists at `packages/gleam_interpreter/src/eyg/interpreter/expression.gleam:33`
+exists at `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/expression.gleam:33`
 and `execute(exp, scope)` at `:22`; both funnel through
 the private `loop` at `:18`. `call` builds its stack from
 `state.CallWith` frames with `builtin.default([])` as the
@@ -32,13 +32,13 @@ found" note is superseded by this reading.
 ## Q2 — transformer-parameter type (kills §2.6 fresh-variable decision)
 
 **Confirmed — open rows.** A `Lambda` parameter is a
-fresh mono: `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:791`
+fresh mono: `languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:791`
 (`binding.mono(level, bindings)`). Record selection
 produces an open row: `contextual.gleam:1118-1120`
 (`select` returns `t.Record(t.RowExtend(l, q(0), q(1)))`
 with fresh tail variables), and `rewrite_row` extends an
 unbound row variable by binding it to a `RowExtend` with
-fresh tail: `packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam:172-191`.
+fresh tail: `languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam:172-191`.
 Case arms inspecting disjoint field sets therefore unify
 into one open record type rather than failing on closed
 rows. The §2.6 fresh-type-variable decision stands.
@@ -48,9 +48,9 @@ rows. The §2.6 fresh-type-variable decision stands.
 **Confirmed — enforced by construction, no patch needed.**
 A `perform` with no `Delimit` frame on the stack breaks
 `UnhandledEffect`:
-`packages/gleam_interpreter/src/eyg/interpreter/state.gleam:263`
+`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:263`
 (`Empty -> Error(break.UnhandledEffect(label, arg))`).
-`ffi.invoke` (`packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam:219-224`)
+`ffi.invoke` (`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam:219-224`)
 builds a `state.Arity1/Arity2` closure and never re-enters
 the `expression` loop, so a builtin cannot smuggle a
 `perform` past the stack. Driving a closure through
@@ -75,7 +75,7 @@ helper.
 
 **Confirmed feasible; the decoder must grow one.**
 `decode_record` returns a plain field list
-(`packages/gleam_analysis/src/eyg/analysis/macro_/expand.gleam:407-421`)
+(`languages/gmo/packages/gleam_analysis/src/eyg/analysis/macro_/expand.gleam:407-421`)
 and `lookup` is first-match only (`expand.gleam:424-436`):
 no exact-field-set or field-type check exists anywhere
 in the expander. Nothing blocks adding one — the field
@@ -91,7 +91,7 @@ case expands the definition before the body
 definition invokes a transformer can be expanded (and
 fuel-charged) before its expanded definition is evaluated.
 `ir.free_variables` exists
-(`packages/gleam_ir/src/eyg/ir/tree.gleam:297-299`) for
+(`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:297-299`) for
 the transitive free-variable closure bounding lazy
 context building. No patch needed.
 
@@ -99,7 +99,7 @@ context building. No patch needed.
 
 **Confirmed — no-recursion stands.** Recursion in ordinary
 code is via the `!fix` builtin only
-(`packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:25-39`,
+(`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:25-39`,
 registered at `:410-411`); there is no fixpoint step in
 `Let` evaluation. A transformer calling itself by name is
 therefore undefined in its own closure env (the closure
@@ -110,7 +110,7 @@ rejects it first. No mechanism to mirror; no patch.
 ## Q8 — guest-side `BitArray` spelling (decides §2.2's `Binary`)
 
 **Opaque pass-through.** The parser produces no `ir.Binary`
-(grep of `packages/gleam_parser/src`: no `Binary`
+(grep of `languages/gmo/packages/gleam_parser/src`: no `Binary`
 constructor), and `Binary` values arise only through the
 `string_to_binary` / `binary_from_integers` builtins
 (`builtin.gleam:259-261`, `:323-325`). A guest transformer
@@ -123,7 +123,7 @@ No patch.
 ## Q9 — interpreter step budget feasibility (gates M4)
 
 **Feasible — one M0.5 patch required.** No step budget or
-fuel exists anywhere in `packages/gleam_interpreter/src/`
+fuel exists anywhere in `languages/gmo/packages/gleam_interpreter/src/`
 (grep: only an unrelated "width budget" comment in
 `simple_debug.gleam:224`). All entry points funnel through
 the single private `loop` in `expression.gleam:18-24`,
@@ -143,9 +143,9 @@ and keep no bound.
 ## Handle encoding check (§2.2 `Handle` row)
 
 **Complete, label-only.** `Handle` is `Handle(label: String)`
-only (`packages/gleam_ir/src/eyg/ir/tree.gleam:40`), the
+only (`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:40`), the
 dag-json codec carries only its label
-(`packages/gleam_ir/src/eyg/ir/dag_json.gleam:123`, `:211`),
+(`languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam:123`, `:211`),
 and the interpreter applies it to a handler value
 (`state.gleam:194`). The `{tag: "handle", label}` encoding
 loses nothing: there is no payload to encode. Confirmed.
@@ -153,7 +153,7 @@ loses nothing: there is no payload to encode. Confirmed.
 ## M0.5 prerequisite patches
 
 - **Step budget (Q9) only.** Landed in
-  `packages/gleam_interpreter` (`expression.gleam`,
+  `languages/gmo/packages/` (`expression.gleam`,
   `break.gleam`, `simple_debug.gleam` plus tests):
   `execute_with_budget` / `call_with_budget` /
   `resume_with_budget`, `break.StepBudgetExhausted(limit)`,

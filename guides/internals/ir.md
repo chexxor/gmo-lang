@@ -27,7 +27,7 @@ Node(m) = #(Expression(m), m)
 
 `m` is whatever the consumer needs: a `source.Location` for the CLI, a type for inference,
 nothing at all for the hub. The expression itself has **21 constructors**, defined in
-[`packages/gleam_ir/src/eyg/ir/tree.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_ir/src/eyg/ir/tree.gleam).
+[`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_ir/src/eyg/ir/tree.gleam).
 
 There is no statement form. A program is one root expression.
 
@@ -87,7 +87,7 @@ That has three consequences that are easy to miss:
 2. **Dependency resolution lives in the IR library.** `tree.gleam` exports `children`,
    `map_children`, `fold`, `fold_post_order`, `rewrite`, `rewrite_with`, `pin` and `locate`.
    Anyone working on a program works through these, not through a syntax tree of their own.
-3. **Type inference and the formal proof operate on the IR.** `packages/gleam_analysis` and
+3. **Type inference and the formal proof operate on the IR.** `languages/gmo/packages/` and
    `formal/lean/Theorems.lean` mirror `Expression(m)` directly. See
    [`guides/internals/understanding_the_formal_proof.md`](/guides/understanding-the-formal-proof).
 
@@ -101,11 +101,11 @@ text ──lex──▶ tokens ──parse──▶ Node(Location) ──▶ ana
                                    └── dag_json ──▶ CAR ──▶ CID  (what the hub stores)
 ```
 
-- The parser is `packages/gleam_parser`; it produces `Node(source.Location)`.
-- `packages/gleam_ir/src/eyg/ir/dag_json.gleam` (228 lines) is the bidirectional JSON codec. It
+- The parser is `languages/gmo/packages/`; it produces `Node(source.Location)`.
+- `languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam` (228 lines) is the bidirectional JSON codec. It
   rejects integers that are not exactly representable as doubles, and it has a fixed constant
   for the CID of `Vacant`.
-- `packages/gleam_ir/src/eyg/ir/car.gleam` (162 lines) wraps the JSON in a CAR v1 (IPLD)
+- `languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam` (162 lines) wraps the JSON in a CAR v1 (IPLD)
   content-addressed archive. CIDs are CIDv1 / sha256 / base32.
 
 You can see the whole pipeline from the CLI: `eyg parse <file>` prints the IR, and

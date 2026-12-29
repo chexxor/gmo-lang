@@ -3,10 +3,10 @@ id: formal.corpus
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-28
+verified_at: 2026-12-29
 verify: "test -f formal/lean/check_corpus.sh && grep -q 'check_corpus.sh' .github/workflows/test.yml && [ \"$(wc -l < formal/lean/corpus/ids.txt)\" = 17 ] && [ \"$(wc -l < formal/lean/corpus/unify/ids.txt)\" = 23 ] && [ \"$(ls formal/lean/corpus/unify/*.txt | grep -vc ids.txt)\" = 23 ]"
 confidence: high
-sources: [formal/lean/check_corpus.sh, formal/lean/Driver.lean, formal/lean/corpus/README.md, formal/lean/corpus/ids.txt, packages/gleam_analysis/test/eyg/analysis/class_/corpus_harness.gleam, packages/gleam_analysis/test/eyg/analysis/class_/corpus_harness_test.gleam, formal/lean/check.sh, guides/internals/understanding_the_formal_proof.md, formal/README.md]
+sources: [formal/lean/check_corpus.sh, formal/lean/Driver.lean, formal/lean/corpus/README.md, formal/lean/corpus/ids.txt, languages/gmo/packages/gleam_analysis/test/eyg/analysis/class_/corpus_harness.gleam, languages/gmo/packages/gleam_analysis/test/eyg/analysis/class_/corpus_harness_test.gleam, formal/lean/check.sh, guides/internals/understanding_the_formal_proof.md, formal/README.md]
 supersedes: null
 superseded_by: null
 ---
@@ -41,13 +41,13 @@ and the counts above come from the gate that does run it.
 | part | where | what it does |
 | --- | --- | --- |
 | fixtures | `formal/lean/corpus/<id>.txt`, listed in `corpus/ids.txt` | one case each: class table, reference table, published instances, program, first inference pass, second-pass report, expected report kind, and the `class_/elaborate_test.gleam` test the case came from |
-| Gleam harness | `packages/gleam_analysis/test/eyg/analysis/class_/corpus_harness.gleam` | builds the real `ir.Node`, `canonical.Class`, `dict.Dict` and `External` values and calls the shipped `class_/elaborate.gleam#elaborate`; prints `CORPUS <id> fp … res …` |
+| Gleam harness | `languages/gmo/packages/gleam_analysis/test/eyg/analysis/class_/corpus_harness.gleam` | builds the real `ir.Node`, `canonical.Class`, `dict.Dict` and `External` values and calls the shipped `class_/elaborate.gleam#elaborate`; prints `CORPUS <id> fp … res …` |
 | Lean driver | `formal/lean/Driver.lean` | reads the fixture text into the mirror's `Expr`, `Class`, `Refs`, `FirstPass`, `Check` and runs the mirror's `elaborate`; prints the same line |
 | unifier probes | `formal/lean/corpus/unify/<id>.txt`, listed in `corpus/unify/ids.txt` | one pair of types plus one binding store, with the mirrored functions it pins and the arm it is built to hit |
 | gate | `formal/lean/check_corpus.sh` | builds the mirror first (`:95`), runs both sides, compares each pair of lines (`:127`), checks each manifest against its fixture directory (`:51`, `:225`), re-derives each fixture's expected report kind from what the pass actually printed (`:151`, `:268`), and requires the probes to cover every mirrored unifier function (`:293`) and at least 15 distinct arms (`:296`) |
 
-The harness is a test module, not source: `packages/*/src` is untouched, and
-`gleam test --target javascript` in `packages/gleam_analysis` passes with the corpus assertions in
+The harness is a test module, not source: `languages/gmo/packages/*/src` is untouched, and
+`gleam test --target javascript` in `languages/gmo/packages/` passes with the corpus assertions in
 `corpus_harness_test.gleam` (119 tests, no failures at this revision).
 
 ## What agreement on the corpus establishes

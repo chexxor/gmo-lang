@@ -14,7 +14,7 @@ implementation is the *loader's* business, not the module's — the same framing
 as an object file with undefined symbols and a linker.
 
 The examples on this page are pinned by
-`packages/loam/test/loam/extern_guide_test.gleam`, which extracts them from
+`languages/gmo/packages/loam/test/loam/extern_guide_test.gleam`, which extracts them from
 this file and runs them through the real loader.
 
 ## A module that names its dependencies

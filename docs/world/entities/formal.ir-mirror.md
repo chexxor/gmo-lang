@@ -2,11 +2,11 @@
 id: formal.ir-mirror
 type: entity
 owner: delegate
-status: suspect
-verified_at: 2026-12-28
-verify: 'B=$(git hash-object packages/gleam_ir/src/eyg/ir/tree.gleam); grep -q "blob $B)" formal/lean/Theorems.lean && grep -q "inductive Expr : Type" formal/lean/Theorems.lean && grep -q "inductive Ref : Type" formal/lean/Theorems.lean && [ "$(grep -cE "^theorem (nodes_eq_children|replaceNode_written|rewrite_shape|rewrite_nodes_length|rewrite_pos) " formal/lean/Theorems.lean)" = 5 ] && grep -q "pub type Expression" packages/gleam_ir/src/eyg/ir/tree.gleam && test -f spec/ir_suite.json'
+status: current
+verified_at: 2026-12-29
+verify: 'B=$(git hash-object languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam); grep -q "blob $B)" formal/lean/Theorems.lean && grep -q "inductive Expr : Type" formal/lean/Theorems.lean && grep -q "inductive Ref : Type" formal/lean/Theorems.lean && [ "$(grep -cE "^theorem (nodes_eq_children|replaceNode_written|rewrite_shape|rewrite_nodes_length|rewrite_pos) " formal/lean/Theorems.lean)" = 5 ] && grep -q "pub type Expression" languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam && test -f spec/ir_suite.json'
 confidence: high
-sources: [packages/gleam_ir/src/eyg/ir/tree.gleam, formal/lean/Theorems.lean, spec/ir_suite.json, guides/internals/understanding_the_formal_proof.md, notes/formal-proof-plan.md]
+sources: [languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam, formal/lean/Theorems.lean, spec/ir_suite.json, guides/internals/understanding_the_formal_proof.md, notes/formal-proof-plan.md]
 supersedes: null
 superseded_by: null
 ---
@@ -15,7 +15,7 @@ superseded_by: null
 
 The IR is the language EYG compiles and runs; the surface text is an adapter to it
 (`spec/README.md`). What is proved about the IR lives in `formal/lean/Theorems.lean`,
-which mirrors `packages/gleam_ir/src/eyg/ir/tree.gleam` (blob `1fb9a7ad351101cd613d82cf5b2af9ebdf5b3dc5`,
+which mirrors `languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam` (blob `1fb9a7ad351101cd613d82cf5b2af9ebdf5b3dc5`,
 cited at `formal/lean/Theorems.lean:359`) as two Lean types: `Ref` (`:363`) for
 `ir/tree.gleam#Reference` and `Expr` (`:373`) for `#Expression`.
 
@@ -42,7 +42,7 @@ kind the class pass does not inspect, and `Cid` is mirrored by an opaque `Nat` (
 
 - IR encoding, decoding, hashing and round-tripping: `spec/ir_suite.json`, run by each runtime.
   A passing suite is evidence, not a proof.
-- Parser output shape: tests under `packages/gleam_parser/src`. No Lean definition of the
+- Parser output shape: tests under `languages/gmo/packages/cloud/src`. No Lean definition of the
   parser exists — see [surface-ir-bridge](../proposed/surface-ir-bridge.md).
 
 ## How it is re-checked
@@ -58,7 +58,7 @@ theorems above to be stated, and requires the Gleam type and the IR suite to exi
   declares the surface syntax unstable ([`spec/README.md:8-9`](../../../spec/README.md)).
 - Not a proof about the whole of `ir/tree.gleam`. The mirror's `Expr` covers the node kinds the
   class pass inspects plus one opaque `other`; the IR has more constructors
-  ([`tree.gleam:16-43`](../../../packages/gleam_ir/src/eyg/ir/tree.gleam)).
+  ([`tree.gleam:16-43`](../../../languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam)).
 - Not a proof about evaluation. The theorems above are about the tree the pass rewrites; no
   reduction relation is stated anywhere in `formal/`.
 - Not a claim that the pass is idempotent or complete. Both stay open

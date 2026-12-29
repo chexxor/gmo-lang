@@ -1,6 +1,6 @@
 # Report — Trust Architect: key-rotation lifecycle UAT
 
-Run: `rot_uat1_20261218233237` · 2026-12-18 · CLI: `packages/gleam_cli/dist/eyg-pkg-mgr`
+Run: `rot_uat1_20261218233237` · 2026-12-18 · CLI: `languages/gmo/packages/gleam_cli/dist/eyg-pkg-mgr`
 (feat/package-manager build) · fixture anchor `http://127.0.0.1:18940` · dead hub origin
 `http://127.0.0.1:1` for every non-directory command.
 

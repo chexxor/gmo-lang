@@ -6,7 +6,7 @@ date: 2026-12-16
 
 # The IR decoder hangs on malformed input
 
-**Status: found 2026-12-16 while writing `packages/gleam_cli/test/eyg/cli/upgrade_test.gleam`.
+**Status: found 2026-12-16 while writing `languages/gmo/packages/gleam_cli/test/eyg/cli/upgrade_test.gleam`.
 Unfixed; the fix shape is a language decision (escalation). Do not "fix" silently.**
 
 ## The bug
@@ -38,7 +38,7 @@ overflow, not a decode error - a robustness hole, not a wrong answer.
 Repro (JS target, this tree):
 
 ```
-cd packages/gleam_cli && gleam test
+cd 1 && gleam test
 ```
 
 with a probe test `source.parse("\"a\"", source.Inline)` - the suite hangs that test

@@ -3,10 +3,10 @@ id: ir-outbox
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-28
-verify: "grep -q 'pub type Expression(m)' packages/gleam_ir/src/eyg/ir/tree.gleam && grep -q 'Perform(label: String)' packages/gleam_ir/src/eyg/ir/tree.gleam && grep -q 'pub type Rule {' packages/touch_grass/src/touch_grass/policy.gleam && grep -q 'pub type Policy(a, meta)' packages/touch_grass/src/touch_grass/policy.gleam && grep -q 'pub fn match_rules(' packages/touch_grass/src/touch_grass/policy.gleam && grep -q 'rule_mapping: List(#(String, policy.Rule))' packages/gleam_cli/src/eyg/cli/overlay.gleam && grep -q 'label_decoder(ir.Perform, meta)' packages/gleam_ir/src/eyg/ir/dag_json.gleam && grep -q 'ir.Perform(x) -> node' packages/gleam_ir/src/eyg/ir/dag_json.gleam && grep -q 'Gated(state.Value(meta))' packages/touch_grass/src/touch_grass/policy.gleam && grep -q 'Car(header: Header, blocks:' packages/gleam_ir/src/eyg/ir/car.gleam && grep -q 'The alternative the first draft rejected for the wrong reason' docs/world/proposed/ir-outbox.md && ! grep -q 'Outbox' packages/gleam_ir/src/eyg/ir/tree.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'pub type Expression(m)' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam && grep -q 'Perform(label: String)' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam && grep -q 'pub type Rule {' languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam && grep -q 'pub type Policy(a, meta)' languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam && grep -q 'pub fn match_rules(' languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam && grep -q 'rule_mapping: List(#(String, policy.Rule))' languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam && grep -q 'label_decoder(ir.Perform, meta)' languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam && grep -q 'ir.Perform(x) -> node' languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam && grep -q 'Gated(state.Value(meta))' languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam && grep -q 'Car(header: Header, blocks:' languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam && grep -q 'The alternative the first draft rejected for the wrong reason' docs/world/proposed/ir-outbox.md && ! grep -q 'Outbox' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam"
 confidence: high
-sources: [packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, packages/gleam_ir/src/eyg/ir/car.gleam, packages/gleam_ir/src/eyg/ir/cid.gleam, packages/touch_grass/src/touch_grass/policy.gleam, packages/gleam_cli/src/eyg/cli/overlay.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, spec/ir_suite.json, spec/evaluation/effects_suite.json, spec/README.md, guides/learn/syntax.md, formal/lean/Theorems.lean, docs/world/proposed/repository-architecture.md, docs/world/proposed/ir-version-attribute.md, docs/world/proposed/attestation-record.md, notes/ffi-research.md, notes/judging-a-language-change.md]
+sources: [languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam, languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, spec/ir_suite.json, spec/evaluation/effects_suite.json, spec/README.md, guides/learn/syntax.md, formal/lean/Theorems.lean, docs/world/proposed/repository-architecture.md, docs/world/proposed/ir-version-attribute.md, docs/world/proposed/attestation-record.md, notes/ffi-research.md, notes/judging-a-language-change.md]
 supersedes: null
 superseded_by: null
 ---
@@ -25,10 +25,10 @@ section is conditional on it; the mechanism below still describes the node hones
 ## Why
 
 `overlay.setup` takes `rule_mapping: List(#(String, policy.Rule))`
-(`packages/gleam_cli/src/eyg/cli/overlay.gleam:106`) and `policy.match_rules` filters the harness
+(`languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam:src/eyg/cli/overlay.gleam`) and `policy.match_rules` filters the harness
 to the effects the mapping mentions: "Any interface in the harness not mentioned by a rule is
 filtered out and will not appear in type inference it can never be called"
-(`packages/touch_grass/src/touch_grass/policy.gleam:37-48`). Every decision already goes through
+(`languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam:src/touch_grass/policy.gleam-48`). Every decision already goes through
 `policy.decide`, answering `Pass(value)` / `Mock(value)`
 (`policy.gleam:110-143`). The policy is real, pure, and a single seam.
 
@@ -41,10 +41,10 @@ What is missing is where the rules come from. They are a CLI argument, which mea
 
 ## What the node would be
 
-- **One node kind.** `packages/gleam_ir/src/eyg/ir/tree.gleam`: add to `Expression(m)` the
+- **One node kind.** `languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam`: add to `Expression(m)` the
   constructor `Outbox(rules: List(#(String, Rule)), policy: state.Value(m))`. It is read once, at
   the root, and does not evaluate.
-- **One `dag_json` row.** `packages/gleam_ir/src/eyg/ir/dag_json.gleam`: a decoder case for a new
+- **One `dag_json` row.** `languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam`: a decoder case for a new
   kind tag and the mirror encoder row; the rules list reuses the existing Cons/Tail encoding
   (`dag_json.gleam:185-186`).
 - **One evaluation rule.** The overlay loop (`overlay.gleam:416`) reads the root node and feeds
@@ -64,14 +64,14 @@ EYG currently keeps two things apart, and the proposal merges them.
 
 - A **request** is what a program needs. It is the effect row, and it is checked statically: a
   program performing a label the platform lacks fails in `check`
-  (`packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam:203`).
+  (`languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam:src/eyg/analysis/type_/binding/unify.gleam`).
 - A **grant** is what the host allows. It is the `rule_mapping` plus the policy value, and it
   belongs to whoever runs the program.
 
 `Outbox` puts the grant inside the term. Three problems follow.
 
 **1. The policy value is the run's data, not the author's.** The gate is
-`Gated(state.Value(meta))` (`packages/touch_grass/src/touch_grass/policy.gleam:23`): it reads a field of a
+`Gated(state.Value(meta))` (`languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam:src/touch_grass/policy.gleam`): it reads a field of a
 policy object supplied at run time. A module author cannot know the consumer's account fields, so
 the node would carry someone else's entitlements.
 
@@ -93,9 +93,9 @@ The earlier answer to the bypass question is correct as far as it goes - the nod
 is not a sidecar.
 
 A CID is the hash of the **term**: `cid.from_tree` hashes `dag_json.to_block(source)`
-(`packages/gleam_ir/src/eyg/ir/cid.gleam:8-22`). The CAR envelope is separate and is **not
+(`languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam:src/eyg/ir/cid.gleam-22`). The CAR envelope is separate and is **not
 hashed**: `Car(header: Header, blocks: List(#(Cid, BitArray)))` with
-`Header(version: Int, roots: List(Cid))` (`packages/gleam_ir/src/eyg/ir/car.gleam:15-22`).
+`Header(version: Int, roots: List(Cid))` (`languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam:src/eyg/ir/car.gleam-22`).
 
 So "this program expects these effects gated on these fields" can live in the envelope, beside the
 CID rather than inside it, with zero impact on the address - exactly the move
@@ -196,12 +196,12 @@ node would carry the policy and the rules, never a handler.
 Run 2026-12-05 from the repository root; every command below exits 0:
 
 ```sh
-grep -n 'Gated(state.Value(meta))' packages/touch_grass/src/touch_grass/policy.gleam
-grep -n 'Car(header: Header, blocks:' packages/gleam_ir/src/eyg/ir/car.gleam
-grep -n 'rule_mapping: List(#(String, policy.Rule))' packages/gleam_cli/src/eyg/cli/overlay.gleam
+grep -n 'Gated(state.Value(meta))' languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam
+grep -n 'Car(header: Header, blocks:' languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam
+grep -n 'rule_mapping: List(#(String, policy.Rule))' languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam
 ```
 
-`! grep -q 'Outbox' packages/gleam_ir/src/eyg/ir/tree.gleam` confirms the node does not exist yet;
+`! grep -q 'Outbox' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam` confirms the node does not exist yet;
 `cid.gleam:8-22` shows the CID hashes the term block only; `grep -n 'inductive Expr'
 formal/lean/Theorems.lean` returns line 390. The criteria applied in this review are
 `notes/judging-a-language-change.md` and `docs/world/decisions/ADR-002-ffi-two-axes.md`.

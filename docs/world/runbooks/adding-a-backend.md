@@ -3,10 +3,10 @@ id: adding-a-backend
 type: runbook
 owner: human
 status: current
-verified_at: 2026-12-28
-verify: "test -f packages/gleam_compiler/src/eyg/compiler/js.gleam && test -f packages/gleam_interpreter/src/eyg/interpreter/state.gleam && test -f spec/ir_suite.json && test -f spike/eyg2wasm/RESULTS.md && test -f spike/eyg2llvm/RESULTS.md && grep -q 'no syntax' spec/README.md"
+verified_at: 2026-12-29
+verify: "test -f languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam && test -f languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam && test -f spec/ir_suite.json && test -f spike/eyg2wasm/RESULTS.md && test -f spike/eyg2llvm/RESULTS.md && grep -q 'no syntax' spec/README.md"
 confidence: high
-sources: [spec/README.md, guides/build/ir_backends.md, packages/gleam_compiler/src/eyg/compiler/ir.gleam, packages/gleam_interpreter/src/eyg/interpreter/state.gleam, spike/eyg2wasm/RESULTS.md, spike/eyg2llvm/RESULTS.md]
+sources: [spec/README.md, guides/build/ir_backends.md, languages/gmo/packages/gleam_compiler/src/eyg/compiler/ir.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam, spike/eyg2wasm/RESULTS.md, spike/eyg2llvm/RESULTS.md]
 ---
 
 # Adding a second runtime or compiler for EYG
@@ -28,12 +28,12 @@ is not. State the boundary in the backend's README.
 
 ## 2. Read the nodes, do not reshape them
 
-Use the helpers in `packages/gleam_ir/src/eyg/ir/tree.gleam`: `children`, `map_children`, `fold`,
+Use the helpers in `languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam`: `children`, `map_children`, `fold`,
 `fold_post_order`, `rewrite`, `rewrite_with`, `pin`, `locate`. Do not build your own tree type.
 
 ## 3. Write a private lowering
 
-`packages/gleam_compiler/src/eyg/compiler/ir.gleam` (128 lines) is the model: `unnest`, `alpha`,
+`languages/gmo/packages/gleam_compiler/src/eyg/compiler/ir.gleam` (128 lines) is the model: `unnest`, `alpha`,
 then `k`-conversion, which rewrites impure applications into `let`-sequences and uses the metadata
 slot (`Node(Bool)`) as a purity flag. The lowered form is internal. It is never published and never
 addressed by a CID.
@@ -54,14 +54,14 @@ silently changing a language's meaning.
 
 - `spec/ir_suite.json` — 22 cases, one per constructor, each with the expected CID.
 - `spec/evaluation/core_suite.json` — 27; `builtins_suite.json` — 70; `effects_suite.json` — 10.
-- The reference interpreter (`packages/gleam_interpreter`) is what "correct" means; `eyg eval -c`
+- The reference interpreter (`languages/gmo/packages/`) is what "correct" means; `eyg eval -c`
   gives you the expected output for any fixture.
 
 A backend is done when it passes the suites it claims to support, not when it emits code.
 
 ## 6. Effects
 
-Effects are data (`packages/loam/src/loam/platform/computer.gleam` defines the CLI's effect
+Effects are data (`languages/gmo/packages/loam/src/loam/platform/computer.gleam` defines the CLI's effect
 surface). A backend needs one delimited-continuation mechanism plus a handler table. If the target
 has no resumable stack, the two known options are stack copying into linear memory or
 CPS — see `notes/ir-design-landscape.md`.

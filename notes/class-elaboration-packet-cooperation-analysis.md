@@ -55,7 +55,7 @@ whatever happens to be imported.
 
 ## EYG, verified against the tree
 
-- `opt_in.elaborate_tree` (`packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:110-135`)
+- `opt_in.elaborate_tree` (`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:110-135`)
   builds `execute.State` with `store: None`; `check.gleam:77`,
   `run.gleam:128`, `eval.gleam:63`, `script.gleam:59` open
   `store.open(config.dirs)`. The install gap in the source note is real.
@@ -75,7 +75,7 @@ whatever happens to be imported.
 
 ### S1. Open the local store in `elaborate_tree` — **adopt first**
 No format change; `lookup_reference` already consults the store before
-the hub (`packages/loam/src/loam/execute.gleam:365-382`). Every other
+the hub (`languages/gmo/packages/loam/src/loam/execute.gleam:365-382`). Every other
 language system gets this for free because instances live in the
 compiled unit; EYG must do it explicitly. *Implementation points:*
 one-line `store: Some(store.open(config.dirs))` in `elaborate_tree`;

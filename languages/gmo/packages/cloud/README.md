@@ -104,8 +104,8 @@ On the bot page choose "Reset Token" and copy the token.
 Enable "Message Content Intent".
 enable "Developer Mode" to copy server and channel IDs from the ui.
 
-Set `DISCORD_BOT_TOKEN` in the local, gitignored `packages/cloud/.env.local` file.
-It is not loaded automatically. From `packages/cloud`, check authentication:
+Set `DISCORD_BOT_TOKEN` in the local, gitignored `languages/gmo/packages/cloud/.env.local` file.
+It is not loaded automatically. From `languages/gmo/packages/`, check authentication:
 
 ```sh
 (set -a; source .env.local; set +a; gleam dev discord)

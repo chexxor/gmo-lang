@@ -63,13 +63,13 @@ macro being expanded; exhaustion is never a type error.
 
 ## Where the code lives
 
-- `packages/gleam_analysis/src/eyg/analysis/macro_/expand.gleam`
+- `languages/gmo/packages/gleam_analysis/src/eyg/analysis/macro_/expand.gleam`
   — pure expansion over `ir.Node(source.Location)`:
   scope sets (internal uniquifiers), spans/origin
   carried on every introduced node, canonicalisation or
   erasure of scope information before the expanded tree
   is returned, fuel accounting. No IO, no effects.
-- `packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam`
+- `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam`
   — `with_macros`, the thin wrapper mirroring
   `with_classes`.
 - Dictionary insertion is the first consumer, inside the

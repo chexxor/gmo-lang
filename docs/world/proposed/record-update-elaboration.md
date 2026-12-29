@@ -2,8 +2,8 @@
 id: record-update-elaboration
 type: adr
 owner: delegate
-status: suspect
-verified_at: 2026-12-28
+status: proposed
+verified_at: 2026-12-29
 verify: "git show pre-remove-ir-node:packages/gleam_ir/src/eyg/ir/tree.gleam | grep -q 'Remove(label: String)' && git show pre-remove-ir-node:packages/gleam_ir/src/eyg/ir/dag_json.gleam | grep -q '\"r\" -> label_decoder(ir.Remove' && ! grep -q 'Remove(label: String)' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam && grep -q 'ir.Overwrite(label) -> value(v.Partial' languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam && grep -q 'Record Update (Extension Spread)' guides/learn/syntax.md && ! grep -q 'ir.Label' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam && eyg eval -c 'let p = {name: \"a\"} {age: 2, ..p}' | grep -q 'age: 2'"
 confidence: medium
 sources: [languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam, languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam, guides/learn/syntax.md, docs/world/proposed/row-polymorphism.md, docs/world/proposed/record-merge.md, docs/world/proposed/record-reflection.md, docs/world/proposed/typed-expansion-track.md, notes/tier1-scope.md]
@@ -71,7 +71,7 @@ spread semantics. Sugar is the only part that gives
 
 **Delivered differently, 2026-12-27 (goal my6i9jc4-lvdcfw).**
 No parser change: the same five operations ship as macro
-transformers in `examples/macros/field_macros.eyg`, expanding
+transformers in `eyg_packages/pantry/records_macros.gmo`, expanding
 to the bare `Select`/`Overwrite`/`Extend`/`Tag`/`Case`
 encodings. `remove` is absent (`Remove` is not on this
 branch); the sugar itself is deferred, 2b (§2) unaffected.
@@ -97,7 +97,7 @@ or a builtin by default.
 
 1. Sugar + library (`update`, `rename`, one codec) alongside the
    existing syntax, tests wired into root `entry.eyg`. **Delivered
-   in macro form, 2026-12-27**: `field_macros.eyg` plus
+   in macro form, 2026-12-27**: `eyg_packages/pantry/records_macros.gmo` plus
    `pantry.records.compose`/`when`. Parser sugar deferred.
 2. Differential: desugar `{..}` through §2 and compare against
    the current `Extend` lowering on the existing suite.
@@ -175,7 +175,7 @@ what each route still buys. All four were checked with `eyg eval`
    record type, no unification. Type-directed macros are a
    separate host-first track, not Tier 2
    (`docs/world/proposed/typed-expansion-track.md`). Same
-   known-label limit as rebuild, plus the `--macros` flag.
+   known-label limit as rebuild (macros are always on in gmo).
 
 Answers to the report's questions on this branch: (1) hiding
 for serialization and exact equality needs real removal;

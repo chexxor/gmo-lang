@@ -22,7 +22,7 @@ commit 21c7313a (`eyg record` became `eyg package`, `eyg pack` became
 A first-time user following the help text alone is sent to two dead commands.
 Re-confirmed by persona 1 (P1.1), persona 2 (P2.4) and persona 4 (H1-H3).
 Disposition: fixed in task-guides-sync - the help text in
-`packages/gleam_cli/src/eyg/cli/args.gleam` now names `bundle` and
+`languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam` now names `bundle` and
 `package init/publish/show/resolve`, and `args_test.gleam` pins the new
 lines; the rebuilt binary carries it (see task-closeout).
 
@@ -56,7 +56,7 @@ has nothing to check the key against") - the pointer and the key are still
 fetched from the anchor. The witness tier answers only when the anchor is
 up (pointer and key fetchable) but has lost the record bytes. Disposition:
 fixed in task-guides-sync - the resolve summary line in
-`packages/gleam_cli/src/eyg/cli/resolve.gleam` is reworded, and the
+`languages/gmo/packages/gleam_cli/src/eyg/cli/resolve.gleam` is reworded, and the
 witness-tier paragraph in `guides/packages.md` says what the tier answers.
 
 ## F5 - an anchor-resolved name is not consumable by a program (deferred, trigger named)
@@ -216,8 +216,8 @@ shell/tui input and the program rule (must end with an expression) stated.
 
 ### F21 - publishing_modules.md cited `parse_input` in the wrong file (persona 4, P4.9)
 
-The citation pointed at `packages/loam/src/loam/source.gleam`; the
-function lives in `packages/touch_grass/src/touch_grass/source.gleam`. The
+The citation pointed at `languages/gmo/packages/loam/src/loam/source.gleam`; the
+function lives in `languages/gmo/packages/touch_grass/src/touch_grass/source.gleam`. The
 behavioural claim (default dialect) is accurate. Disposition: fixed in
 task-guides-sync - the citation now names the right path (path only, no
 line number, per the docs-style rules).
@@ -337,7 +337,7 @@ regression check.
 ## Environment facts (not findings)
 
 - Worktree CLI built with `bun build --compile` from
-  `packages/gleam_cli/dist/eyg-pkg-mgr`; reports `eyg "dev"`. The host binary
+  `languages/gmo/packages/gleam_cli/dist/eyg-pkg-mgr`; reports `eyg "dev"`. The host binary
   at `~/.local/bin/eyg` tracks the shared checkout's branch and lags this
   worktree - every practice run below uses the worktree binary.
 - Fixture anchor: `uat/anchor/bin/fixture_anchor.py`, serving
@@ -445,7 +445,7 @@ deferral was kept without recording why its trigger has not fired.
   rebuilt binary carries all five swept gleam_cli diagnostic strings and
   none of the swept-away ones. Two older strings remain in the binary
   ("a package name cannot be empty", "the package @") but they are
-  loam's own diagnostics (packages/loam/src/loam/records.gleam, ns.gleam,
+  loam's own diagnostics (languages/gmo/packages/loam/src/loam/records.gleam, ns.gleam,
   execute.gleam), outside this goal's sweep boundary; the binary
   faithfully represents the tree. Extending the vocabulary to loam's
   diagnostics is a separate pass, not a gap in this artifact.
@@ -483,18 +483,18 @@ deferral was kept without recording why its trigger has not fired.
 2. F12 + F30 - **Decision 2: operator approved A.** The tightening lives
    at the CLI boundary: `cultivar init` and `add --as` refuse names the
    `@` grammar cannot spell, via a shared rule in
-   `packages/gleam_cli/src/eyg/cli/internal/names.gleam`
+   `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/names.gleam`
    (`[a-z_][a-z0-9_]*`). The charset follows the lexer (ground truth:
    `@_pkg` parses, `@1pkg` and `@MyPkg` do not), which is slightly wider
    than guides/syntax.md's "starts with a lowercase letter" wording.
-   `packages/loam` is unchanged: legacy records keep resolving, and the
+   `languages/gmo/packages/` is unchanged: legacy records keep resolving, and the
    loam diagnostic-vocabulary sweep (F28-style) stays a separate pass.
 
 ### Residual closed (2026-12-18): the registry-conflict path is now tested
 
 Residual (c) of the F5 note above is closed. New screenplay test
 `a_previously_added_name_is_refused_unless_forced_test` in
-`packages/gleam_cli/test/eyg/cli/resolve_screenplay_test.gleam` builds the
+`languages/gmo/packages/gleam_cli/test/eyg/cli/resolve_screenplay_test.gleam` builds the
 add-then-resolve state directly: a registry record with no pin - exactly
 what `eyg add` leaves (add.gleam `record_it` writes the record, no pin) -
 then asserts (1) resolve without `--force` refuses naming the existing
@@ -787,7 +787,7 @@ Captured from the automated Formalist run (drift row C3).
 `guides/ir.md` intro: "the proof that it is true in code is one line:
 `loam/source.gleam`'s `parse_with/3` tries `json.parse(code, dag_json.decoder(...))`
 **before** it tries the text parser." Actual: `parse_with/3` is defined at
-`packages/touch_grass/src/touch_grass/source.gleam:71`; `loam/source.gleam`
+`languages/gmo/packages/touch_grass/src/touch_grass/source.gleam:71`; `loam/source.gleam`
 is a 39-line input/path helper (`read_input`, `resolve_filepath`) that
 imports touch_grass/source and defines no parse function. The behaviour
 itself is real and was reproduced exactly: both parses print byte-identical
@@ -891,7 +891,7 @@ Severity: harness (doc-class). Disposition: deferred. Named trigger: the Run
 Captured while sweeping every `loam/source` citation in `guides/` for the F47 pattern note
 (the P4.9 recurrence check). The origin table in `guides/compilation_pipeline.md` section 2
 lists `Disk(path)`, `Inline`, `Pipe`, `Repl` and `Content(cid)`/`Release(package, version,
-cid)`. The shipped type at `packages/touch_grass/src/touch_grass/source.gleam:31-36` has
+cid)`. The shipped type at `languages/gmo/packages/touch_grass/src/touch_grass/source.gleam:31-36` has
 exactly four variants: `Inline`, `Content(cid)`, `Release(package, version, cid)`,
 `Host(path)`.
 

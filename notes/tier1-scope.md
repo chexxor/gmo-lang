@@ -10,16 +10,16 @@ Read 2026-12-27 against `packages/{gleam_parser,gleam_ir,gleam_analysis,gleam_in
 
 ## Extension spread — parser only
 
-- `packages/gleam_parser/src/eyg/parser/parser.gleam`: `do_record`'s
+- `languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam`: `do_record`'s
   `..` branch (~L911–921) calls `build_overwrite`, which emits
   `ir.Overwrite` for every assignment before `..`; `build_record`
   emits `ir.Extend`. `do_record` is the only surface producer of
   `Overwrite`.
-- `packages/gleam_analysis/.../levels_j/contextual.gleam`: `extend(l)`
+- `languages/gmo/packages/gleam_analysis/.../levels_j/contextual.gleam`: `extend(l)`
   (L1106) already types `Record(q(1)) -> Record(RowExtend(l, q(0), q(1)))`;
   `overwrite(l)` (L1110) requires the label in the input row. `prim`
   dispatch at L983–997.
-- `packages/gleam_interpreter/src/eyg/interpreter/state.gleam` L162–176:
+- `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam` L162–176:
   `Extend` is unconditional `dict.insert`; `Overwrite` checks presence
   first. Runtime behaviour of the two is otherwise identical.
 - Decision: emit `Extend` from the `..` branch (i.e. reuse

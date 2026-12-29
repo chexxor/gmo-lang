@@ -15,7 +15,7 @@ is a concept in this repository, but there is no playground, and no page that
 describes one. The only mention in the tree is a commented-out sentence in the
 website's documentation view:
 
-    packages/website/src/website/routes/documentation/view.gleam:345
+    languages/gmo/packages/website/src/website/routes/documentation/view.gleam:345
     //   "The three refererences in this example are available in the web playgrounds.",
 
 A commented line is a marker of intent, not a feature. Registering the gap

@@ -3,10 +3,10 @@ id: ir-version-attribute
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-28
-verify: "grep -q 'Header(version: Int, roots: List(v1.Cid))' packages/gleam_ir/src/eyg/ir/car.gleam && grep -q 'car.Header(version: 1, roots: \\[cid\\])' packages/gleam_hub/src/eyg/hub/client.gleam && ! grep -q '\"version\"' spec/ir_suite.json && ! grep -q 'ir_version\\|dialect' packages/hub/src/hub/modules/data.gleam && grep -q 'cid.from_tree(source) == root' packages/hub/src/hub/modules/bundle.gleam && grep -q 'There are no optional fields' spec/README.md"
+verified_at: 2026-12-29
+verify: "grep -q 'Header(version: Int, roots: List(v1.Cid))' languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam && grep -q 'car.Header(version: 1, roots: \\[cid\\])' languages/gmo/packages/gleam_hub/src/eyg/hub/client.gleam && ! grep -q '\"version\"' spec/ir_suite.json && ! grep -q 'ir_version\\|dialect' languages/gmo/packages/hub/src/hub/modules/data.gleam && grep -q 'cid.from_tree(source) == root' languages/gmo/packages/hub/src/hub/modules/bundle.gleam && grep -q 'There are no optional fields' spec/README.md"
 confidence: high
-sources: [packages/gleam_ir/src/eyg/ir/car.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, packages/gleam_ir/src/eyg/ir/cid.gleam, packages/gleam_hub/src/eyg/hub/client.gleam, packages/hub/src/hub/modules/bundle.gleam, packages/hub/src/hub/modules/data.gleam, packages/hub/priv/migrations/20260401191017-create_module_table.sql, spec/README.md, spec/ir_suite.json, guides/build/ir_backends.md, guides/internals/ir.md]
+sources: [languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam, languages/gmo/packages/gleam_hub/src/eyg/hub/client.gleam, languages/gmo/packages/hub/src/hub/modules/bundle.gleam, languages/gmo/packages/hub/src/hub/modules/data.gleam, languages/gmo/packages/hub/priv/migrations/20260401191017-create_module_table.sql, spec/README.md, spec/ir_suite.json, guides/build/ir_backends.md, guides/internals/ir.md]
 supersedes: null
 superseded_by: null
 ---
@@ -29,14 +29,14 @@ against**. Four facts, all measured or read on `modula` at `98f8a49`:
 
 - the IR JSON has no version key, and `spec/ir_suite.json` (22 conformance cases) has none
   either;
-- the CAR envelope carries `version: 1` (`packages/gleam_ir/src/eyg/ir/car.gleam:21`) - that is
+- the CAR envelope carries `version: 1` (`languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam:src/eyg/ir/car.gleam`) - that is
   the CARv1 format version, not the EYG dialect version, and the hub reads it only to reject a
-  non-1 CAR (`packages/hub/src/hub/modules/bundle.gleam:11,40`);
+  non-1 CAR (`languages/gmo/packages/hub/src/hub/modules/bundle.gleam:src/hub/modules/bundle.gleam,40`);
 - the `modules` table is `cid, source, inserted_at`
-  (`packages/hub/priv/migrations/20260401191017-create_module_table.sql`), so a stored module
+  (`languages/gmo/packages/hub/priv/migrations/20260401191017-create_module_table.sql`), so a stored module
   knows nothing about the toolchain that produced it;
 - unknown *keys* are silently dropped: `dag_json.to_data_model` keeps only the term
-  (`packages/gleam_ir/src/eyg/ir/dag_json.gleam:169-170`), so a key a consumer adds is erased on
+  (`languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam:src/eyg/ir/dag_json.gleam-170`), so a key a consumer adds is erased on
   the first re-encode. Unknown *node codes* fail hard.
 
 The consequence is asymmetric and dangerous: a document from a future dialect that uses a new
@@ -59,13 +59,13 @@ from `LangRef` version.
 
 The CAR header is already that container and it is **not hashed**: the root CID identifies the
 root block, and the hub verifies the root CID against the block content
-(`packages/hub/src/hub/modules/bundle.gleam:19`), not the CAR bytes. Adding a field to the
+(`languages/gmo/packages/hub/src/hub/modules/bundle.gleam:src/hub/modules/bundle.gleam`), not the CAR bytes. Adding a field to the
 header therefore does not move a single address.
 
 Three changes, in order of importance:
 
 1. **Stamp it.** `car.Header` gains a dialect stamp. Concretely, in
-   `packages/gleam_hub/src/eyg/hub/client.gleam:180`, where the bundle is built today as
+   `languages/gmo/packages/gleam_hub/src/eyg/hub/client.gleam:src/eyg/hub/client.gleam`, where the bundle is built today as
    `car.Header(version: 1, roots: [cid])`, add a second field recording the IR revision and the
    toolchain that produced the document.
 2. **Read it and refuse on misunderstanding.** Adopt the JVM rule for versions and *not* the
@@ -134,13 +134,13 @@ everything else.
 ## Cost and risk
 
 - The CAR header is written by `car.encode` with a comment at
-  `packages/gleam_ir/src/eyg/ir/car.gleam:118-119` about writing fields in the order real
+  `languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam:src/eyg/ir/car.gleam-119` about writing fields in the order real
   archives use so a read-write round trip is byte identical. Adding a field changes that
   byte-for-byte round trip; the change must be made in both `encode` and `decode` in the same
   commit or archives will stop reproducing themselves (`encode` at `:115`, `decode` at `:59`).
 - Nothing else carries the header onward: `bundle.from_car` returns only the root CID and the
   modules reachable through `Reference(Content(cid))` nodes
-  (`packages/hub/src/hub/modules/bundle.gleam:84-92`), so a block the term does not reference is
+  (`languages/gmo/packages/hub/src/hub/modules/bundle.gleam:src/hub/modules/bundle.gleam-92`), so a block the term does not reference is
   dropped before insertion.
 - A version nobody checks is worse than no version: it invites the false confidence that a
   document is compatible when it merely has a number. The value comes entirely from step 2, the
@@ -157,7 +157,7 @@ Run on 2026-12-04 from the repository root, branch `modula`, HEAD `98f8a49`, ins
 
 ```sh
 grep -c '"version"' spec/ir_suite.json   # 0, exit 1
-grep -n 'Header(version' packages/gleam_ir/src/eyg/ir/car.gleam   # line 21, exit 0
+grep -n 'Header(version' languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam   # line 21, exit 0
 eyg parse -c '{"0":"i","v":1,"doc":"hello"}'   # prints {"0":"i","v":1}, exit 0
 eyg eval -c '{"0":"q"}'                        # error: unexpected "0", exit 1
 ```

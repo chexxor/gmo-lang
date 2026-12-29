@@ -48,11 +48,11 @@ Wall (quote): embedding guide's install list omits `loam` entirely, yet extern.m
 
 Path in order:
 1. `guides/build/ir_backends.md` — backend definition, existing backends (CEK interpreter, JS transpiler), 10-point contract, three non-translating constructors (Perform/Handle, Reference, value model).
-2. Same page immediately sends reader to `guides/internals/ir.md` (forbidden tier for this run) and to `packages/gleam_ir/src/eyg/ir/tree.gleam` / `spec/` for node shape.
+2. Same page immediately sends reader to `guides/internals/ir.md` (forbidden tier for this run) and to `languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam` / `spec/` for node shape.
 3. `guides/build/implementing.md` — conformance bar: four suites (`spec/ir_suite.json`, `spec/evaluation/{core,effects,builtins}_suite.json`), steps 1–5; assumes "the IR semantics reference is open next to you".
 4. `guides/build/ffi_overview.md` — compile boundary `{Alert, Log}` / StandardOut refusal (useful, but about the shipped JS backend, not a new one).
 
-Wall (quote): "the language does not have a syntax (`guides/internals/ir.md`), so a backend never parses: it reads a DAG of nodes whose shape is fixed by `packages/gleam_ir/src/eyg/ir/tree.gleam`". The build tier states the contract but the IR definition itself sits behind the internals wall; the suites that define conformance sit in `spec/`, outside the tier. A toolchain developer cannot write a backend from build-tier pages alone.
+Wall (quote): "the language does not have a syntax (`guides/internals/ir.md`), so a backend never parses: it reads a DAG of nodes whose shape is fixed by `languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam`". The build tier states the contract but the IR definition itself sits behind the internals wall; the suites that define conformance sit in `spec/`, outside the tier. A toolchain developer cannot write a backend from build-tier pages alone.
 
 ### Recommendation: EXPERIMENTER-SPLIT
 

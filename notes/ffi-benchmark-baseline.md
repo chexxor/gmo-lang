@@ -12,13 +12,13 @@ produces it is in the repository so the number can be re-run rather than trusted
 
 ## The command
 
-From the repository root, after `gleam build` in `packages/gleam_cli`:
+From the repository root, after `gleam build` in `languages/gmo/packages/`:
 
 ```
-node packages/gleam_cli/bin/bench.mjs --reps 11 --n 2000
+node languages/gmo/packages/gleam_cli/bin/bench.mjs --reps 11 --n 2000
 ```
 
-The harness is `packages/gleam_cli/bin/bench.mjs`. `packages/gleam_cli/bin/eyg-dev.mjs` is the
+The harness is `languages/gmo/packages/gleam_cli/bin/bench.mjs`. `languages/gmo/packages/gleam_cli/bin/eyg-dev.mjs` is the
 CLI entry point it uses - the Gleam dev build run by node, so the measurement runs against the
 source at HEAD instead of against a stale `dist/eyg`. Point it at a built binary with
 `EYG_BIN=./packages/gleam_cli/dist/eyg`.
@@ -33,7 +33,7 @@ For each builtin the harness runs the *same* IR twice:
 Each program calls the builtin N times inside a fold. The median over `--reps` runs is reported,
 with each side's own startup subtracted (measured by running the same command on a bare
 integer). The programs actually run are written to
-`packages/gleam_cli/build/bench/sources.txt` so a row can be audited.
+`languages/gmo/packages/gleam_cli/build/bench/sources.txt` so a row can be audited.
 
 ## The numbers
 
@@ -87,7 +87,7 @@ the harness measures. The error is in the note, not in the code.
 
 1. **A literal list of 300 integers is a term the dev build cannot rewrite.** `!list_fold`
    over a literal list dies at 300 elements with `RangeError: Maximum call stack size exceeded`
-   in `packages/gleam_ir/build/.../eyg/ir/tree.mjs`'s `rewrite` (`recur` at line 733 of the
+   in `languages/gmo/packages/gleam_ir/build/.../eyg/ir/tree.mjs`'s `rewrite` (`recur` at line 733 of the
    generated JS). The bun-compiled `dist/eyg` handles a 2000-element literal on the same
    machine. So the depth limit is node's stack in the dev build, not a rule of the language,
    and it is why every row but `list_fold` folds over a binary built from one string literal:

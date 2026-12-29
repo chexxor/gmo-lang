@@ -10,7 +10,7 @@ For using class dictionaries, see the user-facing guide
 is the internals reference.
 
 This page documents the class-dictionary functionality added on the `modula` branch.
-It is experimental, in `packages/gleam_analysis/src/eyg/analysis/class_/`, and it is
+It is experimental, in `languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/`, and it is
 opt-in: no command runs the pass unless it is given a class table with
 `--classes <table>` (`--classes -` reads the table from stdin).
 
@@ -24,14 +24,14 @@ opt-in: no command runs the pass unless it is given a class table with
   that writes a class name where a dictionary belongs still fails in them when the flag is
   absent, and has always failed, with an undefined-variable error - which is exactly what
   the `run`, `eval` and `check` fences on this page record.
-- the pass is exercised by `gleam test` in `packages/gleam_analysis` and in
-  `packages/gleam_cli`, where `test/eyg/cli/class_holes_test.gleam` pins what `check`,
+- the pass is exercised by `gleam test` in `languages/gmo/packages/` and in
+  `languages/gmo/packages/`, where `test/eyg/cli/class_holes_test.gleam` pins what `check`,
   `eval` and `run` still do with a class name, and
   `test/eyg/cli/guide_fences_test.gleam` runs every example on this page. `aok` tests run
   surface EYG programs, so they cannot reach the pass either.
 - there is no published package for this module and its path may move. `elaborate` is not
   in a published `eyg` binary yet: every `elaborate` result on this page was produced by a
-  build of this branch with `cd packages/gleam_cli && gleam run --target javascript
+  build of this branch with `cd 1 && gleam run --target javascript
   --runtime bun --module eyg_cli -- elaborate …`, shortened here to `eyg elaborate`.
 
 So every selection this page states is a result a command printed, not a claim the page
@@ -43,22 +43,22 @@ Re-check who calls the pass:
 grep -rn "import eyg/analysis/class_/elaborate" packages --include=*.gleam
 ```
 
-Six hits, and only two of them are non-test code: `packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam`
-(the pass' only call site, line 122) and `packages/gleam_cli/src/eyg/cli/internal/class_table.gleam`
+Six hits, and only two of them are non-test code: `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam`
+(the pass' only call site, line 122) and `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/class_table.gleam`
 (the JSON reader it uses). The other four are tests - the pass' own test in the analysis
 package, the corpus harness in that package, and the CLI's two test files. `eyg/cli/elaborate.gleam`
 itself calls the pass through `opt_in.elaborate_tree`, which is why it does not appear in this
 grep: the wiring lives in one module so the commands cannot disagree about it.
 
 A wider `grep -rn "class_/elaborate" packages --include=*.gleam` prints 13 lines across nine
-files; the seven extra lines are comments in `packages/gleam_analysis` source and tests that
+files; the seven extra lines are comments in `languages/gmo/packages/` source and tests that
 point at the pass without calling it.
 
 ## How the examples are written
 
 Every `eyg` fence on this page is a program, and the fence records what happened when it
 was run. The gate that checks this is
-`packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam`; it reads this file and
+`languages/gmo/packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam`; it reads this file and
 `guides/learn/syntax.md`, takes each fence, and executes it. A fence on this page begins with one
 of four mode lines:
 
@@ -85,7 +85,7 @@ without it - the same switch a reader gets at the command line. `guides/learn/sy
 tour written in fragments, so there only fences that carry a mode line are executed;
 here, as always, every fence must have one.
 
-At this revision `gleam test --target javascript --runtime bun` in `packages/gleam_cli`
+At this revision `gleam test --target javascript --runtime bun` in `languages/gmo/packages/`
 prints `173 passed, no failures` and exits 0, and that line is the whole gate: 21 fences
 on this page, 21 mode lines, 30 recorded outputs, 6 recorded errors, 8 `// needs:` lines,
 plus 2 fences in `guides/learn/syntax.md` - 2 mode lines, 2 recorded outputs, 1 recorded error.
@@ -274,7 +274,7 @@ so `c_any` is a class' blanket entry, one dictionary for every type the class ha
 entry for. In the mirror the same nine cases are `intHead`, `stringHead`, `binaryHead`, `listHead`,
 `funHead`, `promiseHead`, `recordHead`, `unionHead` and `openHead` (`Theorems.lean:329`);
 `any` is `openHead`, the fall-through in `head_of` for a type whose head is none of the seven. See `head_of` in
-`packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam` and `head_name` in
+`languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam` and `head_name` in
 `elaborate.gleam`; the names, including `promise` (a type carrying an effect row - what
 `perform` gives you) and the sorted label order, are pinned by `head_naming_test`.
 
@@ -455,7 +455,7 @@ elaborate tests pin it - is the rewritten program as IR JSON, one line, exactly 
 it is byte-identical to `eyg parse` of the same program written with every instance named
 by hand (the "runs now" fence above); that equality is pinned by
 `the_rewrite_is_the_program_written_by_hand_test` in
-`packages/gleam_cli/test/eyg/cli/elaborate_test.gleam`, which also requires the class name
+`languages/gmo/packages/gleam_cli/test/eyg/cli/elaborate_test.gleam`, which also requires the class name
 to be gone from what the command prints.
 
 ### Instances the program does not have in scope
@@ -480,9 +480,9 @@ recorded here because it needs a hub to publish against; the behaviour is pinned
 `a_table_can_name_an_instance_in_another_module_test`,
 `an_instance_without_a_content_id_is_rejected_test` and
 `a_content_id_that_is_not_one_is_rejected_test` in
-`packages/gleam_cli/test/eyg/cli/internal/class_table_test.gleam`, and by
+`languages/gmo/packages/gleam_cli/test/eyg/cli/internal/class_table_test.gleam`, and by
 `a_selection_line_names_the_module_a_dictionary_came_from_test` in
-`packages/gleam_cli/test/eyg/cli/elaborate_test.gleam`.
+`languages/gmo/packages/gleam_cli/test/eyg/cli/elaborate_test.gleam`.
 
 Every other command still fails on the class name, exactly as it always did:
 
@@ -495,7 +495,7 @@ perform StandardOut(sum_pair(monoid, 1, 2))
 
 (`eyg check` words the same failure `error: missing variable 'monoid'` with hint `check
 'monoid' is defined`.) Both halves of that - the failure elsewhere and the selection here -
-are pinned by `packages/gleam_cli/test/eyg/cli/class_holes_test.gleam`.
+are pinned by `languages/gmo/packages/gleam_cli/test/eyg/cli/class_holes_test.gleam`.
 
 ## Example 2: a test double that no call site has to know about
 
@@ -577,7 +577,7 @@ answering a question it cannot ask.
 ## Every report, as it renders
 
 `debug.render_reason` and `debug.hint` in
-`packages/gleam_analysis/src/eyg/analysis/type_/binding/debug.gleam` are what a CLI would
+`languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/debug.gleam` are what a CLI would
 print; `dictionary_reasons_test` and `the_class_pass_reasons_are_honest_test` pin these
 strings.
 
@@ -591,7 +591,7 @@ means the rewritten program still fails to type-check; `ok` means a rewrite was 
 mirror adds ONE constructor the Gleam pass does not have, `stuck` (obligation 3): it reports fuel
 exhaustion, which the unbounded Gleam code cannot reach (`formal/lean/Theorems.lean`, `Failure`).
 `malformed` is in both - a live Gleam constructor
-(`packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`, `Failure`).
+(`languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`, `Failure`).
 
 | reason | message | hint |
 | --- | --- | --- |
@@ -671,11 +671,11 @@ dictionaries for the same type through different tables.
 
 | limit | what happens | where |
 | --- | --- | --- |
-| A class hole needs the class table. | Without `--classes` the hole is not a hole: `variable undefined` / `missing variable` as always in `run`, `eval`, `check`, `compile`, `parse` and `script`. | `packages/gleam_cli/test/eyg/cli/class_holes_test.gleam` |
-| The class table is JSON, not source. | A class the caller did not put in the table is not a hole: its name stays an undefined variable. | `packages/gleam_cli/src/eyg/cli/internal/class_table.gleam` |
-| A class label declared twice is refused. | `class entry 1 'monoid' repeats class 'monoid' declared at entry 0`, exit 1, whichever order the two entries are written in. `hole` looks a hole's label up with `list.find`, so without the rule the table decides which rows a use site is checked against by array position: measured, `[{plain monoid}, {monoid with an extra field}]` selected `monoid_int` and the reverse order failed with `missing row 'extra'`. | `packages/gleam_cli/src/eyg/cli/internal/class_table.gleam`, `a_class_label_declared_twice_is_rejected_test`, `the_repeated_label_names_both_entries_test` |
-| An instance entry under a name the naming convention cannot reach is inert. | `candidates` only ever asks for `c_h` and `c_any`, so a table entry named `monoid_extra` - resolvable in the reference table handed to inference - neither fills a hole nor joins the candidates: measured, `error: missing dictionary 'monoid_int'` with hint `define 'monoid_int' in scope, or 'monoid_any' for one that fits every type`, exit 1, so the report names the dictionary the convention asks for rather than the entry the table offered. Odd names are not refused, so the decoder does not have to know how a head is spelled. | `packages/gleam_cli/src/eyg/cli/internal/class_table.gleam`, `an_instance_entry_no_head_can_reach_is_never_consulted_test`, `an_unreachable_instance_name_does_not_make_a_hole_ambiguous_test` |
-| A class table names a published instance by content id. | The command fetches that module's type from the hub, so a dictionary published by another module is selected and the hole becomes a `Reference`; a program that `import`s a module is still inferred without `eyg check`'s lookup loop, and `@package` names are not accepted in the table. | `packages/gleam_cli/src/eyg/cli/elaborate.gleam`, `a_table_can_name_an_instance_in_another_module_test` |
+| A class hole needs the class table. | Without `--classes` the hole is not a hole: `variable undefined` / `missing variable` as always in `run`, `eval`, `check`, `compile`, `parse` and `script`. | `languages/gmo/packages/gleam_cli/test/eyg/cli/class_holes_test.gleam` |
+| The class table is JSON, not source. | A class the caller did not put in the table is not a hole: its name stays an undefined variable. | `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/class_table.gleam` |
+| A class label declared twice is refused. | `class entry 1 'monoid' repeats class 'monoid' declared at entry 0`, exit 1, whichever order the two entries are written in. `hole` looks a hole's label up with `list.find`, so without the rule the table decides which rows a use site is checked against by array position: measured, `[{plain monoid}, {monoid with an extra field}]` selected `monoid_int` and the reverse order failed with `missing row 'extra'`. | `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/class_table.gleam`, `a_class_label_declared_twice_is_rejected_test`, `the_repeated_label_names_both_entries_test` |
+| An instance entry under a name the naming convention cannot reach is inert. | `candidates` only ever asks for `c_h` and `c_any`, so a table entry named `monoid_extra` - resolvable in the reference table handed to inference - neither fills a hole nor joins the candidates: measured, `error: missing dictionary 'monoid_int'` with hint `define 'monoid_int' in scope, or 'monoid_any' for one that fits every type`, exit 1, so the report names the dictionary the convention asks for rather than the entry the table offered. Odd names are not refused, so the decoder does not have to know how a head is spelled. | `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/class_table.gleam`, `an_instance_entry_no_head_can_reach_is_never_consulted_test`, `an_unreachable_instance_name_does_not_make_a_hole_ambiguous_test` |
+| A class table names a published instance by content id. | The command fetches that module's type from the hub, so a dictionary published by another module is selected and the hole becomes a `Reference`; a program that `import`s a module is still inferred without `eyg check`'s lookup loop, and `@package` names are not accepted in the table. | `languages/gmo/packages/gleam_cli/src/eyg/cli/elaborate.gleam`, `a_table_can_name_an_instance_in_another_module_test` |
 | A hole inside a generic function whose caller picks the type | `UndeterminedDictionary`: reported, not lifted into an implicit parameter | `a_constraint_inside_a_generic_function_is_undetermined_test` |
 | Only one level of selection | a constraint inside a dictionary's own field types is not solved | `notes/metatheory-class-dictionaries.md` "Not proved" |
 | No module owns a class | instances are in-scope bindings; the ownership half of coherence is not checked | same note |

@@ -6,7 +6,7 @@ date: 2026-12-16
 
 # `eyg diff` / `eyg show`: design decisions (W3)
 
-The code and `packages/gleam_cli/src/eyg/cli/diff.gleam`'s header carry the
+The code and `languages/gmo/packages/gleam_cli/src/eyg/cli/diff.gleam`'s header carry the
 mechanism; this note carries the trade-offs they do not show.
 
 ## 1. Node paths are the frozen grammar, not the prototype's labels

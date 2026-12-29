@@ -28,7 +28,7 @@ import touch_grass/source
 // refuses at the Vacant binding before any effect is performed, so a pure
 // evaluation pins it.
 
-const guide_path = "../../guides/build/extern.md"
+const guide_path = "../../../../guides/build/extern.md"
 
 /// The label of the module the guide demonstrates.
 const module_label = "checkout.eyg"

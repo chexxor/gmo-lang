@@ -12,14 +12,14 @@ That note proves the class pass conditional on base inference supplied as
 data (`FirstPass` / `Check` in the Lean mirror). This note states the two
 layers that conditionality rests on, read off their implementations:
 
-- base inference: `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam`
+- base inference: `languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam`
   (blob `4965dbfe344d3f86ef819d15b8d7bb40730c938e`), `do_infer` at line 714;
-- IR interpreter evaluation: `packages/gleam_interpreter/src/eyg/interpreter/`
+- IR interpreter evaluation: `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/`
   — `state.gleam` (blob `3188c9a4ac1e66eaf1317b11c0223e36b4163267`),
   `value.gleam` (blob `7e743e1214119e253add990c689b9ed825220bce`),
   `expression.gleam` (blob `4c575228829139e4f08a50ab84c3f1db11d5aa90`),
   `evaluation.gleam` (blob `2f4f3c2be4d2fc489caf4abec4b3553abe7986cc`);
-- the IR itself: `packages/gleam_ir/src/eyg/ir/tree.gleam` (blob
+- the IR itself: `languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam` (blob
   `1fb9a7ad351101cd613d82cf5b2af9ebdf5b3dc5`), `Expression(m)` at line 16,
   21 constructors at lines 17–43.
 
@@ -318,7 +318,7 @@ emits 20 of the 21 `Expression` constructors (all but `Binary`);
 - **`fix` termination and memory.** See theorem 5. Trigger to revisit:
   a totality claim for `fix`-free programs is wanted for a consumer.
 - **Loam / compiled backend.** Evaluation here is the IR interpreter
-  only. `packages/gleam_compiler` and `packages/loam` are separate
+  only. `languages/gmo/packages/` and `languages/gmo/packages/` are separate
   backends; their semantics preservation is a different goal.
 - **Class laws, cross-module coherence, deferred constraints.** As in
   the class note; unchanged by this note.

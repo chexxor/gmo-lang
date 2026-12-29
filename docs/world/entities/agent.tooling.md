@@ -2,8 +2,8 @@
 id: agent.tooling
 type: entity
 owner: delegate
-status: suspect
-verified_at: 2026-12-28
+status: current
+verified_at: 2026-12-29
 verify: "test -x bin/agent/gate.sh && test -x bin/agent/gate-all.sh && test -x bin/agent/audit.sh && test -x bin/agent/new-skill.sh && bash bin/agent/audit.sh >/dev/null && grep -q '^name: eyg-expressions' \"/home/chexxor/Git/eyg\"-\"lang-skill/skills/eyg-expressions/SKILL.md\""
 confidence: high
 sources: [bin/agent/gate.sh, bin/agent/audit.sh, AGENTS.md, eyg_packages/overlay/skills.eyg, CONTRIBUTING.md, ../eyg-lang-skill/skills/eyg-expressions/SKILL.md]
@@ -49,7 +49,7 @@ were tested.
 
 `audit.sh` is the anti-rot rule: it checks every path and anchor named in the skills
 and in `AGENTS.md`, checks every `eyg <subcommand>` against
-`packages/gleam_cli/src/eyg/cli/args.gleam`, and reports skills and notes older than
+`languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam`, and reports skills and notes older than
 90 days. It reports, it does not autofix.
 
 ## Not this

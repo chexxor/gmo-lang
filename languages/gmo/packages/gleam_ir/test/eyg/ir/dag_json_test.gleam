@@ -33,7 +33,7 @@ fn suite_decoder() {
 
 pub fn ir_suite_test() {
   let tests =
-    simplifile.read_bits("../../spec/ir_suite.json")
+    simplifile.read_bits("../../../../spec/ir_suite.json")
     |> should.be_ok
     |> json.parse_bits(suite_decoder())
     |> should.be_ok
@@ -133,7 +133,7 @@ fn all_documents() -> List(#(String, String)) {
 
 /// A tree for every shape the envelope holds, written the way this codec writes.
 fn suite_documents() -> List(#(String, String)) {
-  simplifile.read_bits("../../spec/ir_suite.json")
+  simplifile.read_bits("../../../../spec/ir_suite.json")
   |> should.be_ok
   |> json.parse_bits(suite_decoder())
   |> should.be_ok

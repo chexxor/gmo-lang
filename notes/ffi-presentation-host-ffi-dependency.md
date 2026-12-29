@@ -24,10 +24,10 @@ Branch `modula`, HEAD `864e68d`, 2026-12-07, from the repository root.
 
 | situation | what actually happens | where |
 | --- | --- | --- |
-| a program names a builtin the contract does not grant | `check` reports `error: missing builtin '!nope'`, one name, with the offending line | `packages/gleam_analysis/src/eyg/analysis/type_/binding/debug.gleam:87` |
-| a `--ffi` module is given with a certificate naming an export the module does not have | the grant is refused before anything runs, and every such declaration is named at once, with the file the declaration came from and what the module exports | `packages/gleam_cli/src/eyg/cli/internal/contract.gleam:420-456,515-569` |
-| a term reaches a builtin the runtime does not have | the reference machine breaks with `UndefinedBuiltin(identifier)` at the call | `packages/gleam_interpreter/src/eyg/interpreter/state.gleam:125`, `:225` |
-| the same term is compiled to JavaScript | `throw {eygBreak: {UndefinedBuiltin: exported}}` at the call | `packages/gleam_compiler/src/eyg/compiler/js.gleam:200`, `:316` |
+| a program names a builtin the contract does not grant | `check` reports `error: missing builtin '!nope'`, one name, with the offending line | `languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/debug.gleam:87` |
+| a `--ffi` module is given with a certificate naming an export the module does not have | the grant is refused before anything runs, and every such declaration is named at once, with the file the declaration came from and what the module exports | `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam:420-456,515-569` |
+| a term reaches a builtin the runtime does not have | the reference machine breaks with `UndefinedBuiltin(identifier)` at the call | `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:125`, `:225` |
+| the same term is compiled to JavaScript | `throw {eygBreak: {UndefinedBuiltin: exported}}` at the call | `languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam:200`, `:316` |
 
 So the machinery for the friendly answer already exists in one place. The grant-time audit is exactly
 Wasmtime's `Linker` policy: check the declared imports against what the host defines, refuse before the
@@ -45,7 +45,7 @@ checker reaches.
 The certificate - name, export, arity, type - travels with the document. The code cannot travel; a
 browser-targeted module's `!jQuery` is not a thing you can ship as bytes.
 
-- **Cost.** A second root in the CAR. The hub rejects that today: `packages/hub/src/hub/modules/bundle.gleam:13-34`
+- **Cost.** A second root in the CAR. The hub rejects that today: `languages/gmo/packages/hub/src/hub/modules/bundle.gleam:13-34`
   errors "bundle must contain single root". So it is either a hub change or a second object to fetch.
 - **Consequence.** The document is no longer the whole story, which the repository already accepts for the
   performance manifest (`invariant.manifest-outside-the-term`). It also means a source map, a manifest and a

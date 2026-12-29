@@ -26,7 +26,7 @@
 //    address and dedup.
 //  - Vacant values (extern/todo) are skipped: no content.
 //
-// Run:  cd packages/gleam_parser && gleam build --target javascript
+// Run:  cd 1 && gleam build --target javascript
 //       node spike/measure-duplicate-rate/measure.mjs
 //       (paths resolve from the repository root)
 import { all_from_string } from "../../packages/gleam_parser/build/dev/javascript/eyg_parser/eyg/parser.mjs";

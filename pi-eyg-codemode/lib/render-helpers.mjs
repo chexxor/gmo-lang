@@ -8,7 +8,7 @@
  */
 
 /// The effects the CLI implements and the policy field each is checked against.
-/// Ground truth: `rule_mapping` in packages/gleam_cli/src/eyg/cli/overlay.gleam
+/// Ground truth: `rule_mapping` in languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam
 /// (read 2026-11-16, 23 pairs). `null` is that effect's `policy.Unchecked` entry:
 /// it computes over values it was given, so no policy field gates it. `Search` is
 /// checked as `read_file`, the same field as `ReadFile`.
@@ -84,7 +84,7 @@ export const NO_PATH_PROBE_ARGUMENTS = {
 ///     creates nothing.
 /// With no root, the same shapes fall back to `/dev/null`, a character device
 /// that is never a directory, so nothing under it can exist - unix, which is
-/// where this repo's runners run (`packages/gleam_cli`, the prebuilt CLI).
+/// where this repo's runners run (`languages/gmo/packages/`, the prebuilt CLI).
 export function probeArguments(effect, root) {
   const constant = NO_PATH_PROBE_ARGUMENTS[effect];
   if (constant !== undefined) {
@@ -140,7 +140,7 @@ export function classifyProbeOutput(output) {
 /// (`none` when the CLI marks it unchecked), and what the probe answered. One row
 /// per name in `POLICY_FIELDS`, so the effect surface the tool advertises is the
 /// one the CLI gates - the test in `test/render-helpers.test.mjs` compares this
-/// record against `rule_mapping` in `packages/gleam_cli/src/eyg/cli/overlay.gleam`.
+/// record against `rule_mapping` in `languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam`.
 export function effectLine(name, field, verdict) {
   return `${name} | ${field === null ? "none" : field} | ${verdict}`;
 }

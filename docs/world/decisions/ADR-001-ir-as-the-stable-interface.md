@@ -3,10 +3,10 @@ id: ADR-001-ir-as-the-stable-interface
 type: adr
 owner: human
 status: suspect
-verified_at: 2026-12-28
-verify: "for c in Variable Lambda Apply Let Binary Integer String Tail Cons Vacant Empty Extend Select Overwrite Tag Case NoCases Perform Handle Builtin Reference; do grep -q \"^  $c\" packages/gleam_ir/src/eyg/ir/tree.gleam || exit 1; done && grep -q 'stable interface' spec/README.md && test -f spike/eyg2wasm/RESULTS.md && test -f spike/eyg2llvm/RESULTS.md && test -f guides/build/ir_backends.md && grep -q '24,810' spike/eyg2llvm/RESULTS.md"
+verified_at: 2026-12-29
+verify: "for c in Variable Lambda Apply Let Binary Integer String Tail Cons Vacant Empty Extend Select Overwrite Tag Case NoCases Perform Handle Builtin Reference; do grep -q \"^  $c\" languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam || exit 1; done && grep -q 'stable interface' spec/README.md && test -f spike/eyg2wasm/RESULTS.md && test -f spike/eyg2llvm/RESULTS.md && test -f guides/build/ir_backends.md && grep -q '24,810' spike/eyg2llvm/RESULTS.md"
 confidence: high
-sources: [spec/README.md, packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, packages/gleam_compiler/src/eyg/compiler/ir.gleam, packages/gleam_interpreter/src/eyg/interpreter/state.gleam, spike/eyg2wasm/RESULTS.md, spike/eyg2llvm/RESULTS.md, guides/internals/ir.md, guides/build/ir_backends.md, notes/ir-design-landscape.md]
+sources: [spec/README.md, languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam, languages/gmo/packages/gleam_compiler/src/eyg/compiler/ir.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam, spike/eyg2wasm/RESULTS.md, spike/eyg2llvm/RESULTS.md, guides/internals/ir.md, guides/build/ir_backends.md, notes/ir-design-landscape.md]
 supersedes: null
 superseded_by: null
 ---
@@ -18,7 +18,7 @@ superseded_by: null
 EYG has no surface syntax. The IR is the public interface
 (`spec/README.md`: "The intermediate representaion of EYG is the stable interface for the
 language"), published modules are CIDs of the dag-json encoding of that IR
-(`packages/gleam_ir/src/eyg/ir/dag_json.gleam`, `car.gleam`), and 15 packages import
+(`languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam`, `car.gleam`), and 15 packages import
 `eyg/ir/` directly. Changing the IR is therefore not a refactor; it is a compatibility event
 against every address on the hub.
 
@@ -36,7 +36,7 @@ Three specific commitments follow:
 
 1. The IR stays *un-lowered*: names, single-argument application, record labels, holes and
    references are preserved. It is a semantic interface, not a machine representation.
-2. Every backend has a **private** lowering. `packages/gleam_compiler/src/eyg/compiler/ir.gleam`
+2. Every backend has a **private** lowering. `languages/gmo/packages/gleam_compiler/src/eyg/compiler/ir.gleam`
    (128 lines: `unnest`, `alpha`, `k`-conversion) is the precedent. A backend's internal form is
    never published and never addressed by a CID.
 3. Conformance is defined by the suites in `spec/` (`ir_suite.json`, `evaluation/core_suite.json`,

@@ -1,7 +1,7 @@
 # formal/ — the machine-checked class-dictionary proof
 
 `formal/` holds the Lean 4 mirror of the class-dictionary selection pass
-(`packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`), the theses proved
+(`languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`), the theses proved
 about that mirror, and the script that re-measures every number quoted about it.
 
 If you have never read a type-system proof inside a proof assistant, start with
@@ -125,7 +125,7 @@ file's own words quoted, is
    (obligation 9), so every theorem here is conditional on a base system that has no progress
    or preservation proof anywhere in this repository.
 3. **The surface language.** No theorem connects source text to IR. `spec/ir_suite.json` pins
-   IR encoding, decoding and hashing, and `packages/gleam_parser` tests pin parser output:
+   IR encoding, decoding and hashing, and `languages/gmo/packages/` tests pin parser output:
    both are checked, not proved. There is no bridge theorem from a source string to an `Expr`,
    and that is a decision about scope, not an accident — see
    ["Surface language versus IR"](../guides/internals/understanding_the_formal_proof.md#surface-language-versus-ir-what-each-ones-proof-would-need)
@@ -150,11 +150,11 @@ file's own words quoted, is
    elaborator completeness. Class laws are outside the system by design: the row constrains
    shape and types, never equations ([`notes/metatheory-class-dictionaries.md`](../notes/metatheory-class-dictionaries.md)).
 9. **That the mirror covers a whole package.** The gate prints the boundary so that this cannot be
-   guessed at. Measured 2026-11-26 on `modula`: `packages/gleam_ir` is 6 files / 1126 lines and the
+   guessed at. Measured 2026-11-26 on `modula`: `languages/gmo/packages/` is 6 files / 1126 lines and the
    file mirrors **1** of them (`tree.gleam`) — the JSON encoding (`dag_json.gleam` 228 lines), the
    content-addressed container (`car.gleam` 162) and the identifier itself (`cid.gleam` 23) are not
-   mirrored, and obligation 2 is what abstracts a `Cid` into a `Nat`; `packages/gleam_parser` is 6
-   files / 1674 lines and the file mirrors **0** of them (item 3); `packages/gleam_analysis` is 8
+   mirrored, and obligation 2 is what abstracts a `Cid` into a `Nat`; `languages/gmo/packages/` is 6
+   files / 1674 lines and the file mirrors **0** of them (item 3); `languages/gmo/packages/` is 8
    files / 2641 lines and the file mirrors **5**. In type terms: `ir/tree.gleam#Expression` has 21
    constructors and Lean's `Expr` has 6, one of them the `other` catch-all (obligation 8);
    `type_/binding/error.gleam#Reason` has 15 constructors and Lean's `Reason` has 6 (obligation 1);
@@ -300,22 +300,22 @@ grep -c '^#print axioms' Theorems.lean     145
 wc -l < Theorems.lean                      3970
 grep -c 'Mirrors ' Theorems.lean           91
 audit block aligned with theorem order (misaligned lines) 0
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/type_/binding.gleam 98d9737600511314a069eda363a46943b431ea95
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam 64684cdde713f38b7a572dac4d87c8d7e7885b36
-  blob sha current: packages/gleam_ir/src/eyg/ir/tree.gleam 1fb9a7ad351101cd613d82cf5b2af9ebdf5b3dc5
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam 14af67a93c6867d1ae035c9c475c96ac655ba149
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam 3c7ad97b8a98471e4c0af23e80fb9b15f34dc813
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam 3cf2f0315c7f78c54ad541e6f556916d9e37955a
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam 00e6f3fa6dc647d8870607c667b7b887d7963831
-  blob sha current: packages/gleam_interpreter/src/eyg/interpreter/value.gleam 7e743e1214119e253add990c689b9ed825220bce
-  blob sha current: packages/gleam_interpreter/src/eyg/interpreter/state.gleam 3188c9a4ac1e66eaf1317b11c0223e36b4163267
-  blob sha current: packages/gleam_interpreter/src/eyg/interpreter/evaluation.gleam 2f4f3c2be4d2fc489caf4abec4b3553abe7986cc
-  blob sha current: packages/gleam_interpreter/src/eyg/interpreter/expression.gleam 6b66d2ac173f50a6d3690f92d90f98c92e81a518
-  blob sha current: packages/gleam_parser/src/eyg/parser/token.gleam 324189197b1bdbe6599d48031ec839af0010ef9b
-  blob sha current: packages/gleam_parser/src/eyg/parser/lexer.gleam ba553593cfa7a350081096de277ca8a1a11eb829
-  blob sha current: packages/gleam_parser/src/eyg/parser/parser.gleam 3df6966c54cabbecd034baeacb490030d6c5a581
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/macro_/syntax_encoding.gleam 987e76580d0d0cd1f3bcc90372062a43fd5e8a1f
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/macro_/expand.gleam 2e0edcf56e473ce8443b1adb2e282e0d890a63c0
+  blob sha current: languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding.gleam 98d9737600511314a069eda363a46943b431ea95
+  blob sha current: languages/gmo/packages/gleam_ir/src/eyg/analysis/class_/canonical.gleam 64684cdde713f38b7a572dac4d87c8d7e7885b36
+  blob sha current: languages/gmo/packages/gleam_analysis/src/eyg/ir/tree.gleam 1fb9a7ad351101cd613d82cf5b2af9ebdf5b3dc5
+  blob sha current: languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam 14af67a93c6867d1ae035c9c475c96ac655ba149
+  blob sha current: languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam 3c7ad97b8a98471e4c0af23e80fb9b15f34dc813
+  blob sha current: languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam 3cf2f0315c7f78c54ad541e6f556916d9e37955a
+  blob sha current: languages/gmo/packages/gleam_interpreter/src/eyg/analysis/inference/levels_j/contextual.gleam 00e6f3fa6dc647d8870607c667b7b887d7963831
+  blob sha current: languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/value.gleam 7e743e1214119e253add990c689b9ed825220bce
+  blob sha current: languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam 3188c9a4ac1e66eaf1317b11c0223e36b4163267
+  blob sha current: languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/evaluation.gleam 2f4f3c2be4d2fc489caf4abec4b3553abe7986cc
+  blob sha current: languages/gmo/packages/gleam_parser/src/eyg/interpreter/expression.gleam 6b66d2ac173f50a6d3690f92d90f98c92e81a518
+  blob sha current: languages/gmo/packages/gleam_parser/src/eyg/parser/token.gleam 324189197b1bdbe6599d48031ec839af0010ef9b
+  blob sha current: languages/gmo/packages/gleam_parser/src/eyg/parser/lexer.gleam ba553593cfa7a350081096de277ca8a1a11eb829
+  blob sha current: languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam 3df6966c54cabbecd034baeacb490030d6c5a581
+  blob sha current: languages/gmo/packages/gleam_analysis/src/eyg/analysis/macro_/syntax_encoding.gleam 987e76580d0d0cd1f3bcc90372062a43fd5e8a1f
+  blob sha current: languages/gmo/packages/gleam_analysis/src/eyg/analysis/macro_/expand.gleam 2e0edcf56e473ce8443b1adb2e282e0d890a63c0
 mirrored Gleam files, each blob sha equal to git hash-object 16
 distinct blob shas cited in the file       16
 ir/tree.gleam#Expression constructors, live 21
@@ -323,11 +323,11 @@ ir/tree.gleam#Expression constructors, live 21
 ir/tree.gleam#Reference constructors, live vs Lean Ref 5 vs 5 (Cid stands as Nat: obligation 2)
 type_/binding/error.gleam#Reason constructors, live vs Lean Reason 17 vs 6 (obligation 1)
 class_/elaborate.gleam#Failure constructors, live vs Lean Failure 8 vs 9 (stuck is mirror-only: obligation 3)
-packages/gleam_ir (files, lines)           9 1860
+1 (files, lines)           9 1860
   of those, mirrored by this file          1
-packages/gleam_parser (files, lines)       10 2926
+1 (files, lines)       10 2926
   of those, mirrored by this file          3 (no surface-syntax theorem: the gap claim docs/world/proposed/surface-ir-bridge.md)
-packages/gleam_analysis (files, lines)     13 5821
+1 (files, lines)     13 5821
   of those, mirrored by this file          8
 inference/levels_j/contextual.gleam, report side and do_infer first slice mirrored, not whole (obligation 9) 14 of 79 definitions cited here, 1380 lines
 unifier probes in corpus/unify/            23
@@ -377,7 +377,7 @@ live Gleam sources on every run, not remembered; a reader who wants the boundary
 printed numbers rather than the prose in item 9 above. Reproduced 2026-11-26: adding a constructor
 to `Expression(m)` makes the count print 22, and editing one character of a cited sha prints
 `FAIL cited blob a33ffc62fd6e04d0492053e934cc389136e38d1f is not the current hash of
-packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam (it is
+languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam (it is
 3cf2f0315c7f78c54ad541e6f556916d9e37955a): the mirror describes a stale reading of the Gleam code`
 and exits 1. Both probes were made and undone; the tree is clean.
 
@@ -404,7 +404,7 @@ Rocq, Agda and Isabelle, is in
 
 - Every definition carries a `Mirrors <file>#<fn>` comment naming the **blob sha** it was read
   from. Re-derive a sha with `git rev-parse HEAD:<path>`, e.g.
-  `git rev-parse HEAD:packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam` →
+  `git rev-parse HEAD:languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam` →
   `3cf2f0315c7f78c54ad541e6f556916d9e37955a`, which is the sha cited at
   [`Theorems.lean:1133`](./lean/Theorems.lean). If a Gleam file changes, either the mirror
   changes with it or its citation changes: the citation is the claim, and it is the part a

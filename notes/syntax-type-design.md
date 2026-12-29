@@ -8,7 +8,7 @@ date: 2026-12-26
 
 ## What exists today
 
-`packages/gleam_analysis/src/eyg/analysis/macro_/syntax_encoding.gleam`
+`languages/gmo/packages/gleam_analysis/src/eyg/analysis/macro_/syntax_encoding.gleam`
 already has an internal typed `Syntax` type (`Record`, `Tagged`,
 `LinkedList`, `Integer`, `String`, `Binary`) that mirrors runtime
 value shapes. The ergonomic problem is one layer up: guests

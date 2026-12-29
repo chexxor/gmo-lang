@@ -1,6 +1,6 @@
 ---
 name: From text to a running program
-description: The stages an EYG program passes through, which package owns each stage, and where to look when one stage behaves surprisingly.
+description: The stages a program passes through as implemented in the gmo peer's tree (languages/gmo/packages/), which package owns each stage, and where to look when one stage behaves surprisingly. Upstream EYG runs the same shape minus the opt-in stages (macro expansion, --classes, --policy), called out wherever they appear.
 ---
 
 # From text to a running program
@@ -15,6 +15,8 @@ right package before changing anything.
 For the representation itself, read [`guides/internals/ir.md`](/guides/the-eyg-intermediate-representation) first. This document is about what
 happens to it.
 
+**Which compiler this describes.** The stages below are the gmo peer's implementation. Upstream EYG is a pinned, byte-identical copy of `origin/main` in `languages/eyg/packages/` — the same pipeline shape, minus macro expansion, `--classes` and `--policy`, which are marked as GMO stages wherever they appear. If you are unsure which binary you are running, read [The two binaries](#the-two-binaries) first.
+
 ---
 
 ## The short version
@@ -27,7 +29,7 @@ argv ─▶ read source ─▶ parse ─▶ (optional elaboration) ─▶ (optio
 
 1. **There is no syntax to compile.** The parser is one of several *adapters* into the IR. A
    `.eyg.json` IR document is accepted by the same entry point as text.
-2. **The pipeline is one function per stage**, all of them reachable from `packages/gleam_cli`.
+2. **The pipeline is one function per stage**, all of them reachable from `languages/gmo/packages/`.
 3. **Type checking is not part of running.** `eyg run` and `eyg eval` never type-check; `eyg check`
    does. A program with a type error can still run, and the builtins catch at runtime what
    inference would have caught statically.
@@ -48,7 +50,8 @@ flowchart TD
     F -->|yes| G["Node(Location)<br/>IR is already the program"]
     F -->|no| H["lex -> tokens -> expression<br/>gleam_parser"]
     H --> G
-    G --> I{"--classes table given?"}
+    G --> M["macro expansion, always on in gmo<br/>cli/internal/macro_expand.gleam"]
+    M --> I{"--classes table given?"}
     I -->|no| J["program: Node(Location)"]
     I -->|yes| K["decode table + elaborate pass<br/>analysis/class_/elaborate.gleam"]
     K -->|rewritten| J
@@ -63,7 +66,7 @@ flowchart TD
 ```
 
 Every arrow is a function you can find in the repository; the file names in the labels are the
-ones to open.
+ones to open. The diagram is the gmo peer's pipeline (`gmo_cli` dispatching through `cli/internal/opt_in.gleam`); upstream `eyg` walks the same stages minus the macro-expansion node and the `--classes` branch — see [The two binaries](#the-two-binaries).
 
 ---
 
@@ -71,17 +74,18 @@ ones to open.
 
 ### 1. Arguments and config
 
-This tree's entry point is `packages/gleam_cli/src/gmo_cli.gleam`: it parses argv, loads the
+The gmo peer's entry point is `languages/gmo/packages/gleam_cli/src/gmo_cli.gleam`: it parses argv, loads the
 config, and dispatches to one module per subcommand. Each subcommand lives in
-`packages/gleam_cli/src/eyg/cli/<command>.gleam`. Upstream's entry point is the same-shaped
-`eyg_cli.gleam`, but it exists only in the vendored tree at `upstream/packages/gleam_cli`
-(see [The GMO variant](#the-gmo-variant)) — the fork's `packages/` does not carry a copy.
+`languages/gmo/packages/gleam_cli/src/eyg/cli/<command>.gleam`. Upstream's entry point is the same-shaped
+`eyg_cli.gleam`, but it exists only in the eyg peer's tree at
+`languages/eyg/packages/gleam_cli` (see [The two binaries](#the-two-binaries)) — the gmo
+peer's tree carries no copy.
 
-The fork's CLI carries four dialect switches, all pulled out of the argument list before the
+The gmo peer's CLI carries four dialect switches, all pulled out of the argument list before the
 command is read and stamped onto the config
-(`packages/gleam_cli/src/eyg/cli/internal/config.gleam`): `--classes <table>`, `--macros`,
-`--macros-tier2` and `--policy <module>`. Upstream has none of them; its `args.gleam` reads the
-subcommand directly.
+(`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/config.gleam`): `--classes <table>` and
+`--policy <module>`. Macro expansion is always on in gmo — no switch. Upstream has none of them;
+its `args.gleam` reads the subcommand directly.
 
 | subcommand | what it does | source |
 | --- | --- | --- |
@@ -131,7 +135,7 @@ strip_shebang
    +--> parser.all_from_string_with(code, blocks) # lexer -> tokens -> expression
 ```
 
-- Lexer: `packages/gleam_parser/src/eyg/parser/lexer.gleam`
+- Lexer: `languages/gmo/packages/gleam_parser/src/eyg/parser/lexer.gleam`
 - Tokens, whitespace and comments dropped: `.../parser/token.gleam`
 - Expression grammar: `.../parser/parser.gleam`
 - Every node is annotated with `source.Location(origin, Text(code, span))`, so later stages can
@@ -143,7 +147,7 @@ reason "EYG has no syntax" is true in code, not just in the manifesto.
 
 ### 4. The opt-in dialect, and the elaboration pass
 
-`packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam` is the *only* place the switch is read, so
+`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam` is the *only* place the switch is read, so
 every command that runs the pass runs the same code:
 
 - `blocks = config.opt_in.classes != None` — the lexer accepts `"""` string blocks only then.
@@ -166,7 +170,7 @@ normative rules.
 
 ### 5. Type inference (optional)
 
-Inference lives in `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam`
+Inference lives in `languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam`
 and works directly on the IR. It is contextual and level-based, and it returns a `Step` that may
 ask for a reference:
 
@@ -191,7 +195,7 @@ capabilities visible to the type checker without the language having effect decl
 
 ### 6. Running: the interpreter and the host loop
 
-`eyg eval` and `eyg run` both end up in `packages/loam/src/loam/execute.gleam`:
+`eyg eval` and `eyg run` both end up in `languages/gmo/packages/loam/src/loam/execute.gleam`:
 
 | command | entry | effect handling | prints value | exit code |
 | --- | --- | --- | --- | --- |
@@ -228,7 +232,7 @@ continuation stack for `Trace` frames and marks the deepest frame whose origin i
 
 ### 7. Compiling to JavaScript
 
-`eyg compile` never runs the program. `packages/gleam_compiler/src/eyg/compiler.gleam` is:
+`eyg compile` never runs the program. `languages/gmo/packages/gleam_compiler/src/eyg/compiler.gleam` is:
 
 ```mermaid
 flowchart LR
@@ -251,7 +255,7 @@ contains `Perform`, `Handle`, `fix`, `list_fold` or `binary_fold` does the compi
 #### The compile cache
 
 The emitted JavaScript is cached under the platform cache directory,
-`.../eyg/compile` (`packages/loam/src/loam/compile_cache.gleam`). A later
+`.../eyg/compile` (`languages/gmo/packages/loam/src/loam/compile_cache.gleam`). A later
 compile of the same program emits the stored bytes without running codegen
 again.
 
@@ -278,7 +282,7 @@ does.
 #### Output options: `--module` and `--uncurried`
 
 `eyg compile --module` and `--uncurried` arrive as `js.Options` through
-`compiler.to_js_with_options` (`packages/gleam_compiler/src/eyg/compiler/js.gleam`).
+`compiler.to_js_with_options` (`languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam`).
 With neither set, `render_with` uses the ordinary `do_render` path; with
 either set it switches to `render_program`, which first peels the top-level
 `let` chain (`peel_lets`) so the final expression can be shaped.
@@ -301,7 +305,7 @@ default bytes from the cache.
 ### 8. Publishing: IR becomes an address
 
 A published module is the dag-json encoding of its IR, wrapped in a CAR archive
-(`packages/gleam_ir/src/eyg/ir/car.gleam`), addressed by a CIDv1 (sha256, base32). Two
+(`languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam`), addressed by a CIDv1 (sha256, base32). Two
 consequences for anyone editing the language:
 
 - the node codes in `dag_json.gleam` are part of the public interface;
@@ -312,21 +316,22 @@ without the local filesystem. See [`guides/use/publishing_modules.md`](/guides/p
 
 ---
 
-## The GMO variant
+## The two binaries: upstream EYG and GMO
 
-Everything above is the shared pipeline. Two binaries are built from it by
+Everything above is the pipeline as the gmo peer implements it — the shared stages, plus the gmo-only stages marked inline. Two binaries are built from it by
 `bin/agent/build-both.sh`, but from different source roots — deliberately:
 
-- `dist/eyg` is built from the vendored upstream tree at `upstream/packages/`: a
-  byte-for-byte copy of the upstream `packages/` path-dependency closure at
-  `origin/main` (currently tag `gleam_cli-v0.3.2`), pinned in `upstream/VENDORED` and
-  proven identical by `bin/agent/check-vendored.sh`. The tree is read-only; no fork
-  code is involved at any step. Upstream's `args.gleam` has no `--macros`, `--classes`
-  or `--policy` flags, so the GMO stages below cannot run through it, and `parse` JSON
-  for macro-free modules is exactly upstream's. It is the untouched reference point
-  for IR backwards-compat testing.
-- `dist/gmo` is built from this worktree (`packages/gleam_cli/src/gmo_cli.gleam`, the
-  fork's full dispatcher): the same pipeline with the stages below switched on by flags.
+- `dist/eyg` is built from the eyg peer's tree at `languages/eyg/packages/`: a
+  byte-for-byte copy of `origin/main`'s `packages/` path-dependency closure at the
+  pinned commit (currently tag `gleam_cli-v0.3.2`), pinned in `languages/eyg/VENDORED` and
+  proven identical by `bin/agent/check-language-eyg.sh`. The tree is kept pristine;
+  no gmo code is involved at any step. The eyg peer's `args.gleam` has no `--classes` or
+  `--policy` flags and no macro expansion, so the GMO stages below cannot run through
+  it, and `parse` JSON for macro-free modules is exactly the eyg peer's. It is the
+  untouched
+  reference point for IR backwards-compat testing.
+- `dist/gmo` is built from this worktree (`languages/gmo/packages/gleam_cli/src/gmo_cli.gleam`, the
+  gmo peer's full dispatcher): the same pipeline with the stages below switched on by flags.
 
 Their agreement on macro-free programs is checked by `bin/agent/check-equivalence.sh`
 (behavioral corpus plus a byte-identical `parse` section), and macro interop by
@@ -335,22 +340,22 @@ Their agreement on macro-free programs is checked by `bin/agent/check-equivalenc
 ### The dialect architecture
 
 A dialect is a dispatcher plus opt-in stages over this one pipeline; it is never a
-fork of the pipeline itself. `upstream/` is the immutable base (vendored, pinned,
-byte-identical); `packages/` is the fork's dialect surface. GMO is the first dialect
-built on the base: `gmo_cli.gleam` dispatches through the fork's `args.gleam` and
-`opt_in.gleam`, which switch on `--macros` / `--macros-tier2` / `--classes` / `--policy`
-and compose the stages below before the shared command modules run. A future dialect
+fork of the pipeline itself. `languages/eyg/` is the pristine base (pinned,
+byte-identical); `languages/gmo/` is the dialect surface. GMO is the first dialect
+built on the base: `gmo_cli.gleam` dispatches through the gmo peer's `args.gleam` and
+`opt_in.gleam`, which compose the stages below before the shared command modules run:
+expansion always on, then `--classes` / `--policy` by switch. A future dialect
 follows the same shape: a new entrypoint (`<dialect>_cli.gleam`) and its own opt-in
-module, reusing `packages/*/src/eyg/*` as-is; upstream stays vendored and untouched,
-and a new upstream base is a re-archive at a new pinned commit, never an in-place edit.
-The fork's own packages are path dependencies of `gmo_cli.gleam`, so a dialect's
+module, reusing `languages/gmo/packages/*/src/eyg/*` as-is; the eyg peer stays pristine
+and untouched, and a new eyg base is a re-archive at a new pinned commit, never an
+in-place edit. The gmo peer's own packages are path dependencies of `gmo_cli.gleam`, so a dialect's
 stages live only in modules reachable from its entrypoint — the same property that
 keeps `dist/eyg` macro-free by construction.
 
-### Macro expansion (`--macros`)
+### Macro expansion (always on in gmo)
 
-`--macros` is a runner-side flag, read in `cli/args.gleam` and stamped onto
-the config next to `--classes`. The phase is `with_macros` in
+Expansion is unconditional in the gmo binary — no flag reads it. The
+phase is `with_macros` in
 `cli/internal/opt_in.gleam`, composed as
 `with_macros(tree) -> with_classes(tree) -> command`: expansion runs
 *upstream* of the class-dictionary pass, so a macro-introduced binding is an
@@ -368,12 +373,13 @@ ordinary binding by the time the class pass sees the tree.
    definition is malformed, prints `error:`/`hint:` and the command exits 1
    without running anything — a half-expanded program is not a program.
 
-Without the flag, well-formed transformer definitions are *stripped* (they
-are never runnable code), so a call to a stripped name names `--macros`
-instead of failing with `variable undefined`. The shipped result is always
+Well-formed transformer definitions are *stripped* from the expanded
+tree (they are never runnable code). The shipped result is always
 plain IR: `eyg bundle` (the `eyg/pkg/1` form) carries the unexpanded tree,
-and a macros-off run consumes a packaged block exactly as it consumes
-source — see `examples/macros/interop.sh`.
+and a packaged block consumed by CID evaluates as plain IR, because
+expansion runs on the home module's spine — see `examples/macros/interop.sh`.
+Upstream `eyg` never expands: a transformer definition there is an
+ordinary record value.
 
 ### Classes elaboration (`--classes`)
 
@@ -418,14 +424,14 @@ The three things this shows: the IR is the program, the type checker is a separa
 
 | symptom | first place to look |
 | --- | --- |
-| `error: unexpected ...` from the parser | `packages/gleam_parser/src/eyg/parser/parser.gleam` (and `lexer.gleam` for tokens) |
+| `error: unexpected ...` from the parser | `languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam` (and `lexer.gleam` for tokens) |
 | a `"""` block is rejected | the `--classes` flag: `cli/internal/opt_in.gleam` |
-| class hole cannot be filled | `packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam` |
+| class hole cannot be filled | `languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam` |
 | type error, but the program ran anyway | inference is only run by `check` and by the elaboration pass |
 | `error: unhandled effect Foo(...)` | no handler was installed, and the runtime's harness does not define `Foo` |
-| `error: failed to load module #...` | `loam/execute.gleam` and `packages/gleam_hub/src/eyg/hub/cache.gleam` |
+| `error: failed to load module #...` | `loam/execute.gleam` and `languages/gmo/packages/gleam_hub/src/eyg/hub/cache.gleam` |
 | an integer silently breaks the run | `break.Unrepresentable` — integers must be exactly representable on the target |
-| the JS output looks wrong | `packages/gleam_compiler/src/eyg/compiler/ir.gleam` first, then `js.gleam` |
+| the JS output looks wrong | `languages/gmo/packages/gleam_compiler/src/eyg/compiler/ir.gleam` first, then `js.gleam` |
 
 ---
 
@@ -445,7 +451,7 @@ repository root runs every suite in `eyg_packages/`.
 
 One stale spot to be aware of: `spec/README.md` still lists a `hs` "shallow" node. Neither
 `tree.gleam` nor `dag_json.gleam` produces it, and the interpreter's shallow handler is commented
-out (`packages/gleam_interpreter/src/eyg/interpreter/state.gleam:277-280`). The code is right; the spec text is a leftover.
+out (`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:277-280`). The code is right; the spec text is a leftover.
 
 ---
 

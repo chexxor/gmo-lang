@@ -6,7 +6,7 @@ date: 2026-12-16
 
 # `eyg rebuild`: design decisions (P2)
 
-The mechanism is in `packages/gleam_cli/src/eyg/cli/rebuild.gleam`'s header;
+The mechanism is in `languages/gmo/packages/gleam_cli/src/eyg/cli/rebuild.gleam`'s header;
 this note carries the trade-offs the code does not show.
 
 ## 1. "Recompile from IR" is re-emission, not codegen

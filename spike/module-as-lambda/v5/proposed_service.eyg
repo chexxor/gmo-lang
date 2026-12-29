@@ -7,7 +7,7 @@
 
 extern http : (Unit) -> String
 // DESUGAR: typed Vacant binding — `let http = ?` with `?` the existing
-//   Vacant IR node (packages/loam/src/loam/ir.gleam). The ascription
+//   Vacant IR node (languages/gmo/packages/loam/src/loam/ir.gleam). The ascription
 //   `(Unit) -> String` is recorded in the module's declaration table
 //   for the loader to check against (Change A + ascriptions).
 extern clock : (Unit) -> Int

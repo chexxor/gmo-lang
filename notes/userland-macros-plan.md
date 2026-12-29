@@ -32,12 +32,12 @@ decision to bundle it here).
 
 Expansion is one host pass over parsed IR:
 
-- `packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:57`
+- `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:57`
   (`with_macros`) calls `expand.expand(tree, True)` when
   `OptIn.macros` is on (`config.gleam:34`: default `False`), and
   composes upstream of `with_classes`. Expansion failure prints
   `error:` lines and the command exits 1 without running.
-- `packages/gleam_analysis/src/eyg/analysis/macro_/expand.gleam:48`
+- `languages/gmo/packages/gleam_analysis/src/eyg/analysis/macro_/expand.gleam:48`
   (`expand/2`) takes only a tree and a boolean — no definitions,
   imports, or tables are passed in.
 - `expand.gleam:122` (`expand_apply`) hard-codes the two names:
@@ -55,9 +55,9 @@ Expansion is one host pass over parsed IR:
 - Fuel is `expand.gleam:36` (`fuel = 32`), with a distinct
   exhaustion diagnostic, never a type error.
 - The examples define only cores: `add_int`/`add` at
-  `examples/macros/add_macros.eyg:40-41`, `merge_records` at
-  `examples/macros/merge_macros.eyg:43`. The parser has no
-  macro form (`grep -i macro packages/gleam_parser/src`:
+  `examples/macros/add_macros.gmo:40-41`, `merge_records` at
+  `examples/macros/merge_macros.gmo:43`. The parser has no
+  macro form (`grep -i macro languages/gmo/packages/gleam_parser/src`:
   no matches, 2026-12-25).
 
 What userland replaces: the hard-coded names, `instance_for`,
@@ -153,13 +153,13 @@ hub (Resolution #7) — this plan does not freeze it.
 2. `opt_in.gleam:57`: pass collected definitions (inline and
    CID-pinned imports, via `elaborate_tree`'s instance path)
    into expansion; keep `with_classes` composition unchanged.
-3. `examples/macros/add_macros.eyg:40-42` and
-   `examples/macros/merge_macros.eyg:43-44`: add the two
+3. `examples/macros/add_macros.gmo:40-42` and
+   `examples/macros/merge_macros.gmo:43-44`: add the two
    definitions, keep the cores and invocations.
 4. `guides/use/macros.md`: rewrite "Where the macros live"
    from built-in to userland; keep the first `eyg` fence
    byte-identical (the fence suite extracts it).
-5. Tests: port `packages/gleam_analysis/test/eyg/analysis/macro_/expand_test.gleam`
+5. Tests: port `languages/gmo/packages/gleam_analysis/test/eyg/analysis/macro_/expand_test.gleam`
    cases (identity when off, shadowing, fuel, non-literal
    errors) to definition-driven expansion; built-ins are
    removed only after both examples pass with definitions

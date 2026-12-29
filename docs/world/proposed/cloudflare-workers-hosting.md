@@ -3,10 +3,10 @@ id: cloudflare-workers-hosting
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-28
-verify: "grep -q 'is not https: the carriage ladder fetches over https only' packages/gleam_cli/src/eyg/cli/record.gleam && grep -q 'POST the record bytes first, PUT the pointer last' packages/gleam_cli/src/eyg/cli/record.gleam && grep -q 'fn pointer_path' packages/loam/src/loam/anchor.gleam && test -f examples/pantry_wordcount/repository/_eyg/pantry"
+verified_at: 2026-12-29
+verify: "grep -q 'is not https: the carriage ladder fetches over https only' languages/gmo/packages/gleam_cli/src/eyg/cli/record.gleam && grep -q 'POST the record bytes first, PUT the pointer last' languages/gmo/packages/gleam_cli/src/eyg/cli/record.gleam && grep -q 'fn pointer_path' languages/gmo/packages/loam/src/loam/anchor.gleam && test -f examples/pantry_wordcount/repository/_eyg/pantry"
 confidence: medium
-sources: [packages/gleam_cli/src/eyg/cli/resolve.gleam, packages/gleam_cli/src/eyg/cli/record.gleam, packages/gleam_cli/src/eyg/cli/trust.gleam, packages/loam/src/loam/resolver.gleam, packages/loam/src/loam/anchor.gleam, packages/loam/src/loam/dns_anchor.gleam, packages/loam/src/loam/well_known.gleam, examples/pantry_wordcount/README.md]
+sources: [languages/gmo/packages/gleam_cli/src/eyg/cli/resolve.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/record.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/trust.gleam, languages/gmo/packages/loam/src/loam/resolver.gleam, languages/gmo/packages/loam/src/loam/anchor.gleam, languages/gmo/packages/loam/src/loam/dns_anchor.gleam, languages/gmo/packages/loam/src/loam/well_known.gleam, examples/pantry_wordcount/README.md]
 supersedes: null
 superseded_by: null
 ---
@@ -130,7 +130,7 @@ Run on 2026-12-21 from the repository root, worktree `/tmp/eyg-land-consol`,
 HEAD `26a128b5`:
 
 ```sh
-grep -q 'is not https: the carriage ladder fetches over https only' packages/gleam_cli/src/eyg/cli/record.gleam && grep -q 'POST the record bytes first, PUT the pointer last' packages/gleam_cli/src/eyg/cli/record.gleam && grep -q 'fn pointer_path' packages/loam/src/loam/anchor.gleam && test -f examples/pantry_wordcount/repository/_eyg/pantry  # exit 0
+grep -q 'is not https: the carriage ladder fetches over https only' languages/gmo/packages/gleam_cli/src/eyg/cli/record.gleam && grep -q 'POST the record bytes first, PUT the pointer last' languages/gmo/packages/gleam_cli/src/eyg/cli/record.gleam && grep -q 'fn pointer_path' languages/gmo/packages/loam/src/loam/anchor.gleam && test -f examples/pantry_wordcount/repository/_eyg/pantry  # exit 0
 ```
 
 This verifies the preconditions the proposal depends on (HTTPS-only

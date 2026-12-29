@@ -55,7 +55,7 @@ run_expect_fail() {
 : > "$TRANSCRIPT"
 echo "# Blind CLI UAT - packet cooperation (fixtures landed by bundle + add only)" >> "$TRANSCRIPT"
 echo "# HOME=$HOME (isolated, fresh)" >> "$TRANSCRIPT"
-echo "# CLI: packages/gleam_cli, freshly built from $ROOT" >> "$TRANSCRIPT"
+echo "# CLI: languages/gmo/packages/, freshly built from $ROOT" >> "$TRANSCRIPT"
 echo >> "$TRANSCRIPT"
 
 # Operator side: pack the fixtures, land them under names.

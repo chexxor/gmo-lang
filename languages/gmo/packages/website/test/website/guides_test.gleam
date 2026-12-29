@@ -21,7 +21,7 @@ import simplifile
 /// docs/content-fixes, which rewrites the relative links still on main;
 /// until then this gate fails on those nine links.
 pub fn guide_links_resolve_test() {
-  let assert Ok(paths) = simplifile.get_files("../../guides")
+  let assert Ok(paths) = simplifile.get_files("../../../../guides")
   let guides =
     paths
     |> list.filter(fn(path) { string.ends_with(path, ".md") })
@@ -167,7 +167,7 @@ fn classify_link_target(
 ///   2. rows of one table disagree on cell count (an unescaped pipe
 ///      splitting a cell, or a malformed row).
 pub fn guide_tables_are_well_formed_test() {
-  let assert Ok(paths) = simplifile.get_files("../../guides")
+  let assert Ok(paths) = simplifile.get_files("../../../../guides")
   let problems =
     paths
     |> list.filter(fn(path) { string.ends_with(path, ".md") })

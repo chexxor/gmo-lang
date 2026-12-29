@@ -43,7 +43,7 @@ agree=40 mismatch=32 refused=47
   missing cases in a switch, they are the parts of EYG that WebAssembly has no analogue for:
   delimited effect handling and content-addressed module loading.
 - **12 of the 30 builtins** registered in
-  `packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam` (`all()`, L397-433) are
+  `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam` (`all()`, L397-433) are
   implemented. Everything refused is refused because a builtin is missing, not because the node
   cannot be expressed.
 

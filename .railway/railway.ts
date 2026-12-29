@@ -14,7 +14,7 @@ export default defineRailway(() => {
 
   const cloud = service("cloud", {
     source: github("CrowdHailer/eyg-lang", { branch: "main" }),
-    build: { builder: "DOCKERFILE", dockerfilePath: "packages/cloud/Dockerfile" },
+    build: { builder: "DOCKERFILE", dockerfilePath: "languages/gmo/packages/cloud/Dockerfile" },
     healthcheck: "/health",
     healthcheckTimeout: 120,
     replicas: { [region]: 1 },

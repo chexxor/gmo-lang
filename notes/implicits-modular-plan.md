@@ -13,12 +13,12 @@ implicit **module** parameters, elaborated into first-class functors.
 This plan does not port OCaml. It asks what survives the translation
 to EYG, which has no modules, no functors, no type members, one kind,
 and an inference-based checker with an existing class-dictionary
-elaborator (`packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`,
-driven from `packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam`).
+elaborator (`languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`,
+driven from `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam`).
 
 **Status: plan only.** Nothing in this note is implemented. Syntax in
 the examples below is *proposed* surface syntax, marked as such; the
-desugaring targets are ordinary EYG IR (`packages/gleam_ir/src/eyg/ir/tree.gleam`)
+desugaring targets are ordinary EYG IR (`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam`)
 that exists today.
 
 ## What the paper contributes, in one paragraph each
@@ -93,14 +93,14 @@ the class pass already treats a filled hole.
 
 ## How it maps onto the existing machinery
 
-- **Parser / lexer** (`packages/gleam_parser`): `{name: class}` as a
+- **Parser / lexer** (`languages/gmo/packages/`): `{name: class}` as a
   lambda prefix and `let implicit` as a declaration form. Both are
   opt-in under the existing dialect switch (`--classes`); without
   the flag, `{` at lambda position and `let implicit` are parse
   errors, preserving today's behaviour. `grammar.md` and
-  `packages/gleam_parser/test/eyg/grammar_guide_test.gleam` must be
+  `languages/gmo/packages/gleam_parser/test/eyg/grammar_guide_test.gleam` must be
   updated in the same commit (the test reads the page).
-- **Analysis** (`packages/gleam_analysis`): a new elaboration pass
+- **Analysis** (`languages/gmo/packages/`): a new elaboration pass
   alongside `class_/elaborate.gleam`, or a generalisation of it.
   Steps: (1) infer with implicit parameters as ordinary record
   parameters, collecting call sites that omit the argument;
@@ -115,7 +115,7 @@ the class pass already treats a filled hole.
 - **IR**: none new. The desugared program is `Apply`s over
   `Lambda`/`Variable`/`Select` nodes. This is the single biggest
   simplification relative to the paper, and the reason phase 1 is
-  cheap: `packages/gleam_interpreter` and both backends see an
+  cheap: `languages/gmo/packages/` and both backends see an
   ordinary program.
 - **Diagnostics**: extend `class_/elaborate.gleam#Failure` and
   `type_/binding/debug.gleam` rendering with `ambiguous`,
@@ -247,7 +247,7 @@ only to mark the boundary.
    strictly-smaller termination and uniqueness, `let implicit` and
    explicit application. No IR, interpreter, or backend change.
    Tests: corpus fixtures next to the class-pass tests in
-   `packages/gleam_analysis`, CLI tests next to
+   `languages/gmo/packages/`, CLI tests next to
    `class_holes_test.gleam`, and a fence-gated guide page.
    Sequencing vs class dictionaries: this generalises the hole
    mechanism (unbound class name) into declared parameters; the

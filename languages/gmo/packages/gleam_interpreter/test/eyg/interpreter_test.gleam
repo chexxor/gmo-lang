@@ -221,7 +221,7 @@ fn check_evaluated(name, got, expected) {
 }
 
 pub fn evaluation_suite_test() {
-  let dir = "../../spec/evaluation/"
+  let dir = "../../../../spec/evaluation/"
   let tests =
     [
       "core_suite.json",

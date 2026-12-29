@@ -44,23 +44,46 @@ done
 
 # ---- derive the target matrix from CONTRIBUTING.md ---------------------------
 declare -A targets=()
+declare -A roots=()
 
 while IFS=$'\t' read -r target list; do
   [ -z "$target" ] && continue
-  for pkg in ${list//,/ }; do
+  # A brace group emits one `lang:a,b,c` entry: only the first item carries
+  # the `lang:` prefix, so carry it forward across the comma split.
+  last_lang=""
+  for entry in ${list//,/ }; do
+    case "$entry" in
+      *:*)
+        last_lang="${entry%%:*}"
+        pkg="${entry#*:}"
+        ;;
+      *)
+        pkg="$entry"
+        ;;
+    esac
+    lang="$last_lang"
     current="${targets[$pkg]:-}"
     targets[$pkg]="${current:+$current }$target"
+    roots[$pkg]="languages/$lang/packages/$pkg"
   done
 done < <(
   awk '
-    /^for pkg in packages/{
-      list = $0
-      sub(/^for pkg in packages./, "", list)
-      gsub(/[{}]/, "", list)
-      sub(/;.*/, "", list)
+    /^for pkg in languages\// {
+      rest = $0
+      sub(/^for pkg in /, "", rest)
+      sub(/;.*/, "", rest)
       n = ++count
-      lists[n] = list
+      lists[n] = ""
       tgt[n] = "beam"
+      # A line may list groups for several languages, e.g.
+      # languages/gmo/packages/{a,b} languages/seq/packages/{c}
+      nfields = split(rest, fields, /[ \t]+/)
+      for (i = 1; i <= nfields; i++) {
+        if (fields[i] !~ /^languages\/[a-z]+\/packages\//) continue
+        split(fields[i], p, "/")
+        gsub(/[{}]/, "", p[4])
+        lists[n] = (lists[n] == "" ? p[2] ":" p[4] : lists[n] "," p[2] ":" p[4])
+      }
       next
     }
     /--target javascript/{ if (n) tgt[n] = "javascript"; next }
@@ -85,9 +108,11 @@ command -v eyg  >/dev/null 2>&1 || have_eyg=0
 have_erl=1; command -v escript >/dev/null 2>&1 || have_erl=0
 
 all_packages() {
-  for dir in packages/*/; do
-    pkg="${dir#packages/}"; pkg="${pkg%/}"
-    [ -f "packages/$pkg/gleam.toml" ] && echo "$pkg"
+  for lang in gmo seq; do
+    for dir in languages/$lang/packages/*/; do
+      pkg="${dir#languages/$lang/packages/}"; pkg="${pkg%/}"
+      [ -f "languages/$lang/packages/$pkg/gleam.toml" ] && echo "$pkg"
+    done
   done
 }
 
@@ -101,7 +126,7 @@ else
     pkgs=($(all_packages))
   else
     pkgs=($(git diff --name-only "$baseline"... \
-      | awk -F/ '$1=="packages" && NF>2 {print $2}' | sort -u))
+      | awk -F/ '$1=="languages" && ($2=="gmo" || $2=="seq") && $3=="packages" && NF>3 {print $4}' | sort -u))
   fi
 fi
 
@@ -124,7 +149,8 @@ total_checks=0
 started=$(date +%s)
 
 for pkg in "${pkgs[@]}"; do
-  if [ ! -d "packages/$pkg" ]; then
+  pkg_dir="${roots[$pkg]:-languages/gmo/packages/$pkg}"
+  if [ ! -d "$pkg_dir" ]; then
     echo "== $pkg  SKIP (no such package directory)"
     continue
   fi
@@ -136,6 +162,14 @@ for pkg in "${pkgs[@]}"; do
   fi
 
   echo "== $pkg  targets: ${target_list# }"
+  # The hub server is the one DB-backed package in the matrix: its tests
+  # need a migrated Postgres (CI test-db job). Without the env vars report
+  # UNVERIFIED rather than FAIL - the host is missing, not the code.
+  if [ "$pkg" = "hub" ] && { [ -z "${POSTGRES_HOST:-}" ] || [ -z "${POSTGRES_PASSWORD:-}" ]; }; then
+    echo "   UNVERIFIED hub tests need a migrated Postgres (POSTGRES_HOST/POSTGRES_PASSWORD set, then gleam dev migrate)"
+    unver=$((unver + 1))
+    continue
+  fi
   if [ "$have_gleam" -eq 0 ]; then
     echo "   UNVERIFIED gleam is not installed; see guides/learn/install_from_source.md"
     unver=$((unver + 1))
@@ -143,11 +177,13 @@ for pkg in "${pkgs[@]}"; do
   fi
 
   (
-    cd "packages/$pkg"
+    cd "$pkg_dir"
     gleam format --check src test
     for t in ${target_list# }; do
       if [ "$t" = "beam" ]; then
-        gleam build --warnings-as-errors && gleam test
+        gleam build --warnings-as-errors &&
+        if [ "$pkg" = "hub" ]; then gleam dev migrate; fi &&
+        gleam test
       else
         gleam build --target javascript --warnings-as-errors
         gleam test --target javascript --runtime bun

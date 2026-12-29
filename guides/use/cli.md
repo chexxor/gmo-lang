@@ -58,7 +58,7 @@ output and exits `0`. `--format json` changes the shape of a failure only.
 ## The machine form
 
 The file-path examples in this guide name programs the corpus pins:
-`packages/gleam_cli/test/eyg/cli/error_corpus_test.gleam` holds each entry's input inline (B3, C6,
+`languages/gmo/packages/gleam_cli/test/eyg/cli/error_corpus_test.gleam` holds each entry's input inline (B3, C6,
 E1), so the transcripts below are reproducible from the test.
 
 The array holds one object per diagnostic, in the order the stage found them (the checker reports every
@@ -172,9 +172,9 @@ has no shape for, blamed at the whole `match`, and nothing written to standard o
 
 ## What pins this
 
-`packages/gleam_parser/test/eyg/parser/diagnostic_test.gleam` pins the encoding field by field,
+`languages/gmo/packages/gleam_parser/test/eyg/parser/diagnostic_test.gleam` pins the encoding field by field,
 including a byte span next to the character column it maps to for a source with emoji.
-`packages/gleam_cli/test/eyg/cli/machine_form_test.gleam` drives real commands and asserts the array
+`languages/gmo/packages/gleam_cli/test/eyg/cli/machine_form_test.gleam` drives real commands and asserts the array
 parses, including a stdout that stays empty.
 `spec/error_corpus/` holds the failing programs themselves; the CLI snapshots pin each one's report in
 the text form, and the machine form test pins the same commands as arrays.

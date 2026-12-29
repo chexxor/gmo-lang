@@ -69,10 +69,10 @@ imported helper is pinned through the file that imports it. IR inputs (`D1`-`D3`
 
 ## The two layers
 
-- `packages/loam/test/error_corpus_test.gleam` - the runtime failure rendered by
+- `languages/gmo/packages/loam/test/error_corpus_test.gleam` - the runtime failure rendered by
   `execute.render_error`. Where the frame line, the excerpt line and the caret column are
   computed. Pins C1-C5, C7a and G1-G3 at the renderer level.
-- `packages/gleam_cli/test/eyg/cli/error_corpus_test.gleam` - the whole command, driven
+- `languages/gmo/packages/gleam_cli/test/eyg/cli/error_corpus_test.gleam` - the whole command, driven
   through the loam sandbox: the text, the stream each line landed on, and the exit status.
   Pins every entry except the three below, parse errors included: the corpus once had a
   parser-level layer, but it was folded into this one, so a single entry drives the real
@@ -119,8 +119,8 @@ When a fix legitimately changes a recorded message, change the code, then let th
 fail and accept the new one:
 
 ```sh
-cd packages/loam && gleam test --target javascript --runtime bun
-cd packages/loam && gleam run --target javascript --runtime bun -m birdie accept
+cd 1 && gleam test --target javascript --runtime bun
+cd 1 && gleam run --target javascript --runtime bun -m birdie accept
 ```
 
 A pin records what the tool says today, and the table above says what was wrong with it when it

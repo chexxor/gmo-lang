@@ -224,15 +224,15 @@ parser for hostless contexts remains a separate goal.
 
 ## 9. Tests and gates
 
-- `packages/gleam_cli/test/eyg/cli/compile_test.gleam` (or a sibling
+- `languages/gmo/packages/gleam_cli/test/eyg/cli/compile_test.gleam` (or a sibling
   `compile_link_test.gleam`): unfilled extern refuses with empty
   stdout and exit 1; EYG-source answer compiles; foreign answer emits
   `eygForeign` with the declared module/export/arity; arity 0 and 5
   refused at flag parse; arity/depth mismatch refused as
   `ShapeMismatch`; unparseable result type (`Json`) passes the
   category verdict.
-- `packages/loam/test/loam/link_test.gleam` (if present; otherwise
-  `packages/gleam_cli/test/eyg/cli/`) for `plan_compile` coverage
+- `languages/gmo/packages/loam/test/loam/link_test.gleam` (if present; otherwise
+  `languages/gmo/packages/gleam_cli/test/eyg/cli/`) for `plan_compile` coverage
   and foreign-arity ascription.
 - `examples/todomvc/smoke.mjs` passes against the `--extern`-built
   `rules.js`; recompile is byte-identical.

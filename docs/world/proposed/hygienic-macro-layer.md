@@ -2,9 +2,9 @@
 id: hygienic-macro-layer
 type: adr
 owner: delegate
-status: suspect
-verified_at: 2026-12-28
-verify: "grep -q 'sets of scopes' docs/world/proposed/hygienic-macro-layer.md && grep -q 'canonicalised' docs/world/proposed/hygienic-macro-layer.md && grep -q 'single expansion phase' docs/world/proposed/hygienic-macro-layer.md && grep -q 'expansion as an effect' docs/world/proposed/hygienic-macro-layer.md && grep -q 'no phase tower' docs/world/proposed/hygienic-macro-layer.md && grep -q 'no enforestation' docs/world/proposed/hygienic-macro-layer.md && grep -q 'Clinger' docs/world/proposed/hygienic-macro-layer.md && grep -q 'parse.*expand.*class-dictionary pass.*infer.check' docs/world/proposed/hygienic-macro-layer.md && grep -q 'scope sets never reach IR metadata' docs/world/proposed/hygienic-macro-layer.md && grep -q -- '--macros' docs/world/proposed/hygienic-macro-layer.md"
+status: proposed
+verified_at: 2026-12-29
+verify: "grep -q 'sets of scopes' docs/world/proposed/hygienic-macro-layer.md && grep -q 'canonicalised' docs/world/proposed/hygienic-macro-layer.md && grep -q 'single expansion phase' docs/world/proposed/hygienic-macro-layer.md && grep -q 'expansion as an effect' docs/world/proposed/hygienic-macro-layer.md && grep -q 'no phase tower' docs/world/proposed/hygienic-macro-layer.md && grep -q 'no enforestation' docs/world/proposed/hygienic-macro-layer.md && grep -q 'Clinger' docs/world/proposed/hygienic-macro-layer.md && grep -q 'parse.*expand.*class-dictionary pass.*infer.check' docs/world/proposed/hygienic-macro-layer.md && grep -q 'scope sets never reach IR metadata' docs/world/proposed/hygienic-macro-layer.md && grep -q 'always on in gmo' docs/world/proposed/hygienic-macro-layer.md"
 confidence: medium
 sources: [notes/implicits-phase1-plan.md, notes/implicits-modular-plan.md, spike/implicits/README.md, guides/internals/class_dictionaries.md, docs/world/proposed/record-merge.md]
 supersedes: null
@@ -113,8 +113,8 @@ class-dictionary pass → `infer.check`. Expansion runs
 downstream of parsing, never inside grout's projection
 pipeline; scope sets never reach IR metadata, grout, or
 the LSP — they are canonicalised or erased before
-hashing. `--macros` gates expansion, default off,
-mirroring `--classes` (`opt_in.with_classes` takes an
+hashing. Expansion is always on in gmo, mirroring
+`--classes` (`opt_in.with_classes` takes an
 already-parsed tree, so the two compose in that order).
 
 All 12 open questions are resolved in

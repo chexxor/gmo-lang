@@ -9,13 +9,13 @@ date: 2026-12-07
 The grant is data in `spec/builtins.json`, and the code that reads it is Gleam. So the
 tests that prove the contract are Gleam tests, not EYG tests:
 
-- `packages/gleam_cli/src/eyg/cli/internal/contract_test.gleam` - the CLI parses the
+- `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract_test.gleam` - the CLI parses the
   contract file and the runtime table it builds from it matches it.
-- `packages/gleam_analysis` - the checker infers against the granted set, and the
+- `languages/gmo/packages/` - the checker infers against the granted set, and the
   declared `kind`/`callbacks` fields agree with the analysis table.
-- `packages/gleam_interpreter` - the reference runtime's builtin table equals the
+- `languages/gmo/packages/` - the reference runtime's builtin table equals the
   declared set (`builtin.language()`), and the reentrant names behave as declared.
-- `packages/gleam_compiler` - the emitted JavaScript keeps the same set.
+- `languages/gmo/packages/` - the emitted JavaScript keeps the same set.
 - `spec/evaluation/ffi_suite.json` - fixtures run through *both* the reference
   interpreter and the emitted JS, so the parity claim has a named bound: the two
   runtimes agree on these fixtures, which is `checked`, not `proved`.
@@ -52,7 +52,7 @@ handle Log((line, resume) -> {
 ```
 
 makes the CLI print a break that carries a continuation-shaped value. The printer, not the
-evaluator, is what blows up: `packages/gleam_interpreter/src/eyg/interpreter/simple_debug.gleam`
+evaluator, is what blows up: `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/simple_debug.gleam`
 bounds value nesting at `max_depth: 8`, but `partial_doc` rendered the head of a partial with
 `string.inspect` - Gleam's raw, unbounded inspect. For `v.Resume(#(frames, env))` that is the
 whole continuation stack, and every IR `Location` in it carries the entire source text of the
@@ -69,7 +69,7 @@ The fix is in `simple_debug.gleam`: `switch_doc` names every switch head in clos
 prints 433 bytes, the frame line reading `in /tmp/mismatch.eyg:2 (Partial(resume))`. Two tests
 pin it, `resume_head_is_named_not_dumped_test` and `every_partial_head_is_closed_form_test`
 (worst head under 60 characters), with the accepted snapshot
-`packages/gleam_interpreter/test/birdie_snapshots/resume_head_is_named,_not_dumped.accepted`.
+`languages/gmo/packages/gleam_interpreter/test/birdie_snapshots/resume_head_is_named,_not_dumped.accepted`.
 
 Two things still follow. First, reentrancy at the source level is a property of the runtime
 that the Gleam fixtures pin, not something the EYG package suite can assert yet. Second, the

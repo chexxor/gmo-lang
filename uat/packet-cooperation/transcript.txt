@@ -1,6 +1,6 @@
 # Blind CLI UAT - packet cooperation (fixtures landed by bundle + add only)
 # HOME=/tmp/eyg-uat.wTK9ts/home (isolated, fresh)
-# CLI: packages/gleam_cli, freshly built from /home/chexxor/Git/eyg-land-literate
+# CLI: languages/gmo/packages/, freshly built from /home/chexxor/Git/eyg-land-literate
 
 + eyg bundle --entry /home/chexxor/Git/eyg-land-literate/uat/packet-cooperation/fixtures/stock.eyg --out /tmp/eyg-uat.wTK9ts/stock.eygpkg
    Compiled in 0.18s

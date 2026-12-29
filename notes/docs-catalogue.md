@@ -7,7 +7,7 @@ date: 2026-12-19
 # Documentation catalogue
 
 Measured 2026-12-19 against `spec/builtins.json` (29 builtins) and the
-command list in `packages/gleam_cli/src/eyg/cli/args.gleam`
+command list in `languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam`
 (29 commands). Builtins: all 29 appear in
 `guides/use/builtins_reference.md` (0 missing, checked by name grep).
 Effects: all 23 rows of `guides/use/cli_effects_reference.md` checked

@@ -3,10 +3,10 @@ id: packages.loam-effects
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-28
-verify: "test -f packages/loam/src/loam/platform/computer.gleam && grep -q 'computer.Search(input)' packages/loam/src/loam/platform/computer.gleam && grep -q 'Search(search.Input)' packages/touch_grass/src/touch_grass/harness/computer.gleam && grep -q 'Search.*policy.PolicyField(' packages/gleam_cli/src/eyg/cli/overlay.gleam"
+verified_at: 2026-12-29
+verify: "test -f languages/gmo/packages/loam/src/loam/platform/computer.gleam && grep -q 'computer.Search(input)' languages/gmo/packages/loam/src/loam/platform/computer.gleam && grep -q 'Search(search.Input)' languages/gmo/packages/touch_grass/src/touch_grass/harness/computer.gleam && grep -q 'Search.*policy.PolicyField(' languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam"
 confidence: high
-sources: [packages/loam/src/loam/platform/computer.gleam, guides/use/cli_effects_reference.md]
+sources: [languages/gmo/packages/loam/src/loam/platform/computer.gleam, guides/use/cli_effects_reference.md]
 supersedes: null
 superseded_by: null
 ---
@@ -15,7 +15,7 @@ superseded_by: null
 
 An EYG program reaches the outside world only through effects, and each runtime
 declares its own. The CLI runtime's computer effects (file system, process, time)
-are implemented in `packages/loam/src/loam/platform/computer.gleam`.
+are implemented in `languages/gmo/packages/loam/src/loam/platform/computer.gleam`.
 
 That file is the answer to "can this effect exist at all" before any EYG is
 written. Prefer implementing a feature with the effects already there; add an
@@ -24,13 +24,13 @@ that carries it.
 
 The CLI runtime gained a `Search` effect on 2026-11-16: `computer.Search(input)` sits
 between `ReadFile` and `Sign` in the `extrinsic` and delegates to `search_the_tree` in the
-same file. Its interface is upstream-owned - `packages/touch_grass/src/touch_grass/file_system/search.gleam`,
+same file. Its interface is upstream-owned - `languages/gmo/packages/touch_grass/src/touch_grass/file_system/search.gleam`,
 published in `touch_grass` 0.4.4, `label = "Search"`, `Input(path, pattern, limit)`,
 `lower() = Result(List(String), String)` - and the effect union in
-`packages/touch_grass/src/touch_grass/harness/computer.gleam` lists `Search(search.Input)`.
-The policy mapping is in `packages/gleam_cli/src/eyg/cli/overlay.gleam`, where `Search` reuses
+`languages/gmo/packages/touch_grass/src/touch_grass/harness/computer.gleam` lists `Search(search.Input)`.
+The policy mapping is in `languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam`, where `Search` reuses
 the existing `read_file` field, so the roots that gate reads are the roots a search may walk
-and no new policy field exists. Its tests are in `packages/loam/test/computer_test.gleam`.
+and no new policy field exists. Its tests are in `languages/gmo/packages/loam/test/computer_test.gleam`.
 
 ## Not this
 

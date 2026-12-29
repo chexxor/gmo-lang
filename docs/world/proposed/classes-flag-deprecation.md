@@ -3,10 +3,10 @@ id: classes-flag-deprecation
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-28
-verify: "grep -q 'pub fn take_classes' packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'pub fn with_classes' packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'pub fn blocks' packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'A class table written as JSON' packages/gleam_cli/src/eyg/cli/internal/class_table.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'pub fn take_classes' languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'pub fn with_classes' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'pub fn blocks' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'A class table written as JSON' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/class_table.gleam"
 confidence: high
-sources: [packages/gleam_cli/src/eyg/cli/args.gleam, packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam, packages/gleam_cli/src/eyg/cli/internal/class_table.gleam, guides/internals/class_dictionaries.md, guides/learn/syntax.md]
+sources: [languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/class_table.gleam, guides/internals/class_dictionaries.md, guides/learn/syntax.md]
 supersedes: null
 superseded_by: null
 ---
@@ -22,7 +22,7 @@ being convenient to keep.
 ## Why
 
 `--classes` is the only way to turn the class-dictionary pass on
-(`packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:7-10`). One flag
+(`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:src/eyg/cli/internal/opt_in.gleam-10`). One flag
 gates two experiments at once: the elaboration pass that rewrites a class
 name into the dictionary chosen for it, and the `"""` string blocks the lexer
 reads only while the pass is on (`opt_in.gleam:38-41`). A program that does
@@ -67,7 +67,7 @@ launch it.
 
 ## Verification performed
 
-`grep -q 'pub fn take_classes' packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'pub fn with_classes' packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'pub fn blocks' packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'A class table written as JSON' packages/gleam_cli/src/eyg/cli/internal/class_table.gleam` — exit 0, 2026-12-23. The flag, the opt-in switch and the JSON table all exist exactly where this page says they do.
+`grep -q 'pub fn take_classes' languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'pub fn with_classes' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'pub fn blocks' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'A class table written as JSON' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/class_table.gleam` — exit 0, 2026-12-23. The flag, the opt-in switch and the JSON table all exist exactly where this page says they do.
 
 ## Trigger to decide
 

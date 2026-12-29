@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rewrite relative guide links to absolute /guides/<slug> links.
 
-Mirrors packages/website/test/website/guides_test.gleam: slugs derive
+Mirrors languages/gmo/packages/website/test/website/guides_test.gleam: slugs derive
 from frontmatter `name` (spaces/_ -> '-', lowercase, trim). Relative
 targets resolving to a guides/*.md become /guides/<slug> (any #anchor
 is dropped: the gate does not accept anchors on absolute links).

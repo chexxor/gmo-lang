@@ -47,10 +47,10 @@ in the repository proves it, not that the section below describes it well.
 | 8 - refinement + guard | 4 | **done for one builtin** | the guard is emitted and discharged where the checker proves the precondition: `eyg compile -c '!int_multiply(6, 7)'` emits `(6 * 7)`; `int_multiply` is the only rule row |
 | 9 - differential safe mode | 11 | not done | one implementation per builtin per runtime; nothing to differential |
 | 10 - behaviour pinned in the suite | 2 | **done for breaks** | 13 fixtures assert a break, 7 of them with a payload |
-| 11 - a guard must earn its cost | 1 | **half** | the measurement exists (`packages/gleam_cli/bin/bench.mjs`); the admission rule does not, and the discharged guard's gain is unmeasured |
+| 11 - a guard must earn its cost | 1 | **half** | the measurement exists (`languages/gmo/packages/gleam_cli/bin/bench.mjs`); the admission rule does not, and the discharged guard's gain is unmeasured |
 | 12 - term depth bounded or measured | 12 | not done | a 300-element literal list overflows node's stack in the term walk; no bound is stated and no fixture pins the deepest term the suite guarantees |
 | 13 - the IR knows where it came from | 13 | not started | nothing; `to_block` encodes the term only, so a published document has no positions |
-| 14 - arity: bound it, then remove the wrappers | 10 | **bound: done (2026-12-07); wrappers: not started** | `max_host_arity` in the decoder, and tests that refuse arity 5, 0 and -1 while arity 1..4 run (`packages/gleam_cli/test/eyg/cli/ffi_test.gleam:163-196`) |
+| 14 - arity: bound it, then remove the wrappers | 10 | **bound: done (2026-12-07); wrappers: not started** | `max_host_arity` in the decoder, and tests that refuse arity 5, 0 and -1 while arity 1..4 run (`languages/gmo/packages/gleam_cli/test/eyg/cli/ffi_test.gleam:163-196`) |
 | 15 - a host binding that is not there | 15 | **decided, implementation partial** | `docs/world/decisions/ADR-006-host-binding-audit.md`; the grant audit now lists every miss (`ffi_test.gleam:199`); the audit of a published CID's names is not built |
 
 
@@ -58,13 +58,13 @@ in the repository proves it, not that the section below describes it well.
 
 - **The contract is data.** `spec/builtins.json` records every declared builtin: name, arity,
   totality, and the declared type in a JSON grammar that mirrors
-  `packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam`. Names the runtime needs but a
+  `languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam`. Names the runtime needs but a
   program cannot name (`fixed`) and names the JavaScript backend injects for the effect runtime
   (`bind`, `handle`) are listed separately.
 - **The tables are checked against it.**
-  `packages/gleam_compiler/test/eyg/compile/builtin_contract_test.gleam` compares the contract with
+  `languages/gmo/packages/gleam_compiler/test/eyg/compile/builtin_contract_test.gleam` compares the contract with
   the checker's declared builtins and the definitions the backend emits;
-  `packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam` compares it with the runtime's
+  `languages/gmo/packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam` compares it with the runtime's
   table and each implementation's arity constructor.
 - **`never` parity.** The backend had no clause for `never`, so a compiled program broke with
   `UndefinedBuiltin` where the interpreter broke with `IncorrectTerm`. It now emits a clause, and
@@ -93,7 +93,7 @@ is to make it the only copy: the CLI reads `spec/builtins.json` at the point whe
 the inference context, `contextual.builtins()` becomes a parameter rather than a literal, and a test
 asserts every declared name has a backend clause (the clause text itself cannot be data).
 
-Example, **run** - the anchor the change attaches to, `packages/gleam_cli/src/eyg/cli/check.gleam:35`:
+Example, **run** - the anchor the change attaches to, `languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam:35`:
 
 ```
 infer.pure() |> infer.with_effects(interface.types(computer.effects()))
@@ -141,8 +141,8 @@ rather than a name.
 used to be a flat dictionary of strings, so breaks that carry a value - `IncorrectTerm(expected, got)`,
 `Unrepresentable(builtin, args)` - could not be pinned in a shared fixture.
 
-They can now. The decoders are `packages/gleam_interpreter/test/eyg/interpreter_test.gleam:118-130`
-and `packages/gleam_compiler/test/eyg/compile/spec_test.gleam:97-160`, and the fixtures prove it -
+They can now. The decoders are `languages/gmo/packages/gleam_interpreter/test/eyg/interpreter_test.gleam:118-130`
+and `languages/gmo/packages/gleam_compiler/test/eyg/compile/spec_test.gleam:97-160`, and the fixtures prove it -
 this is an excerpt, the `source` field carrying the IR term is left out:
 
 ```json
@@ -177,13 +177,13 @@ be performed, and which primitives may be called.
 The names the author parked as comments (`debug`, `eval`, `serialize`, `capture`, `to_javascript`,
 `encode_uri`, `base64_encode`) belong in `@standard` or in the effect row. Effects already carry
 everything an FFI needs: a declared name in the IR, a typed lift/lower pair
-(`packages/touch_grass/src/touch_grass/interface.gleam:11-18`), a static row check, narrowing with
+(`languages/gmo/packages/touch_grass/src/touch_grass/interface.gleam:11-18`), a static row check, narrowing with
 `interface.take`, and policy gating in the overlay.
 
 The blocker named in the earlier draft of this plan - "the handler takes a continuation, which is the
 wrong shape for `!int_add`" - is not a blocker. Purity in EYG is a property of who handles the
 operation: the host is the outermost handler
-(`packages/loam/src/loam/execute.gleam:75-84`), and `packages/gleam_interpreter/src/eyg/interpreter/state.gleam:263`
+(`languages/gmo/packages/loam/src/loam/execute.gleam:75-84`), and `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:263`
 is what happens when there is no handler at all.
 
 Example, **run** - the mechanism already works for labels:
@@ -205,14 +205,14 @@ effect-shaped break, leave the arithmetic in place until milestone 8 exists.
 ## Milestone 6 - state the re-entrancy rule in the contract entry - **half done**
 
 Four entries call back into the machine: `fix`
-(`packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:25`), `fixed` (`:34`),
+(`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:25`), `fixed` (`:34`),
 `list_fold` (`:296`), `binary_fold` (`:365`). Each resumes with whatever effect row happens to be in
 scope. That is now written down: `spec/builtins.json` carries `kind: pure | reentrant | effect-shaped`
 and `callbacks`, and three tests pin the set - `declared_kinds_match_the_runtime_test`
-(`packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam:181`), which asserts the declared
+(`languages/gmo/packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam:181`), which asserts the declared
 reentrant entries equal the set read off the runtime's implementations, and
 `reentrant_entries_are_the_ones_needing_the_effect_runtime_test`
-(`packages/gleam_compiler/test/eyg/compile/builtin_contract_test.gleam:359`), which asserts the same
+(`languages/gmo/packages/gleam_compiler/test/eyg/compile/builtin_contract_test.gleam:359`), which asserts the same
 set on the backend side.
 
 What is not built is the restriction, and the half that is built has a defect: the check inspects the
@@ -259,7 +259,7 @@ Example, **run** - why the key cannot be a CID for builtins:
 $ eyg eval -c '!int_add(2, 3)'   -> 5
 ```
 
-`Builtin(identifier: String)` carries a label and nothing else, and `packages/gleam_ir/src/eyg/ir/cid.gleam:8-22`
+`Builtin(identifier: String)` carries a label and nothing else, and `languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam:8-22`
 hashes the term block, so there is no CID to key on. Two key kinds, as ADR-004 states: a published
 definition is keyed by its CID, a builtin by `(contract CID, name)`.
 
@@ -281,7 +281,7 @@ and RHS of a rule have the same meaning."
 Alive2 checks refinement: for every input state the target shows a subset of the source's
 behaviours; refinement may remove non-determinism but not add it. EYG's precondition in the case
 that matters is decidable, and the predicate already exists as a Gleam `@external`
-(`packages/gleam_ir/src/eyg/ir/integer.gleam:14`).
+(`languages/gmo/packages/gleam_ir/src/eyg/ir/integer.gleam:14`).
 
 Example, **run** - the divergence that made this milestone non-theoretical. It is closed, and the
 closure is the point:
@@ -301,7 +301,7 @@ Both sides guard, and `spec/evaluation/builtins_suite.json` pins the break with 
 runtimes. What is **not** there is a discharge: the guard is emitted for every call site, including
 ones the checker could prove safe. A guard that can never disappear is a cost, not a refinement.
 
-Example, **run** - the discharge exists. `packages/gleam_analysis/src/eyg/analysis/precondition.gleam`
+Example, **run** - the discharge exists. `languages/gmo/packages/gleam_analysis/src/eyg/analysis/precondition.gleam`
 proves a call site's precondition from the term - integer literals whose operator result is inside the
 target's exact range - and `js.gleam` emits the operator instead of the guarded function:
 the pinned cases in `spec/evaluation/`, not a second body written in EYG.
@@ -377,7 +377,7 @@ attached to it, and the resolver refuses an entry whose gain does not cover the 
 
 - **Axis:** performance.
 - **Cost:** the resolver rule plus a script that runs the differential on a named set of builtins.
-  The measuring half is in the repository now: `packages/gleam_cli/bin/bench.mjs` (backlog item 1,
+  The measuring half is in the repository now: `languages/gmo/packages/gleam_cli/bin/bench.mjs` (backlog item 1,
   numbers in `notes/ffi-benchmark-baseline.md`). The admission rule - refuse an entry whose gain is
   smaller than the guard it forces - is not written.
 - **CID consequence:** none. The gain number lives in the manifest beside the document, not in the
@@ -423,11 +423,11 @@ Milestones 7-11 are about *which body runs*. Nothing says how deep a term may be
 deep one can go before the host stops. A literal list of 300 integers is enough:
 
 ```
-$ node packages/gleam_cli/bin/eyg-dev.mjs eval -c '[0,1,...,299]'   -> RangeError: Maximum call stack size exceeded
-$ bun  packages/gleam_cli/bin/eyg-dev.mjs eval -c '[0,1,...,299]'   -> prints the list
+$ node languages/gmo/packages/gleam_cli/bin/eyg-dev.mjs eval -c '[0,1,...,299]'   -> RangeError: Maximum call stack size exceeded
+$ bun  languages/gmo/packages/gleam_cli/bin/eyg-dev.mjs eval -c '[0,1,...,299]'   -> prints the list
 ```
 
-The failure is in the walk of the term - the defunctionalised fold in `packages/gleam_ir/src/eyg/ir/tree`,
+The failure is in the walk of the term - the defunctionalised fold in `languages/gmo/packages/gleam_ir/src/eyg/ir/tree`,
 the same machinery `list_builtins` and the CID path use - and the difference between the two runtimes is
 the host's stack. Depth becomes an unstated implementation detail a program can depend on.
 
@@ -446,7 +446,7 @@ mirror; an iterative walk is a property of one runtime. Either way the measureme
 
 - **Axis:** tooling, outside the term.
 - **Why now:** the parser already stamps every node with `Location(origin, source)`
-  (`packages/loam/src/loam/source.gleam:22-35`) and the machine carries it through the stack, but
+  (`languages/gmo/packages/loam/src/loam/source.gleam:22-35`) and the machine carries it through the stack, but
   `to_block` hashes the term only, so a published module has no positions. A debugger and a
   shared-origin comparison both stop at that line.
 - **Cost:** option D (compute the map from the source, nodes addressed by subtree CID) is a tool;
@@ -467,9 +467,9 @@ mirror; an iterative walk is a property of one runtime. Either way the measureme
 - **Axis:** substrate.
 - **Status, 2026-12-07:** the bound is **done** (commit `5329630`); the wrapper removal is **not started
   and not authorised**, blocked on milestone 6's callback rule being narrowed.
-- **The defect, as it stood on HEAD `418a1b1`:** `packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam:211-234`
+- **The defect, as it stood on HEAD `418a1b1`:** `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam:211-234`
   builds a host builtin with cases for arity 1, 2, 3, 4 and a fallback arm at `:229-232` that returns
-  `state.Arity1`; `packages/gleam_cli/src/eyg/cli/internal/contract.gleam:238` decodes `arity` with no
+  `state.Arity1`; `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam:238` decodes `arity` with no
   bound. The function, quoted:
 
 ```gleam
@@ -487,7 +487,7 @@ fn builtin(declaration: Declaration) -> state.Builtin(m) {   // :211
   An arity-5 declaration checked and mis-executed:
 
 ```
-$ bun packages/gleam_cli/bin/eyg-dev.mjs --ffi five.mjs --certificate five.eygffi.json eval -c '!five(1, 2, 3, 4, 5)'
+$ bun languages/gmo/packages/gleam_cli/bin/eyg-dev.mjs --ffi five.mjs --certificate five.eygffi.json eval -c '!five(1, 2, 3, 4, 5)'
 error: function expected got: [1, {}, {}, {}, {}]
 ```
 
@@ -528,7 +528,7 @@ error: function expected got: [1, {}, {}, {}, {}]
   grant is accepted, not at the point the function is called. ADR-006 is that decision.
 - **Built:** every declaration whose export is absent is named in one message, with the file the
   declaration came from and the module's export list (`contract.gleam:455`, `missing_export_error` at
-  `:515-569`), pinned by `packages/gleam_cli/test/eyg/cli/ffi_test.gleam:199`; arity is bounded to 1..4
+  `:515-569`), pinned by `languages/gmo/packages/gleam_cli/test/eyg/cli/ffi_test.gleam:199`; arity is bounded to 1..4
   where the declaration is read.
 - **Not built:** a record beside a CID of the bindings its term needs. That needs the container decision
   (backlog item 8) and the term walk (item 12).
@@ -544,10 +544,10 @@ error: function expected got: [1, {}, {}, {}, {}]
 
 Three anchor points the spike identified, all now changed:
 
-1. `packages/gleam_interpreter/test/eyg/interpreter_test.gleam:118-130` - `expectation_decoder` used
+1. `languages/gmo/packages/gleam_interpreter/test/eyg/interpreter_test.gleam:118-130` - `expectation_decoder` used
    to admit only `UndefinedVariable`, `UndefinedBuiltin` and `NotImplemented`. It now also decodes
    `Unrepresentable(builtin, args)` and `IncorrectTerm(expected, got)`.
-2. `packages/gleam_compiler/test/eyg/compile/spec_test.gleam:97-160` - the expected break was built
+2. `languages/gmo/packages/gleam_compiler/test/eyg/compile/spec_test.gleam:97-160` - the expected break was built
    with `json.dict(reason, fn(k) { k }, json.string)`, comparing a payload as a string. It is now
    rebuilt as JSON so the emitted side is compared structurally.
 3. The printer: `break.Unrepresentable(builtin, args)` no longer renders as "integer out of range"
@@ -555,7 +555,7 @@ Three anchor points the spike identified, all now changed:
    `integer out of range in !int_multiply:  4503599627370496 2` with a hint about the safe range.
 
 The payload was never the problem. `break.Unrepresentable(builtin, args)` already carried it
-(`packages/gleam_interpreter/src/eyg/interpreter/break.gleam:17`) and four sites already raised it
+(`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/break.gleam:17`) and four sites already raised it
 (`builtin.gleam:72, 85, 98, 132`). Only the formats that could assert it and the printer that showed it
 were too flat.
 
@@ -581,7 +581,7 @@ presentations written for the owner (`notes/ffi-presentation-*.md`): the options
 inline, the consequence of each, a recommendation. A presentation is not a decision.
 
 - **The scope of the runtime's Gleam `@external` bindings**
-  (`packages/loam/src/loam/system.gleam:416`): inside the contract, or below the language. Brief:
+  (`languages/gmo/packages/loam/src/loam/system.gleam:416`): inside the contract, or below the language. Brief:
   `notes/ffi-presentation-contract-boundary.md` (backlog item 6).
 - **The callback rule for `!list_fold`**: which row a re-entered function may use. The reentrant set
   is pinned (milestone 6's field exists), but every reentrant entry declares `"all"`, so the rule is

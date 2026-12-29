@@ -7,10 +7,10 @@ verified: 2026-11-14
 # Snapshot review
 
 Snapshots are written by `birdie.snap(title: "...")` in the test files, and the
-accepted outputs live in `packages/gleam_parser/birdie_snapshots`,
-`packages/gleam_interpreter/birdie_snapshots`, `packages/loam/test/birdie_snapshots`,
-`packages/gleam_cli/test/birdie_snapshots`, `packages/gleam_analysis/test/birdie_snapshots`
-and `packages/intelligence/test/birdie_snapshots`. The file name is the title;
+accepted outputs live in `languages/gmo/packages/gleam_parser/birdie_snapshots`,
+`languages/gmo/packages/gleam_interpreter/birdie_snapshots`, `languages/gmo/packages/gleam_analysis/test/birdie_snapshots`,
+`languages/gmo/packages/gleam_analysis/test/birdie_snapshots`, `languages/gmo/packages/gleam_analysis/test/birdie_snapshots`
+and `languages/gmo/packages/gleam_analysis/test/birdie_snapshots`. The file name is the title;
 the content is what the code produced.
 
 They cover parser error messages, runtime stack traces, value printing and layout
@@ -30,10 +30,10 @@ width - the surfaces where a regression is invisible unless it is pinned.
 ## Checks that catch the usual slip
 - Error-message snapshots: a failure inside hub content or a release module must
   still name the user's call site - see
-  `packages/loam/test/birdie_snapshots/runtime_abort_in_hub_content_module_focuses_user_call.accepted`.
+  `languages/gmo/packages/loam/test/birdie_snapshots/runtime_abort_in_hub_content_module_focuses_user_call.accepted`.
 - Printing snapshots come in width variants. `very_narrow_width_forces_a_list_to_break`
   and `deeply_nested_structures_break_and_indent` in
-  `packages/gleam_interpreter/birdie_snapshots` break when a printer change fixes
+  `languages/gmo/packages/gleam_interpreter/birdie_snapshots` break when a printer change fixes
   one width and silently changes another. Test both widths, not the one you looked at.
 
 ## Prove it

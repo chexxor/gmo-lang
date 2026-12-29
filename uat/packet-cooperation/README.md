@@ -28,7 +28,7 @@ no docpage answers.
 bash uat/packet-cooperation/run_uat.sh
 ```
 
-The script builds `packages/gleam_cli` fresh, uses an isolated fresh
+The script builds `languages/gmo/packages/` fresh, uses an isolated fresh
 `HOME`, packs and adds the fixtures, then runs the persona steps,
 capturing every command, its output and its exit code into
 `transcript.txt` (rewritten on each run). Steps that expect a failure

@@ -27,7 +27,7 @@ frontmatter, so a skill written for one is a skill available to the other.
 | --- | --- |
 | eyg-run | running, evaluating, scripting with the CLI |
 | eyg-test | adding or changing tests in `eyg_packages/` |
-| gleam-gate | before any commit touching `packages/` |
+| gleam-gate | before any commit touching `languages/gmo/packages/` |
 | effect-change | a feature seems to need a new effect |
 | snapshot-review | a test run produced snapshot diffs |
 | note-keeping | the start and end of any non-trivial task |
@@ -38,9 +38,9 @@ frontmatter, so a skill written for one is a skill available to the other.
 here; the other seven rows are, and `eyg_packages/overlay/skills.eyg` only reads that in-tree path.
 
 Two skills are deliberately not written yet: `hub-publish` (write it the first
-time you touch `packages/hub`, `packages/gleam_hub` or publishing) and
-`spec-conformance` (the first time you touch `packages/gleam_compiler` or
-`packages/gleam_interpreter`). A skill written before its commands have been run
+time you touch `languages/gmo/packages/`, `languages/gmo/packages/` or publishing) and
+`spec-conformance` (the first time you touch `languages/gmo/packages/` or
+`languages/gmo/packages/`). A skill written before its commands have been run
 is a guess with frontmatter.
 
 ## Writing EYG
@@ -251,7 +251,7 @@ Every piece carries its own loop, and the loop's cost is written down next to it
 | the world model gate | the two rows above | 0.04-0.09 s wall for lint plus map check |
 | the EYG suite | `eyg script entry.eyg` | **a loop, and it runs**: 194 passed, 0 failed, ~6 s wall (`@measured 2026-12-23`); the host has the CLI even without the gleam/OTP toolchain |
 | one EYG package | its `entry.eyg` exports a `tests` field collected by the repository `entry.eyg` | `bin/agent/gate.sh <pkg>` runs the root suite when the diff touches `eyg_packages/`: same ~6 s |
-| a Gleam package | `cd packages/<pkg> && gleam format --check src test && gleam build --warnings-as-errors && gleam test` (`CONTRIBUTING.md`) | runs on this host (`escript`, `erl`, `bun` present; gate PASS on gleam_ir, gleam_analysis, loam, gleam_cli, gleam_parser @measured 2026-12-23) |
+| a Gleam package | `cd languages/gmo/packages/<pkg> && gleam format --check src test && gleam build --warnings-as-errors && gleam test` (`CONTRIBUTING.md`) | runs on this host (`escript`, `erl`, `bun` present; gate PASS on gleam_ir, gleam_analysis, loam, gleam_cli, gleam_parser @measured 2026-12-23) |
 | the language contract | `spec/ir_suite.json` is the evaluation-rule suite every implementation must pass | reading; running it needs an implementation built against it |
 | a one-line change to EYG source | no offline loop exists yet | the loop must be earned (`S077`): a tool joins the repo only with a test, a mutation proof and a measured cost |
 
@@ -307,7 +307,7 @@ repository fact in a guide - a fact in two places drifts.
   `.github/workflows/test.yml` placeholders are CI test values, not secrets).
 - **EYG reaches the outside world only through effects** (top section). Do not add an
   effect to get around a boundary; the CLI's computer effects live in
-  `packages/loam/src/loam/platform/computer.gleam`, and that file is the answer to
+  `languages/gmo/packages/loam/src/loam/platform/computer.gleam`, and that file is the answer to
   "can this effect exist at all" before any EYG is written.
 - **A published `eyg_packages` package is a tested package.** A package not listed in the
   repository `entry.eyg` is not covered by the suite (`invariant.entry-suite-list`); when

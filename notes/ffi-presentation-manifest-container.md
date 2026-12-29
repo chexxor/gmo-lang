@@ -15,7 +15,7 @@ host grant is the outer bound and a declaration may only narrow inside it. What 
 
 ## 1. The constraints, quoted
 
-**The address is the term, and nothing else.** `packages/gleam_ir/src/eyg/ir/cid.gleam:8-22`:
+**The address is the term, and nothing else.** `languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam:8-22`:
 
 ```gleam
 pub fn from_tree(source: ir.Node(a), hash_sha256: fn(BitArray) -> K(t, BitArray)) -> K(t, v1.Cid) {
@@ -27,13 +27,13 @@ pub fn from_tree(source: ir.Node(a), hash_sha256: fn(BitArray) -> K(t, BitArray)
 Only the term block is hashed. That is the reason the manifest must not be in the term.
 
 **There is no manifest node, and adding one is expensive.**
-`packages/gleam_ir/src/eyg/ir/tree.gleam:42` is the only builtin-shaped constructor:
+`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:42` is the only builtin-shaped constructor:
 
 ```gleam
   Builtin(identifier: String)
 ```
 
-`grep -E 'Rewrite|Substitution|Manifest|Foreign|Guard' packages/gleam_ir/src/eyg/ir/tree.gleam` finds
+`grep -E 'Rewrite|Substitution|Manifest|Foreign|Guard' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam` finds
 nothing, and `docs/world/invariants.md` makes that a registered invariant
 (`invariant.manifest-outside-the-term`). `ir-outbox` states the cost of an `Outbox` node plainly:
 
@@ -49,7 +49,7 @@ constructor that means nothing, and a root marker in an expression-only language
 an expression.
 
 **The envelope the repository actually speaks is CARv1, and its header has two fields.**
-`packages/gleam_ir/src/eyg/ir/car.gleam:14-21`:
+`languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam:14-21`:
 
 ```gleam
 pub type Car {
@@ -85,7 +85,7 @@ and it also names the catch:
 > The CAR format contains no internal means, beyond the IPLD block formats and their CIDs, to verify
 > or differentiate contents. Where such a requirement exists, this must be performed externally.
 
-**A second root is legal in CARv1 and illegal in this hub.** `packages/hub/src/hub/modules/bundle.gleam:13-34`:
+**A second root is legal in CARv1 and illegal in this hub.** `languages/gmo/packages/hub/src/hub/modules/bundle.gleam:13-34`:
 
 ```gleam
       case header.roots {
@@ -94,7 +94,7 @@ and it also names the catch:
       }
 ```
 
-and the client builds exactly one: `packages/gleam_hub/src/eyg/hub/client.gleam:180`
+and the client builds exactly one: `languages/gmo/packages/gleam_hub/src/eyg/hub/client.gleam:180`
 `car.Car(header: car.Header(version: 1, roots: [cid]), blocks: [...])`. Putting the manifest in the
 envelope is not a format change - it is a hub change plus a convention for naming which root is the
 manifest.
@@ -111,7 +111,7 @@ The same page's "Deliberately still open" section admits the alternative is unan
 presentation is that answer.
 
 **Today the manifest is not data at all.** The only host bodies in the repository are string literals
-inside `packages/gleam_compiler/src/eyg/compiler/js.gleam` - the emitted `int_multiply` definition, for
+inside `languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam` - the emitted `int_multiply` definition, for
 example. The declarations that do exist are command-line facts: `--ffi <module.mjs>` and
 `--certificate <file>` (`cli.ffi-declaration`). A published module cannot carry them.
 

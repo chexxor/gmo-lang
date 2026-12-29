@@ -11,7 +11,7 @@ The syntax guide teaches EYG by example, and examples leave the shape
 implicit: what may follow what, what is a call and what is a grouping,
 which productions exist at all. The grammar below is derived from the
 parser in
-`packages/gleam_parser/src/eyg/parser/` (`parser.gleam` for productions,
+`languages/gmo/packages/gleam_parser/src/eyg/parser/` (`parser.gleam` for productions,
 `lexer.gleam` for tokens) — where the two disagree, the parser is right and
 this guide is the bug. Each production carries a one-line semantics note; the
 full semantics live in the [IR semantics reference](/guides/ir-semantics-reference)
@@ -155,10 +155,10 @@ Semantics, one line per production:
 
 ## Keeping this page true
 
-This page is derived, not authoritative: `packages/gleam_parser/src/eyg/parser/parser.gleam`
+This page is derived, not authoritative: `languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam`
 and `token.gleam` are. A change to either file that adds, removes or re-spells a keyword
 or punctuation token must update this page in the same commit —
-`packages/gleam_parser/test/eyg/grammar_guide_test.gleam` reads this file and fails when a
+`languages/gmo/packages/gleam_parser/test/eyg/grammar_guide_test.gleam` reads this file and fails when a
 keyword from `token.keywords()` is unmentioned here. Productions that change meaning without
 changing spelling are caught only by review: when you touch `parser.gleam`, re-read the
 production you changed against the semantics note under it.

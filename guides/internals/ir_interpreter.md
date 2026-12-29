@@ -1,6 +1,6 @@
 ---
 name: How the EYG-IR interpreter runs a program
-description: The CEK machine in packages/gleam_interpreter — its registers, its step function, how builtins and effects work, and where to change it.
+description: The CEK machine in 1 — its registers, its step function, how builtins and effects work, and where to change it.
 ---
 
 # How the EYG-IR interpreter runs a program
@@ -10,7 +10,7 @@ runs them is a small, explicit machine: a control expression, an environment, an
 stack. Almost every surprising EYG behaviour — why `perform` does not need an effect declaration,
 why a handler can wrap a computation, why `f(a, b)` is `f(a)(b)`, why an unbounded `!fix` can eat
 memory — is a direct consequence of how that machine steps. This document explains the machine.
-Read it before touching `packages/gleam_interpreter`, and read it when an error message tells you
+Read it before touching `languages/gmo/packages/`, and read it when an error message tells you
 something you cannot explain from the syntax guide.
 
 The representation being executed is described in [`guides/internals/ir.md`](/guides/the-eyg-intermediate-representation); what this document
@@ -32,7 +32,7 @@ flowchart TD
     AP -->|nothing left to do| B
 ```
 
-That is the entire evaluator. `state.gleam`'s `step/3` is seven lines (`packages/gleam_interpreter/src/eyg/interpreter/state.gleam:74-80`):
+That is the entire evaluator. `state.gleam`'s `step/3` is seven lines (`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:74-80`):
 
 ```
 step(c, env, k):
@@ -66,7 +66,7 @@ machine's own frames.
 
 ## What each constructor does
 
-`eval/3` in `packages/gleam_interpreter/src/eyg/interpreter/state.gleam` turns a node into either a
+`eval/3` in `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam` turns a node into either a
 value or more work. Everything is an expression, so there is no statement handling:
 
 | node | effect on the machine |
@@ -222,9 +222,9 @@ That is a delimited continuation, and it is what makes a stateful handler, a ret
 short-circuit expressible in a language that has no statements and no exceptions. Note the shape a
 handler must have: the value arrives first, `resume` second — `(value, resume) -> ...`.
 
-Only *deep* handlers exist today. `packages/gleam_interpreter/src/eyg/interpreter/state.gleam:272-274` installs `Delimit(label, handler, env, False)`;
-the shallow variant is commented out at `packages/gleam_interpreter/src/eyg/interpreter/state.gleam:277-280`, and the `shallow` flag is always
-false (`packages/gleam_interpreter/src/eyg/interpreter/state.gleam:250`). If you are adding a handler mechanism, that is the seam.
+Only *deep* handlers exist today. `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:272-274` installs `Delimit(label, handler, env, False)`;
+the shallow variant is commented out at `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:277-280`, and the `shallow` flag is always
+false (`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:250`). If you are adding a handler mechanism, that is the seam.
 
 **When nothing handles the effect**, the break leaves the interpreter and the host decides:
 
@@ -365,7 +365,7 @@ implementation those suites are written against, so a change here is a language 
 
 ## How the JS backend differs
 
-The transpiler in `packages/gleam_compiler` reads the same IR but has no machine of its own: it
+The transpiler in `languages/gmo/packages/` reads the same IR but has no machine of its own: it
 emits a `bind`/`handle` trampoline. The correspondence is worth knowing, because bugs in one are
 usually mirrored in the other:
 
@@ -392,7 +392,7 @@ See [`guides/build/ir_backends.md`](/guides/writing-a-backend-for-the-eyg-ir) fo
 4. A new *node* is a compatibility event: the IR is published as CIDs. Follow
    [`docs/world/runbooks/adding-an-ir-node.md`](https://github.com/CrowdHailer/eyg-lang/blob/main/docs/world/runbooks/adding-an-ir-node.md).
 5. Do not add I/O here. The interpreter's interface to the world is the break; the harness in
-   `packages/loam/src/loam/platform/computer.gleam` is where effects live.
+   `languages/gmo/packages/loam/src/loam/platform/computer.gleam` is where effects live.
 
 ---
 

@@ -2,11 +2,11 @@
 id: analysis.reentrancy-check
 type: entity
 owner: delegate
-status: suspect
-verified_at: 2026-12-28
-verify: "grep -q 'Why partial application is the mechanism' guides/build/ffi_overview.md && grep -q 'callback_is_within_declaration' guides/build/ffi_overview.md && [ \"$(grep -c '\\\"kind\\\": \\\"reentrant\\\"' spec/builtins.json)\" = 4 ] && [ \"$(grep -c '\\\"callbacks\\\": \\\"all\\\"' spec/builtins.json)\" = 4 ] && grep -q 'callback_is_within_declaration' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && grep -q 'UnallowedCallback' packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam && grep -q 'Partial(v.Builtin(\"list_fold\")' packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam && test -f notes/reentrancy-rule.md && grep -qi 'milestone 14' notes/ffi-plan.md && bun packages/gleam_cli/bin/eyg-dev.mjs check -c '!list_fold([1, 2], 0, (x, acc) -> { !int_add(acc, x) })' >/dev/null"
+status: current
+verified_at: 2026-12-29
+verify: "grep -q 'Why partial application is the mechanism' guides/build/ffi_overview.md && grep -q 'callback_is_within_declaration' guides/build/ffi_overview.md && [ \"$(grep -c '\\\"kind\\\": \\\"reentrant\\\"' spec/builtins.json)\" = 4 ] && [ \"$(grep -c '\\\"callbacks\\\": \\\"all\\\"' spec/builtins.json)\" = 4 ] && grep -q 'callback_is_within_declaration' languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && grep -q 'UnallowedCallback' languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam && grep -q 'Partial(v.Builtin(\"list_fold\")' languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam && test -f notes/reentrancy-rule.md && grep -qi 'milestone 14' notes/ffi-plan.md && bun languages/gmo/packages/gleam_cli/bin/eyg-dev.mjs check -c '!list_fold([1, 2], 0, (x, acc) -> { !int_add(acc, x) })' >/dev/null"
 confidence: high
-sources: [guides/build/ffi_overview.md, spec/builtins.json, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_cli/src/eyg/cli/internal/contract.gleam, packages/touch_grass/src/touch_grass/harness/computer.gleam, notes/reentrancy-rule.md, notes/ffi-plan.md]
+sources: [guides/build/ffi_overview.md, spec/builtins.json, languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam, languages/gmo/packages/touch_grass/src/touch_grass/harness/computer.gleam, notes/reentrancy-rule.md, notes/ffi-plan.md]
 supersedes: null
 superseded_by: null
 ---
@@ -22,23 +22,23 @@ is the gate that stops the story from drifting from HEAD.
 `fix`, `binary_fold`, `list_fold` and `fixed` take an EYG function and call it back
 (`spec/builtins.json`, `kind: "reentrant"`; `fixed` sits in `internal`, so no program can name it).
 Re-entry is a machine event, not a host call: `do_list_fold`
-(`packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:296-314`) resumes the fold by
+(`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:src/eyg/interpreter/builtin.gleam-314`) resumes the fold by
 pushing `Apply(Partial(Builtin("list_fold"), [rest]), env)` onto the continuation stack, and
 `do_fix` (`:27-28`) applies the builder to `Partial(Builtin("fixed"), [builder])`. Everything else
 in the contract is a leaf.
 
 `guides/build/ffi_overview.md:118-` states this and the consequence: the callback resumes with the row in
 scope at the call site, so the bound has to be declared rather than inferred. Three tests pin the set:
-`packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam:181`, `:208`, and
-`packages/gleam_compiler/test/eyg/compile/builtin_contract_test.gleam:359`.
+`languages/gmo/packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam:test/eyg/builtin_contract_test.gleam`, `:208`, and
+`languages/gmo/packages/gleam_compiler/test/eyg/compile/builtin_contract_test.gleam:test/eyg/compile/builtin_contract_test.gleam`.
 
 ## What is enforced
 
 After unification, the `Apply` branch calls `callback_is_within_declaration`
-(`packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:450`, the rule at
+(`languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:src/eyg/analysis/inference/levels_j/contextual.gleam`, the rule at
 `:738-768`). It finds the builtin on the function spine, reads `callbacks`, and errors with
 `error.UnallowedCallback(builtin, label)`
-(`packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam:15`) on the first label the
+(`languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam:src/eyg/analysis/type_/binding/error.gleam`) on the first label the
 declaration did not list. `"all"` decodes to the sentinel `["*"]`; `[]` also means no restriction.
 
 ## What is not workable yet
@@ -49,7 +49,7 @@ ambient granted surface, not the callback's own. Measured on HEAD with a contrac
 `AppendFile` for both a `StandardOut`-performing callback and an inert one; `["AppendFile"]` with a
 `StandardOut` callback errors naming `StandardOut`; `["StandardOut", "AppendFile"]` with an inert callback
 errors naming `CreateKey`; a list of all 22 harness labels, spelled as the harness spells them
-(`packages/touch_grass/src/touch_grass/harness/computer.gleam:24-45`, which includes `CWD`, `DecodeJSON`
+(`languages/gmo/packages/touch_grass/src/touch_grass/harness/computer.gleam:src/touch_grass/harness/computer.gleam-45`, which includes `CWD`, `DecodeJSON`
 and `EYGParse`), and `"all"` both check.
 `callback_row` (`contextual.gleam:705-711`) is the hook where the restriction should land and today
 returns the declared type unchanged in both branches.

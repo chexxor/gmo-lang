@@ -18,7 +18,7 @@ of the four stages' `pub type Reason` blocks is named somewhere in
 `guides/use/reading_error_messages.md`. It was pulled out of the public guides
 because it is a maintainer tool, but the promise it enforces - every reason the
 tools produce is explained - is currently only half-gated: the drift test
-(`packages/gleam_cli/test/eyg/cli/reading_guide_test.gleam`) pins each example's
+(`languages/gmo/packages/gleam_cli/test/eyg/cli/reading_guide_test.gleam`) pins each example's
 first line and exit code, but nothing fails when a new reason constructor lands
 undocumented.
 

@@ -4,7 +4,7 @@ target = "javascript"
 
 description = "EYG compiler that targets JavaScript."
 licences = ["Apache-2.0"]
-repository = { type = "github", user = "crowdhailer", repo = "eyg-lang", path = "packages/gleam_compiler", tag_prefix = "gleam_compiler-" }
+repository = { type = "github", user = "crowdhailer", repo = "eyg-lang", path = "languages/gmo/packages/", tag_prefix = "gleam_compiler-" }
 links = [{ title = "Website", href = "https://eyg.run" }]
 
 [dependencies]

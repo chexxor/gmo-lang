@@ -68,15 +68,15 @@ merged (merge commit) into its integration branch.
    `feat/structured-editors`. Export `all_completed`; add pure
    `encode_state`/`decode_state` to `todos.eyg`. **No `@json`
    import:** `ir.Reference` has no clause in
-   `packages/gleam_compiler/src/eyg/compiler/js.gleam` (`shape_name`
+   `languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam` (`shape_name`
    only), so hub imports cannot compile to JS today. Hand-rolled
    escaping/parser, round-trip tested in `smoke.mjs`. Host drops
    `toJson`/`fromJson` and the duplicated `all_completed`.
    Integrated into `feat/structured-editors`.
 3. **Option 2 — `eyg compile --module`** — branch
    `feat/compile-module` off `feat/structured-editors`. New
-   `js.render_host` path in `packages/gleam_compiler`, CLI flag in
-   `packages/gleam_cli`. Default output byte-identical. Integrated
+   `js.render_host` path in `languages/gmo/packages/`, CLI flag in
+   `languages/gmo/packages/`. Default output byte-identical. Integrated
    into `feat/structured-editors`.
 4. **Option 3 — `eyg compile --uncurried`** — branch
    `feat/compile-uncurried` off the result of 3. Façade generated

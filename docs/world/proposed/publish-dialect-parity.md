@@ -2,11 +2,11 @@
 id: publish-dialect-parity
 type: adr
 owner: delegate
-status: suspect
-verified_at: 2026-12-28
-verify: "grep -q 'opt_in.classes != None' packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'Publish(package: String, file: String)' packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'rewrites the IR using only nodes that already exist' packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam && grep -q 'same IR node as an ordinary string' packages/gleam_parser/src/eyg/parser/parser.gleam && grep -q 'idempotence' formal/lean/check_corpus.sh && grep -q 'string with line breaks' spec/ir_suite.json && grep -q 'source.parse_input(code, input)' packages/gleam_cli/src/eyg/cli/share.gleam"
+status: proposed
+verified_at: 2026-12-29
+verify: "grep -q 'opt_in.classes != None' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'Publish(package: String, file: String)' languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'rewrites the IR using only nodes that already exist' languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam && grep -q 'same IR node as an ordinary string' languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam && grep -q 'idempotence' formal/lean/check_corpus.sh && grep -q 'string with line breaks' spec/ir_suite.json && grep -q 'source.parse_input(code, input)' languages/gmo/packages/gleam_cli/src/eyg/cli/share.gleam"
 confidence: high
-sources: [packages/gleam_cli/src/eyg/cli/args.gleam, packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam, packages/loam/src/loam/source.gleam, packages/gleam_cli/src/eyg/cli/share.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_parser/src/eyg/parser/lexer.gleam, packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam, packages/gleam_ir/src/eyg/ir/tree.gleam, spec/ir_suite.json, guides/learn/syntax.md, guides/internals/class_dictionaries.md, formal/lean/check_corpus.sh, docs/world/proposed/multiline-strings.md, docs/world/decisions/ADR-001-ir-as-the-stable-interface.md]
+sources: [languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam, languages/gmo/packages/loam/src/loam/source.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/share.gleam, languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam, languages/gmo/packages/gleam_parser/src/eyg/parser/lexer.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam, spec/ir_suite.json, guides/learn/syntax.md, guides/internals/class_dictionaries.md, formal/lean/check_corpus.sh, docs/world/proposed/multiline-strings.md, docs/world/decisions/ADR-001-ir-as-the-stable-interface.md]
 supersedes: null
 superseded_by: null
 ---
@@ -28,27 +28,27 @@ pub fn blocks(opt_in: config.OptIn) -> Bool {
 }
 ```
 
-`packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:37-39`.
+`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:src/eyg/cli/internal/opt_in.gleam-39`.
 
 Publish has no flag. `Publish(package: String, file: String)`
-(`packages/gleam_cli/src/eyg/cli/args.gleam:26,206`) carries no table, and
-`classes(parsed)` (`packages/gleam_cli/src/eyg/cli/args.gleam:94-102`) returns `None` for
+(`languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam:src/eyg/cli/args.gleam,206`) carries no table, and
+`classes(parsed)` (`languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam:src/eyg/cli/args.gleam-102`) returns `None` for
 anything that is not `Run`, `Script`, `Eval`, `Check`, `Compile` or `Parse`. `share.upload`
-then parses with `source.parse_input` (`packages/gleam_cli/src/eyg/cli/share.gleam:39`),
+then parses with `source.parse_input` (`languages/gmo/packages/gleam_cli/src/eyg/cli/share.gleam:src/eyg/cli/share.gleam`),
 which is `parse` → `parse_with(code, origin, False)`
-(`packages/loam/src/loam/source.gleam:64-76`).
+(`languages/gmo/packages/loam/src/loam/source.gleam:src/loam/source.gleam-76`).
 
 Three consequences, in order of severity:
 
 1. **A module using `"""` cannot be published.** The lexer only accepts a triple-quote
    block when `blocks` is true, so the upload path fails at parse. Measured on this
    branch by running the CLI from the source (`gleam run -m eyg_cli` in
-   `packages/gleam_cli`): a triple-quote block fails to parse without the flag.
+   `languages/gmo/packages/`): a triple-quote block fails to parse without the flag.
 2. **A module with a class hole cannot be published.** The pass never runs, so the hole
    stays an unbound identifier, and the hub's own gate reports `missing_variable` and
-   answers `422 unsound` (`packages/hub/src/hub/modules/controller.gleam:78`).
+   answers `422 unsound` (`languages/gmo/packages/hub/src/hub/modules/controller.gleam:src/hub/modules/controller.gleam`).
 3. **`--classes` on the publish command line is silently accepted and ignored.**
-   `take_classes` (`packages/gleam_cli/src/eyg/cli/args.gleam:47-66`) strips the flag from
+   `take_classes` (`languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam:src/eyg/cli/args.gleam-66`) strips the flag from
    the argument list before the command is matched, and `classes(parsed)` then drops it
    for `Publish`. A user who writes `eyg publish --classes table.json pkg file.eyg` gets
    no error and no elaboration.
@@ -61,13 +61,13 @@ same entry point every other command uses - and upload the **elaborated** tree.
 That is the only choice consistent with the IR being the interface. The class pass is
 described in its own header as "a pass that runs before the final inference and rewrites
 the IR using only nodes that already exist. Nothing here changes the parser, the IR or
-the spec" (`packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam:1-8`), and a
+the spec" (`languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam:src/eyg/analysis/class_/elaborate.gleam-8`), and a
 solved hole becomes either `ir.Variable` or `ir.Reference`
-(`packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam:750-753`). So the
+(`languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam:src/eyg/analysis/class_/elaborate.gleam-753`). So the
 elaborated tree is a normal IR program: the hub can check it with `infer.pure()` and no
 class table at all, and the consumer needs nothing beyond the published content. Package
 references in the bundle are already pinned to concrete releases by `ir.pin`
-(`packages/gleam_ir/src/eyg/ir/tree.gleam:575-603`), which is what makes a release
+(`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:src/eyg/ir/tree.gleam-603`), which is what makes a release
 reproducible.
 
 ## Does the IR need new nodes for classes or multi-line strings?
@@ -75,10 +75,10 @@ reproducible.
 No, and this branch is the evidence that the design holds.
 
 - **Multi-line strings.** The lexer emits `StringBlock(raw: String, size: Int)`
-  (`packages/gleam_parser/src/eyg/parser/token.gleam:13`); the parser turns it into the
+  (`languages/gmo/packages/gleam_parser/src/eyg/parser/token.gleam:src/eyg/parser/token.gleam`); the parser turns it into the
   existing `ir.String` node and says so in a comment: "A `"""` block is the same IR node
   as an ordinary string: the layout and escape rules run here and produce one plain
-  value" (`packages/gleam_parser/src/eyg/parser/parser.gleam:258-264`). The cross-runtime
+  value" (`languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam:src/eyg/parser/parser.gleam-264`). The cross-runtime
   suite has a fixture for it - `"string with line breaks"`, source `{"0":"s","v":"select 1\nfrom t"}`
   (`spec/ir_suite.json:199-203`).
 - **Classes.** Selection is a rewrite over existing nodes: `Apply`, `Select`, `Extend`,
@@ -119,7 +119,7 @@ half-hour fallback.
 Run on 2026-12-03 on branch `modula`. The class pass and the `"""` lexer are not in the
 released binary (`eyg v0.1.0`), so every command below ran the branch CLI:
 `gleam run --target javascript --runtime bun -m eyg_cli -- <args>` from
-`packages/gleam_cli`.
+`languages/gmo/packages/`.
 
 | command | exit | result |
 | --- | --- | --- |

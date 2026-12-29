@@ -2,11 +2,11 @@
 id: macros-replace-dictionaries
 type: adr
 owner: delegate
-status: suspect
-verified_at: 2026-12-28
-verify: "grep -q 'add(add_int, 1, 2)' examples/macros/add_macros.eyg && grep -q 'pub fn with_classes' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'rewrites the IR using only nodes that already exist' languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam && grep -q 'literal-rewrite wins' notes/implicits-phase1-plan.md && test -f formal/lean/Theorems.lean"
+status: proposed
+verified_at: 2026-12-29
+verify: "grep -q 'add(add_int, 1, 2)' examples/macros/add_macros.gmo && grep -q 'pub fn with_classes' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'rewrites the IR using only nodes that already exist' languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam && grep -q 'literal-rewrite wins' notes/implicits-phase1-plan.md && test -f formal/lean/Theorems.lean"
 confidence: medium
-sources: [examples/macros/add_macros.eyg, examples/macros/helper_macros.eyg, notes/implicits-phase1-plan.md, notes/macros-and-limits.md, notes/macros-flag-design.md, docs/world/proposed/hygienic-macro-layer.md, docs/world/proposed/typed-expansion-track.md, docs/world/proposed/classes-flag-deprecation.md, languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/class_table.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/resolve.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/tenant.gleam, guides/use/class_dictionaries.md, guides/internals/class_dictionaries.md, formal/README.md]
+sources: [examples/macros/add_macros.gmo, examples/macros/helper_macros.gmo, notes/implicits-phase1-plan.md, notes/macros-and-limits.md, notes/macros-flag-design.md, docs/world/proposed/hygienic-macro-layer.md, docs/world/proposed/typed-expansion-track.md, docs/world/proposed/classes-flag-deprecation.md, languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/class_table.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/resolve.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/tenant.gleam, guides/use/class_dictionaries.md, guides/internals/class_dictionaries.md, formal/README.md]
 supersedes: null
 superseded_by: null
 ---
@@ -43,14 +43,14 @@ and before type checking on syntax encodings only — they see
 
 | Use case | Replacement | Status |
 | --- | --- | --- |
-| `add(1, 2)` over literals | Literal-keyed macro inserts `add_int` | **Exists** (`examples/macros/add_macros.eyg`) |
+| `add(1, 2)` over literals | Literal-keyed macro inserts `add_int` | **Exists** (`examples/macros/add_macros.gmo`) |
 | `total(add, x, y)` with variable values | Explicit dictionary as first argument — already ordinary EYG, no pass needed | Exists; style change only |
 | Generic function, caller picks the type | Caller supplies the dictionary; the pass reports `Undetermined` today anyway | No loss |
 | Imported instance tables (`External`, `resolve.reference_table`, descriptor "classes" attachments) | Dictionaries are imported values by name, like any other | Machinery deleted, not replaced |
 | Derive / law checking | Never built; stays out of scope | No loss |
 
 Resolution #2 in `notes/implicits-phase1-plan.md` already
-decided this shape: literal-rewrite wins for `--macros`, the
+decided this shape: literal-rewrite wins for macros, the
 class pass handles the rest, trigger to retire = literal
 insertion demonstrably covers the motivating cases.
 

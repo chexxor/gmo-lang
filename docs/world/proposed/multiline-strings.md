@@ -3,10 +3,10 @@ id: multiline-strings
 type: adr
 owner: delegate
 status: current
-verified_at: 2026-12-28
-verify: "grep -q 'StringBlock(raw: String, size: Int)' packages/gleam_parser/src/eyg/parser/token.gleam && grep -q 'fn string_block' packages/gleam_parser/src/eyg/parser/lexer.gleam && grep -q 't.StringBlock(raw, _)' packages/gleam_parser/src/eyg/parser/parser.gleam && grep -q 'UnderIndented' packages/gleam_parser/src/eyg/parser/block.gleam && grep -q 'string with line breaks' spec/ir_suite.json && ! grep -q 'MultiLineString' packages/gleam_parser/src/eyg/parser/token.gleam && grep -q 'pub fn blocks' packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'opt_in: OptIn' packages/gleam_cli/src/eyg/cli/internal/config.gleam && grep -q 'classes needs a class table' packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'parse_input_with' packages/touch_grass/src/touch_grass/source.gleam && grep -q 'string.quoted.triple.eyg' packages/vscode-eyg/syntaxes/eyg.tmLanguage.json && grep -q 'Multi-line strings' guides/learn/syntax.md && grep -q 'multi_line_string_round_trip_test' packages/morph/test/morph/transform_test.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'StringBlock(raw: String, size: Int)' languages/gmo/packages/gleam_parser/src/eyg/parser/token.gleam && grep -q 'fn string_block' languages/gmo/packages/gleam_parser/src/eyg/parser/lexer.gleam && grep -q 't.StringBlock(raw, _)' languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam && grep -q 'UnderIndented' languages/gmo/packages/gleam_parser/src/eyg/parser/block.gleam && grep -q 'string with line breaks' spec/ir_suite.json && ! grep -q 'MultiLineString' languages/gmo/packages/gleam_parser/src/eyg/parser/token.gleam && grep -q 'pub fn blocks' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'opt_in: OptIn' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/config.gleam && grep -q 'classes needs a class table' languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'parse_input_with' languages/gmo/packages/touch_grass/src/touch_grass/source.gleam && grep -q 'string.quoted.triple.eyg' languages/gmo/packages/vscode-eyg/syntaxes/eyg.tmLanguage.json && grep -q 'Multi-line strings' guides/learn/syntax.md && grep -q 'multi_line_string_round_trip_test' languages/gmo/packages/morph/test/morph/transform_test.gleam"
 confidence: high
-sources: [notes/multiline-string-designs.md, packages/gleam_parser/src/eyg/parser/lexer.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_parser/src/eyg/parser/block.gleam, packages/gleam_parser/src/eyg/parser/token.gleam, packages/gleam_parser/test/eyg/parser/block_test.gleam, packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, packages/gleam_cli/src/eyg/cli/args.gleam, packages/morph/src/morph/buffer.gleam, packages/vscode-eyg/syntaxes/eyg.tmLanguage.json, guides/learn/syntax.md, guides/internals/class_dictionaries.md, spec/README.md, spec/ir_suite.json]
+sources: [notes/multiline-string-designs.md, languages/gmo/packages/gleam_parser/src/eyg/parser/lexer.gleam, languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam, languages/gmo/packages/gleam_parser/src/eyg/parser/block.gleam, languages/gmo/packages/gleam_parser/src/eyg/parser/token.gleam, languages/gmo/packages/gleam_parser/test/eyg/parser/block_test.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam, languages/gmo/packages/morph/src/morph/buffer.gleam, languages/gmo/packages/vscode-eyg/syntaxes/eyg.tmLanguage.json, guides/learn/syntax.md, guides/internals/class_dictionaries.md, spec/README.md, spec/ir_suite.json]
 supersedes: null
 superseded_by: null
 ---
@@ -19,15 +19,15 @@ Three facts, each from a command run while writing this page.
 
 1. A raw newline inside an ordinary literal is already accepted. `eyg eval -c '"a`
    (real newline) `b"'` prints `"a\nb"`. The `string` loop at
-   `packages/gleam_parser/src/eyg/parser/lexer.gleam:177-212` takes any byte as
+   `languages/gmo/packages/gleam_parser/src/eyg/parser/lexer.gleam:src/eyg/parser/lexer.gleam-212` takes any byte as
    content, so a literal can already span lines. Nothing is stripped, and nothing
    distinguishes a deliberate block from a stray newline.
 2. Three quotes in a row are not a delimiter today: `eyg eval -c '"""` (newline) `a`
    (newline) `"""'` fails with "the expression is complete but there are leftover
    tokens" - it lexes as `""` plus a leftover `"`.
 3. There is one string node in the IR, `String(value: String)`
-   (`packages/gleam_ir/src/eyg/ir/tree.gleam:24`), and the parser maps a lexed
-   literal straight into it (`packages/gleam_parser/src/eyg/parser/parser.gleam:250-252`).
+   (`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:src/eyg/ir/tree.gleam`), and the parser maps a lexed
+   literal straight into it (`languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam:src/eyg/parser/parser.gleam-252`).
    There is no place to carry a second value, and adding an IR node is out of scope
    for this work.
 
@@ -48,15 +48,15 @@ the last three are the suites that run the rules this page decides on.
 | --- | --- | --- |
 | `eyg eval -c '"a` + real newline + `b"'` | 0 | prints `"a\nb"`: a raw newline in an ordinary literal is already accepted |
 | `eyg eval -c '"""` + newline + `a` + newline + `"""'` | 1 | `"""` is not a delimiter in the released binary; the report is "the expression is complete but there are leftover tokens" |
-| `cd packages/gleam_parser && gleam test --target javascript --runtime bun` | 0 | `97 passed, no failures`, including `unterminated_block_is_an_error_test`, `block_without_a_newline_is_an_error_test` and `under_indented_line_is_an_error_test` |
-| `cd packages/gleam_ir && gleam test --target javascript --runtime bun` | 0 | `25 passed, no failures`; the suite's new `string with line breaks` fixture hashes to `baguqeerayg43lflcnkop2haj7ze4knwfh2qyyl3xfas2bj4devhib4s5v64q` |
-| `cd packages/gleam_compiler && gleam test --target javascript --runtime bun` | 0 | `Spec: 129/129 fixtures passed across 4 suites` |
+| `cd languages/gmo/packages/gleam_parser/ && gleam test --target javascript --runtime bun` | 0 | `97 passed, no failures`, including `unterminated_block_is_an_error_test`, `block_without_a_newline_is_an_error_test` and `under_indented_line_is_an_error_test` |
+| `cd languages/gmo/packages/gleam_ir/ && gleam test --target javascript --runtime bun` | 0 | `25 passed, no failures`; the suite's new `string with line breaks` fixture hashes to `baguqeerayg43lflcnkop2haj7ze4knwfh2qyyl3xfas2bj4devhib4s5v64q` |
+| `cd languages/gmo/packages/gleam_compiler/ && gleam test --target javascript --runtime bun` | 0 | `Spec: 129/129 fixtures passed across 4 suites` |
 
-The block rules are implemented in `packages/gleam_parser/src/eyg/parser/lexer.gleam`
-(`string_block`) and `packages/gleam_parser/src/eyg/parser/block.gleam`, and the tests that
-run them are in `packages/gleam_parser/test/eyg/parser/block_test.gleam`. The CLI flag is
+The block rules are implemented in `languages/gmo/packages/gleam_parser/src/eyg/parser/lexer.gleam`
+(`string_block`) and `languages/gmo/packages/gleam_parser/src/eyg/parser/block.gleam`, and the tests that
+run them are in `languages/gmo/packages/gleam_parser/test/eyg/parser/block_test.gleam`. The CLI flag is
 wired: `--classes <table>` reaches the lexer through
-`packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam` and `packages/touch_grass/src/touch_grass/source.gleam`(`parse_with` / `parse_input_with`). What is **not** done is shipping it: the released
+`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam` and `languages/gmo/packages/touch_grass/src/touch_grass/source.gleam`(`parse_with` / `parse_input_with`). What is **not** done is shipping it: the released
 binary (`eyg v0.1.0`, checked 2026-12-02 by running it on a three-quote block, exit 1, "the
 expression is complete but there are leftover tokens") has no `elaborate` command and no
 `--classes` flag, so `"""` still fails there.
@@ -103,14 +103,14 @@ The value of that block is `"select 1\nfrom t"`.
 
 **The IR.** A block produces the same node an ordinary literal produces:
 `ir.String(value)`, encoded as `{"0":"s","v":string}` (`spec/README.md:58-59`). The
-cid is computed from that encoding (`packages/gleam_ir/src/eyg/ir/dag_json.gleam:184`),
+cid is computed from that encoding (`languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam:src/eyg/ir/dag_json.gleam`),
 so `"""` and `"a\nb"` with the same resulting value are the same value in the graph,
 indistinguishable downstream. That is the property JEP 355 gets from text blocks by
 making them plain `String` constants, and it is why no new node is needed.
 
 **Errors.** Unreached closing delimiter reuses the existing failure channel: the
-lexer emits `UnterminatedString` (`packages/gleam_parser/src/eyg/parser/lexer.gleam:210`,
-`packages/gleam_parser/src/eyg/parser/token.gleam:39`) and the parser reports it as
+lexer emits `UnterminatedString` (`languages/gmo/packages/gleam_parser/src/eyg/parser/lexer.gleam:src/eyg/parser/lexer.gleam`,
+`languages/gmo/packages/gleam_parser/src/eyg/parser/token.gleam:src/eyg/parser/token.gleam`) and the parser reports it as
 today's unterminated-string error. Bad indentation and a missing opening newline are
 new parser errors, reported with the offending line.
 
@@ -143,12 +143,12 @@ they are today, including the accidental raw-newline literal. `elaborate` keeps 
 
 ## Editor consequences
 
-- `packages/morph/src/morph/buffer.gleam:287-288` edits a string node by its text
+- `languages/gmo/packages/morph/src/morph/buffer.gleam:src/morph/buffer.gleam-288` edits a string node by its text
   directly, so a value containing newlines is edited as multi-line text. Round-tripping
   is a printing choice, not a data problem, because the node holds one string. The
   morph test pins which rendering the editor prints; the printed form must reparse to
   the same cid.
-- `packages/vscode-eyg/syntaxes/eyg.tmLanguage.json` now has two string rules, tried in
+- `languages/gmo/packages/vscode-eyg/syntaxes/eyg.tmLanguage.json` now has two string rules, tried in
   order: `string.quoted.triple.eyg` (`begin: """`, `end: """`) before the ordinary
   `string.quoted.double.eyg`, so the three-quote delimiter is not read as an empty string
   followed by an unterminated one. Checked 2026-12-02 by tokenising a block with
@@ -158,13 +158,13 @@ they are today, including the accidental raw-newline literal. `elaborate` keeps 
 - `guides/learn/syntax.md` has a "Multi-line strings" section with two fences: one run with the
   flag off, recording the error it produces, and one run with `// run --classes []`,
   recording the two lines the block printed. The fence gate
-  (`packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam`) executes fences that carry a
+  (`languages/gmo/packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam`) executes fences that carry a
   mode line in either guide, so any example printed there is a run.
 
 ## Cost
 
 One lexer function, one parser clause, one token if the token set needs it, one CLI
-flag plus its usage text (`packages/gleam_cli/src/eyg/cli/args.gleam`), spec suite
+flag plus its usage text (`languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam`), spec suite
 cases, parser tests for the failure modes, a morph printing test, one grammar rule,
 and guide fences. No new IR node, no new effect, no change to analysis, interpretation
 or compilation: they all see the string node they already see.

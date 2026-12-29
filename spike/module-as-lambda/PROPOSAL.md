@@ -49,12 +49,12 @@ implementation comes from — that is the loader's decision (README §1).
 
 | Proposed construct | Existing IR node(s) | Evidence |
 |---|---|---|
-| `extern <name> : <type>` | `Vacant` binding + declaration-table record | `Vacant` exists in `packages/loam/src/loam/ir.gleam`; the parser already produces it (`guides/learn/syntax.md` "Vacant") — only textual syntax is missing |
+| `extern <name> : <type>` | `Vacant` binding + declaration-table record | `Vacant` exists in `languages/gmo/packages/loam/src/loam/ir.gleam`; the parser already produces it (`guides/learn/syntax.md` "Vacant") — only textual syntax is missing |
 | module body functions | `Lambda`, `Apply`, record literal | unchanged from today's EYG |
 | module export | record literal | unchanged |
 
 **[FACT]** The interpreter evaluates a `Vacant` to `Error(break.Vacant)` —
-"tried to run a todo" (`packages/gleam_interpreter/src/eyg/interpreter/state.gleam`).
+"tried to run a todo" (`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam`).
 That is exactly the undefined-symbol condition a linker reports: a module
 with unfilled externs cannot run, and the error names the condition. No
 new evaluator semantics are needed for the error case.

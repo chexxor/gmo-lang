@@ -3,7 +3,7 @@ id: eyg-packages.layout
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-28
+verified_at: 2026-12-29
 verify: "for p in eyg_packages/*/; do test -f $p/entry.eyg || test -f $p/index.eyg.json || exit 1; done"
 confidence: high
 sources: [eyg_packages/aok/entry.eyg, eyg_packages/standard/index.eyg.json, CONTRIBUTING.md]
@@ -24,5 +24,5 @@ skills helpers for agents; the rest (`standard`, `json`, `fs`, `edit`, `option`,
 
 ## Not this
 
-Not the Gleam packages under `packages/` - those are the toolchain, written in
+Not the Gleam packages under `languages/gmo/packages/` - those are the toolchain, written in
 Gleam, not in EYG.

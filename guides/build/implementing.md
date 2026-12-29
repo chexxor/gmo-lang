@@ -49,9 +49,9 @@ the contract, and a partial pass is not a conformance claim.
 1. **Get the IR.** Either build the JSON directly (the node taxonomy and the
    dag-json encoding rules are in the
    [semantics reference](/guides/ir-semantics-reference)), or
-   parse surface text with `packages/gleam_parser` - the curly-brace syntax is
+   parse surface text with `languages/gmo/packages/` - the curly-brace syntax is
    a convenience over the IR, nothing more. References in the IR are CIDs;
-   fetch them from the hub (`packages/gleam_hub`) or from the local store.
+   fetch them from the hub (`languages/gmo/packages/`) or from the local store.
 2. **Evaluate.** Implement the rules in the
    [semantics reference](/guides/ir-semantics-reference), then the
    effect algebra - raising order, resumption, early return, handler scope -
@@ -60,17 +60,17 @@ the contract, and a partial pass is not a conformance claim.
 3. **Declare your runtime's effects.** A runtime declares the effects it
    implements; that set is runtime-variable by design (the guarantees table in
    the [semantics reference](/guides/ir-semantics-reference)). Common effect
-   definitions (types, decoders, encoders) live in `packages/touch_grass`; a
+   definitions (types, decoders, encoders) live in `languages/gmo/packages/`; a
    complete computer implementation to copy from is
-   `packages/loam/src/loam/platform/computer.gleam`. If your runtime hosts
+   `languages/gmo/packages/loam/src/loam/platform/computer.gleam`. If your runtime hosts
    programs under a policy gate, run them through
    `eyg run --policy <module.eyg>` as described in the
    [Pi codemode agent](/guides/pi-codemode-agent) guide.
 4. **Run the suites against your implementation.** The in-repository precedents
-   are `packages/gleam_ir/test/eyg/ir/dag_json_test.gleam` (ir_suite),
-   `packages/gleam_interpreter/test/eyg/interpreter_test.gleam` (the three
+   are `languages/gmo/packages/gleam_ir/test/eyg/ir/dag_json_test.gleam` (ir_suite),
+   `languages/gmo/packages/gleam_interpreter/test/eyg/interpreter_test.gleam` (the three
    evaluation suites) and
-   `packages/gleam_compiler/test/eyg/compile/spec_test.gleam` (compiler
+   `languages/gmo/packages/gleam_compiler/test/eyg/compile/spec_test.gleam` (compiler
    target). Any host language can do the same: read the JSON, evaluate
    `source`, compare against `value` / `effects` / `break` / `cid`.
 5. **Diagnostics, if you build a tool.** One report, on standard error, in

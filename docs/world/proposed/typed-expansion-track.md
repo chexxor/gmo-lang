@@ -3,10 +3,10 @@ id: typed-expansion-track
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-28
-verify: "grep -q 'closed-rows-only' docs/world/proposed/typed-expansion-track.md && grep -q 'typed_transformer' docs/world/proposed/typed-expansion-track.md && grep -q 'RecordLit' docs/world/proposed/typed-expansion-track.md && grep -q 'Undetermined' languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam && grep -q 'merge_records' examples/macros/merge_macros.eyg && grep -q 'first_lambda_error' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/macro_expand.gleam && grep -q 'infer again' languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam && grep -q 'transformer_helpers_are_not_checked_test' languages/gmo/packages/gleam_cli/test/eyg/cli/macros_guide_test.gleam && grep -q 'let merge = {transformer' examples/macros/record_ops_macros.eyg && grep -q 'let field_get = {transformer' examples/macros/field_macros.eyg"
+verified_at: 2026-12-29
+verify: "grep -q 'closed-rows-only' docs/world/proposed/typed-expansion-track.md && grep -q 'typed_transformer' docs/world/proposed/typed-expansion-track.md && grep -q 'RecordLit' docs/world/proposed/typed-expansion-track.md && grep -q 'Undetermined' languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam && grep -q 'merge_records' examples/macros/merge_macros.gmo && grep -q 'first_lambda_error' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/macro_expand.gleam && grep -q 'infer again' languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam && grep -q 'transformer_helpers_are_not_checked_test' languages/gmo/packages/gleam_cli/test/eyg/cli/macros_guide_test.gleam && grep -q 'let merge = {transformer' eyg_packages/pantry/records_macros.gmo && grep -q 'let field_get = {transformer' eyg_packages/pantry/records_macros.gmo"
 confidence: medium
-sources: [docs/world/proposed/hygienic-macro-layer.md, docs/world/proposed/macros-replace-dictionaries.md, docs/world/proposed/record-update-elaboration.md, notes/macros-and-limits.md, notes/transformer-macros-plan.md, languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/macro_expand.gleam, examples/macros/merge_macros.eyg]
+sources: [docs/world/proposed/hygienic-macro-layer.md, docs/world/proposed/macros-replace-dictionaries.md, docs/world/proposed/record-update-elaboration.md, notes/macros-and-limits.md, notes/transformer-macros-plan.md, languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/macro_expand.gleam, examples/macros/merge_macros.gmo]
 supersedes: null
 superseded_by: null
 ---
@@ -23,7 +23,7 @@ milestones T0–T3. It is **not** Tier 2.
 
 ## The split
 
-Tier 1 (syntax-only transformers, `--macros`) and
+Tier 1 (syntax-only transformers, always on in gmo) and
 Tier 2 (hygiene) are orthogonal to seeing types.
 The two axes give four cells:
 
@@ -129,8 +129,8 @@ in the elaborator, not bolted onto upstream
 | | Scope | Exit |
 | --- | --- | --- |
 | **T0** | Decision + helper-gap test: pin the `first_lambda_error` gap with a failing test; no runtime change | **Done 2026-12-27**: `transformer_helpers_are_not_checked_test` in `macros_guide_test.gleam` |
-| **T1** | Hardcoded host `merge` pass: closed rows in, unrolled `Extend` chain out; no guest involvement | **Delivered differently**: literal-walking Tier 1 transformers (`examples/macros/record_ops_macros.eyg`) unroll `Extend` chains from record-literal syntax encodings — same differential evidence vs `merge_records` on known shapes, no host pass, no second analysis pass |
-| **T2** | Labels + `RecordLit` to guests via `typed_transformer`: `merge`, `pick`, `omit` | **Delivered as macros**: `merge`, `apply_patch`, `pick`, `omit` walk `Apply(Extend(label), value)` chains and `Cons` label lists; non-literals error, never guess. Per-field accessors (`field_get`/`field_set`/`field_insert`/`field_wrap`/`field_branch`) in `field_macros.eyg`; patch composition in `pantry.records.compose`/`when` |
+| **T1** | Hardcoded host `merge` pass: closed rows in, unrolled `Extend` chain out; no guest involvement | **Delivered differently**: literal-walking Tier 1 transformers (`eyg_packages/pantry/records_macros.gmo`) unroll `Extend` chains from record-literal syntax encodings — same differential evidence vs `merge_records` on known shapes, no host pass, no second analysis pass |
+| **T2** | Labels + `RecordLit` to guests via `typed_transformer`: `merge`, `pick`, `omit` | **Delivered as macros**: `merge`, `apply_patch`, `pick`, `omit` walk `Apply(Extend(label), value)` chains and `Cons` label lists; non-literals error, never guess. Per-field accessors (`field_get`/`field_set`/`field_insert`/`field_wrap`/`field_branch`) in the same `records_macros.gmo`; patch composition in `pantry.records.compose`/`when` |
 | **T3** | Field types and generics, only if a use case needs them | Deferred: no use case has needed it |
 
 The shipped shape is weaker than T1/T2 as written —
@@ -152,8 +152,8 @@ open-row cases this track cannot serve.
   without waiting for full guest access to types.
 - `record-update-elaboration.md` alternative 5
   (`hide_password`): literal-only today; `pick`/`omit`
-  at T2 are its typed form. The `--macros` flag and
-  literal limit go away for closed shapes.
+  at T2 are its typed form. The literal limit goes away
+  for closed shapes (there is no `--macros` flag any more).
 
 ## Tradeoffs
 
@@ -180,11 +180,12 @@ reproduced by `eyg` evaluation as recorded in
 `notes/transformer-macros-plan.md` follow-ups.
 
 2026-12-27, same branch, delivery: T0 test added
-(`gleam test` in `gleam_cli`: 696 passed); `record_ops_macros.eyg`
-prints `[{x: 1, y: 3, z: 4}, {age: 37, name: "Ada"}, {x: 1, z: 3}, {x: 1, z: 3}]`
-and `merge(a, ...)` on a variable errors
-`merge: not a record literal`; `field_macros.eyg` prints
-`[37, "ada", 37, 2]`; `pantry.records.compose`/`when` covered
+(`gleam test` in `gleam_cli`: 696 passed); the two example
+files have since been relocated into the pantry as
+`eyg_packages/pantry/records_macros.gmo`, whose `gmo script`
+run asserts the same `merge`/`pick`/`omit` and field results
+and errors `merge: not a record literal` on a variable;
+`pantry.records.compose`/`when` covered
 by `eyg script entry.eyg` (255 passed, 0 failed). The host
 pass, `typed_transformer` kind and `RecordLit` node remain
 unimplemented.

@@ -38,7 +38,7 @@ someone else who paid for it.
   interface, not the target, as the stable thing.
   <https://arxiv.org/abs/2002.11054> The lesson for EYG: a second backend does not require a
   second *public* IR; it requires a private lowering, which is exactly what
-  `packages/gleam_compiler/src/eyg/compiler/ir.gleam` already does.
+  `languages/gmo/packages/gleam_compiler/src/eyg/compiler/ir.gleam` already does.
 
 ## What a target runtime really costs
 

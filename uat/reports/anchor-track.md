@@ -1,7 +1,7 @@
 # Anchor/record-track transcript
 
 2026-12-17, worktree `/home/chexxor/Git/eyg-pkg-mgr` @ 99ac6ff5 plus this
-session's changes, CLI `packages/gleam_cli/dist/eyg-pkg-mgr` (built from
+session's changes, CLI `languages/gmo/packages/gleam_cli/dist/eyg-pkg-mgr` (built from
 this branch, reports `eyg "dev"`). Three machines, each an isolated `HOME`
 dir under `/tmp`:
 
@@ -168,10 +168,10 @@ The CLI cannot construct one by design: `package publish` always bumps
 seq, and `package init` refuses a name that already has a chain. The rule
 is pinned by tests instead:
 
-- `packages/loam/test/loam/ns_test.gleam` - a same-seq record with a
+- `languages/gmo/packages/loam/test/loam/ns_test.gleam` - a same-seq record with a
   different CID is a fork; a changed token-to-CID mapping is a fork; a
   pruned token is not.
-- `packages/gleam_cli/test/eyg/cli/library_team_test.gleam` - the
+- `languages/gmo/packages/gleam_cli/test/eyg/cli/library_team_test.gleam` - the
   chain rules refuse a forged history: a release token asked to name a
   second CID is refused before anything is signed.
 - The resolver carries the runtime shape: two validly signed records for

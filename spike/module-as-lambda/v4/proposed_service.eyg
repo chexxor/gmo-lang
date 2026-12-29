@@ -9,7 +9,7 @@
 // come from.
 
 question http     // DESUGAR: top-level Vacant binding, `let http = <Vacant>`.
-                  //   IR node: Vacant (packages/loam/src/loam/ir.gleam).
+                  //   IR node: Vacant (languages/gmo/packages/loam/src/loam/ir.gleam).
                   //   The interpreter today evaluates Vacant to
                   //   Error("tried to run a todo") — precisely the
                   //   undefined-symbol condition the linker must resolve.

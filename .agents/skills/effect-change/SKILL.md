@@ -9,11 +9,11 @@ verified: 2026-11-14
 An EYG program touches the world only through effects, and each runtime declares
 its own. The pieces, in the order you will actually need them:
 
-- effect type and harness: `packages/touch_grass/src/touch_grass/harness/computer.gleam`
+- effect type and harness: `languages/gmo/packages/touch_grass/src/touch_grass/harness/computer.gleam`
   (variants `AppendFile`, `Fetch`, `ReadFile`, ... and their encoders)
-- per-effect implementation: `packages/touch_grass/src/touch_grass/file_system/` and
+- per-effect implementation: `languages/gmo/packages/touch_grass/src/touch_grass/file_system/` and
   the sibling modules imported by the platform
-- runtime wiring: `packages/loam/src/loam/platform/computer.gleam`, which composes
+- runtime wiring: `languages/gmo/packages/loam/src/loam/platform/computer.gleam`, which composes
   Loam effects and never runs a shell
 - what agents are allowed to do: `eyg_packages/overlay/policy.eyg`
 - the prose contract: `guides/use/cli_effects_reference.md` and `guides/use/advanced_effects.md`
@@ -31,7 +31,7 @@ its own. The pieces, in the order you will actually need them:
   genuine trade-off (see `note-keeping`).
 
 ## Policies, the part people forget
-`match_rules` in `packages/touch_grass/src/touch_grass/policy.gleam` keeps only the effects
+`match_rules` in `languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam` keeps only the effects
 that have a rule. An effect with no policy field is therefore **ungated**, not
 denied - `policy.deny_all` has no field for `DecodeJson`, `EygParse`, `Hash` or
 `Sign`, so those pass through. If you add an effect, add its field to `deny_all`,
@@ -40,7 +40,7 @@ File paths handed to a policy are already absolute.
 
 ## Never
 - Do not add an effect to make a shell-out possible. EYG has no shell effect; that
-  absence is the product. `packages/loam/src/loam/platform/computer.gleam` is where
+  absence is the product. `languages/gmo/packages/loam/src/loam/platform/computer.gleam` is where
   you would look for such an effect, and it is deliberately composed only of
   file, process, time and network primitives.
 

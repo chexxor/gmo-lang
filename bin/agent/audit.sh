@@ -121,7 +121,7 @@ done
 # ---- 3. eyg subcommands ------------------------------------------------------
 # A command claim is a command in a code span or a fenced block. Prose is not
 # checked: "writing eyg code" is English, not a command.
-cli_args="packages/gleam_cli/src/eyg/cli/args.gleam"
+cli_args="languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam"
 if [ -f "$cli_args" ]; then
   valid=$(grep -oE '\["[a-z][a-z-]*"' "$cli_args" | tr -d '["' | sort -u)
   mentions=$(for f in "${sources[@]}" "${skill_files[@]:-}"; do

@@ -3,10 +3,10 @@ id: attestation-record
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-28
-verify: "grep -q 'inserted_at TIMESTAMPTZ' packages/hub/priv/migrations/20260401191017-create_module_table.sql && grep -q 'check_all(modules, empty(), context.db)' packages/hub/src/hub/modules/controller.gleam && ! grep -q 'checked_at' packages/hub/src/hub/modules/data.gleam && grep -q 'Invalid(state.Reason(meta))' packages/gleam_hub/src/eyg/hub/cache.gleam && ! grep -q 'NotEygCode' packages/gleam_hub/src/eyg/hub/cache.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'inserted_at TIMESTAMPTZ' languages/gmo/packages/hub/priv/migrations/20260401191017-create_module_table.sql && grep -q 'check_all(modules, empty(), context.db)' languages/gmo/packages/hub/src/hub/modules/controller.gleam && ! grep -q 'checked_at' languages/gmo/packages/hub/src/hub/modules/data.gleam && grep -q 'Invalid(state.Reason(meta))' languages/gmo/packages/gleam_hub/src/eyg/hub/cache.gleam && ! grep -q 'NotEygCode' languages/gmo/packages/gleam_hub/src/eyg/hub/cache.gleam"
 confidence: medium
-sources: [packages/hub/src/hub/modules/controller.gleam, packages/hub/src/hub/modules/data.gleam, packages/hub/priv/migrations/20260401191017-create_module_table.sql, packages/gleam_hub/src/eyg/hub/cache.gleam, packages/gleam_hub/src/eyg/hub/publisher.gleam, packages/gleam_ir/src/eyg/ir/cid.gleam, packages/untethered/src/untethered/ledger/schema.gleam, docs/world/proposed/release-attestation.md, docs/world/proposed/hole-vs-unreadable.md]
+sources: [languages/gmo/packages/hub/src/hub/modules/controller.gleam, languages/gmo/packages/hub/src/hub/modules/data.gleam, languages/gmo/packages/hub/priv/migrations/20260401191017-create_module_table.sql, languages/gmo/packages/gleam_hub/src/eyg/hub/cache.gleam, languages/gmo/packages/gleam_hub/src/eyg/hub/publisher.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam, languages/gmo/packages/untethered/src/untethered/ledger/schema.gleam, docs/world/proposed/release-attestation.md, docs/world/proposed/hole-vs-unreadable.md]
 supersedes: null
 superseded_by: null
 ---
@@ -20,9 +20,9 @@ type split, one endpoint. Each is independently shippable.
 
 The hub computes the answer and throws it away. `process_bundle` calls `check_all`, gets
 `Ok(#(poly_type, cache))` for every module, then inserts only `(cid, source)`
-(`packages/hub/src/hub/modules/controller.gleam:65-81` and
-`packages/hub/src/hub/modules/data.gleam:29-52`). The stored row is `cid`, `source`,
-`inserted_at` (`packages/hub/priv/migrations/20260401191017-create_module_table.sql:3-7`).
+(`languages/gmo/packages/hub/src/hub/modules/controller.gleam:src/hub/modules/controller.gleam-81` and
+`languages/gmo/packages/hub/src/hub/modules/data.gleam:src/hub/modules/data.gleam-52`). The stored row is `cid`, `source`,
+`inserted_at` (`languages/gmo/packages/hub/priv/migrations/20260401191017-create_module_table.sql:priv/migrations/20260401191017-create_module_table.sql-7`).
 So "this release is sound" is true at the moment of upload and unanswerable afterwards
 without re-running inference.
 
@@ -34,7 +34,7 @@ Invalid(state.Reason(meta))
 
 documented as "The content identifier has associated content but it is not a valid pure
 module", with a note in the same comment asking to separate unsound EYG code from content
-that is not EYG at all (`packages/gleam_hub/src/eyg/hub/cache.gleam:44-45`).
+that is not EYG at all (`languages/gmo/packages/gleam_hub/src/eyg/hub/cache.gleam:src/eyg/hub/cache.gleam-45`).
 
 ## What is proposed
 
@@ -52,7 +52,7 @@ was built from, passed in as config. Without it `checked_at` is a timestamp with
 meaning.
 
 None of this goes into the CID. The CID is `sha256(dag_json block)`
-(`packages/gleam_ir/src/eyg/ir/cid.gleam:9-20`); a timestamp inside the content would
+(`languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam:src/eyg/ir/cid.gleam-20`); a timestamp inside the content would
 change a program's address every time the hub re-checked it. The attestation is a claim
 *about* the content, stored beside it.
 
@@ -66,7 +66,7 @@ just does not say which one it found.
 structured reasons. This is what turns a snapshot into a claim that can be re-checked:
 "A release is sound" becomes "A release was sound under rules R at time T, and you can
 ask the hub whether it is still sound." The endpoint reuses `check_single` verbatim
-(`packages/hub/src/hub/modules/controller.gleam:104-118`), so there is no second
+(`languages/gmo/packages/hub/src/hub/modules/controller.gleam:src/hub/modules/controller.gleam-118`), so there is no second
 implementation to keep in sync - which is also the precondition for the CLI gate in
 [publish-local-gate](publish-local-gate.md).
 
@@ -100,19 +100,19 @@ implementation to keep in sync - which is also the precondition for the CLI gate
 Run on 2026-12-03 from the repository root, branch `modula`.
 
 ```sh
-grep -c 'checked_at' packages/hub/src/hub/modules/data.gleam
+grep -c 'checked_at' languages/gmo/packages/hub/src/hub/modules/data.gleam
 ```
 
 prints `0`, exit 1 - nothing is recorded today.
 
 ```sh
-grep -n 'inserted_at' packages/hub/priv/migrations/20260401191017-create_module_table.sql
+grep -n 'inserted_at' languages/gmo/packages/hub/priv/migrations/20260401191017-create_module_table.sql
 ```
 
 returns line 5; the table has three columns.
 
 ```sh
-grep -n 'Invalid' packages/gleam_hub/src/eyg/hub/cache.gleam
+grep -n 'Invalid' languages/gmo/packages/gleam_hub/src/eyg/hub/cache.gleam
 ```
 
 shows the single status constructor at line 51 and its comment at 44-45.

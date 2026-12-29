@@ -28,11 +28,11 @@ records: `notes/transformer-macros-plan.md`,
 handoff/STATE notes.
 
 The 17 definition-driven tests in
-`packages/gleam_analysis/test/eyg/analysis/macro_/expand_test.gleam`
+`languages/gmo/packages/gleam_analysis/test/eyg/analysis/macro_/expand_test.gleam`
 were retired with the form they tested (§4.3); transformer
 coverage lives in `transformer_collect_test.gleam`,
 `syntax_encoding_test.gleam`, and the CLI
 `transformer_test.gleam` / `imported_transformer_test.gleam`.
 `True`/`False` sugar remains built-in in
-`packages/gleam_cli/src/eyg/cli/internal/macro_expand.gleam`
+`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/macro_expand.gleam`
 and is untouched by this removal.

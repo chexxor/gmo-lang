@@ -3,10 +3,10 @@ id: custom-ast-macro-frontend
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-28
+verified_at: 2026-12-29
 verify: "grep -q 'author-time' docs/world/proposed/custom-ast-macro-frontend.md && grep -q 'CID-identical' docs/world/proposed/custom-ast-macro-frontend.md && grep -q 'scope sets' docs/world/proposed/custom-ast-macro-frontend.md && grep -q 'spike/custom-ast-macro' docs/world/proposed/custom-ast-macro-frontend.md && grep -q 'ADR-001' docs/world/proposed/custom-ast-macro-frontend.md && grep -q 'eyg/pkg/1' docs/world/proposed/custom-ast-macro-frontend.md"
 confidence: medium
-sources: [docs/world/decisions/ADR-001-ir-as-the-stable-interface.md, spec/README.md, languages/gmo/packages/gleam_parser/src/eyg/parser.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam, examples/macros/field_macros.eyg, docs/world/proposed/hygienic-macro-layer.md, docs/world/proposed/macros-via-packets.md]
+sources: [docs/world/decisions/ADR-001-ir-as-the-stable-interface.md, spec/README.md, languages/gmo/packages/gleam_parser/src/eyg/parser.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam, eyg_packages/pantry/records_macros.gmo, docs/world/proposed/hygienic-macro-layer.md, docs/world/proposed/macros-via-packets.md]
 ---
 
 # Custom AST front-end with author-time surface macros
@@ -20,7 +20,7 @@ transformer macros
 (`docs/world/proposed/macros-via-packets.md`) expand at
 *consumer* time, on IR, after parsing — which is why their
 publishing needed a strip-before-gate decision and why an
-upstream consumer without `--macros` cannot use them. A
+upstream consumer (no expansion phase) cannot use them. A
 front-end whose macros expand at *author* time, on its own
 AST, before lowering, ships nothing but plain IR. This page
 records the design for such a front-end and the spike that
@@ -38,7 +38,7 @@ proves it; nothing here is implemented yet.
 - **Consumer-time macros.** A transformer is an ordinary
   top-level `let` whose value is a
   `{transformer: <lambda>, effects: []}` record
-  (`examples/macros/field_macros.eyg`); expansion reads the
+  (`eyg_packages/pantry/records_macros.gmo`); expansion reads the
   macro's block back from the store and rewrites the
   consumer's IR before inference.
 - **Packets are IR.** A bundle is a tar with a manifest
@@ -117,7 +117,7 @@ the IR's metadata allows.
 | IR tree, dag_json, CID hashing (`languages/gmo/packages/gleam_ir/`) | Reuse as-is; the interop surface |
 | Packet format `eyg/pkg/1` (`spec/pkg_format.md`) | Reuse as-is; the spike emits only IR, packaging stays upstream |
 | Existing parser (`languages/gmo/packages/gleam_parser/`) | Reuse as the oracle for interop tests; not modified |
-| Transformer macros (`--macros`, `collect_transformers`) | Not touched; consumer-time macros remain a separate, existing feature |
+| Transformer macros (always on in gmo, `collect_transformers`) | Not touched; consumer-time macros remain a separate, existing feature |
 | New: custom AST, surface macro expansion, hygiene, lowering | Built only in `spike/custom-ast-macro/` |
 
 ## Spike plan
@@ -140,8 +140,8 @@ bad expansions; whether a shipped front-end ever needs
 consumer-side macros (assumed no, by design).
 
 Out of scope: modifying `languages/gmo/packages/`, CLI integration,
-publishing, new IR nodes, builtins, `--macros`
-default-on, full Tier 2 hygiene, consumer-time macros.
+publishing, new IR nodes, builtins, full Tier 2 hygiene,
+consumer-time macros.
 
 ## Verification performed
 

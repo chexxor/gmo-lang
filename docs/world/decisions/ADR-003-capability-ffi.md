@@ -3,10 +3,10 @@ id: ADR-003-capability-ffi
 type: adr
 owner: delegate
 status: accepted
-verified_at: 2026-12-28
-verify: "grep -q 'infer.with_builtins' packages/gleam_cli/src/eyg/cli/check.gleam && grep -q 'pub fn with_builtins' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && node -e 'const c=require(\"./spec/builtins.json\"); if (c.builtins.some(b => !b.kind || b.callbacks === undefined)) process.exit(1)' && grep -q 'UnallowedCallback' packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam && grep -q 'callback_is_within_declaration' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'infer.with_builtins' languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam && grep -q 'pub fn with_builtins' languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && node -e 'const c=require(\"./spec/builtins.json\"); if (c.builtins.some(b => !b.kind || b.callbacks === undefined)) process.exit(1)' && grep -q 'UnallowedCallback' languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam && grep -q 'callback_is_within_declaration' languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam"
 confidence: high
-sources: [packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_cli/src/eyg/cli/check.gleam, packages/gleam_cli/src/eyg/cli/internal/contract.gleam, packages/touch_grass/src/touch_grass/interface.gleam, spec/builtins.json, notes/ffi-research.md, notes/ffi-plan.md, notes/ffi-certificate-location.md, docs/world/decisions/ADR-002-ffi-two-axes.md, docs/world/proposed/capability-records.md]
+sources: [languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam, languages/gmo/packages/touch_grass/src/touch_grass/interface.gleam, spec/builtins.json, notes/ffi-research.md, notes/ffi-plan.md, notes/ffi-certificate-location.md, docs/world/decisions/ADR-002-ffi-two-axes.md, docs/world/proposed/capability-records.md]
 supersedes: null
 superseded_by: null
 ---
@@ -30,14 +30,14 @@ There are three kinds of crossing, and only two are designed:
 
 The builtins are the residue of an older design in which they *were* the capability mechanism. The
 author's own comments are the evidence
-(`packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:608-632`): `debug`
+(`languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:src/eyg/analysis/inference/levels_j/contextual.gleam-632`): `debug`
 ("debug is an effect because the format is not fully specified"), `eval` written as a builtin
 carrying an effect row and then commented out, `serialize`, `capture`, `to_javascript`,
 `encode_uri`, `base64_encode` ("These should be in EYG or effects if needed"). The capability half
 was deliberately moved to effects; what remains is arithmetic, strings, binary and lists.
 
 What remains is still not a clean grant. Three entries re-enter the machine
-(`packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:24-27` `fix`, `:33-42` `fixed`,
+(`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:src/eyg/interpreter/builtin.gleam-27` `fix`, `:33-42` `fixed`,
 `:293-310` `list_fold`, `:362-379` `binary_fold`) and resume with whatever effect row happens to be
 in scope. A primitive that can resume the program is a capability, and it is currently an ambient one.
 
@@ -74,8 +74,8 @@ Decisions 1, 2 and 3 are in the code as of 2026-12-06; decision 4 is not.
 
 | decision | enforced by | how it is checked |
 | --- | --- | --- |
-| 1, every entry declares `kind` and `callbacks` | `spec/builtins.json` | `packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam` and `packages/gleam_compiler/test/eyg/compile/builtin_contract_test.gleam` read the file and fail if a table drifts |
-| 2, the checker infers against a granted set | `infer.with_builtins(grant)` in `packages/gleam_cli/src/eyg/cli/check.gleam`, built by `packages/gleam_cli/src/eyg/cli/internal/contract.gleam` | `packages/gleam_cli/test/eyg/cli/ffi_test.gleam` and `check_test.gleam` |
+| 1, every entry declares `kind` and `callbacks` | `spec/builtins.json` | `languages/gmo/packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam` and `languages/gmo/packages/gleam_compiler/test/eyg/compile/builtin_contract_test.gleam` read the file and fail if a table drifts |
+| 2, the checker infers against a granted set | `infer.with_builtins(grant)` in `languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam`, built by `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam` | `languages/gmo/packages/gleam_cli/test/eyg/cli/ffi_test.gleam` and `check_test.gleam` |
 | 3, a callback may only resume in its declared labels | `callback_is_within_declaration` in the `Apply` branch of `contextual.gleam`, error `UnallowedCallback` | `ffi_test.gleam`, the three re-entrancy cases |
 | 4, the contract version is recorded beside the module | not built | - |
 
@@ -95,7 +95,7 @@ $ eyg check -c '!int_add(1, 2)'            -> Integer                           
 $ eyg check -c '!not_a_builtin(1)'         -> error: missing variable           exit 1
 ```
 
-The primitive half, with the CLI in this repository (`packages/gleam_cli`, not the published binary):
+The primitive half, with the CLI in this repository (`languages/gmo/packages/`, not the published binary):
 
 ```
 $ eyg check -c '!not_granted(1)'           -> error: missing builtin '!not_granted'
@@ -157,7 +157,7 @@ there.
   open part is where the declaration is stored, not which side wins.
 - **Which tier each entry claims.** `pure` is a claim about behaviour, and today nothing in the
   code proves it. Every entry is currently `attested`.
-- **The scope of Gleam `@external`.** `packages/loam/src/loam/system.gleam:416` is the runtime's own
+- **The scope of Gleam `@external`.** `languages/gmo/packages/loam/src/loam/system.gleam:src/loam/system.gleam` is the runtime's own
   untyped FFI. It is either inside the contract or below the language; that decision is
   `notes/ffi-backlog.md` item 6.
 

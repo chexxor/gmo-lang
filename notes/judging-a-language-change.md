@@ -12,7 +12,7 @@ either passes it or has to say what it breaks.
 ## The six tests
 
 **1. Does it change the CID of an existing document?**
-A module is addressed by the CID of its IR (`packages/gleam_ir/src/eyg/ir/cid.gleam:8-22`,
+A module is addressed by the CID of its IR (`languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam:8-22`,
 ADR-001). Anything written *inside* the term changes the bytes, and the bytes are the address. This
 is the reason `ir-version-attribute` puts the version in the CAR envelope rather than the document,
 and the reason a syntax change that lowers to an existing node (`"""` blocks compile to the same
@@ -25,7 +25,7 @@ run time" to "the checker refuses it at check time" is almost always better. A c
 the other way is a regression dressed as a feature.
 
 **3. Does it need a new effect constructor?**
-The effect surface is `packages/touch_grass/src/touch_grass/harness/computer.gleam`'s `Effect`
+The effect surface is `languages/gmo/packages/touch_grass/src/touch_grass/harness/computer.gleam`'s `Effect`
 type (`invariant.cli.effect-surface`). A new capability means a new constructor, which means every
 runtime must implement it. Prefer reusing the row: `Perform` + narrowing (`interface.take`) + policy
 gating already cover most of what a "new capability" proposal wants.

@@ -3,10 +3,10 @@ id: ADR-005-grant-precedence
 type: adr
 owner: delegate
 status: accepted
-verified_at: 2026-12-28
-verify: "grep -q 'the host grant is the outer bound' docs/world/decisions/ADR-005-grant-precedence.md && grep -q 'Any interface in the harness not mentioned by a rule is filtered out' packages/touch_grass/src/touch_grass/policy.gleam && eyg check -c 'perform StandardOut(\"x\")' >/dev/null && ! eyg check -c 'perform Log(\"x\")' >/dev/null"
+verified_at: 2026-12-29
+verify: "grep -q 'the host grant is the outer bound' docs/world/decisions/ADR-005-grant-precedence.md && grep -q 'Any interface in the harness not mentioned by a rule is filtered out' languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam && eyg check -c 'perform StandardOut(\"x\")' >/dev/null && ! eyg check -c 'perform Log(\"x\")' >/dev/null"
 confidence: high
-sources: [packages/gleam_cli/src/eyg/cli/check.gleam, packages/gleam_cli/src/eyg/cli/overlay.gleam, packages/touch_grass/src/touch_grass/policy.gleam, packages/touch_grass/src/touch_grass/interface.gleam, packages/touch_grass/src/touch_grass/harness/computer.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_interpreter/src/eyg/interpreter/state.gleam, packages/loam/src/loam/execute.gleam, docs/world/decisions/ADR-003-capability-ffi.md, docs/world/proposed/ir-outbox.md, docs/world/proposed/surface-envelope.md, notes/ffi-backlog.md]
+sources: [languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam, languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam, languages/gmo/packages/touch_grass/src/touch_grass/interface.gleam, languages/gmo/packages/touch_grass/src/touch_grass/harness/computer.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam, languages/gmo/packages/loam/src/loam/execute.gleam, docs/world/decisions/ADR-003-capability-ffi.md, docs/world/proposed/ir-outbox.md, docs/world/proposed/surface-envelope.md, notes/ffi-backlog.md]
 supersedes: null
 superseded_by: null
 ---
@@ -34,12 +34,12 @@ Run from the repository root on 2026-12-05; each line is a command and its real 
 
 | fact | where | what it proves |
 | --- | --- | --- |
-| the row the checker knows is the harness the host installs | `packages/gleam_cli/src/eyg/cli/check.gleam:35`, `infer.with_effects(interface.types(computer.effects()))` | a label outside the harness is not merely disallowed, it is unknown |
-| an unknown label fails statically | `packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam:203` | `eyg check -c 'perform Log("x")'` -> `error: missing row 'Log'`, exit 1 |
-| the host can filter the harness before inference | `packages/touch_grass/src/touch_grass/policy.gleam:44` `match_rules`; its own comment at `:43`: "Any interface in the harness not mentioned by a rule is filtered out and will not appear in type inference it can never be called" | narrowing is already a host-side, pre-check operation |
-| a label in the harness with no rule is unavailable, not bypassed | `packages/touch_grass/src/touch_grass/policy.gleam:249`, `Error(Nil) -> evaluation.Done(Unavailable)` | the absence of a grant is a refusal, not a default allow |
-| delimiting does not grant | `packages/touch_grass/src/touch_grass/interface.gleam:21-29` `take`, and `handle` semantics | `eyg check -c 'handle Log((x, resume) -> { resume(x) })'` checks, exit 0, but nothing ever reaches the host |
-| the last line of defence is the handler | `packages/gleam_interpreter/src/eyg/interpreter/state.gleam:263` `Empty -> Error(break.UnhandledEffect(label, arg))`, caught by the harness in `packages/loam/src/loam/execute.gleam:75-76` | a label that does reach the host without a handler is a runtime break, which is exactly what the rule above prevents |
+| the row the checker knows is the harness the host installs | `languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam:src/eyg/cli/check.gleam`, `infer.with_effects(interface.types(computer.effects()))` | a label outside the harness is not merely disallowed, it is unknown |
+| an unknown label fails statically | `languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam:src/eyg/analysis/type_/binding/unify.gleam` | `eyg check -c 'perform Log("x")'` -> `error: missing row 'Log'`, exit 1 |
+| the host can filter the harness before inference | `languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam:src/touch_grass/policy.gleam` `match_rules`; its own comment at `:43`: "Any interface in the harness not mentioned by a rule is filtered out and will not appear in type inference it can never be called" | narrowing is already a host-side, pre-check operation |
+| a label in the harness with no rule is unavailable, not bypassed | `languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam:src/touch_grass/policy.gleam`, `Error(Nil) -> evaluation.Done(Unavailable)` | the absence of a grant is a refusal, not a default allow |
+| delimiting does not grant | `languages/gmo/packages/touch_grass/src/touch_grass/interface.gleam:src/touch_grass/interface.gleam-29` `take`, and `handle` semantics | `eyg check -c 'handle Log((x, resume) -> { resume(x) })'` checks, exit 0, but nothing ever reaches the host |
+| the last line of defence is the handler | `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:src/eyg/interpreter/state.gleam` `Empty -> Error(break.UnhandledEffect(label, arg))`, caught by the harness in `languages/gmo/packages/loam/src/loam/execute.gleam:src/loam/execute.gleam-76` | a label that does reach the host without a handler is a runtime break, which is exactly what the rule above prevents |
 
 So today widening is impossible, narrowing is real, and the program has no way to declare anything.
 The gap is the third thing: once a program *can* declare a surface, the declaration must not be able
@@ -52,7 +52,7 @@ host installs, filtered by the host's rules. Nothing a program writes can add a 
 
 **2. A declared surface may only narrow inside it.** The effective grant is the intersection of the
 host grant and the declared surface. Narrowing is enforced at check time, which is where the
-overlay path already does it (`packages/gleam_cli/src/eyg/cli/overlay.gleam:432-437`).
+overlay path already does it (`languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam:src/eyg/cli/overlay.gleam-437`).
 
 **3. Widening is a static error, never a silent intersection.** A declaration naming a label the
 host does not grant fails `eyg check` with the message the checker already produces for an unknown

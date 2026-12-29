@@ -3,10 +3,10 @@ id: spike.ffi-mechanism
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-28
+verified_at: 2026-12-29
 verify: "test -f spike/ffi/PURPOSE && test -f spike/ffi/RESULTS.md && node spike/ffi/resolve.mjs | grep -q 'selected 3' && grep -q 'DIVERGENCE shipped=value 9007199254740992' spike/ffi/RESULTS.md && grep -q 'Milestone 11' notes/ffi-plan.md"
 confidence: high
-sources: [spike/ffi/PURPOSE, spike/ffi/RESULTS.md, spike/ffi/manifest.json, spike/ffi/resolve.mjs, spike/ffi/guard.mjs, spike/ffi/differential.mjs, notes/ffi-plan.md, docs/world/decisions/ADR-004-performance-ffi.md, packages/gleam_interpreter/test/eyg/interpreter_test.gleam, packages/gleam_compiler/test/eyg/compile/spec_test.gleam]
+sources: [spike/ffi/PURPOSE, spike/ffi/RESULTS.md, spike/ffi/manifest.json, spike/ffi/resolve.mjs, spike/ffi/guard.mjs, spike/ffi/differential.mjs, notes/ffi-plan.md, docs/world/decisions/ADR-004-performance-ffi.md, languages/gmo/packages/gleam_interpreter/test/eyg/interpreter_test.gleam, languages/gmo/packages/gleam_compiler/test/eyg/compile/spec_test.gleam]
 supersedes: null
 superseded_by: null
 ---
@@ -37,7 +37,7 @@ connects a host fast path to the definition it replaces. The bound of the guard 
 spike computes with integers - 94906265 is the largest integer whose square is inside 2^53 - 1 - and
 the guard is emitted only where a call site's literals do not discharge it.
 
-The three anchor points in `packages/` that milestone 4 would have to change are named in
+The three anchor points in `languages/gmo/packages/` that milestone 4 would have to change are named in
 `spike/ffi/RESULTS.md` and in the plan, with line numbers. They were read, not edited.
 
 ## Not this

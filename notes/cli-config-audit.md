@@ -8,10 +8,10 @@ date: 2026-12-21
 
 ## What exists today
 
-- **No config file.** Nothing in `packages/gleam_cli` or `packages/loam`
+- **No config file.** Nothing in `languages/gmo/packages/` or `languages/gmo/packages/`
   reads a config file; `grep -ri "config.toml|EYG_CONFIG"` finds nothing.
   All configuration is environment variables plus per-command flags.
-- **Env-only loader:** `packages/gleam_cli/src/eyg/cli/internal/config.gleam`
+- **Env-only loader:** `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/config.gleam`
   `load()` reads `EYG_ORIGIN` (built-in default `https://eyg.run`) and
   `EYG_ORIGINS` (semicolon-separated, default `[]`), then `os.directories()`
   (`HOME` / `XDG_CONFIG_HOME` / `XDG_CACHE_HOME` / `XDG_DATA_HOME`).

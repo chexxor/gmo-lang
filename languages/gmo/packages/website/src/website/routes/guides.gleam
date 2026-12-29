@@ -69,7 +69,7 @@ fn all(root) -> List(Guide) {
 }
 
 pub fn from_repo() {
-  all("../../guides")
+  all("../../../../guides")
 }
 
 /// Guides grouped for the index, in order of their `order:` frontmatter.

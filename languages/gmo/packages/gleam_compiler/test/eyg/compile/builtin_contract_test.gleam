@@ -58,7 +58,7 @@ fn callbacks_decoder() -> decode.Decoder(List(String)) {
 }
 
 fn contract() -> Contract {
-  let assert Ok(text) = simplifile.read("../../spec/builtins.json")
+  let assert Ok(text) = simplifile.read("../../../../spec/builtins.json")
   let assert Ok(parsed) =
     json.parse(text, {
       use declared <- decode.field("builtins", decode.list(entry_decoder()))

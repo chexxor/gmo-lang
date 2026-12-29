@@ -49,7 +49,7 @@ read-only inspection of that worktree.
 
 ## The LSP today
 
-- `packages/gleam_cli/src/eyg/cli/lsp.gleam` is a pure
+- `languages/gmo/packages/gleam_cli/src/eyg/cli/lsp.gleam` is a pure
   protocol core (framing, dispatch, diagnostics
   conversion); `lsp_stdio.gleam` owns the event loop.
 - Diagnostics are parse failures plus type failures

@@ -28,18 +28,18 @@ new effects, `spec/ir_suite.json`, `eyg_packages/overlay/policy.eyg`.
   Re-run the gate for every package this plan touches before claiming
   done; `gleam`/`erl`/`bun` are installed on this host.
 - Anchor files (verified present, sizes at plan time):
-  `packages/gleam_cli/src/eyg/cli/internal/bundle.gleam` (383 lines,
+  `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/bundle.gleam` (383 lines,
   `Manifest`/`Block`/`Container`, `build`/`parse`/`check_container`),
-  `packages/gleam_cli/src/eyg/cli/pack.gleam` (173, calls
+  `languages/gmo/packages/gleam_cli/src/eyg/cli/pack.gleam` (173, calls
   `bundle.build` at line 82), `add.gleam` (375), `gc.gleam` (686),
   `internal/store.gleam` (151, signatory store — not block store),
-  `packages/loam/src/loam/store.gleam` (242 lines, `open`/`put`/`get`/
-  `all`), `packages/loam/src/loam/execute.gleam:405`
+  `languages/gmo/packages/loam/src/loam/store.gleam` (242 lines, `open`/`put`/`get`/
+  `all`), `languages/gmo/packages/loam/src/loam/execute.gleam:405`
   (`verify_store_block`, requires dag_json terms — §6.3),
-  `packages/gleam_cli/test/eyg/cli/{bundle,store}_test.gleam`,
+  `languages/gmo/packages/gleam_cli/test/eyg/cli/{bundle,store}_test.gleam`,
   `spec/pkg_format.md` (176 lines, no optional fields, three-field
-  manifest). Parser spans: `packages/gleam_parser/src/eyg/parser/
-  location.gleam`. Class pass: `packages/gleam_analysis/src/eyg/analysis/
+  manifest). Parser spans: `languages/gmo/packages/gleam_parser/src/eyg/parser/
+  location.gleam`. Class pass: `languages/gmo/packages/gleam_analysis/src/eyg/analysis/
   class_/elaborate.gleam` (see §8 step 1 plan for Q1 evidence).
 
 ## 1. §8 step 2 — source-map keying, locally first
@@ -52,8 +52,8 @@ subtree CIDs — the same subterm twice in `f(x, x)` must map to two
 distinct occurrences (proposal §7.7).
 
 1. **Keying function.** New module (candidate:
-   `packages/gleam_cli/src/eyg/cli/internal/sourcemap.gleam`, or
-   `packages/gleam_analysis` if the elaborator needs it first — decide
+   `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/sourcemap.gleam`, or
+   `languages/gmo/packages/` if the elaborator needs it first — decide
    by which package first consumes it; record the decision in the
    commit message). Input: parsed source + module term. Output:
    `List(#(occurrence_path, offset, length))`, byte offsets (§2 of
@@ -100,7 +100,7 @@ until step 4; unknown tags are retained and re-hash-verified.
   `UnknownManifestField(name)`; unknown *attachment tag* is retained.
 - `pack.gleam`: build descriptor from the computed closure;
   attachments opt-in (source is opt-in per publish, §6.2).
-- Tests: `packages/gleam_cli/test/eyg/cli/bundle_test.gleam` —
+- Tests: `languages/gmo/packages/gleam_cli/test/eyg/cli/bundle_test.gleam` —
   pack with/without attachments byte-identical across machines
   (build twice, compare bytes); swapping attachments between two
   manifests refused; duplicate `(for, tag)` refused; manifest/

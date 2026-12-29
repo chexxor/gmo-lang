@@ -3,10 +3,10 @@ id: codemode.effect-surface
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-28
-verify: "grep -q '^## Every effect at a glance' guides/use/cli_effects_reference.md && test $(grep -c 'PolicyField(' packages/gleam_cli/src/eyg/cli/overlay.gleam) -eq 19 && for n in AppendFile CreateKey CWD DecodeJSON DeleteFile Env Exit EYGParse Fetch Flip Hash MakeDirectory Now Random ReadDirectory ReadFile Search Sign Sleep StandardError StandardIn StandardOut WriteFile; do grep -q \"^| $n \" guides/use/cli_effects_reference.md || exit 1; done"
+verified_at: 2026-12-29
+verify: "grep -q '^## Every effect at a glance' guides/use/cli_effects_reference.md && test $(grep -c 'PolicyField(' languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam) -eq 19 && for n in AppendFile CreateKey CWD DecodeJSON DeleteFile Env Exit EYGParse Fetch Flip Hash MakeDirectory Now Random ReadDirectory ReadFile Search Sign Sleep StandardError StandardIn StandardOut WriteFile; do grep -q \"^| $n \" guides/use/cli_effects_reference.md || exit 1; done"
 confidence: high
-sources: [guides/use/cli_effects_reference.md, packages/gleam_cli/src/eyg/cli/overlay.gleam, eyg_packages/overlay/policy.eyg, pi-eyg-codemode/policies/agent-roots.eyg, pi-eyg-codemode/README.md]
+sources: [guides/use/cli_effects_reference.md, languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam, eyg_packages/overlay/policy.eyg, pi-eyg-codemode/policies/agent-roots.eyg, pi-eyg-codemode/README.md]
 supersedes: null
 superseded_by: null
 ---
@@ -24,7 +24,7 @@ intersection of three files. Read them in this order, and the answer costs one l
 3. The roots themselves, for a path question. The tool reports the policy it used and its
    roots in the call, so a refusal names the path it was denied.
 
-`rule_mapping` in `packages/gleam_cli/src/eyg/cli/overlay.gleam` is the source of truth: 23
+`rule_mapping` in `languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam` is the source of truth: 23
 effects, 19 of them named by a `PolicyField`, 4 (`DecodeJSON`, `EYGParse`, `Hash`, `Sign`)
 marked unchecked and deterministic, so available under every preset including `deny_all`.
 `Search` shares the `read_file` field, which is why the walk is decided once rather than per
@@ -40,5 +40,5 @@ The table is not the policy: it says what the CLI can name and how a preset deci
 was allowed on any given day. Which preset ran, and its roots, is reported by the tool per call
 (`pi-eyg-codemode/README.md`). This page does not restate the table - the verify command greps
 it, so the guide and the claim move together. Effects are not added to answer a feature
-request: `AGENTS.md` makes that an escalation, and `packages/loam/src/loam/platform/computer.gleam`
+request: `AGENTS.md` makes that an escalation, and `languages/gmo/packages/loam/src/loam/platform/computer.gleam`
 is the answer to whether an effect can exist at all.

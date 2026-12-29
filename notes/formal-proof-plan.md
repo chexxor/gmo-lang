@@ -53,7 +53,7 @@ honestly.
 
 This note is the second half of the pair: the *rules* are in
 `notes/metatheory-class-dictionaries.md` and the *implementation* is
-`packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`.
+`languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`.
 The three must not drift; see "Faithfulness discipline".
 
 New to the proof? Read [`guides/internals/understanding_the_formal_proof.md`](../guides/internals/understanding_the_formal_proof.md)
@@ -323,7 +323,7 @@ re-decide them:
    obligation, not papered over.
 
 ```lean
-/-- Mirrors packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam#Type
+/-- Mirrors languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam#Type
     (git blob eaa5b7b368e493b178e63fdc93bc9993828a9637 at 6e6baed). -/
 inductive Ty where
   | var          : Bool -> Nat -> Ty     -- t.Var: Bool = quantified (Poly) / free meta (Mono)
@@ -387,7 +387,7 @@ where Node := Expr × Meta
 branch on it (`ir.Content cid`, `ir.Pinned release`, and a catch-all that reports
 `MissingReference`). Cid is mirrored as an opaque type with `DecidableEq` — the
 pass only uses `dict.get references cid`, never the base-32 text — and
-`packages/gleam_cli/src/eyg/cli/elaborate.gleam` (blob `14a87143…`) is what fixes
+`languages/gmo/packages/gleam_cli/src/eyg/cli/elaborate.gleam` (blob `14a87143…`) is what fixes
 which `Reference` forms the CLI can actually build.
 
 Store and scope:
@@ -407,7 +407,7 @@ def scopeGet : Store → List (String × Ty) → String → Option Ty
 
 ## The pass, mirrored
 
-One `def` per function in `packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`
+One `def` per function in `languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`
 (blob `a33ffc62fd6e04d0492053e934cc389136e38d1e`), names kept verbatim:
 
 | Lean definition | Gleam |
@@ -870,7 +870,7 @@ cheap, and they are the one place the development touches a *literal* rather tha
 quantified variable, so a mismatch between the guide's prose and the encoding shows up as
 a red `rfl` rather than as a wrong paragraph. **This file was not written.** The Gleam-side
 companion exists and runs on both targets — `the_guide_programs_select_as_documented_test`
-in `packages/gleam_analysis/test/eyg/analysis/class_/elaborate_test.gleam` — and it, not a
+in `languages/gmo/packages/gleam_analysis/test/eyg/analysis/class_/elaborate_test.gleam` — and it, not a
 Lean proof, is what currently pins the guide. Writing `Guide.lean` is the obvious first
 job of a round 2, precisely because it needs no new theory.
 
@@ -909,14 +909,14 @@ Concretely:
   `type_/binding.gleam 98d9737600511314a069eda363a46943b431ea95`,
   `type_/binding/error.gleam 21562ddbff2d5ba12b86ed471cdfa27dac125525`,
   `type_/isomorphic.gleam eaa5b7b368e493b178e63fdc93bc9993828a9637`,
-  `packages/gleam_ir/src/eyg/ir/tree.gleam 6aee5e9fd9c14f4f517da83826e24d02f7be9a36`,
-  `packages/gleam_cli/src/eyg/cli/elaborate.gleam 14a87143f3b90965cb86aaa870f5093b80e5a352`,
-  `packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam 3c7ad97b8a98471e4c0af23e80fb9b15f34dc813`.
+  `languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam 6aee5e9fd9c14f4f517da83826e24d02f7be9a36`,
+  `languages/gmo/packages/gleam_cli/src/eyg/cli/elaborate.gleam 14a87143f3b90965cb86aaa870f5093b80e5a352`,
+  `languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam 3c7ad97b8a98471e4c0af23e80fb9b15f34dc813`.
 - **Two-way links.** Lean → Gleam by the citation comments; Gleam → Lean by one line in
   the module doc of `class_/elaborate.gleam` and one in
   `notes/metatheory-class-dictionaries.md`, both pointing at `formal/lean/Theorems.lean`.
   Added on 2026-11-24, and the check is a grep:
-  `grep -rn 'formal/lean/Theorems.lean' packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam notes/metatheory-class-dictionaries.md`
+  `grep -rn 'formal/lean/Theorems.lean' languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam notes/metatheory-class-dictionaries.md`
   prints 2 lines.
 - **Naming drift is a bug.** Where a Lean name differs from the Gleam name
   (`fun` → `fun_`, `let` → `let_`, `select` → `select_`, `instantiate` vs `binding.instantiate`),
@@ -936,9 +936,9 @@ in `notes/metatheory-class-dictionaries.md`.
 2. **Cid is opaque with decidable equality.** The CLI names published instances by
    content id (`v1.to_string`, base-32 with a `b` prefix); the mirror never relies on
    that text, only on `dict.get references cid`. A theorem about the *printed* table
-   is a CLI theorem, in `packages/gleam_cli`, not here.
+   is a CLI theorem, in `languages/gmo/packages/`, not here.
 3. **`unify` is a re-implementation.** The Lean `unify` must be proven to agree with
-   `packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam#unify` (blob
+   `languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam#unify` (blob
    `3c7ad97b8a98471e4c0af23e80fb9b15f34dc813`) on every input where the Gleam one
    terminates; nothing here proves that yet, so theorem 6 is a theorem about the
    model, and saying more than that would be false. This is the one obligation the
@@ -961,7 +961,7 @@ runnable on its own without a Lean toolchain — checks the *citations*: every
 `` ### `path` (blob <sha>) `` header must name a tracked Gleam file whose current `git hash-object`
 equals the sha the file cites, and it prints how much of the repository the mirror does not model
 (21 `Expression` constructors against 6 Lean ones, one of them the `other` catch-all; 16 `error.Reason`
-against 6; `packages/gleam_parser` 1674 lines, 0 mirrored; `contextual.gleam` 889 lines, only its report
+against 6; `languages/gmo/packages/` 1674 lines, 0 mirrored; `contextual.gleam` 889 lines, only its report
 side mirrored). Re-run 2026-12-06: the numbers in that block move whenever the mirrored Gleam files do,
 so read them from `sh formal/lean/census.sh` rather than from this note.
 `check_citations.sh` keeps the *reader documents* honest: every `name` :NNNN citation in the guide,
@@ -1018,12 +1018,12 @@ grep -c '^theorem ' Theorems.lean          92
 grep -c '^#print axioms' Theorems.lean     92
 wc -l < Theorems.lean                      3125
 grep -c 'Mirrors ' Theorems.lean           70
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/type_/binding.gleam 98d9737600511314a069eda363a46943b431ea95
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam 1b9545d1cd4a42711c610c3006972cb277646635
-  blob sha current: packages/gleam_ir/src/eyg/ir/tree.gleam 6aee5e9fd9c14f4f517da83826e24d02f7be9a36
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam 21562ddbff2d5ba12b86ed471cdfa27dac125525
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam 3c7ad97b8a98471e4c0af23e80fb9b15f34dc813
-  blob sha current: packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam a33ffc62fd6e04d0492053e934cc389136e38d1e
+  blob sha current: languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding.gleam 98d9737600511314a069eda363a46943b431ea95
+  blob sha current: languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam 1b9545d1cd4a42711c610c3006972cb277646635
+  blob sha current: languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam 6aee5e9fd9c14f4f517da83826e24d02f7be9a36
+  blob sha current: languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam 21562ddbff2d5ba12b86ed471cdfa27dac125525
+  blob sha current: languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam 3c7ad97b8a98471e4c0af23e80fb9b15f34dc813
+  blob sha current: languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam a33ffc62fd6e04d0492053e934cc389136e38d1e
 mirrored Gleam files, each blob sha equal to git hash-object 6
 distinct blob shas cited in the file       6
 ir/tree.gleam#Expression constructors, live 21
@@ -1031,11 +1031,11 @@ ir/tree.gleam#Expression constructors, live 21
 ir/tree.gleam#Reference constructors, live vs Lean Ref 5 vs 5 (Cid stands as Nat: obligation 2)
 type_/binding/error.gleam#Reason constructors, live vs Lean Reason 15 vs 6 (obligation 1)
 class_/elaborate.gleam#Failure constructors, live vs Lean Failure 8 vs 9 (stuck is mirror-only: obligation 3)
-packages/gleam_ir (files, lines)           6 1126
+1 (files, lines)           6 1126
   of those, mirrored by this file          1
-packages/gleam_parser (files, lines)       7 1674
+1 (files, lines)       7 1674
   of those, mirrored by this file          0 (no surface-syntax theorem: the gap claim docs/world/proposed/surface-ir-bridge.md)
-packages/gleam_analysis (files, lines)     8 2641
+1 (files, lines)     8 2641
   of those, mirrored by this file          6
 inference/levels_j/contextual.gleam, report side mirrored, do_infer not (obligation 9) 14 of 50 definitions cited here, 722 lines
 unifier probes in corpus/unify/            23
@@ -1101,7 +1101,7 @@ Failure protocol, verbatim from the user's rule ("stop and report rather than
 substitute a weaker check"): if `lake build` cannot run, the round appends the exact
 command and the exact failure to this note, adds the "Unverified" marker to every
 theorem above, and **does not** restate any theorem as machine-checked. In
-particular the test counts in `packages/gleam_analysis` stay the honest measure of
+particular the test counts in `languages/gmo/packages/` stay the honest measure of
 "what is checked today" — a green test suite is not evidence for any of the seven
 theorems, and the note above says so wherever it quotes them.
 

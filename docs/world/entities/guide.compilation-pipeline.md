@@ -2,11 +2,11 @@
 id: guide.compilation-pipeline
 type: entity
 owner: delegate
-status: suspect
-verified_at: 2026-12-28
-verify: "test -f guides/internals/compilation_pipeline.md && grep -c '^```mermaid' guides/internals/compilation_pipeline.md | grep -qx 4 && grep -oE '(packages|spec|notes|guides|docs)/[A-Za-z0-9_./-]+\.(gleam|md|json)' guides/internals/compilation_pipeline.md | sort -u | xargs -r -I{} test -f {}"
+status: current
+verified_at: 2026-12-29
+verify: "test -f guides/internals/compilation_pipeline.md && grep -c '^```mermaid' guides/internals/compilation_pipeline.md | grep -qx 4 && grep -oE '(languages/gmo/packages|spec|notes|guides|docs)/[A-Za-z0-9_./-]+\.(gleam|md|json)' guides/internals/compilation_pipeline.md | sort -u | xargs -r -I{} test -f {}"
 confidence: high
-sources: [guides/internals/compilation_pipeline.md, packages/gleam_cli/src/gmo_cli.gleam, packages/loam/src/loam/source.gleam, packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam, packages/gleam_parser/src/eyg/parser.gleam]
+sources: [guides/internals/compilation_pipeline.md, languages/gmo/packages/gleam_cli/src/gmo_cli.gleam, languages/gmo/packages/loam/src/loam/source.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam, languages/gmo/packages/gleam_parser/src/eyg/parser.gleam]
 supersedes: null
 superseded_by: null
 ---
@@ -24,7 +24,7 @@ Two facts the guide rests on, both re-checkable:
 - Running does not type-check. `run`, `eval` and `script` never call inference; `check` does, and
   the elaboration pass runs its own inference over the class holes.
 - `--classes <table>` is the only dialect switch, and it is read in exactly one place:
-  `packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam`. The `"""` string blocks are lexed only
+  `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam`. The `"""` string blocks are lexed only
   when that flag is present.
 
 ## Not this

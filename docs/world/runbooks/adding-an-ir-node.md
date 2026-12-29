@@ -3,10 +3,10 @@ id: adding-an-ir-node
 type: runbook
 owner: human
 status: current
-verified_at: 2026-12-28
-verify: "for c in Variable Lambda Apply Let Binary Integer String Tail Cons Vacant Empty Extend Select Overwrite Tag Case NoCases Perform Handle Builtin Reference; do grep -q \"ir\.$c\" packages/gleam_ir/src/eyg/ir/dag_json.gleam || exit 1; done && grep -q 'ir_suite.json' packages/gleam_ir/test/eyg/ir/dag_json_test.gleam && grep -q 'effects_suite.json' packages/gleam_interpreter/test/eyg/interpreter_test.gleam"
+verified_at: 2026-12-29
+verify: "for c in Variable Lambda Apply Let Binary Integer String Tail Cons Vacant Empty Extend Select Overwrite Tag Case NoCases Perform Handle Builtin Reference; do grep -q \"ir\.$c\" languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam || exit 1; done && grep -q 'ir_suite.json' languages/gmo/packages/gleam_ir/test/eyg/ir/dag_json_test.gleam && grep -q 'effects_suite.json' languages/gmo/packages/gleam_interpreter/test/eyg/interpreter_test.gleam"
 confidence: high
-sources: [packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, spec/README.md, spec/ir_suite.json, guides/build/ir_backends.md]
+sources: [languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam, spec/README.md, spec/ir_suite.json, guides/build/ir_backends.md]
 ---
 
 # Adding a constructor to the IR
@@ -20,7 +20,7 @@ compatibility event: old documents stay valid, but every consumer that pattern-m
 
 ## 1. The node
 
-`packages/gleam_ir/src/eyg/ir/tree.gleam` — add the constructor to `Expression(m)`, then add the
+`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam` — add the constructor to `Expression(m)`, then add the
 constructor helper (`pub fn foo(label)`) in the block at L82-178.
 
 ## 2. Traversal
@@ -31,11 +31,11 @@ Same file: `children` (L399), `map_children` (L414), `fold` (L455), `fold_post_o
 
 ## 3. The codec
 
-`packages/gleam_ir/src/eyg/ir/dag_json.gleam`: add the code in `decoder` (the `"0"` switch, from L62)
+`languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam`: add the code in `decoder` (the `"0"` switch, from L62)
 **and** in `to_data_model` (from L169). Pick a short code; the existing set is
 `v f a l x i s ta c z u e g o t m n p h b # @ .`. Codes are permanent — never reassign one.
 
-Round-trip test: `packages/gleam_ir/test/eyg/ir/dag_json_test.gleam` runs `spec/ir_suite.json`.
+Round-trip test: `languages/gmo/packages/gleam_ir/test/eyg/ir/dag_json_test.gleam` runs `spec/ir_suite.json`.
 
 ## 4. The spec
 
@@ -45,7 +45,7 @@ guess it: `eyg parse -c '<source json>'` prints the address of the document it p
 
 ## 4. Evaluation semantics
 
-`packages/gleam_interpreter/src/eyg/interpreter/state.gleam` and `block.gleam` — the reference
+`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam` and `block.gleam` — the reference
 behaviour. Add a case to `spec/evaluation/core_suite.json` (or `builtins_suite.json` /
 `effects_suite.json` if it involves effects). The suites are runtime-agnostic: they are what a
 second implementation is measured against.
@@ -56,13 +56,13 @@ Each of these matches on constructors and will fail or misbehave if the new node
 
 | file | why it matters |
 | --- | --- |
-| `packages/gleam_parser/src/eyg/parser/parser.gleam` | surface syntax for the node |
-| `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` | type inference |
-| `packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam` | the class-dictionary pass |
-| `packages/gleam_compiler/src/eyg/compiler/ir.gleam` and `js.gleam` | the JS backend |
-| `packages/morph/src/morph/editable.gleam` | structural edits |
-| `packages/website/src/website/components/tree.gleam` | the IR tree renderer |
-| `packages/touch_grass/src/touch_grass/eyg_parse.gleam` | effect definitions |
+| `languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam` | surface syntax for the node |
+| `languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` | type inference |
+| `languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam` | the class-dictionary pass |
+| `languages/gmo/packages/gleam_compiler/src/eyg/compiler/ir.gleam` and `js.gleam` | the JS backend |
+| `languages/gmo/packages/morph/src/morph/editable.gleam` | structural edits |
+| `languages/gmo/packages/website/src/website/components/tree.gleam` | the IR tree renderer |
+| `languages/gmo/packages/touch_grass/src/touch_grass/eyg_parse.gleam` | effect definitions |
 
 ## 6. The proof, if the pass is affected
 

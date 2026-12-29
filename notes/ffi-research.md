@@ -54,7 +54,7 @@ repository; every statement about another language cites a source.
 
 ## The boundary is a string
 
-`Builtin(identifier: String)` is one of the 21 expression nodes (`packages/gleam_ir/src/eyg/ir/tree.gleam:42`),
+`Builtin(identifier: String)` is one of the 21 expression nodes (`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:42`),
 and its JSON form is `{"0": "b", "l": label}` (`spec/README.md`). The label is any non-empty
 string without whitespace. There is no arity, no type, no version and no reference to the
 implementation in the document itself.
@@ -67,9 +67,9 @@ and nothing in the program records it.
 
 | where | what it defines | file |
 | --- | --- | --- |
-| reference interpreter | behaviour, 30 names, arity constructor `Arity1..Arity4` | `packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:393-433`, `packages/gleam_interpreter/src/eyg/interpreter/state.gleam:49-55` |
-| analysis | polymorphic type per name, 30 entries | `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:604-608` |
-| JS compiler | source text per name, 28 clauses | `packages/gleam_compiler/src/eyg/compiler/js.gleam:215` |
+| reference interpreter | behaviour, 30 names, arity constructor `Arity1..Arity4` | `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:393-433`, `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:49-55` |
+| analysis | polymorphic type per name, 30 entries | `languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:604-608` |
+| JS compiler | source text per name, 28 clauses | `languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam:215` |
 | cross-runtime suite | 70 behaviour cases | `spec/evaluation/builtins_suite.json` |
 
 The tables are not derived from each other, so they drift. Two concrete divergences, both
@@ -98,10 +98,10 @@ implementation can read.
 ## There is no way to supply an implementation
 
 `builtin.default(scope)` is the only construction of the builtin dict
-(`packages/loam/src/loam/execute.gleam` calls `block.execute`, which calls
+(`languages/gmo/packages/loam/src/loam/execute.gleam` calls `block.execute`, which calls
 `builtin.default(scope)`). A runtime that wants a different `!int_parse` has to patch the
 interpreter. Only effects are pluggable: `interface.take` narrows a harness by label
-(`packages/touch_grass/src/touch_grass/interface.gleam:21-29`) and `handle` overrides a
+(`languages/gmo/packages/touch_grass/src/touch_grass/interface.gleam:21-29`) and `handle` overrides a
 label.
 
 ## The effect system is already the extensible boundary
@@ -114,14 +114,14 @@ Effects already carry everything an FFI needs:
 
 - a declared name in the IR (`Perform`/`Handle`, `tree.gleam:39-40`);
 - a typed interface: `Interface(name, lift_type, lower_type, decode)`
-  (`packages/touch_grass/src/touch_grass/interface.gleam:11-18`);
+  (`languages/gmo/packages/touch_grass/src/touch_grass/interface.gleam:11-18`);
 - the same types feed the checker: `infer.with_effects(interface.types(computer.effects()))`
-  (`packages/gleam_cli/src/eyg/cli/check.gleam:35`), so a program that performs an
+  (`languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam:35`), so a program that performs an
   ungranted effect fails *statically* with `missing row 'Log'`;
 - narrowing and gating: `interface.take`, and the overlay gates `Perform` per policy
-  (`packages/overlay/src/overlay/policy.gleam`);
+  (`languages/gmo/packages/overlay/src/overlay/policy.gleam`);
 - a host side that is a Gleam function: `computer.extrinsic` maps each effect to a
-  `system.Effect` (`packages/loam/src/loam/platform/computer.gleam:53-99`), and
+  `system.Effect` (`languages/gmo/packages/loam/src/loam/platform/computer.gleam:53-99`), and
   `loam/sandbox.gleam` implements the same effects against an in-memory model, which is
   how tests get determinism.
 
@@ -130,8 +130,8 @@ handled, and handlers take a continuation, which is awkward for `!int_add`.
 
 ## There is already an untyped FFI, below EYG
 
-`packages/loam/src/loam/system.gleam:416` binds `readStdin` with
-`@external(javascript, "./system_ffi.mjs", "readStdin")`, and `packages/pal/src/pal/system.gleam:467-479`
+`languages/gmo/packages/loam/src/loam/system.gleam:416` binds `readStdin` with
+`@external(javascript, "./system_ffi.mjs", "readStdin")`, and `languages/gmo/packages/pal/src/pal/system.gleam:467-479`
 does the same for the browser platform. These are Gleam externals: the runtime's own FFI,
 invisible to EYG programs, unverified, and outside the spec suite. Any EYG-level FFI design
 has to say where these sit.
@@ -223,15 +223,15 @@ Two pieces of machinery exist that a redesign should use rather than replace.
 
 - **The effect row carries both sides of the boundary.** `isomorphic.Type` has
   `EffectExtend(label, #(lift, lower), tail)`
-  (`packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam:18`) - every effect has a
+  (`languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam:18`) - every effect has a
   type going in and a type coming out. The harness mirrors it at runtime:
   `Interface(name, lift_type, lower_type, decode)`
-  (`packages/touch_grass/src/touch_grass/interface.gleam:11-18`). The declared types are fed to
-  the checker (`packages/gleam_cli/src/eyg/cli/check.gleam:35`), and the `decode` function is
+  (`languages/gmo/packages/touch_grass/src/touch_grass/interface.gleam:11-18`). The declared types are fed to
+  the checker (`languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam:35`), and the `decode` function is
   the marshalling. Nothing proves that `decode` matches `lift_type`. That single missing link
   is the whole FFI safety problem, stated in EYG's own vocabulary.
 - **Selection by fit already exists.** The class-dictionary pass
-  (`packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`) picks an implementation
+  (`languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`) picks an implementation
   of a class by whether it fits the head type, deterministically, and that behaviour is the
   thing proved in `formal/lean/Theorems.lean`. An FFI is the same problem one level down: a
   name, a declared shape, several candidate implementations.
@@ -309,10 +309,10 @@ What EYG can do now, without Lean:
 Concretely, parity is measured today:
 
 - the interpreter runs `core_suite.json`, `builtins_suite.json` and `effects_suite.json`
-  (`packages/gleam_interpreter/test/eyg/interpreter_test.gleam:173`) - 27, 70 and 10 cases;
+  (`languages/gmo/packages/gleam_interpreter/test/eyg/interpreter_test.gleam:173`) - 27, 70 and 10 cases;
 - the compiler runs every `spec/*_suite.json` file and *evaluates* the JavaScript it emits in a
   browser to compare the result
-  (`packages/gleam_compiler/test/eyg/compile/spec_test.gleam:152-175`);
+  (`languages/gmo/packages/gleam_compiler/test/eyg/compile/spec_test.gleam:152-175`);
 - the hub records what it checked about a module - the `attestation-record` proposal in
   `docs/world/proposed/attestation-record.md` is the concrete version of "store the spec the
   implementation satisfies next to the implementation".
@@ -404,7 +404,7 @@ The properties that matter here are the ones EYG can lose.
 
 ### Per-design, in terms of the actual nodes
 
-| design | `Builtin` node | `Perform`/`Handle` | `system.Effect` (`packages/loam/src/loam/platform/computer.gleam:53-99`) |
+| design | `Builtin` node | `Perform`/`Handle` | `system.Effect` (`languages/gmo/packages/loam/src/loam/platform/computer.gleam:53-99`) |
 | --- | --- | --- | --- |
 | A - generated tables | unchanged, still `ir.Builtin(name)` | untouched | untouched: implementations stay Gleam functions behind `extrinsic` |
 | B - effects as FFI | unused for foreign operations | every call is a `Perform`, so every call needs a handler in scope or a `handle` wrapper | the natural home: each entry becomes one `computer.Effect` variant with a decode |
@@ -436,8 +436,8 @@ about it. That is why it is the last resort.
    `touch_grass/interface.gleam`?
    **Answered: it can, and no new kind is needed.** Purity in EYG is not a property of the
    operation, it is a property of who handles it. The host is the outermost handler: an unhandled
-   `Perform` is caught at `packages/loam/src/loam/execute.gleam:75-84`, cast through the harness and
-   the continuation resumed; `packages/gleam_interpreter/src/eyg/interpreter/state.gleam:263` is what
+   `Perform` is caught at `languages/gmo/packages/loam/src/loam/execute.gleam:75-84`, cast through the harness and
+   the continuation resumed; `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:263` is what
    happens when there is no handler at all. `!int_add` is an operation whose handler is installed
    before the program runs. Swapping an implementation means linking a different root handler.
 3. What is the minimal record of an implementation's identity: name + version, or the CID of the
@@ -541,10 +541,10 @@ Effect.Unhandled exception." The C frames would be inside the captured continuat
 is no longer in scope.
 
 EYG's CEK machine has the same structure and the same exposure. A `Perform` walks the stack for a
-`Delimit` frame (`packages/gleam_interpreter/src/eyg/interpreter/state.gleam:248-263`); with no
+`Delimit` frame (`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:248-263`); with no
 frame the run ends in `UnhandledEffect`. `!list_fold` re-enters the interpreter with a `Partial`
 builtin value carrying an explicit stack
-(`packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:300-314`). Whatever row is in scope
+(`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:300-314`). Whatever row is in scope
 at that point is the row the callback gets, and nobody wrote that down.
 
 WasmFX makes the boundary a typed object: control tags are declared module-wide with their payload
@@ -632,7 +632,7 @@ mechanism, at a time when the author intended imperative host access rather than
 side-effects, and the code still shows that intent.
 
 The evidence is the block the author commented out and annotated, in
-`packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam`:
+`languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam`:
 
 ```
 608: pub fn builtins() {
@@ -673,7 +673,7 @@ boundary has to state explicitly and none of them do:
 
 | builtin | file | the re-entry |
 | --- | --- | --- |
-| `fix` | `packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:24-27` | `do_fix` calls `state.call(... v.Partial(v.Builtin("fixed"), [builder]) ...)` |
+| `fix` | `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:24-27` | `do_fix` calls `state.call(... v.Partial(v.Builtin("fixed"), [builder]) ...)` |
 | `fixed` | `:33-42` | `do_fixed` re-enters with an explicit `state.Stack(state.CallWith(arg, env), meta, k)` |
 | `list_fold` | `:293-310` | re-enters with `v.Partial(v.Builtin("list_fold"), [v.LinkedList(rest)])` |
 | `binary_fold` | `:362-379` | re-enters with `v.Partial(v.Builtin("binary_fold"), [v.Binary(rest)])` |
@@ -702,7 +702,7 @@ builtin.gleam:97:     False -> Error(break.Unrepresentable("int_multiply", [..])
 ```
 
 and `integer.is_safe` is itself a Gleam `@external` to JavaScript
-(`packages/gleam_ir/src/eyg/ir/integer.gleam:14`).
+(`languages/gmo/packages/gleam_ir/src/eyg/ir/integer.gleam:14`).
 
 Run both, from the repository root on 2026-12-05:
 
@@ -769,5 +769,5 @@ Counts, from `python3` and `grep` on the same day:
 
 - `spec/builtins.json`: 29 entries in `builtins`, 28 with `"total": true`, 1 with `false` (`fix`);
   1 entry in `internal` (`fixed`), 2 in `backend_helpers` (`bind`, `handle`).
-- `packages/gleam_compiler/src/eyg/compiler/js.gleam` `render_builtin`: 31 clauses - the 29 declared
+- `languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam` `render_builtin`: 31 clauses - the 29 declared
   names plus `bind` and `handle`.

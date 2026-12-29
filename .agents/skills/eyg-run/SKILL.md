@@ -6,9 +6,9 @@ verified: 2026-11-14
 
 # Running EYG
 
-The full reference is `packages/gleam_cli/README.md`. Read it rather than guessing
+The full reference is `languages/gmo/packages/cloud/README.md`. Read it rather than guessing
 at flags. The subcommands are defined in
-`packages/gleam_cli/src/eyg/cli/args.gleam` - that file, not memory, is the list.
+`languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam` - that file, not memory, is the list.
 
 ## Which execute command
 | Need | Do |
@@ -41,7 +41,7 @@ at flags. The subcommands are defined in
 
 ## On this host the CLI is installed
 `command -v eyg` resolves to `~/.local/bin/eyg` - a dev build from the `chexxor` branch,
-rebuilt 2026-12-15 (`cd packages/gleam_cli && ./bin/compile`, then copy `dist/eyg` over;
+rebuilt 2026-12-15 (`cd languages/gmo/packages/gleam_cli && ./bin/compile`, then copy `dist/eyg` over;
 the lagging prebuilt v0.1.0 is kept as `~/.local/bin/eyg.v0.1.0.bak`). The host binary
 tracks the branch, not tags: after a CLI change lands, re-run `./bin/compile` or the host
 keeps old behaviour - that lag is what trap-10 in `docs/world/traps.md` recorded.

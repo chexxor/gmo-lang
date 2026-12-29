@@ -3,10 +3,10 @@ id: class-dictionaries-imports-gaps
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-28
-verify: "grep -q 'pub fn with_classes' packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'linked_execute' packages/gleam_cli/src/eyg/cli/run.gleam && grep -q 'fn lookup_relative' packages/loam/src/loam/execute.gleam && grep -q 'entry program' guides/use/class_dictionaries.md"
+verified_at: 2026-12-29
+verify: "grep -q 'pub fn with_classes' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'linked_execute' languages/gmo/packages/gleam_cli/src/eyg/cli/run.gleam && grep -q 'fn lookup_relative' languages/gmo/packages/loam/src/loam/execute.gleam && grep -q 'entry program' guides/use/class_dictionaries.md"
 confidence: high
-sources: [packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam, packages/gleam_cli/src/eyg/cli/run.gleam, packages/loam/src/loam/execute.gleam, guides/use/class_dictionaries.md]
+sources: [languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/run.gleam, languages/gmo/packages/loam/src/loam/execute.gleam, guides/use/class_dictionaries.md]
 supersedes: null
 superseded_by: null
 ---
@@ -58,7 +58,7 @@ a missing flag, and the user guide would overstate what works.
 
 ## Verification performed
 
-`grep -q 'pub fn with_classes' packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'linked_execute' packages/gleam_cli/src/eyg/cli/run.gleam && grep -q 'fn lookup_relative' packages/loam/src/loam/execute.gleam && grep -q 'entry program' guides/use/class_dictionaries.md` — exit 0, 2026-12-23. The call sites and the measured entry-only behaviour are as stated.
+`grep -q 'pub fn with_classes' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam && grep -q 'linked_execute' languages/gmo/packages/gleam_cli/src/eyg/cli/run.gleam && grep -q 'fn lookup_relative' languages/gmo/packages/loam/src/loam/execute.gleam && grep -q 'entry program' guides/use/class_dictionaries.md` — exit 0, 2026-12-23. The call sites and the measured entry-only behaviour are as stated.
 
 ## Trigger to decide
 

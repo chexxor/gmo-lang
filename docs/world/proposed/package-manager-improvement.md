@@ -3,10 +3,10 @@ id: package-manager-improvement
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-28
-verify: "grep -q 'pub type Anchor' packages/loam/src/loam/resolver.gleam && grep -q 'HttpsAnchor(origin.Origin)' packages/loam/src/loam/resolver.gleam && grep -q 'version B' packages/loam/src/loam/anchor.gleam && grep -q 'pub fn route' packages/hub/src/hub/router.gleam && test -f packages/gleam_hub/src/eyg/hub/publisher.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'pub type Anchor' languages/gmo/packages/loam/src/loam/resolver.gleam && grep -q 'HttpsAnchor(origin.Origin)' languages/gmo/packages/loam/src/loam/resolver.gleam && grep -q 'version B' languages/gmo/packages/loam/src/loam/anchor.gleam && grep -q 'pub fn route' languages/gmo/packages/hub/src/hub/router.gleam && test -f languages/gmo/packages/gleam_hub/src/eyg/hub/publisher.gleam"
 confidence: medium
-sources: [packages/loam/src/loam/resolver.gleam, packages/loam/src/loam/anchor.gleam, packages/loam/src/loam/dns_anchor.gleam, packages/loam/src/loam/well_known.gleam, packages/gleam_cli/src/eyg/cli/resolve.gleam, packages/gleam_cli/src/eyg/cli/trust.gleam, packages/hub/src/hub/router.gleam, packages/gleam_hub/src/eyg/hub/publisher.gleam, docs/world/proposed/cloudflare-workers-hosting.md]
+sources: [languages/gmo/packages/loam/src/loam/resolver.gleam, languages/gmo/packages/loam/src/loam/anchor.gleam, languages/gmo/packages/loam/src/loam/dns_anchor.gleam, languages/gmo/packages/loam/src/loam/well_known.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/resolve.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/trust.gleam, languages/gmo/packages/hub/src/hub/router.gleam, languages/gmo/packages/gleam_hub/src/eyg/hub/publisher.gleam, docs/world/proposed/cloudflare-workers-hosting.md]
 supersedes: null
 superseded_by: null
 ---
@@ -45,7 +45,7 @@ assessment before any code.
   both parked until anchor hosts cannot serve raw record bytes or a
   deployment forbids DoH.
 - **The hub is a separate path.** `EYG_ORIGIN` defaults to
-  `https://eyg.run`; `packages/hub` + `packages/gleam_hub` publish and
+  `https://eyg.run`; `languages/gmo/packages/` + `languages/gmo/packages/` publish and
   serve modules by CID. Nothing in the cultivar ladder depends on it,
   and nothing in the hub depends on the ladder.
 
@@ -94,7 +94,7 @@ Run on 2026-12-21 from the repository root, worktree `/tmp/eyg-land-consol`,
 HEAD `07c9d6a7`:
 
 ```sh
-grep -q 'pub type Anchor' packages/loam/src/loam/resolver.gleam && grep -q 'HttpsAnchor(origin.Origin)' packages/loam/src/loam/resolver.gleam && grep -q 'version B' packages/loam/src/loam/anchor.gleam && grep -q 'pub fn route' packages/hub/src/hub/router.gleam && test -f packages/gleam_hub/src/eyg/hub/publisher.gleam  # exit 0
+grep -q 'pub type Anchor' languages/gmo/packages/loam/src/loam/resolver.gleam && grep -q 'HttpsAnchor(origin.Origin)' languages/gmo/packages/loam/src/loam/resolver.gleam && grep -q 'version B' languages/gmo/packages/loam/src/loam/anchor.gleam && grep -q 'pub fn route' languages/gmo/packages/hub/src/hub/router.gleam && test -f languages/gmo/packages/gleam_hub/src/eyg/hub/publisher.gleam  # exit 0
 ```
 
 This verifies the code facts the assessment rests on (three-anchor

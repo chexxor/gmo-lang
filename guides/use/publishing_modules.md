@@ -30,12 +30,12 @@ suite in `eyg_packages/`. Tests are written with
 
 **Mind the dialect.** `run`, `check`, `eval`, `compile` and `parse` apply the opt-in dialect:
 `"""` string blocks and the class-dictionary elaboration pass
-(`packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:31-42`). `share` and `publish` do not -
+(`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:31-42`). `share` and `publish` do not -
 they call `source.parse_input`, which is the default dialect
-(`packages/touch_grass/src/touch_grass/source.gleam`). A module that uses classes or triple-quoted
+(`languages/gmo/packages/touch_grass/src/touch_grass/source.gleam`). A module that uses classes or triple-quoted
 blocks must be published as elaborated IR - the output of the elaboration pass, not the text you
 wrote. On this branch the pass is `eyg elaborate` with a class table
-(`packages/gleam_cli/src/eyg/cli/elaborate.gleam`); the prebuilt binary has no
+(`languages/gmo/packages/gleam_cli/src/eyg/cli/elaborate.gleam`); the prebuilt binary has no
 class pass, so build the CLI from the branch if you need it.
 
 This is the gap recorded in
@@ -52,12 +52,12 @@ Step by step, in the code:
 
 | step | where | what happens |
 | --- | --- | --- |
-| signatory check | `packages/gleam_cli/src/eyg/cli/publish.gleam:18-32` | exactly one local signatory, and the hub must have granted it ownership of the packet name |
-| parse | `packages/gleam_cli/src/eyg/cli/share.gleam:30-40` | default dialect; local `import` paths are read and parsed |
+| signatory check | `languages/gmo/packages/gleam_cli/src/eyg/cli/publish.gleam:18-32` | exactly one local signatory, and the hub must have granted it ownership of the packet name |
+| parse | `languages/gmo/packages/gleam_cli/src/eyg/cli/share.gleam:30-40` | default dialect; local `import` paths are read and parsed |
 | pin | `share.gleam:165-189` | every `@package` and `@package:version` is resolved against the local cache and rewritten to a fully pinned release |
-| bundle | `share.gleam:50-56`; `packages/gleam_hub/src/eyg/hub/client.gleam:177-186` | the module and its dependency modules are encoded as CAR v1 blocks, the root being the module's CID |
-| gate | `packages/hub/src/hub/modules/controller.gleam:65-118` | each module in the bundle is run through `infer.pure()`; any error means `422 "unsound"` and nothing is stored |
-| ledger entry | `packages/gleam_hub/src/eyg/hub/publisher.gleam:9-27` | a signed entry is appended: `sequence`, `previous`, `signatory`, `content: Release(package, version, module)` |
+| bundle | `share.gleam:50-56`; `languages/gmo/packages/gleam_hub/src/eyg/hub/client.gleam:177-186` | the module and its dependency modules are encoded as CAR v1 blocks, the root being the module's CID |
+| gate | `languages/gmo/packages/hub/src/hub/modules/controller.gleam:65-118` | each module in the bundle is run through `infer.pure()`; any error means `422 "unsound"` and nothing is stored |
+| ledger entry | `languages/gmo/packages/gleam_hub/src/eyg/hub/publisher.gleam:9-27` | a signed entry is appended: `sequence`, `previous`, `signatory`, `content: Release(package, version, module)` |
 
 The published module is therefore a **closed DAG of CIDs**: nothing in it can refer to a
 mutable name.
@@ -96,14 +96,14 @@ remains a convenience tier, and a record at a directory is what a stranger can v
 
 Placement is two writes, in the directory's order: **POST the envelope bytes** to
 `/records/<cid>` first, then **PUT the pointer** `{"rec": "<cid>", "key": "<keyid>"}` to
-`/_eyg/<name>` (`packages/loam/src/loam/anchor.gleam`). Bytes first, pointer last - a
+`/_eyg/<name>` (`languages/gmo/packages/loam/src/loam/anchor.gleam`). Bytes first, pointer last - a
 pointer naming bytes that are not there yet is a broken resolution, while bytes without a
 pointer are an orphan nobody resolves. A failed placement rolls the local writes back; the
 POST is idempotent, so a retry is safe. The bearer token comes from the environment variable
 named by `--token-env` (default `EYG_ANCHOR_TOKEN`) - never from a flag, never from a record.
 
-The rules the ceremony enforces (`packages/gleam_cli/src/eyg/cli/record.gleam`, each pinned
-by a test in `packages/gleam_cli/test/eyg/cli/record_test.gleam`):
+The rules the ceremony enforces (`languages/gmo/packages/gleam_cli/src/eyg/cli/record.gleam`, each pinned
+by a test in `languages/gmo/packages/gleam_cli/test/eyg/cli/record_test.gleam`):
 
 - **Keys never leave the signatory store.** The record carries a key id - the hex SHA-256 of
   the ed25519 public key - never key material, on disk or in output.
@@ -186,23 +186,23 @@ of [`ir-version-attribute`](https://github.com/CrowdHailer/eyg-lang/blob/main/do
 
 - There is no search endpoint on the hub; you need a CID or a packet name.
 - You cannot ask the hub which releases a CID belongs to. `GET /packages/pull` returns the whole
-  release chain (`packages/hub/src/hub/packages/controller.gleam:106-114`) and you search it
-  yourself; there is no per-CID route (`packages/hub/src/hub/router.gleam:13-42`), and the
+  release chain (`languages/gmo/packages/hub/src/hub/packages/controller.gleam:106-114`) and you search it
+  yourself; there is no per-CID route (`languages/gmo/packages/hub/src/hub/router.gleam:13-42`), and the
   `entities` parameter the pull API parses is never applied to the query
-  (`packages/untethered/src/untethered/ledger/schema.gleam:87-103`,
-  `packages/hub/src/hub/packages/data.gleam:135-147`). The SQL already has the column for it -
+  (`languages/gmo/packages/untethered/src/untethered/ledger/schema.gleam:87-103`,
+  `languages/gmo/packages/hub/src/hub/packages/data.gleam:135-147`). The SQL already has the column for it -
   `package_entries.module` - it is just not exposed.
 - One CID can be released under several packet names: uniqueness is on `(package, version_)`,
   not on `module`, so the reverse lookup is a set rather than a single answer.
 - Nothing is installed on the hub's own terms. There is no `install` command - and nothing is
   refetched twice either: what `eyg add` landed (or what `eyg packet procure` resolved and
   landed) is the machine's copy, served from the block store before the hub
-  (`packages/loam/src/loam/execute.gleam:365-386`), so a machine that has the bundle never needs
+  (`languages/gmo/packages/loam/src/loam/execute.gleam:365-386`), so a machine that has the bundle never needs
   the network again. Each invocation's hub cache starts empty; only the store's misses go out.
 - The gate's refusal is terse: the hub answers `422 {"reason": "unsound"}` and the CLI prints it
-  (`packages/gleam_hub/src/eyg/hub/client.gleam:152-175` parses the JSON reason). The refusal
+  (`languages/gmo/packages/gleam_hub/src/eyg/hub/client.gleam:152-175` parses the JSON reason). The refusal
   names no module and no inference error - you find which by running `eyg check` yourself.
 - Relative references are not preserved. `eyg publish` resolves every `Relative` reference and
-  rewrites it to a `Content` reference (`packages/gleam_cli/src/eyg/cli/share.gleam:103-146`),
+  rewrites it to a `Content` reference (`languages/gmo/packages/gleam_cli/src/eyg/cli/share.gleam:103-146`),
   so the published artifact carries no path back to the workspace it came from. `Relative` is
-  workspace-local by design (`packages/gleam_ir/src/eyg/ir/tree.gleam:46-51`).
+  workspace-local by design (`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:46-51`).

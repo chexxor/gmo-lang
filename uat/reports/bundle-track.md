@@ -1,7 +1,7 @@
 # Bundle-track transcript
 
 2026-12-17, worktree `/home/chexxor/Git/eyg-pkg-mgr` @ f33711ac, CLI
-`packages/gleam_cli/dist/eyg-pkg-mgr` (built from this branch, reports
+`languages/gmo/packages/gleam_cli/dist/eyg-pkg-mgr` (built from this branch, reports
 `eyg "dev"`). Two isolated machines: separate `HOME` dirs
 (`/tmp/eyg-uat-sample-a`, `/tmp/eyg-uat-sample-b`); machine B is given
 the bundle file directly, the way a bundle crosses a chat channel.

@@ -420,13 +420,13 @@ parse yet.
   and still says "anchor").
 - `spec/lock_format.md` - the v1.1 reservation carrying the vouching kind.
 - Module headers (each is the authoritative account of its rule), under
-  `packages/loam/src/loam/`: the record (`ns`), the error taxonomy
+  `languages/gmo/packages/loam/src/loam/`: the record (`ns`), the error taxonomy
   (`ns_errors`), the directory tracks (`dns_anchor`, `well_known`, `anchor`),
   carriage (`gateway`), domain binding (`domain_binding`), precedence
   (`precedence`), the ladder (`resolver`), the sidecar and fork/rollback
   rules (`witness`), the cache (`ns_cache`).
-- Tests (the behaviour, pinned), under `packages/loam/test/` and
-  `packages/gleam_cli/test/eyg/cli/`: one test file per module above.
+- Tests (the behaviour, pinned), under `languages/gmo/packages/loam/test/` and
+  `languages/gmo/packages/gleam_cli/test/eyg/cli/`: one test file per module above.
 - The fediverse research: `.ai-work/name-resolution-research-response-9.md`
   and `-10.md`, `.ai-work/module-name-resolution-roadmap.md` (scratch,
   gitignored - lineage only).

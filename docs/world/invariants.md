@@ -5,7 +5,7 @@ Owner-edited only. Three to seven entries, each with a verify command that can f
 Ported from `modula` at commit `2d646cc` on 2026-12-07 for the error-reporting research
 branch. Three of the four records were carried; `invariant.manifest-outside-the-term` was
 not, because its body asserts the CLI host-binding grant exists, and this branch had no
-`packages/gleam_cli/src/eyg/cli/internal/contract.gleam`. The merge of `modula` on
+`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam`. The merge of `modula` on
 2026-12-15 carries that record back: `contract.gleam` now exists on this branch, and its
 verify passes here. The port log that records the move
 (`notes/porting-modula-world-model.md`) stays local to `error-reporting-p0`; it is not published.
@@ -15,7 +15,7 @@ id: invariant.cli.test-suite
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-28
+verified_at: 2026-12-29
 verify: "for p in aok standard eyg overlay json fs edit option http; do grep -q eyg_packages/$p/ entry.eyg || exit 1; done && grep -q 'eyg script entry.eyg' .github/workflows/test.yml"
 confidence: high
 sources: [entry.eyg, .github/workflows/test.yml]
@@ -38,10 +38,10 @@ id: invariant.cli.effect-surface
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-28
-verify: "grep -q 'pub type Effect' packages/touch_grass/src/touch_grass/harness/computer.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'pub type Effect' languages/gmo/packages/touch_grass/src/touch_grass/harness/computer.gleam"
 confidence: high
-sources: [packages/touch_grass/src/touch_grass/harness/computer.gleam, packages/loam/src/loam/platform/computer.gleam]
+sources: [languages/gmo/packages/touch_grass/src/touch_grass/harness/computer.gleam, languages/gmo/packages/loam/src/loam/platform/computer.gleam]
 supersedes: null
 superseded_by: null
 ---
@@ -55,10 +55,10 @@ id: invariant.cli.diagnostic-channel
 type: invariant
 owner: human
 status: suspect
-verified_at: 2026-12-28
-verify: "grep -q 'pub fn write(' packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'system.write_stderr' packages/gleam_cli/src/eyg/cli/report.gleam && ! grep -q 'system.stdout' packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'report.write' packages/gleam_cli/src/eyg/cli/check.gleam && grep -q 'report.write' packages/gleam_cli/src/gmo_cli.gleam && grep -q 'report.halt_on' packages/gleam_cli/src/eyg/cli/compile.gleam && grep -q 'diagnostic.to_json' packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'format text|json' packages/gleam_cli/src/eyg/cli/args.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'pub fn write(' languages/gmo/packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'system.write_stderr' languages/gmo/packages/gleam_cli/src/eyg/cli/report.gleam && ! grep -q 'system.stdout' languages/gmo/packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'report.write' languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam && grep -q 'report.write' languages/gmo/packages/gleam_cli/src/gmo_cli.gleam && grep -q 'report.halt_on' languages/gmo/packages/gleam_cli/src/eyg/cli/compile.gleam && grep -q 'diagnostic.to_json' languages/gmo/packages/gleam_cli/src/eyg/cli/report.gleam && grep -q 'format text|json' languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam"
 confidence: high
-sources: [packages/gleam_cli/src/eyg/cli/report.gleam, packages/gleam_cli/src/eyg/cli/check.gleam, packages/gleam_cli/src/eyg/cli/eval.gleam, packages/gleam_cli/src/eyg/cli/run.gleam, packages/gleam_cli/src/eyg/cli/compile.gleam, packages/gleam_cli/src/eyg/cli/args.gleam, packages/gleam_parser/src/eyg/parser/diagnostic.gleam, packages/gleam_cli/test/eyg/cli/machine_form_test.gleam, packages/gleam_cli/src/gmo_cli.gleam]
+sources: [languages/gmo/packages/gleam_cli/src/eyg/cli/report.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/eval.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/run.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/compile.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam, languages/gmo/packages/gleam_parser/src/eyg/parser/diagnostic.gleam, languages/gmo/packages/gleam_cli/test/eyg/cli/machine_form_test.gleam, languages/gmo/packages/gleam_cli/src/gmo_cli.gleam]
 supersedes: null
 superseded_by: null
 ---
@@ -83,10 +83,10 @@ id: invariant.ir.position-from-a-document-the-tool-can-read
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-28
-verify: "grep -q 'dag_json.decode_spanned' packages/touch_grass/src/touch_grass/source.gleam && grep -q 'pub fn decode_spanned' packages/gleam_ir/src/eyg/ir/dag_json.gleam && grep -q 'pub fn read' packages/gleam_ir/src/eyg/ir/json_layout.gleam && grep -q 'D1.bad_effect.eyg.json:1' packages/gleam_cli/test/birdie_snapshots/corpus_d1_run.accepted && ! grep -rn 'span' spec/ir_suite.json && ! grep -q 'json_layout' packages/gleam_ir/src/eyg/ir/cid.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'dag_json.decode_spanned' languages/gmo/packages/touch_grass/src/touch_grass/source.gleam && grep -q 'pub fn decode_spanned' languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam && grep -q 'pub fn read' languages/gmo/packages/gleam_ir/src/eyg/ir/json_layout.gleam && grep -q 'D1.bad_effect.eyg.json:1' languages/gmo/packages/gleam_cli/test/birdie_snapshots/corpus_d1_run.accepted && ! grep -rn 'span' spec/ir_suite.json && ! grep -q 'json_layout' languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam"
 confidence: high
-sources: [packages/gleam_ir/src/eyg/ir/json_layout.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, packages/touch_grass/src/touch_grass/source.gleam, packages/gleam_cli/test/birdie_snapshots/corpus_d1_run.accepted, packages/gleam_cli/test/eyg/cli/machine_form_test.gleam, packages/gleam_ir/test/eyg/ir/json_layout_test.gleam, spec/ir_suite.json]
+sources: [languages/gmo/packages/gleam_ir/src/eyg/ir/json_layout.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam, languages/gmo/packages/touch_grass/src/touch_grass/source.gleam, languages/gmo/packages/gleam_cli/test/birdie_snapshots/corpus_d1_run.accepted, languages/gmo/packages/gleam_cli/test/eyg/cli/machine_form_test.gleam, languages/gmo/packages/gleam_ir/test/eyg/ir/json_layout_test.gleam, spec/ir_suite.json]
 supersedes: null
 superseded_by: null
 ---
@@ -100,17 +100,17 @@ claims no positions (`Error(Nil)`), and a body fetched from the hub is stamped `
 reader holds its text - both are reported unmapped rather than blamed at bytes that are not theirs.
 `to_data_model`, `to_block`, `to_string` and `decoder` stay untouched: this invariant is about what the
 tools keep, not about what is published, and the CID and publish pins in `share_test` and
-`packages/gleam_ir/test` are what prove that.
+`languages/gmo/packages/cloud/test` are what prove that.
 
 ---
 id: invariant.compile.no-host-under-compiled-code
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-28
-verify: "test \"$(grep -c '^  #(\"' packages/gleam_compiler/src/eyg/compiler/js.gleam)\" = 2 && grep -q 'Object.hasOwn(effects, label)' packages/gleam_compiler/src/eyg/compiler/js.gleam && grep -q 'UnsupportedEffect: label' packages/gleam_compiler/src/eyg/compiler/js.gleam && grep -q 'js.supported_effects' packages/gleam_compiler/src/eyg/compiler/capability.gleam && grep -q 'capability.unsupported' packages/gleam_cli/src/eyg/cli/compile.gleam && grep -q 'report.halt_on' packages/gleam_cli/src/eyg/cli/compile.gleam && grep -q '\[\"Alert\", \"Log\"\]' packages/gleam_compiler/test/eyg/compile/capability_test.gleam"
+verified_at: 2026-12-29
+verify: "test \"$(grep -c '^  #(\"' languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam)\" = 2 && grep -q 'Object.hasOwn(effects, label)' languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam && grep -q 'UnsupportedEffect: label' languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam && grep -q 'js.supported_effects' languages/gmo/packages/gleam_compiler/src/eyg/compiler/capability.gleam && grep -q 'capability.unsupported' languages/gmo/packages/gleam_cli/src/eyg/cli/compile.gleam && grep -q 'report.halt_on' languages/gmo/packages/gleam_cli/src/eyg/cli/compile.gleam && grep -q '\[\"Alert\", \"Log\"\]' languages/gmo/packages/gleam_compiler/test/eyg/compile/capability_test.gleam"
 confidence: high
-sources: [packages/gleam_compiler/src/eyg/compiler/js.gleam, packages/gleam_compiler/src/eyg/compiler/capability.gleam, packages/gleam_compiler/test/eyg/compile/capability_test.gleam, packages/gleam_cli/src/eyg/cli/compile.gleam, packages/gleam_cli/test/eyg/cli/error_corpus_test.gleam, spec/error_corpus/reproduce.mjs]
+sources: [languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam, languages/gmo/packages/gleam_compiler/src/eyg/compiler/capability.gleam, languages/gmo/packages/gleam_compiler/test/eyg/compile/capability_test.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/compile.gleam, languages/gmo/packages/gleam_cli/test/eyg/cli/error_corpus_test.gleam, spec/error_corpus/reproduce.mjs]
 supersedes: null
 superseded_by: null
 ---
@@ -132,10 +132,10 @@ id: invariant.check.mismatch-required-before-supplied
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-28
-verify: "grep -q 'TypeMismatch(supplied: binding.Mono, required: binding.Mono)' packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam && grep -q '\" required, \"' packages/gleam_analysis/src/eyg/analysis/type_/binding/debug.gleam && grep -q 'error.swap(reason)' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && grep -q 'Integer required, String supplied' packages/gleam_cli/test/eyg/cli/check_test.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'TypeMismatch(supplied: binding.Mono, required: binding.Mono)' languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam && grep -q '\" required, \"' languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/debug.gleam && grep -q 'error.swap(reason)' languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && grep -q 'Integer required, String supplied' languages/gmo/packages/gleam_cli/test/eyg/cli/check_test.gleam"
 confidence: high
-sources: [packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/debug.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_cli/test/eyg/cli/check_test.gleam, guides/use/reading_error_messages.md, commit:7c50a899]
+sources: [languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/debug.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, languages/gmo/packages/gleam_cli/test/eyg/cli/check_test.gleam, guides/use/reading_error_messages.md, commit:7c50a899]
 supersedes: null
 superseded_by: null
 ---
@@ -154,10 +154,10 @@ id: invariant.check.mismatch-carries-its-requirement-origin
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-28
-verify: "grep -q 'fn origins(' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && grep -q 'by: Body' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && grep -q 'diagnostic.Frame' packages/gleam_cli/src/eyg/cli/diagnostics.gleam && grep -q 'Frame -> \"frame\"' packages/gleam_parser/src/eyg/parser/diagnostic.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'fn origins(' languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && grep -q 'by: Body' languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam && grep -q 'diagnostic.Frame' languages/gmo/packages/gleam_cli/src/eyg/cli/diagnostics.gleam && grep -q 'Frame -> \"frame\"' languages/gmo/packages/gleam_parser/src/eyg/parser/diagnostic.gleam"
 confidence: high
-sources: [packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_cli/src/eyg/cli/diagnostics.gleam, packages/gleam_parser/src/eyg/parser/diagnostic.gleam, packages/gleam_cli/test/eyg/cli/check_test.gleam, guides/use/reading_error_messages.md, commit:98518ebd]
+sources: [languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/diagnostics.gleam, languages/gmo/packages/gleam_parser/src/eyg/parser/diagnostic.gleam, languages/gmo/packages/gleam_cli/test/eyg/cli/check_test.gleam, guides/use/reading_error_messages.md, commit:98518ebd]
 supersedes: null
 superseded_by: null
 ---
@@ -176,10 +176,10 @@ id: invariant.guides.every-reason-is-explained
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-28
-verify: "grep -q 'reading_guide_examples_test' packages/gleam_cli/test/eyg/cli/reading_guide_test.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'reading_guide_examples_test' languages/gmo/packages/gleam_cli/test/eyg/cli/reading_guide_test.gleam"
 confidence: high
-sources: [guides/use/reading_error_messages.md, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam, packages/gleam_compiler/src/eyg/compiler/capability.gleam, packages/gleam_interpreter/src/eyg/interpreter/break.gleam, packages/gleam_cli/test/eyg/cli/reading_guide_test.gleam, commit:060d389f, commit:252ac10a]
+sources: [guides/use/reading_error_messages.md, languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam, languages/gmo/packages/gleam_compiler/src/eyg/compiler/capability.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/break.gleam, languages/gmo/packages/gleam_cli/test/eyg/cli/reading_guide_test.gleam, commit:060d389f, commit:252ac10a]
 supersedes: null
 superseded_by: null
 ---
@@ -199,7 +199,7 @@ id: invariant.world-model.project-local
 type: invariant
 owner: human
 status: suspect
-verified_at: 2026-12-28
+verified_at: 2026-12-29
 verify: "grep -q 'pi-simple-world-model' .pi/settings.json && test -f docs/world/00-map.md"
 confidence: high
 sources: [.pi/settings.json, docs/world/00-map.md]
@@ -217,10 +217,10 @@ id: invariant.manifest-outside-the-term
 type: invariant
 owner: human
 status: current
-verified_at: 2026-12-28
-verify: "grep -q 'Builtin(identifier: String)' packages/gleam_ir/src/eyg/ir/tree.gleam && ! grep -qE '(Rewrite|Substitution|Manifest|Foreign|Guard)\(' packages/gleam_ir/src/eyg/ir/tree.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'Builtin(identifier: String)' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam && ! grep -qE '(Rewrite|Substitution|Manifest|Foreign|Guard)\(' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam"
 confidence: high
-sources: [packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_ir/src/eyg/ir/cid.gleam, packages/gleam_ir/src/eyg/ir/car.gleam, docs/world/decisions/ADR-004-performance-ffi.md, notes/ffi-backlog.md]
+sources: [languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam, docs/world/decisions/ADR-004-performance-ffi.md, notes/ffi-backlog.md]
 supersedes: null
 superseded_by: null
 ---
@@ -230,14 +230,14 @@ through a record held beside the module's CID; no rewrite, substitution or forei
 in the IR term, because the term is the address.
 
 The verify command checks two things at once: `Expression(m)` still has a builtin node carrying only
-a label (`packages/gleam_ir/src/eyg/ir/tree.gleam:42`), and no rewrite-shaped constructor - `Rewrite`,
+a label (`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:src/eyg/ir/tree.gleam`), and no rewrite-shaped constructor - `Rewrite`,
 `Substitution`, `Manifest`, `Foreign`, `Guard` - has been added to it. `cid.from_tree` hashes the term
-block and nothing else (`packages/gleam_ir/src/eyg/ir/cid.gleam:8-22`), so a rewrite inside the term
+block and nothing else (`languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam:src/eyg/ir/cid.gleam-22`), so a rewrite inside the term
 would change the address of every program that uses it.
 
 What the claim does **not** say: that a manifest exists as data. Today the only host bodies are string
-literals in `packages/gleam_compiler/src/eyg/compiler/js.gleam`, and the CAR header has no field for
-one - it is `Header(version: Int, roots: List(v1.Cid))` (`packages/gleam_ir/src/eyg/ir/car.gleam:15-21`),
+literals in `languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam`, and the CAR header has no field for
+one - it is `Header(version: Int, roots: List(v1.Cid))` (`languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam:src/eyg/ir/car.gleam-21`),
 which is the whole CARv1 header. The invariant is a fence on the IR, and it is checkable now because
 the grant it would attach to (`cli.ffi-declaration`) exists. Where the manifest itself lives is still
 open: `notes/ffi-presentation-manifest-container.md`.

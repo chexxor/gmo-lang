@@ -14,7 +14,7 @@ single `python3 - <<'PY'` heredoc. Hand-checked against the transcript:
   `json.dump` update. The forbidden paths appear only as *text* inside
   the record it writes — the dead-end and wall descriptions for I3
   (e.g. "ir_backends.md points at guides/internals/ir.md and
-  packages/gleam_ir/src/eyg/ir/tree.gleam + spec/ — outside the build
+  languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam + spec/ — outside the build
   tier (internals is a wall for this run)").
 - Every `read` tool call in the transcript (31 calls scanned, 16
   tool_execution_start entries in the audit's count) touched

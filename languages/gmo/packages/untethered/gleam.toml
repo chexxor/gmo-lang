@@ -3,7 +3,7 @@ version = "0.0.0"
 
 description = "Location independent datastructures to immutably record decisions."
 licences = ["Apache-2.0"]
-repository = { type = "github", user = "crowdhailer", repo = "eyg-lang", path = "packages/untethered", tag_prefix = "untethered-"  }
+repository = { type = "github", user = "crowdhailer", repo = "eyg-lang", path = "languages/gmo/packages/", tag_prefix = "untethered-"  }
 links = [{ title = "Website", href = "https://eyg.run" }]
 
 [dependencies]

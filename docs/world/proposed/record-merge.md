@@ -3,10 +3,10 @@ id: record-merge
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-28
-verify: "eyg eval -c 'let p = {name: \"a\", age: 1} {age: 2, ..p}' | grep -q 'age: 2' && eyg eval -c 'let p = {name: \"a\"} {age: 2, ..p}' | grep -q 'age: 2' && ! grep -rq 'record_merge' packages/gleam_analysis/src spec/evaluation/builtins_suite.json"
+verified_at: 2026-12-29
+verify: "eyg eval -c 'let p = {name: \"a\", age: 1} {age: 2, ..p}' | grep -q 'age: 2' && eyg eval -c 'let p = {name: \"a\"} {age: 2, ..p}' | grep -q 'age: 2' && ! grep -rq 'record_merge' languages/gmo/packages/gleam_analysis/src spec/evaluation/builtins_suite.json"
 confidence: high
-sources: [guides/learn/syntax.md, guides/use/builtins_reference.md, guides/internals/class_dictionaries.md, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_compiler/src/eyg/compiler/js.gleam, spec/evaluation/builtins_suite.json, notes/classes-as-records.md]
+sources: [guides/learn/syntax.md, guides/use/builtins_reference.md, guides/internals/class_dictionaries.md, languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam, spec/evaluation/builtins_suite.json, notes/classes-as-records.md]
 supersedes: null
 superseded_by: null
 ---
@@ -25,7 +25,7 @@ defaults. Tier 1 (2026-12-27) made a single spread add as well as overwrite, so 
 record's fields can be extended without listing the base; what is still missing is
 merging *two* records (`{..a, ..b}`), because no builtin or effect enumerates a
 record's fields, so a two-record merge cannot be written as library EYG either.
-**Delivered for literals, 2026-12-27**: `examples/macros/record_ops_macros.eyg`
+**Delivered for literals, 2026-12-27**: `eyg_packages/pantry/records_macros.gmo`
 ships `merge`, `apply_patch`, `pick` and `omit` as transformers that walk
 `Apply(Extend(label), value)` chains — closed shapes only, non-literals error.
 The open-row problem this page poses is unchanged.
@@ -49,10 +49,10 @@ also make `{..base}` legal as the identity.
   and `{new_field: 1, ..person}` adds. At least one field is required, so
   `{..person}` is still invalid syntax, and two spreads in one literal are not parsed.
 - Reading is already width-subtyped: rows are open, so a consumer of `{log}` accepts
-  `{alert, log}`. `rewrite_row` (`packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam:157`)
+  `{alert, log}`. `rewrite_row` (`languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam:157`)
   walks to the label it needs and leaves the rest.
 - The typing rule for update is `extend(l)` at
-  `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:1108`:
+  `languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:1108`:
   `(a, Record(r)) -> Record(RowExtend(l, a, r))` — the label need not already be
   present. A two-spread merge would need a row-union rule over two tails.
 - **Patch composition (2026-12-27 digest).** Merging is not
@@ -69,7 +69,7 @@ also make `{..base}` legal as the identity.
 ## Cost
 
 The hard part is typing, not evaluation. `isomorphic.Type`
-(`packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam:7-21`) is kindless - "all
+(`languages/gmo/packages/gleam_compiler/src/eyg/analysis/type_/isomorphic.gleam:7-21`) is kindless - "all
 types have the same kind" - and a row tail is an ordinary type variable. A merge signature
 `Record(r1) * Record(r2) -> Record(merge(r1, r2))` is a computation *on* rows, and
 unification has no such rule; `rewrite_row` only walks a row it already knows.
@@ -80,15 +80,15 @@ unification has no such rule; `rewrite_row` only walks a row it already knows.
   in `notes/classes-as-records.md` under "Associated types". Both are wide changes.
 
 A builtin also touches every runtime and the cross-runtime suite: the typing rule in
-`contextual.gleam`, `packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam`,
-`packages/gleam_compiler/src/eyg/compiler/js.gleam`, and cases in
+`contextual.gleam`, `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam`,
+`languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam`, and cases in
 `spec/evaluation/builtins_suite.json`.
 
 ## Options
 
 - **A - builtin, closed rows only.** Smallest change, covers defaults-plus-override.
 - **B - literal syntax `{..a, ..b}`.** Same typing rule, nicer surface, and it edits the
-  record-literal grammar (`packages/gleam_parser/src/eyg/parser/parser.gleam:911-921`
+  record-literal grammar (`languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam:911-921`
   builds the overwrite chain) plus the structural editor's node set.
 - **C - no change.** Keep the explicit-field pattern; it is documented, it type-checks the
   override, and the class-dictionary work does not need merge yet.
@@ -139,7 +139,7 @@ eyg eval -c 'let p = {name: "a"}
 prints `{age: 2, name: "a"}`, exit 0 — the field is added (Tier 1, 2026-12-27).
 
 ```sh
-grep -rq 'record_merge' packages/gleam_analysis/src spec/evaluation/builtins_suite.json
+grep -rq 'record_merge' languages/gmo/packages/gleam_parser/src spec/evaluation/builtins_suite.json
 ```
 
 exits 1 - no such builtin in analysis or in the cross-runtime suite.

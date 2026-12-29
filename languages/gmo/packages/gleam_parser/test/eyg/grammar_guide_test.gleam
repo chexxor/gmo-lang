@@ -12,7 +12,7 @@ import gleam/string
 import simplifile
 
 pub fn grammar_guide_names_every_keyword_test() {
-  let assert Ok(guide) = simplifile.read("../../guides/learn/grammar.md")
+  let assert Ok(guide) = simplifile.read("../../../../guides/learn/grammar.md")
   let missing =
     token.keywords()
     |> list.filter(fn(keyword) { !string.contains(guide, keyword) })
@@ -20,6 +20,6 @@ pub fn grammar_guide_names_every_keyword_test() {
 }
 
 pub fn grammar_guide_names_its_source_test() {
-  let assert Ok(guide) = simplifile.read("../../guides/learn/grammar.md")
+  let assert Ok(guide) = simplifile.read("../../../../guides/learn/grammar.md")
   assert string.contains(guide, "parser.gleam")
 }

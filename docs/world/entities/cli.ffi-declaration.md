@@ -2,11 +2,11 @@
 id: cli.ffi-declaration
 type: entity
 owner: delegate
-status: suspect
-verified_at: 2026-12-28
-verify: "test -f packages/gleam_cli/src/eyg/cli/internal/contract.gleam && grep -q '__eygFfi' packages/gleam_interpreter/src/eyg/interpreter/ffi_ffi.mjs && grep -q 'eygForeign' packages/gleam_compiler/src/eyg/compiler/js.gleam && grep -q 'pub const max_host_arity = 4' packages/gleam_cli/src/eyg/cli/internal/contract.gleam && grep -q 'missing_export_error' packages/gleam_cli/src/eyg/cli/internal/contract.gleam && test -f spec/evaluation/ffi_suite.json && (cd packages/gleam_cli && gleam test --target javascript 2>&1 | tail -1 | grep -q 'no failures')"
+status: current
+verified_at: 2026-12-29
+verify: "test -f languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam && grep -q '__eygFfi' languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/ffi_ffi.mjs && grep -q 'eygForeign' languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam && grep -q 'pub const max_host_arity = 4' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam && grep -q 'missing_export_error' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam && test -f spec/evaluation/ffi_suite.json && (cd languages/gmo/packages/gleam_cli && gleam test --target javascript 2>&1 | tail -1 | grep -q 'no failures')"
 confidence: high
-sources: [packages/gleam_cli/src/eyg/cli/internal/contract.gleam, packages/gleam_cli/src/eyg/cli/args.gleam, packages/gleam_cli/test/eyg/cli/ffi_test.gleam, packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam, packages/gleam_interpreter/src/eyg/interpreter/ffi_ffi.mjs, packages/gleam_compiler/src/eyg/compiler/js.gleam, packages/gleam_cli/test/eyg/cli/ffi_test.gleam, spec/evaluation/ffi_suite.json, examples/ffi_composition/word_stats.mjs, notes/ffi-certificate-location.md]
+sources: [languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam, languages/gmo/packages/gleam_cli/test/eyg/cli/ffi_test.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/ffi_ffi.mjs, languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam, languages/gmo/packages/gleam_cli/test/eyg/cli/ffi_test.gleam, spec/evaluation/ffi_suite.json, examples/ffi_composition/word_stats.mjs, notes/ffi-certificate-location.md]
 supersedes: null
 superseded_by: null
 ---
@@ -19,15 +19,15 @@ the arity, the kind and the type. Nothing is inferred from the program that call
 
 Three surfaces read the same declaration, and that is the whole mechanism:
 
-- `packages/gleam_cli/src/eyg/cli/internal/contract.gleam` builds the grant the checker infers
+- `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam` builds the grant the checker infers
   against, rejects a clash with a builtin, and audits every declared export against the module's
   real export list before the grant is accepted - all the misses in one message, naming the file the
   declaration came from and what the module does export (`missing_export_error`, `:515-569`);
   `max_host_arity` (`:68`) bounds a declared `arity` to 1..4, checked in `decode_entries` (`:592-595`),
   which is where every declaration source meets (ADR-006);
-- `packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam` registers the module so the name is
+- `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam` registers the module so the name is
   callable in the reference runtime;
-- `packages/gleam_compiler/src/eyg/compiler/js.gleam` rewrites `Builtin(name)` to `Variable(name)`
+- `languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam` rewrites `Builtin(name)` to `Variable(name)`
   and emits the wrapper that calls the host.
 
 Resolution order per `--ffi` module: `--certificate <file>`, then sibling `<stem>.eygffi.json`, then

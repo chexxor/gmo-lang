@@ -3,10 +3,10 @@ id: surface-ir-bridge
 type: adr
 owner: delegate
 status: suspect
-verified_at: 2026-12-28
+verified_at: 2026-12-29
 verify: "! grep -q 'block.gleam' formal/lean/Theorems.lean && ! grep -q 'location.gleam' formal/lean/Theorems.lean && ! grep -q 'lexChars.*parseAll\|parseAll.*lexChars' formal/lean/Theorems.lean && grep -q 'No theorem connects source text to IR' formal/README.md && grep -q 'would be a \*parser\* theorem' guides/internals/understanding_the_formal_proof.md && [ \"$(grep -cE '^theorem ' formal/lean/Theorems.lean)\" = 185 ] && [ \"$(grep -cE '^theorem .*Expr' formal/lean/Theorems.lean)\" = 67 ] && [ \"$(grep -c 'Mirrors ' formal/lean/Theorems.lean)\" = 95 ] && [ \"$(wc -l < formal/lean/Theorems.lean)\" = 4790 ] && grep -q 'opt_in.gleam:122' docs/world/proposed/surface-ir-bridge.md && grep -q '185 / 185 / 95 / 4790' docs/world/proposed/surface-ir-bridge.md"
 confidence: high
-sources: [formal/README.md, guides/internals/understanding_the_formal_proof.md, formal/lean/Theorems.lean, packages/gleam_parser/src/eyg/parser/parser.gleam, spec/README.md, notes/formal-proof-plan.md, notes/metatheory-class-dictionaries.md]
+sources: [formal/README.md, guides/internals/understanding_the_formal_proof.md, formal/lean/Theorems.lean, languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam, spec/README.md, notes/formal-proof-plan.md, notes/metatheory-class-dictionaries.md]
 supersedes: null
 superseded_by: null
 ---
@@ -49,7 +49,7 @@ catches that.
 - 67 of the 185 theorem names mention `Expr`, the mirror of `ir/tree.gleam#Expression`;
   the rest are list, fuel or naming lemmas.
 - The pass is entered from already-parsed IR
-  (`packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:122`).
+  (`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:122`).
 
 `verify` fails the moment a parser citation appears in `Theorems.lean`, or the two sentences
 that name the gap are removed. A round that quietly closes the gap trips the claim and forces
@@ -72,7 +72,7 @@ the parser layer buys a theorem about one adapter that `spec/README.md:8-9` decl
 | --- | --- | --- | --- |
 | A. record the gap | a claim that stays honest as the proof grows | docs only; the `verify` above | n/a — nothing new is proved |
 | B. IR-only self-consistency theorems | theorems about the mirror itself, e.g. `nodes` and `rewrite` agreeing on shape | a few definitions; changes the 185 / 185 / 95 / 4790 census and both `formal.*` claims' `verify` strings in the same commit | yes — but about the mirror, not the parser |
-| C. mirror the parser | a real `text → IR` bridge | `packages/gleam_parser/src` is 2794 Gleam lines across 9 files: `parser/parser.gleam` 665, `lexer.gleam` 429, `parser/block.gleam` 134, `location.gleam` 111, `parser.gleam` 107, `token.gleam` 106, `debug.gleam` 122 | yes, *if* the mirror is faithful — which is the same cited obligation, never a checked fact |
+| C. mirror the parser | a real `text → IR` bridge | `languages/gmo/packages/gleam_parser/src` is 2794 Gleam lines across 9 files: `parser/parser.gleam` 665, `lexer.gleam` 429, `parser/block.gleam` 134, `location.gleam` 111, `parser.gleam` 107, `token.gleam` 106, `debug.gleam` 122 | yes, *if* the mirror is faithful — which is the same cited obligation, never a checked fact |
 
 C does not remove the faithfulness problem, it moves it. `notes/formal-proof-plan.md` §5 says
 the correspondence itself can only be machine-checked by a second development (a parser for
@@ -83,8 +83,8 @@ citation honesty as the existing 185 already are.
 ## What is already settled, whichever option is chosen
 
 - The class spelling is ordinary syntax: `total(monoid, steps)` is an unbound identifier plus
-  an application. `class` appears in no file under `packages/gleam_parser/src`
-  (`grep -c class packages/gleam_parser/src/eyg/parser/parser.gleam` and the same on
+  an application. `class` appears in no file under `languages/gmo/packages/gleam_parser/src`
+  (`grep -c class languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam` and the same on
   `token.gleam` both print `0`).
 - The pass rewrites IR using only constructors that already exist:
   `class_/elaborate.gleam:752-753` emits `ir.Variable` and `ir.Reference`. No new IR node is

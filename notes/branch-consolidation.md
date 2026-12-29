@@ -22,7 +22,7 @@ model of this effort.
 | `feat/extern-check` (../eyg-externs) | `07943d39` | was 4 | Traps landed in `650db551` (+fix `17574d22`); Change-C spike landed in `d14cd0f0`; `spike/PURPOSE` already superseded by chexxor's longer version; stale map-regen commit superseded by regeneration. Nothing remains ahead. |
 | `docs/module-distribution-research` (/tmp/eyg-branch-a) | `141951fc` | was 1 | Cherry-picked as `ea94b529` (research docs only). |
 | `docs/relative-import-limitations` (/tmp/eyg-branch-b) | `a772be73` | was 1 | Cherry-picked as `c08e8680` (syntax-guide limitations + cross-ref). |
-| `/tmp/eyg-main` (detached) | `87259e24` | 0 | Ancestor of chexxor; only dirty `packages/loam/{gleam.toml,manifest.toml}` left untouched (pre-existing, unrelated). |
+| `/tmp/eyg-main` (detached) | `87259e24` | 0 | Ancestor of chexxor; only dirty `languages/gmo/packages/loam/{gleam.toml,manifest.toml}` left untouched (pre-existing, unrelated). |
 | `/tmp/eyg-chexxor-fix` (detached) | `56413d90` | — | Diagnostic-shape work (same chain as `scratch/opts3-foundations`); unrelated to this effort, left alone with its staged/UU state untouched. |
 | `formal/improve` (.-formal) | `44bc8436` | 122 | Separate formal-proof effort (Lean mirror / world re-pinning); not part of the externs/pantry/TodoMVC effort. Not merged; merging a 122-commit line here would invalidate gates and formal citations. Left intact. |
 | `scratch/opts3-foundations` (../eyg-er-split) | `9f06e0bc` | 5 | Diagnostic geometry/channel work; same separate line as `/tmp/eyg-chexxor-fix`. Not merged; left intact. |

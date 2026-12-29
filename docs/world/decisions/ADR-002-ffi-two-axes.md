@@ -3,10 +3,10 @@ id: ADR-002-ffi-two-axes
 type: adr
 owner: delegate
 status: accepted
-verified_at: 2026-12-28
-verify: "grep -q 'supersedes: ffi-layer' docs/world/decisions/ADR-002-ffi-two-axes.md && grep -q 'superseded_by: ADR-002-ffi-two-axes' docs/world/proposed/ffi-layer.md && grep -q 'Perform(label: String)' packages/gleam_ir/src/eyg/ir/tree.gleam && grep -q 'Builtin(identifier: String)' packages/gleam_ir/src/eyg/ir/tree.gleam && grep -q 'computer.cast(label, lift)' packages/loam/src/loam/execute.gleam && grep -q 'Empty -> Error(break.UnhandledEffect(label, arg))' packages/gleam_interpreter/src/eyg/interpreter/state.gleam && grep -q '\"total\"' spec/builtins.json"
+verified_at: 2026-12-29
+verify: "grep -q 'supersedes: ffi-layer' docs/world/decisions/ADR-002-ffi-two-axes.md && grep -q 'superseded_by: ADR-002-ffi-two-axes' docs/world/proposed/ffi-layer.md && grep -q 'Perform(label: String)' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam && grep -q 'Builtin(identifier: String)' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam && grep -q 'computer.cast(label, lift)' languages/gmo/packages/loam/src/loam/execute.gleam && grep -q 'Empty -> Error(break.UnhandledEffect(label, arg))' languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam && grep -q '\"total\"' spec/builtins.json"
 confidence: high
-sources: [packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_interpreter/src/eyg/interpreter/state.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/touch_grass/src/touch_grass/interface.gleam, packages/loam/src/loam/execute.gleam, packages/loam/src/loam/platform/computer.gleam, spec/builtins.json, spec/README.md, notes/ffi-research.md, notes/ffi-plan.md, notes/integer-precision-on-javascript.md, docs/world/proposed/ffi-layer.md]
+sources: [languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, languages/gmo/packages/touch_grass/src/touch_grass/interface.gleam, languages/gmo/packages/loam/src/loam/execute.gleam, languages/gmo/packages/loam/src/loam/platform/computer.gleam, spec/builtins.json, spec/README.md, notes/ffi-research.md, notes/ffi-plan.md, notes/integer-precision-on-javascript.md, docs/world/proposed/ffi-layer.md]
 supersedes: ffi-layer
 superseded_by: null
 ---
@@ -51,11 +51,11 @@ The diagnostic question for a boundary entry is one line:
 ## Decision
 
 **1. Capability FFI goes through the effect system, and only the effect system.**
-A new operation is a `Perform(label)` in the IR (`packages/gleam_ir/src/eyg/ir/tree.gleam:39`),
-typed by the effect row (`packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam:18`),
+A new operation is a `Perform(label)` in the IR (`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:src/eyg/ir/tree.gleam`),
+typed by the effect row (`languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam:src/eyg/analysis/type_/isomorphic.gleam`),
 and discharged by a handler installed by the runtime. A program that performs an ungranted label
-fails statically (`packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam:203`).
-Narrowing already exists (`packages/touch_grass/src/touch_grass/interface.gleam:21-29`).
+fails statically (`languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam:src/eyg/analysis/type_/binding/unify.gleam`).
+Narrowing already exists (`languages/gmo/packages/touch_grass/src/touch_grass/interface.gleam:src/touch_grass/interface.gleam-29`).
 
 **2. Performance FFI never enters the document.**
 A fast implementation of an existing definition is a build-time table outside the IR, keyed by
@@ -106,7 +106,7 @@ both tables read.
 
 Three facts from the code, not from taste:
 
-- a module is addressed by the CID of its IR (`packages/gleam_ir/src/eyg/ir/cid.gleam:8-22`,
+- a module is addressed by the CID of its IR (`languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam:src/eyg/ir/cid.gleam-22`,
   [ADR-001](ADR-001-ir-as-the-stable-interface.md)), so an IR change is a change of meaning under
   a stable-looking name;
 - the mirror in `formal/lean/Theorems.lean` can only reason about nodes that exist in the IR;
@@ -164,10 +164,10 @@ would become part of the captured continuation.
 
 EYG's CEK machine has the same shape: a `Perform` is resolved by walking the stack for a
 `Delimit` frame, and if none is found the run ends in `UnhandledEffect`
-(`packages/gleam_interpreter/src/eyg/interpreter/state.gleam:263`). So a foreign entry that takes
+(`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:src/eyg/interpreter/state.gleam`). So a foreign entry that takes
 an EYG function as an argument must say, in its contract, whether it may resume that function, and
 with which effect row. `!list_fold` already re-enters the interpreter with a `Partial` builtin
-value (`packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:310`): today that resumption
+value (`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:src/eyg/interpreter/builtin.gleam`): today that resumption
 carries whatever row happens to be in scope. WasmFX's control tags and its `barrier` instruction
 ("a catch-all handler, that handles any control tag by invoking a trap")
 ([explainer](https://wasmfx.dev/specs/explainer/)) are the typed version of the same rule: a
@@ -177,8 +177,8 @@ boundary declares which tags may cross it.
 
 `ffi-layer` asked whether an effect interface can carry a *pure* entry. It can, because purity in
 EYG is not a property of the operation but of who handles it. The host is the outermost handler:
-`packages/loam/src/loam/execute.gleam:75-84` catches `UnhandledEffect`, casts it through the
-harness and resumes the continuation, and `packages/gleam_interpreter/src/eyg/interpreter/state.gleam:263`
+`languages/gmo/packages/loam/src/loam/execute.gleam:src/loam/execute.gleam-84` catches `UnhandledEffect`, casts it through the
+harness and resumes the continuation, and `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:src/eyg/interpreter/state.gleam`
 is what happens when there is no handler at all. `!int_add` is an operation whose handler is
 installed by the runtime before the program runs; "swap the implementation" means "link a
 different root handler". No new interface kind is needed, and no user `handle` is required,
@@ -187,7 +187,7 @@ because the ambient handler discharges the row.
 ## Still open
 
 - The scope of the runtime's own Gleam `@external` bindings
-  (`packages/loam/src/loam/system.gleam:416`): inside the contract or below the language. Not
+  (`languages/gmo/packages/loam/src/loam/system.gleam:src/loam/system.gleam`): inside the contract or below the language. Not
   decided; blocked on deciding whether the contract describes the language or the platform.
 - The callback rule for `!list_fold` (which row a re-entered function may use). Not decided;
   blocked on the re-entrancy field in the contract.
@@ -201,8 +201,8 @@ because the ambient handler discharges the row.
 Run 2026-12-04 from the repository root, all exit 0:
 
 ```sh
-grep -n 'Perform(label: String)' packages/gleam_ir/src/eyg/ir/tree.gleam
-grep -n 'computer.cast(label, lift)' packages/loam/src/loam/execute.gleam
+grep -n 'Perform(label: String)' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam
+grep -n 'computer.cast(label, lift)' languages/gmo/packages/loam/src/loam/execute.gleam
 grep -c '"total": true' spec/builtins.json
 ```
 

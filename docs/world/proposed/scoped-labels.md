@@ -3,10 +3,10 @@ id: scoped-labels
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-28
-verify: "! grep -rqi 'RowList\\|scoped label\\|eq-swap' packages/gleam_analysis/src packages/gleam_interpreter/src packages/gleam_compiler/src && grep -q 'fn rewrite_row' packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam && grep -q 'Record(fields: Dict' packages/gleam_interpreter/src/eyg/interpreter/value.gleam"
+verified_at: 2026-12-29
+verify: "! grep -rqi 'RowList\\|scoped label\\|eq-swap' languages/gmo/packages/gleam_analysis/src languages/gmo/packages/gleam_interpreter/src languages/gmo/packages/gleam_compiler/src && grep -q 'fn rewrite_row' languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam && grep -q 'Record(fields: Dict' languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/value.gleam"
 confidence: medium
-sources: [packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_interpreter/src/eyg/interpreter/value.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_compiler/src/eyg/compiler/js.gleam, spec/builtins.json, docs/world/proposed/record-reflection.md, docs/world/proposed/record-merge.md]
+sources: [languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/value.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam, spec/builtins.json, docs/world/proposed/record-reflection.md, docs/world/proposed/record-merge.md]
 supersedes: null
 superseded_by: null
 ---

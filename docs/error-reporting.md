@@ -46,7 +46,7 @@ Five decisions carry the whole design, each with a world-model claim and a verif
    converts them to the line and character column a reader sees (ADR-008).
 3. **One diagnostic shape, one renderer.** Every stage - parser, check, compile, run, host - hands
    the CLI the same `Diagnostic`
-   ([packages/gleam_parser/src/eyg/parser/diagnostic.gleam](../packages/gleam_parser/src/eyg/parser/diagnostic.gleam)),
+   ([languages/gmo/packages/gleam_parser/src/eyg/parser/diagnostic.gleam](../packages/gleam_parser/src/eyg/parser/diagnostic.gleam)),
    and exactly one code path prints it ([report.gleam](../packages/gleam_cli/src/eyg/cli/report.gleam)).
 4. **The required type before the supplied one.** A type mismatch names the type the position needs
    before the type the value has, and every side carries what set it (a frame site).

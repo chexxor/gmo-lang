@@ -136,7 +136,7 @@ with the hub-as-familiar-registry reading the guides work to avoid).
 
 **Round 2 - the "index / dictionary / encyclopedia / address book"
 facet, in the EYG garden-and-food theme** (collision-checked against
-`guides/`, `packages/gleam_cli/src/`, `eyg_packages/` on 2026-12-17):
+`guides/`, `languages/gmo/packages/gleam_cli/src/`, `eyg_packages/` on 2026-12-17):
 
 - **herbarium** - an indexed collection of labelled specimens; every
   sheet carries name, place and date, which is almost literally what an
@@ -505,12 +505,12 @@ changes.
 
 | # | Change | Where | Sample line |
 | --- | --- | --- | --- |
-| 1 | `package` group dispatch becomes `packet` | `packages/gleam_cli/src/eyg/cli/args.gleam` | `["packet", ..rest] -> record_args(rest)` |
-| 2 | new `packet procure <name>` subcommand; `add` stays top-level | `packages/gleam_cli/src/eyg/cli/args.gleam` | `["packet", "procure", name, ..] -> procure_args(name, rest)` |
+| 1 | `package` group dispatch becomes `packet` | `languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam` | `["packet", ..rest] -> record_args(rest)` |
+| 2 | new `packet procure <name>` subcommand; `add` stays top-level | `languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam` | `["packet", "procure", name, ..] -> procure_args(name, rest)` |
 | 3 | usage/help strings renamed `package` -> `packet`, descriptor at first use | `record.gleam`, `add.gleam`, `resolve.gleam`, `args.gleam` | `"usage: eyg packet resolve <name> --directory <origin> ..."` |
 | 4 | `--anchor` flag becomes `--directory` | `args.gleam` (flag parsing + help), `resolve.gleam`, `record.gleam` | `["--directory", directory, ..rest] -> resolve_flags_go(rest, ResolveFlags(..flags, anchor: Some(directory)))` |
 | 5 | six guides: anchor -> directory, package -> packet, descriptor at first use | `guides/use/name_resolution.md`, `running_name_services.md`, `publishing_modules.md`, `packages.md`, `key_custody.md`, `consuming_shared_modules.md` | `A packet is a named, propagated unit ...` |
-| 6 | guide tests follow the renamed commands | `packages/gleam_cli/test/eyg/cli/package_cli_guide_test.gleam`, `command_guide_test.gleam` | `assert args == Packet(...)` |
+| 6 | guide tests follow the renamed commands | `languages/gmo/packages/gleam_cli/test/eyg/cli/package_cli_guide_test.gleam`, `command_guide_test.gleam` | `assert args == Packet(...)` |
 | 7 | CLI tests follow the renamed commands and flags | `add_test`, `args_test`, `attest_test`, `blame_test`, `bundle_test`, `diff_show_test`, `ffi_test`, `library_team_test`, `lock_wiring_test`, `package_cli_guide_test` | `assert parse(["packet", "init", "hello"]) == Ok(...)` |
 | 8 | ~~spec `ns_format.md` vocabulary~~ | `spec/ns_format.md` | HELD - separate sign-off, not part of this pass |
 | 9 | the deaccession term added (a packet retired from the directory) | `guides/use/key_custody.md` + the guides that discuss retirement | `Retiring a packet is deaccession: ...` |

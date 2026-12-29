@@ -18,14 +18,14 @@ a diagnostic at the bytes that caused it, and standard output stays empty.
 `eyg compile` does not translate text to JavaScript directly. Like every
 other command, it starts from the **EYG IR** — the `Node(Expression, meta)`
 tree that the parser (or a `.eyg.json` document) produces. Compilation is
-then a chain of rewrites on that tree, in `packages/gleam_compiler`:
+then a chain of rewrites on that tree, in `languages/gmo/packages/`:
 `infer_purity` → `alpha` → `k` → `unnest` → `monadic` → render. The
 capability check that refuses uncompilable effects runs on the parsed
 tree *before* those rewrites, because only then are the source positions
 still attached to the nodes.
 
 This page covers only the **JavaScript backend**. There is exactly one
-today: `packages/gleam_compiler` emits JavaScript and nothing else
+today: `languages/gmo/packages/` emits JavaScript and nothing else
 (`target = "javascript"` in `compiler/version.gleam`). The other runtime
 in the tree, the CEK interpreter, is not a compiler at all — it evaluates
 the IR directly, which is why `eyg run` has no such target question.

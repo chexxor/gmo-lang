@@ -3,7 +3,7 @@ id: formal.lean-proof
 type: entity
 owner: delegate
 status: suspect
-verified_at: 2026-12-28
+verified_at: 2026-12-29
 verify: 'T=$(grep -c "^theorem " formal/lean/Theorems.lean); C=$(grep -c "Mirrors " formal/lean/Theorems.lean); sh formal/lean/check.sh | tail -1 | grep -qx "OK formal/lean: $T theorems, $T #print axioms lines, $C citation lines, 0 sorry/axiom/variable/native_decide/trust, 0 sorryAx" && [ "$C" -ge 89 ] && grep -q "levels_j/contextual.gleam" formal/lean/Theorems.lean && grep -q "theorem elab_preservation_report" formal/lean/Theorems.lean && grep -q "theorem elab_recheck_fails_with_witness" formal/lean/Theorems.lean'
 confidence: high
 sources: [formal/lean/Theorems.lean, formal/lean/check.sh, formal/lean/check_audit.sh, formal/lean/census.sh, formal/lean/lean-toolchain, notes/formal-proof-plan.md]
@@ -14,7 +14,7 @@ superseded_by: null
 # formal.lean-proof
 
 `formal/lean/Theorems.lean` is a Lean 4 mirror of the class-dictionary pass
-(`packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`) with machine-checked
+(`languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`) with machine-checked
 proofs of the theses listed in [notes/formal-proof-plan.md](../../../notes/formal-proof-plan.md).
 Measured 2026-12-01 on `modula` with the toolchain pinned in `formal/lean/lean-toolchain`
 (Lean 4.36.0, installed under `~/.local`, host glibc 2.44): `lake build` exits 0, the file
@@ -46,7 +46,7 @@ belongs to the companion claim [formal.mirror-coverage](formal.mirror-coverage.m
 the one about the proofs.
 
 Since 2026-12-02 the file mirrors the *report side* of the base inference pass
-(`packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam`, 889 lines as
+(`languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam`, 889 lines as
 `census.sh` counts it): the
 context record, the analysis record, reason resolution, the report builder, the expected-type check
 and the reference loop. `do_infer` and everything it calls - the code that writes the node

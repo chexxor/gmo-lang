@@ -3,7 +3,7 @@ version = "0.2.0"
 
 description = "An API for LLM completion that unifies across different providers."
 licences = ["Apache-2.0"]
-repository = { type = "github", user = "crowdhailer", repo = "eyg-lang", path = "packages/overlay_llm", tag_prefix = "overlay_llm-"  }
+repository = { type = "github", user = "crowdhailer", repo = "eyg-lang", path = "languages/gmo/packages/", tag_prefix = "overlay_llm-"  }
 links = [{ title = "EYG", href = "https://eyg.run/overlay" }]
 
 [dependencies]

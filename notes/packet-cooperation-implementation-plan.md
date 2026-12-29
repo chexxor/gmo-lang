@@ -44,13 +44,13 @@ variables made per application? Generalisation without
 re-instantiation fails even for the explicit form.
 
 **Where to look (verified file existence, behaviour not
-yet read).** `packages/gleam_analysis/src/eyg/analysis/
+yet read).** `languages/gmo/packages/gleam_analysis/src/eyg/analysis/
 inference/levels_j/contextual.gleam` (level-based
 let-generalisation), `type_/binding/unify.gleam`,
 `type_/isomorphic.gleam`, `precondition.gleam`;
 class machinery in `class_/elaborate.gleam`,
 `class_/canonical.gleam`; CLI entry points
-`packages/gleam_cli/src/eyg/cli/{check,elaborate}.gleam`.
+`languages/gmo/packages/gleam_cli/src/eyg/cli/{check,elaborate}.gleam`.
 
 **Method.**
 1. Read the generalisation site: where a top-level binding's
@@ -61,7 +61,7 @@ class machinery in `class_/elaborate.gleam`,
    binding's quantified variables are freshened. Record
    file:line evidence for (2).
 3. Write the §8 acceptance test (new, in
-   `packages/gleam_analysis/test/eyg/analysis/class_/
+   `languages/gmo/packages/gleam_analysis/test/eyg/analysis/class_/
    elaborate_test.gleam` or the CLI test tree, whichever
    the existing elaborate tests use): one imported module
    exporting `total = (d: {add: (a, a) -> a}, x, y) ->
@@ -115,7 +115,7 @@ Proposal §5 items 1–5, audited against the tree:
 
 ### 3.1 Build now — open the local store in `elaborate_tree`
 
-**Verified gap:** `packages/gleam_cli/src/eyg/cli/
+**Verified gap:** `languages/gmo/packages/gleam_cli/src/eyg/cli/
 internal/opt_in.gleam` `elaborate_tree` constructs
 `execute.State(..., store: None, ...)`. Proposal §5.1:
 one line — `store: Some(store.open(config.dirs))`.

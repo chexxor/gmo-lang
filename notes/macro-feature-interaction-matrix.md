@@ -36,5 +36,5 @@ rejects Tier 2 spellings (`{bind: …}`, `{fresh: …}`,
 | `Tail`, `Cons`, `Vacant`, `Empty`, `NoCases`, `Tag`, `Case` | `Tail({})`, … | Leaves and tag/case heads round-trip through encode/decode. | `syntax_encoding_test.round_trip_every_constructor_test` |
 
 Every row above is exercised by a passing test in
-`packages/gleam_cli` (`gleam test`: 667 passed) or
-`packages/gleam_analysis` (182 passed) as of 2026-12-26.
+`languages/gmo/packages/` (`gleam test`: 667 passed) or
+`languages/gmo/packages/` (182 passed) as of 2026-12-26.

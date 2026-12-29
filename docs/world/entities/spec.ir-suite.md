@@ -3,7 +3,7 @@ id: spec.ir-suite
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-28
+verified_at: 2026-12-29
 verify: "grep -q 'ir_suite' spec/README.md && test -f spec/ir_suite.json"
 confidence: high
 sources: [spec/README.md, spec/ir_suite.json]
@@ -23,5 +23,5 @@ implementation is wrong.
 
 ## Not this
 
-Not a type system. Type inference is `packages/gleam_analysis/`; the suite says
+Not a type system. Type inference is `languages/gmo/packages/gleam_analysis/`; the suite says
 what evaluation does, not what checking accepts.

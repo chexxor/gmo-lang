@@ -3,7 +3,7 @@ id: runbook.check-a-change
 type: runbook
 owner: delegate
 status: current
-verified_at: 2026-12-28
+verified_at: 2026-12-29
 verify: "test -f pi-simple-world-model/bin/world_verify.mjs && test -f install.sh"
 confidence: high
 sources: [pi-simple-world-model/README.md, CONTRIBUTING.md, guides/learn/install_from_source.md]
@@ -37,7 +37,7 @@ platform (`cli.prebuilt-binary`), so the event is `install.sh`: one 5 s download
 a checksum, no gleam and no OTP. Measured 2026-11-14 on this host, wall time, after
 that install: `eyg eval -c` 0.09 s offline, `eyg script entry.eyg` 5.00 s and
 178 MB RSS reporting 87 passed / 0 failed, the hub fetches dominating. `gleam test`
-in a `packages/` directory still needs gleam 1.19.2 and OTP 28.4 installed.
+in a `languages/gmo/packages/` directory still needs gleam 1.19.2 and OTP 28.4 installed.
 
 Until the binary is in place the suite stays an event: name the install step, run it
 once, and say which packages were not exercised. A change that cannot be re-greened

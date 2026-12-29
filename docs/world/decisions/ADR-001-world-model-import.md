@@ -2,8 +2,8 @@
 id: ADR-001-world-model-import
 type: adr
 owner: delegate
-status: suspect
-verified_at: 2026-12-28
+status: current
+verified_at: 2026-12-29
 verify: "test -f pi-simple-world-model/package.json && grep -q pi-simple-world-model .pi/settings.json"
 confidence: high
 sources: [pi-simple-world-model/package.json, .pi/settings.json, pi-simple-world-model/CHANGELOG.md]

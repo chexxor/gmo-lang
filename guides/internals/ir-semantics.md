@@ -39,7 +39,7 @@ curly-brace syntax is a convenience parsed into this tree.
 ## Node taxonomy
 
 The table lists every node code with a suite entry or a codec implementation
-(`packages/gleam_ir/src/eyg/ir/dag_json.gleam`, `tree.gleam`).
+(`languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam`, `tree.gleam`).
 
 | Code | Node | Fields | Suite family |
 | ---- | ---- | ------ | ------------ |
@@ -163,9 +163,9 @@ What every implementation must share, and what each suite enforces:
 | builtin behaviour | `builtins_suite.json` | tooling and diagnostics wording |
 
 In this repository the suites are run by the implementations themselves:
-`packages/gleam_interpreter/test/eyg/interpreter_test.gleam` loads the three
-evaluation suites, `packages/gleam_ir/test/eyg/ir/dag_json_test.gleam` loads
-`ir_suite.json`, and `packages/gleam_compiler/test/eyg/compile/spec_test.gleam`
+`languages/gmo/packages/gleam_interpreter/test/eyg/interpreter_test.gleam` loads the three
+evaluation suites, `languages/gmo/packages/gleam_ir/test/eyg/ir/dag_json_test.gleam` loads
+`ir_suite.json`, and `languages/gmo/packages/gleam_compiler/test/eyg/compile/spec_test.gleam`
 does the same for the compiler target.
 
 ## Effects authority map

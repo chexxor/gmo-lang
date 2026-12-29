@@ -2,9 +2,9 @@
 
 This file freezes the decisions about the attestation container that must
 hold beyond the commit that shipped it. The container is generated in
-[packages/loam/src/loam/attestation.gleam](../packages/loam/src/loam/attestation.gleam)
+[languages/gmo/packages/loam/src/loam/attestation.gleam](../packages/loam/src/loam/attestation.gleam)
 and operated by `eyg attest` in
-[packages/gleam_cli/src/eyg/cli/attest.gleam](../packages/gleam_cli/src/eyg/cli/attest.gleam);
+[languages/gmo/packages/gleam_cli/src/eyg/cli/attest.gleam](../packages/gleam_cli/src/eyg/cli/attest.gleam);
 where this file and that code disagree, the code is right and this file is
 the bug. Sections marked **frozen** are the contract; sections marked
 **reference** describe shipped shape.

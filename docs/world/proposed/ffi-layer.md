@@ -3,10 +3,10 @@ id: ffi-layer
 type: adr
 owner: delegate
 status: superseded
-verified_at: 2026-12-28
-verify: "test -f spec/builtins.json && grep -q 'Builtin(identifier: String)' packages/gleam_ir/src/eyg/ir/tree.gleam && node -e 'const fs=require("fs");const d=JSON.parse(fs.readFileSync("spec/builtins.json","utf8")).builtins.map(b=>b.name).sort();const a=fs.readFileSync("packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam","utf8").match(/^    #\("[a-z_]+",/gm).map(m=>m.trim().slice(3,-2)).sort();if(JSON.stringify(a)!==JSON.stringify(d)){console.log("contract and checker differ");process.exit(1)}' && grep -q '"never" ->' packages/gleam_compiler/src/eyg/compiler/js.gleam && ! grep -q '"fixed" ->' packages/gleam_compiler/src/eyg/compiler/js.gleam && grep -q 'readStdin' packages/loam/src/loam/system.gleam"
+verified_at: 2026-12-29
+verify: "test -f spec/builtins.json && grep -q 'Builtin(identifier: String)' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam && node -e 'const fs=require("fs");const d=JSON.parse(fs.readFileSync("spec/builtins.json","utf8")).builtins.map(b=>b.name).sort();const a=fs.readFileSync("languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam","utf8").match(/^    #\("[a-z_]+",/gm).map(m=>m.trim().slice(3,-2)).sort();if(JSON.stringify(a)!==JSON.stringify(d)){console.log("contract and checker differ");process.exit(1)}' && grep -q '"never" ->' languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam && ! grep -q '"fixed" ->' languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam && grep -q 'readStdin' languages/gmo/packages/loam/src/loam/system.gleam"
 confidence: high
-sources: [packages/gleam_ir/src/eyg/ir/tree.gleam, spec/builtins.json, packages/gleam_compiler/test/eyg/compile/builtin_contract_test.gleam, packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_interpreter/src/eyg/interpreter/state.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_compiler/src/eyg/compiler/js.gleam, packages/touch_grass/src/touch_grass/interface.gleam, packages/loam/src/loam/platform/computer.gleam, packages/loam/src/loam/system.gleam, spec/README.md, spec/evaluation/builtins_suite.json, notes/ffi-research.md, docs/world/proposed/capability-records.md, docs/world/proposed/release-attestation.md]
+sources: [languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam, spec/builtins.json, languages/gmo/packages/gleam_compiler/test/eyg/compile/builtin_contract_test.gleam, languages/gmo/packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam, languages/gmo/packages/touch_grass/src/touch_grass/interface.gleam, languages/gmo/packages/loam/src/loam/platform/computer.gleam, languages/gmo/packages/loam/src/loam/system.gleam, spec/README.md, spec/evaluation/builtins_suite.json, notes/ffi-research.md, docs/world/proposed/capability-records.md, docs/world/proposed/release-attestation.md]
 supersedes: null
 superseded_by: ADR-002-ffi-two-axes
 ---
@@ -27,12 +27,12 @@ turned down.
 ## Why
 
 `Builtin(identifier: String)` is a bare label in the IR
-(`packages/gleam_ir/src/eyg/ir/tree.gleam:42`). Its meaning lives in three tables that are
+(`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:src/eyg/ir/tree.gleam`). Its meaning lives in three tables that are
 not derived from one another: behaviour in the reference interpreter
-(`packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:393-433`), types in the
-analysis (`packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:604-608`),
+(`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:src/eyg/interpreter/builtin.gleam-433`), types in the
+analysis (`languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:src/eyg/analysis/inference/levels_j/contextual.gleam-608`),
 and JavaScript source in the compiler
-(`packages/gleam_compiler/src/eyg/compiler/js.gleam:215`). They disagreed: `never` was typed
+(`languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam:src/eyg/compiler/js.gleam`). They disagreed: `never` was typed
 and implemented but had no JS clause, so a compiled program emitted
 `render_break("UndefinedBuiltin", "never")` where the interpreter raised `IncorrectTerm`. That
 is the drift the decision below removes.
@@ -41,9 +41,9 @@ A program's CID pins its text but not the contract its names resolve against. Th
 breakage risk: an implementation can change underneath a program with no signal in the
 document. The effect system already solves the equivalent problem for side effects - a
 missing effect label fails *statically* at check time
-(`packages/gleam_cli/src/eyg/cli/check.gleam:35`, `unify.gleam:203`) and a platform can be
+(`languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam:src/eyg/cli/check.gleam`, `unify.gleam:203`) and a platform can be
 narrowed with `interface.take`
-(`packages/touch_grass/src/touch_grass/interface.gleam:21-29`). Builtins got a type check but
+(`languages/gmo/packages/touch_grass/src/touch_grass/interface.gleam:src/touch_grass/interface.gleam-29`). Builtins got a type check but
 no narrowing, no version and no single place that says what is declared.
 
 ## What the survey says (see `notes/ffi-research.md` for sources)
@@ -69,9 +69,9 @@ builtin is tested against it.** Two questions were blocking, and both are answer
 **1. Where does the contract live? `spec/`, not `eyg_packages/`.**
 `spec/README.md:1-3` says the spec exists so that alternative implementations can be checked;
 the reference interpreter already runs `spec/evaluation/*_suite.json` as its conformance test
-(`packages/gleam_interpreter/test/eyg/interpreter_test.gleam:173`) and the compiler runs the
+(`languages/gmo/packages/gleam_interpreter/test/eyg/interpreter_test.gleam:test/eyg/interpreter_test.gleam`) and the compiler runs the
 same files and evaluates the JavaScript it emits
-(`packages/gleam_compiler/test/eyg/compile/spec_test.gleam:152-175`). A contract a runtime
+(`languages/gmo/packages/gleam_compiler/test/eyg/compile/spec_test.gleam:test/eyg/compile/spec_test.gleam-175`). A contract a runtime
 cannot read is not a contract: EYG packages are source that needs the parser, the CLI and the
 hub to resolve, so a second runtime cannot consume them. JSON next to the suites can.
 
@@ -95,7 +95,7 @@ disagree, which is the part that was not enforceable before.
 One consequence of the decision is now visible: `never` was typed, implemented and missing from
 the JavaScript backend, so a compiled program broke with `UndefinedBuiltin` where the
 interpreter broke with `IncorrectTerm`. The backend has a clause for it
-(`packages/gleam_compiler/src/eyg/compiler/js.gleam:271`) and two tests pin both sides.
+(`languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam:src/eyg/compiler/js.gleam`) and two tests pin both sides.
 
 ## Options
 
@@ -127,7 +127,7 @@ in `notes/ffi-plan.md`.
 - **Still open.** Is an implementation's identity a name plus version, or the CID of the contract
   plus a hub attestation (see [release-attestation](release-attestation.md))?
 - **Still open.** Do the runtime's own Gleam externals
-  (`packages/loam/src/loam/system.gleam:416`) fall inside the contract, or below the language?
+  (`languages/gmo/packages/loam/src/loam/system.gleam:src/loam/system.gleam`) fall inside the contract, or below the language?
   Tracked as `notes/ffi-backlog.md` item 6.
 
 ## Verification performed
@@ -135,10 +135,10 @@ in `notes/ffi-plan.md`.
 Run 2026-12-04 from the repository root:
 
 ```sh
-grep -c 'dict.insert(' packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam
-grep -c '" ->' packages/gleam_compiler/src/eyg/compiler/js.gleam
-grep -n '"never"' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam
-grep -n '"never" ->' packages/gleam_compiler/src/eyg/compiler/js.gleam
+grep -c 'dict.insert(' languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam
+grep -c '" ->' languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam
+grep -n '"never"' languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam
+grep -n '"never" ->' languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam
 ```
 
 The first two count the tables; the third finds `never` typed at

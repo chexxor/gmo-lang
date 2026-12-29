@@ -77,20 +77,20 @@ fixtures 7  passed 7  failed 0
 ```
 
 The driver imports `eyg_interpreter` as a path dependency and reads the break structurally,
-because the CLI throws the payload away: `packages/gleam_interpreter/src/eyg/interpreter/simple_debug.gleam:53`
+because the CLI throws the payload away: `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/simple_debug.gleam:53`
 renders `break.Unrepresentable(..)` as the string `"integer out of range"`. The same seven
 fixtures run through `eyg eval` in the differential below and report only
 `break Unrepresentable` - the payload is there in the machine and not in the printed error.
 
 So the blocker is not that a break cannot carry a value; the constructor already does
-(`packages/gleam_interpreter/src/eyg/interpreter/break.gleam:17`). The blocker is that the
+(`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/break.gleam:17`). The blocker is that the
 shared fixture format has nowhere to put it, and two decoders would have to learn it:
 
-- `packages/gleam_interpreter/test/eyg/interpreter_test.gleam:108-139` - `expectation_decoder`
+- `languages/gmo/packages/gleam_interpreter/test/eyg/interpreter_test.gleam:108-139` - `expectation_decoder`
   knows `UndefinedVariable`, `UndefinedBuiltin` and `NotImplemented` only; `value_decoder` at
   `:31` already handles nested lists and records, so a payload of integer arguments needs no
   new value grammar, only a new break case;
-- `packages/gleam_compiler/test/eyg/compile/spec_test.gleam:180` - the compiled side already
+- `languages/gmo/packages/gleam_compiler/test/eyg/compile/spec_test.gleam:180` - the compiled side already
   captures `{break: error.eygBreak}` structurally at `:170-171`, but builds the *expected* side
   with `json.dict(reason, fn(k) { k }, json.string)`, i.e. the payload is compared as a string.
 
@@ -152,7 +152,7 @@ unnecessary and the shipped body is used verbatim. The bound of the check is the
 above, computed in integers: 94906265 is the largest integer whose square is inside 2^53 - 1.
 
 The throw shape matches what the shipped backend already uses for breaks
-(`packages/gleam_compiler/src/eyg/compiler/js.gleam:134` and `:273`), so the guard is not a new
+(`languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam:134` and `:273`), so the guard is not a new
 protocol invented for the spike.
 
 **Tier reached for these three entries: `attested`.** The reference side and the guarded side
@@ -220,7 +220,7 @@ Not proved:
 - That the guard is cheaper than the check it replaces. The spike measures pipelines, not guards.
 - That a real compiler would emit this guard. `guard.mjs` is a string generator; the emitted
   text is spliced into output that already exists. A real implementation would live in
-  `packages/gleam_compiler/src/eyg/compiler/js.gleam`.
+  `languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam`.
 - That the manifest belongs in the CAR envelope rather than a file beside the document. The
   spike stores it as a file; `docs/world/proposed/ir-outbox.md` and
   `docs/world/proposed/surface-envelope.md` are still undecided on that.
@@ -232,11 +232,11 @@ spike makes concrete, and it is the prerequisite for milestones 8 and 10 being *
 than *claimed*. The change is three anchors, all named above:
 
 - add an `Unrepresentable` case, carrying `builtin` and `args`, to
-  `packages/gleam_interpreter/test/eyg/interpreter_test.gleam:108-139`;
+  `languages/gmo/packages/gleam_interpreter/test/eyg/interpreter_test.gleam:108-139`;
 - build the expected break side structurally instead of as a string in
-  `packages/gleam_compiler/test/eyg/compile/spec_test.gleam:180`;
+  `languages/gmo/packages/gleam_compiler/test/eyg/compile/spec_test.gleam:180`;
 - give the CLI a way to print the payload it currently drops,
-  `packages/gleam_interpreter/src/eyg/interpreter/simple_debug.gleam:53`.
+  `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/simple_debug.gleam:53`.
 
 All three are outside the scope of this spike. They are recorded here so the next session does
 not have to rediscover them.

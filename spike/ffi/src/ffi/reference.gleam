@@ -2,7 +2,7 @@
 //
 // The point is structural: break.Unrepresentable carries the builtin name and the
 // arguments that broke it, and the CLI throws that payload away when it renders the
-// error (packages/gleam_interpreter/src/eyg/interpreter/simple_debug.gleam:53). To
+// error (languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/simple_debug.gleam:53). To
 // assert a fixture of the form Unrepresentable("int_multiply", [4503599627370496, 2])
 // you have to read the break, not its string. That is why this driver imports the
 // interpreter as a path dependency instead of calling `eyg eval`.

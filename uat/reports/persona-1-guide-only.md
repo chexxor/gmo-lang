@@ -2,7 +2,7 @@
 
 - Date: 2026-12-17
 - Worktree HEAD: `d9cfbcc4` (branch `feat/package-manager`)
-- CLI identity: `packages/gleam_cli/dist/eyg-pkg-mgr version` prints `eyg "dev"`, exit 0
+- CLI identity: `languages/gmo/packages/gleam_cli/dist/eyg-pkg-mgr version` prints `eyg "dev"`, exit 0
 - Documentation used: `guides/` only. I did not read `uat/reports/` or
   `uat/currency/README.md`. I did read the package source
   `uat/currency/currency.eyg` itself, because nothing in the guides explains how
@@ -11,7 +11,7 @@
 
 - Note on worktree state: uncommitted edits appeared in the worktree during
   this session (`guides/cli.md`, `guides/packages.md`, `guides/syntax.md`,
-  `packages/gleam_cli/src/eyg/cli/args.gleam`, `resolve.gleam`,
+  `languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam`, `resolve.gleam`,
   `args_test.gleam`; mtimes 04:21-04:24). I did not make them - my only
   writes were under `/tmp/eyg-uat-persona-1/` and this report. The diff renames
   the help text `pack` to `bundle`, i.e. it fixes exactly what finding P1.1
@@ -41,7 +41,7 @@ was itself part of the test.
 2. **CLI identity.**
 
    ```
-   $ packages/gleam_cli/dist/eyg-pkg-mgr version
+   $ languages/gmo/packages/gleam_cli/dist/eyg-pkg-mgr version
    eyg "dev"
    ```
 

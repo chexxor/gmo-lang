@@ -226,12 +226,12 @@ no skip-verification flag.
   `gateways` and `domain` fields (the spec is held for sign-off and still says
   "anchor").
 - Module headers (each is the authoritative account of its track), under
-  `packages/loam/src/loam/`: the directory tracks (`anchor`, `dns_anchor`,
+  `languages/gmo/packages/loam/src/loam/`: the directory tracks (`anchor`, `dns_anchor`,
   `well_known`), carriage (`gateway`), the error taxonomy (`ns_errors`), the
   sidecar (`witness`).
 - Tests (the behaviour, pinned): one test file per module above, under
-  `packages/loam/test/`; the trust and record ceremonies in
-  `packages/gleam_cli/test/eyg/cli/`.
+  `languages/gmo/packages/loam/test/`; the trust and record ceremonies in
+  `languages/gmo/packages/gleam_cli/test/eyg/cli/`.
 - Provider API guides (call the API from an EYG program; they are not
   directory-placement guides): [`guides/use/github.md`](/guides/github),
   [`guides/use/dnsimple.md`](/guides/dnsimple), [`guides/use/netlify.md`](/guides/netlify).

@@ -18,7 +18,7 @@ argument can be re-checked without opening a file.
 
 ## 1. What is true today
 
-**The hub runs the gate.** `packages/hub/src/hub/modules/controller.gleam:65-79`:
+**The hub runs the gate.** `languages/gmo/packages/hub/src/hub/modules/controller.gleam:65-79`:
 
 ```gleam
 fn process_bundle(bundle, context: Context, ip) {
@@ -37,9 +37,9 @@ fn process_bundle(bundle, context: Context, ip) {
     Error(Unsound(_)) -> utils.api_reason(422, "unsound")
 ```
 
-The answer is a status code and then it is discarded. `grep -n 'Unsound' packages/hub/src/hub/modules/controller.gleam`.
+The answer is a status code and then it is discarded. `grep -n 'Unsound' languages/gmo/packages/hub/src/hub/modules/controller.gleam`.
 
-**The stored row has three columns.** `packages/hub/priv/migrations/20260401191017-create_module_table.sql:3-7`:
+**The stored row has three columns.** `languages/gmo/packages/hub/priv/migrations/20260401191017-create_module_table.sql:3-7`:
 
 ```sql
 CREATE TABLE modules (
@@ -50,9 +50,9 @@ CREATE TABLE modules (
 );
 ```
 
-There is nowhere to put a check. `grep -q 'checked_at' packages/hub/priv/migrations/20260401191017-create_module_table.sql` fails.
+There is nowhere to put a check. `grep -q 'checked_at' languages/gmo/packages/hub/priv/migrations/20260401191017-create_module_table.sql` fails.
 
-**That is exactly what the consumer receives.** `packages/hub/src/hub/modules/controller.gleam:237-244`:
+**That is exactly what the consumer receives.** `languages/gmo/packages/hub/src/hub/modules/controller.gleam:237-244`:
 
 ```gleam
 pub fn get(cid: String, context: Context) -> Response(wisp.Body) {
@@ -66,7 +66,7 @@ pub fn get(cid: String, context: Context) -> Response(wisp.Body) {
 
 The body of a module fetch is the IR and nothing else.
 
-**The release event carries no check either.** `packages/gleam_hub/src/eyg/hub/publisher.gleam:47-49`:
+**The release event carries no check either.** `languages/gmo/packages/gleam_hub/src/eyg/hub/publisher.gleam:47-49`:
 
 ```gleam
 pub type Event {
@@ -74,11 +74,11 @@ pub type Event {
 }
 ```
 
-**The publish path uploads without checking locally.** `packages/gleam_cli/src/eyg/cli/share.gleam:30-39` -
-`upload` parses the source and sends it; `grep -n 'check' packages/gleam_cli/src/eyg/cli/publish.gleam`
+**The publish path uploads without checking locally.** `languages/gmo/packages/gleam_cli/src/eyg/cli/share.gleam:30-39` -
+`upload` parses the source and sends it; `grep -n 'check' languages/gmo/packages/gleam_cli/src/eyg/cli/publish.gleam`
 finds nothing.
 
-**Integrity is already free; soundness is not.** `packages/gleam_hub/src/eyg/hub/client.gleam:98-112`:
+**Integrity is already free; soundness is not.** `languages/gmo/packages/gleam_hub/src/eyg/hub/client.gleam:98-112`:
 
 ```gleam
 pub fn fetch_module(cid, origin, fetch, hash) -> K(t, Result(ir.Node(Nil), String)) {
@@ -92,7 +92,7 @@ The client re-hashes what it got and compares it to the requested CID. A consume
 bytes it received. It cannot trust whether those bytes type-checked, and it cannot trust against
 which rules they were checked.
 
-**The ledger cannot be revised.** `packages/hub/priv/migrations/20260404073658-create_package_entries_table.sql:44-45`:
+**The ledger cannot be revised.** `languages/gmo/packages/hub/priv/migrations/20260404073658-create_package_entries_table.sql:44-45`:
 
 ```sql
 CREATE RULE protect_package_entries_updates AS ON UPDATE TO package_entries DO INSTEAD NOTHING;
@@ -107,7 +107,7 @@ A release is appended forever. An attestation attached to it can only be answere
 > differential test is `checked`, not `proved`. Today, every entry in the repository - including the
 > `int_multiply` line above - is `attested`.
 
-**Where the discharge now sits.** `packages/gleam_analysis/src/eyg/analysis/precondition.gleam` decides,
+**Where the discharge now sits.** `languages/gmo/packages/gleam_analysis/src/eyg/analysis/precondition.gleam` decides,
 per call site, whether a guard is dead code, and `spec/evaluation/builtins_suite.json` pins four cases
 that assert the emitted text. That is a *fact about a term*, and today there is no record that says
 which rule produced it or when.

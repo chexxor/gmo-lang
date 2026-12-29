@@ -1,7 +1,7 @@
 //// A second, independent reader of the EYG IR.
 ////
 //// This is not the library decoder
-//// (packages/gleam_ir/src/eyg/ir/dag_json.gleam); it is written from scratch
+//// (languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam); it is written from scratch
 //// against spec/README.md so that the spike measures what a new backend has to
 //// build before it can compile anything at all.
 

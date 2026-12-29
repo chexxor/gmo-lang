@@ -24,6 +24,6 @@ First doc: `guides/build/ffi_overview.md`. Pure `dollars_to_cents` (×100, calle
 
 Experimenter path: `embedding_in_gleam.md` (install → pure program via `interpreter/expression` → first effect `Log` → `touch_grass/fetch` → type inference) → `extern.md` `loam/link`. Wall: install list omits `loam`; `link.plan(..., source.Inline, ...)` and filled-IR evaluation never defined in build tier.
 
-Integrator path: `ir_backends.md` (contract, existing backends) → `guides/internals/ir.md` wall / `packages/gleam_ir/.../tree.gleam` + `spec/` → `implementing.md` (four conformance suites). Wall: node taxonomy is behind the internals tier.
+Integrator path: `ir_backends.md` (contract, existing backends) → `guides/internals/ir.md` wall / `languages/gmo/packages/gleam_ir/.../tree.gleam` + `spec/` → `implementing.md` (four conformance suites). Wall: node taxonomy is behind the internals tier.
 
 Recommendation: **EXPERIMENTER-SPLIT** (see decision-log.md for evidence).

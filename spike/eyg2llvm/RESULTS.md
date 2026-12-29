@@ -25,7 +25,7 @@ required as well: clang links through `posix_spawn` and fails without it.
 | --- | --- | --- |
 | `runtime.ll` | 890 | hand-written LLVM IR: value cells, closures, partial application, records, lists, the printer, 12 builtins |
 | `src/eyg2llvm/compile.gleam` | 430 | the lowering, IR node → LLVM instructions |
-| `src/eyg2llvm/ir.gleam` | 146 | an independent reader for the dag-json encoding (deliberately not imported from `packages/gleam_ir`) |
+| `src/eyg2llvm/ir.gleam` | 146 | an independent reader for the dag-json encoding (deliberately not imported from `languages/gmo/packages/`) |
 | `src/eyg2llvm/main.gleam` | 58 | driver |
 | | **1524** | total backend code |
 
@@ -75,7 +75,7 @@ be written by hand in both cases.
 | nodes the backend refuses | 45 fixtures |
 | IR constructors expressible | 18 of 21 |
 | constructors refused | `Perform`, `Handle`, `Reference` |
-| builtins implemented | 12 of the 30 in `packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam` (`all()`, L397-433) |
+| builtins implemented | 12 of the 30 in `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam` (`all()`, L397-433) |
 | native binary size | 24,864–25,192 bytes, mean 24,904 |
 | constructor fixtures matching the interpreter | 17 of 22 (`./ctorcoverage.sh`) |
 

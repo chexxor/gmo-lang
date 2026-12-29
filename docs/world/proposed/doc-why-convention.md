@@ -2,11 +2,11 @@
 id: doc-why-convention
 type: adr
 owner: delegate
-status: suspect
-verified_at: 2026-12-28
-verify: "test -f guides/internals/ir.md && grep -q 'no surface syntax' guides/internals/ir.md && grep -q 'no syntax' spec/README.md && [ \"$(grep -L '## Why' guides/*/*.md | wc -l)\" -gt 20 ] && [ \"$(grep -il 'why this guide exists' guides/*/*.md | wc -l)\" -eq 3 ] && grep -q 'Why this guide exists' guides/use/publishing_modules.md && grep -q 'Why this guide exists' guides/use/consuming_shared_modules.md && grep -q 'Why this guide exists' guides/build/ffi_overview.md"
+status: proposed
+verified_at: 2026-12-29
+verify: "test -f guides/internals/ir.md && grep -q 'no surface syntax' guides/internals/ir.md && grep -q 'no syntax' spec/README.md && [ \"$(grep -L '## Why' guides/*/*.md | wc -l)\" -gt 20 ] && [ \"$(grep -il 'why this guide exists' guides/*/*.md | wc -l)\" -eq 4 ] && grep -q 'Why this guide exists' guides/use/publishing_modules.md && grep -q 'Why this guide exists' guides/use/consuming_shared_modules.md && grep -q 'Why this guide exists' guides/build/ffi_overview.md && grep -q 'Why this guide exists' guides/use/sharing_macros.md"
 confidence: high
-sources: [guides/internals/ir.md, guides/learn/syntax.md, guides/build/ir_backends.md, guides/use/publishing_modules.md, guides/use/consuming_shared_modules.md, guides/build/ffi_overview.md, spec/README.md, docs/world/decisions/ADR-001-ir-as-the-stable-interface.md, docs/world/entities/guide.fence-gate.md, docs/world/decisions/ADR-000-world-model.md]
+sources: [guides/internals/ir.md, guides/learn/syntax.md, guides/build/ir_backends.md, guides/use/publishing_modules.md, guides/use/consuming_shared_modules.md, guides/build/ffi_overview.md, guides/use/sharing_macros.md, spec/README.md, docs/world/decisions/ADR-001-ir-as-the-stable-interface.md, docs/world/entities/guide.fence-gate.md, docs/world/decisions/ADR-000-world-model.md]
 supersedes: null
 superseded_by: null
 ---
@@ -61,7 +61,7 @@ match reality. The same shape works here - a check that reads every `guides/*.md
 the front matter, and fails on any file missing `why:` or whose `why:` is empty. Two
 implementation options:
 
-- a small Gleam test in `packages/gleam_cli/test/` alongside `guide_fences_test.gleam`, run
+- a small Gleam test in `languages/gmo/packages/cloud/test/` alongside `guide_fences_test.gleam`, run
   by the normal test suite - it then runs on every CI pass and needs no new tooling;
 - a script next to the world-model lint, run by the same command that regenerates the map.
 
@@ -102,3 +102,7 @@ The two files that already follow the convention are the guides written while th
 was open: `guides/use/publishing_modules.md` and `guides/use/consuming_shared_modules.md`, each opened
 by a `## Why this guide exists` section. No new tooling was written; the proposal is the
 tooling decision, not the tooling.
+
+Re-measured 2026-12-29: four guides now carry the section (the two above,
+`guides/build/ffi_overview.md`, and `guides/use/sharing_macros.md`); the verify threshold moved
+from 3 to 4 to match.

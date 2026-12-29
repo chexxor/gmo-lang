@@ -7,7 +7,7 @@ date: 2026-11-21
 # Where this stands (2026-11-23)
 
 **One CLI command runs the selection pass: `eyg elaborate`.** `class_/elaborate.gleam`
-is imported by `packages/gleam_cli/src/eyg/cli/elaborate.gleam` and its JSON class-table
+is imported by `languages/gmo/packages/gleam_cli/src/eyg/cli/elaborate.gleam` and its JSON class-table
 reader, so `eyg elaborate <program> --table <classes.json>` prints one selection line per
 class hole and the rewritten program as IR JSON. `eyg run`, `eyg eval` and `eyg check`
 still never call it: a program that writes a class-name hole still fails there. Re-check:
@@ -21,8 +21,8 @@ The first grep prints the pass' own test, the CLI's two non-test files and those
 files' tests - nothing else. The second command prints exactly `error: variable undefined:
 monoid` (hint: `check the variable name or add a \`let\` binding before it is used`);
 `eyg check` words the same failure as `error: missing variable 'monoid'`. `gleam test` in
-`packages/gleam_analysis` (110 tests, no failures, 2026-11-23, on `javascript/bun` and in
-the erlang container) and in `packages/gleam_cli` (158 tests) exercise the pass from both
+`languages/gmo/packages/` (110 tests, no failures, 2026-11-23, on `javascript/bun` and in
+the erlang container) and in `languages/gmo/packages/` (158 tests) exercise the pass from both
 sides. The module is experimental: it has no published package name and its path may move,
 and `elaborate` is not in a published `eyg` binary yet.
 
@@ -46,7 +46,7 @@ These are the ground facts the design has to work with, each with the check that
 | --- | --- | --- |
 | Class = record type, instance = ordinary value, explicit passing works with no compiler change. | any `.eyg`; `!list_fold` is `(List(a), b, (a,b) -> b) -> b` in `guides/use/builtins_reference.md` | the command below prints `10 24 9` |
 | Two instances for the same type coexist with no newtype wrapper, because an instance is a value in scope, not a global table entry: `mono` and `mul` are both dictionaries over `Int`. | the snippet below | `... fold(mono, [1,2,3,4])` is `10`, `... fold(mul, [1,2,3,4])` is `24` |
-| Consumers need only the fields they use: a dictionary with extra fields is accepted. Row polymorphism already gives class extension. | `t.RowExtend` / `rewrite_row` in `packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam` | `fold({empty: 0, append: ..., extra: 7}, [4,5])` is `9` |
+| Consumers need only the fields they use: a dictionary with extra fields is accepted. Row polymorphism already gives class extension. | `t.RowExtend` / `rewrite_row` in `languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam` | `fold({empty: 0, append: ..., extra: 7}, [4,5])` is `9` |
 
 The one command behind those three rows:
 
@@ -64,11 +64,11 @@ perform StandardOut(!int_to_string(fold({empty: 0, append: (a, b) -> { !int_add(
 A record is a function-carrying value and a field is selected with `.`, so a class dictionary
 is not a new kind of thing in EYG - it is what the language already does.
 
-| The type language has one kind and no type-level application: `Type(var)` has no `TypeApp`, so `f : Type -> Type` (the article's `Functor`) is not expressible. | `packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam`, comment "isomorphic as the opposite of kinded, all types have the same kind" | `grep -c "TypeApp" packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam` prints `0` |
-| Types are not values, so an associated type cannot be a record field today. `!capture` (value -> AST) is only a commented-out line in analysis (`contextual.gleam:1284`); `spec/builtins.json` has no `capture` entry. | `isomorphic.gleam` `ast()`/`reference()`; `contextual.gleam:1284` | `grep -n 'capture' spec/builtins.json` finds nothing; `grep -n 'capture' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` shows it commented |
-| The IR has no declaration or type node: every constructor of `Expression` is a value node. Classes/instances have no IR encoding, so syntax for them must be elaborated *before* the IR or a node added. | `packages/gleam_ir/src/eyg/ir/tree.gleam`; `spec/README.md` node list | `sed -n '/pub type Expression/,/^}/p' packages/gleam_ir/src/eyg/ir/tree.gleam` |
-| Inference is node-for-node: `all_errors`/`info_at` `strict_zip` the original and annotated trees, so analysis cannot insert a dictionary argument without changing that invariant (or adding the node upstream). | `contextual.gleam` lines 131 and 161 | `grep -n strict_zip packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` |
-| Inference is levels-J with row polymorphism: `Context{env: List(#(String, Poly)), level, bindings}`, `gen`/`instantiate` in `type_/binding.gleam`, work-list unification in `type_/binding/unify.gleam`, expected-type push in `with_expected_type`. | `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` | `cd packages/gleam_analysis && gleam test` |
+| The type language has one kind and no type-level application: `Type(var)` has no `TypeApp`, so `f : Type -> Type` (the article's `Functor`) is not expressible. | `languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam`, comment "isomorphic as the opposite of kinded, all types have the same kind" | `grep -c "TypeApp" languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam` prints `0` |
+| Types are not values, so an associated type cannot be a record field today. `!capture` (value -> AST) is only a commented-out line in analysis (`contextual.gleam:1284`); `spec/builtins.json` has no `capture` entry. | `isomorphic.gleam` `ast()`/`reference()`; `contextual.gleam:1284` | `grep -n 'capture' spec/builtins.json` finds nothing; `grep -n 'capture' languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` shows it commented |
+| The IR has no declaration or type node: every constructor of `Expression` is a value node. Classes/instances have no IR encoding, so syntax for them must be elaborated *before* the IR or a node added. | `languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam`; `spec/README.md` node list | `sed -n '/pub type Expression/,/^}/p' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam` |
+| Inference is node-for-node: `all_errors`/`info_at` `strict_zip` the original and annotated trees, so analysis cannot insert a dictionary argument without changing that invariant (or adding the node upstream). | `contextual.gleam` lines 131 and 161 | `grep -n strict_zip languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` |
+| Inference is levels-J with row polymorphism: `Context{env: List(#(String, Poly)), level, bindings}`, `gen`/`instantiate` in `type_/binding.gleam`, work-list unification in `type_/binding/unify.gleam`, expected-type push in `with_expected_type`. | `languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` | `cd 1 && gleam test` |
 | Functions carry their effect row in their type (`Fun(arg, eff, ret)`) and effect rows are row-polymorphic: the language already resolves "which handler answers this label" structurally, which is the same shape as instance search. | `isomorphic.gleam` `EffectExtend`; `unify.gleam` `rewrite_effect` | see `guides/use/advanced_effects.md` |
 
 Consequence: the cheap half of the plan (dictionaries as values, coherence by scope,
@@ -79,7 +79,7 @@ needs types to appear where values live (associated types, higher-kinded classes
 ## Design decisions recorded here
 
 - No parser or IR change in the first spike: selection is studied as a function over
-  monotypes, in `packages/gleam_analysis`, because inserting an argument into the IR breaks
+  monotypes, in `languages/gmo/packages/`, because inserting an argument into the IR breaks
   the node-for-node invariant above.
 - Canonical lookup keys on the head constructor of the type, not on syntax: `Int`, `String`,
   `List t`, `Record{...}`. See the spike section below.
@@ -123,7 +123,7 @@ Why that one:
 - inference already tolerates the unbound variable and pins its type from the surrounding
   call, so the elaborator can read the type at that node after a normal inference run
   instead of inventing a constraint language. re-check:
-  `sed -n '330,333p' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam`.
+  `sed -n '330,333p' languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam`.
 - a dictionary is a value, so the hole sits in a value position: no type syntax is touched.
 - the override case needs no mechanism: a `let monoid = {...}` in scope is an ordinary
   binding and nearest-binding-wins shadowing hides the class name, which *is* `via`, the
@@ -144,9 +144,9 @@ canonical dictionaries, and an instance for class `c` and type head `h` is an ex
 named `c_h`, with heads `int`, `string`, `binary`, `list`, `record`, `union`, `fun`, `promise`,
 `any` (a type whose head is not one of those: an unresolved variable), or the sorted
 `_`-joined labels for a record or union - see `head_of` in
-`packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam` and `head_name` in
+`languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam` and `head_name` in
 `elaborate.gleam`, pinned by `head_naming_test`.
-`packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam` already makes.
+`languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam` already makes.
 
 Known boundary, stated rather than hidden: selection needs the type at the use site. When
 the type is still an unresolved meta there - a generic function whose caller chooses it -
@@ -293,7 +293,7 @@ analysis never evaluates. Honest costs:
 
 ## The macro boundary
 
-EYG has no macro system: `packages/gleam_parser` is a fixed grammar and the IR is the stable
+EYG has no macro system: `languages/gmo/packages/` is a fixed grammar and the IR is the stable
 interface (`spec/README.md`, "there is no syntax"). So `@derive` is not a macro question here
 first:
 
@@ -309,15 +309,15 @@ first:
 
 ## The spike (experimental, not wired into inference)
 
-`packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam` plus
-`packages/gleam_analysis/test/eyg/analysis/class_/canonical_test.gleam`. It builds classes and
+`languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/canonical.gleam` plus
+`languages/gmo/packages/gleam_analysis/test/eyg/analysis/class_/canonical_test.gleam`. It builds classes and
 instances as ordinary `binding.Poly` values and runs selection against the real monotype
 representation. Nothing in `inference/`, the IR, the parser or the spec is touched.
 
 Run it:
 
 ```sh
-cd packages/gleam_analysis
+cd 1
 gleam format --check src test && gleam build --target javascript --warnings-as-errors && gleam test --target javascript --runtime bun
 ```
 
@@ -330,7 +330,7 @@ package, and `docs/world/traps.md` records why they matter:
 podman run --rm --security-opt label=disable -v "$PWD":/work:rw \
   -v "$HOME/.local/bin/gleam":/usr/local/bin/gleam:ro -w /work \
   docker.io/library/erlang:27-slim sh -c '
-  cd packages/gleam_analysis && gleam format --check src test && gleam build --warnings-as-errors && gleam test'
+  cd 1 && gleam format --check src test && gleam build --warnings-as-errors && gleam test'
 ```
 
 Fresh check that neither this note nor CONTRIBUTING drifted back to the mount labels that
@@ -381,11 +381,11 @@ algorithm and only simulated here by `canonical: Bool`), and anything law-shaped
 
 ## The diagnostics, decided (2026-11-22)
 
-`error.Reason` (`packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam`) now
+`error.Reason` (`languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam`) now
 carries selection failures, named after what the pass checks instead of after Haskell's
 vocabulary. `debug.render_reason`/`debug.hint` give each a message and a hint, and
 `elaborate.to_reason` converts a pass failure into these. Re-check:
-`grep -n Dictionary packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam`
+`grep -n Dictionary languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/error.gleam`
 plus the tests `class_dictionary_reasons_test` (debug_test) and `dictionary_reasons_test`
 (elaborate_test).
 
@@ -510,16 +510,16 @@ Each row's evidence is a command that was run on 2026-11-21, not an intention.
 | --- | --- | --- |
 | Class as a record type, instance as an ordinary value, dictionary passing as the only mechanism | **works now**, in library code, no compiler change | `eyg run -c '...'` prints `10 24 9` (command above): two dictionaries over `Int`, explicit passing, wider dictionary accepted |
 | Composition by row extension (the thing MPTCs and fundeps paper over in Haskell) | **works now**, with a representation rule | the `10 24 9` command at the value level; `wider_dictionary_is_accepted_for_a_parent_class_test` and `dictionary_missing_a_required_field_is_rejected_test` at the type level - both need an open class tail and a closed instance row |
-| Coherence: one canonical instance per (class, head), everything else a named value | **spike-demonstrated** | `canonical_dictionary_is_selected_at_a_call_site_test`, `two_canonical_instances_for_one_type_are_ambiguous_test` (packages/gleam_analysis, 110 tests pass on javascript/bun and in the erlang container, re-measured 2026-11-23) |
+| Coherence: one canonical instance per (class, head), everything else a named value | **spike-demonstrated** | `canonical_dictionary_is_selected_at_a_call_site_test`, `two_canonical_instances_for_one_type_are_ambiguous_test` (languages/gmo/packages/, 110 tests pass on javascript/bun and in the erlang container, re-measured 2026-11-23) |
 | `via` as a scoped override that never leaks | **spike-demonstrated** | `via_dictionary_overrides_locally_and_does_not_leak_test`: the scope dictionary wins, the next call sees the canonical one |
 | Canonical found by the inferred type, not the call's syntax; head constructor as an index only | **spike-demonstrated** | `blanket_instance_is_found_by_unification_test`: used for `String`, refused for `Integer` by the key check |
 | Elaborating the dictionary into the term (inserting the implicit argument) | **not possible without an elaboration pass before analysis** | `contextual.gleam:131,161` `strict_zip` original to annotated tree; option (A) in the design section keeps that invariant, option (B) breaks it |
-| Associated types as record fields (`type Elem c`) | **not possible without a kinded type layer** | `grep -c "TypeApp" packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam` is `0`; `!capture` commented out at `contextual.gleam:1284`; cost = the seven exhaustive case expressions listed above |
+| Associated types as record fields (`type Elem c`) | **not possible without a kinded type layer** | `grep -c "TypeApp" languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam` is `0`; `!capture` commented out at `contextual.gleam:1284`; cost = the seven exhaustive case expressions listed above |
 | Higher-kinded classes (`Functor (f : Type -> Type)`) | **not possible without the same kinded type layer** | same `TypeApp` absence: there is no type-level application in `Type(var)` |
 | Refinement/SMT-checked laws | **needs research** | no equation shape in `type_/binding/error.gleam`; `spec/README.md` records `!fix` as giving "no guarantees about memory usage", so there is no decidable fragment to lower into |
 | Counterexample-search laws | **needs research, cheapest next step** | nothing evaluates during analysis; the work is a value generator per head constructor plus a build-time-vs-on-demand policy |
-| Proof-obligation laws with erasure (QTT-style) | **not possible without a proposition layer, an erasure pass and multiplicities in inference** | none of the three exists in `packages/gleam_analysis` or `packages/gleam_compiler` |
-| `@derive` boilerplate generation | **not possible without elaborator work** (belongs there, not in a macro layer) | `packages/gleam_parser` is a fixed grammar and `spec/README.md` states the IR is the interface: there is no macro system to hook, and generation needs field types, i.e. the analysis |
+| Proof-obligation laws with erasure (QTT-style) | **not possible without a proposition layer, an erasure pass and multiplicities in inference** | none of the three exists in `languages/gmo/packages/` or `languages/gmo/packages/` |
+| `@derive` boilerplate generation | **not possible without elaborator work** (belongs there, not in a macro layer) | `languages/gmo/packages/` is a fixed grammar and `spec/README.md` states the IR is the interface: there is no macro system to hook, and generation needs field types, i.e. the analysis |
 | Resolution or law strategy as user-written compile-time code | **needs research**, model is elaborator reflection, not a pre-elaboration expander | deferred in the design section until elaboration is settled |
 
 The short version: the half of the plan that is about *values* (classes as records, scoped

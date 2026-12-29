@@ -19,8 +19,8 @@ let at_root = (path) -> {
 }
 
 let pin_dirs = [
-  "packages/gleam_cli/test/birdie_snapshots",
-  "packages/loam/test/birdie_snapshots",
+  "languages/gmo/packages/gleam_cli/test/birdie_snapshots",
+  "languages/gmo/packages/loam/test/birdie_snapshots",
 ]
 
 let out_path = at_root("guides/use/errors.md")

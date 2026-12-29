@@ -43,13 +43,13 @@ docs surface present as gmo-lang while the language stays EYG.
 - `install.sh`: `REPO="CrowdHailer/eyg-lang"` → `chexxor/gmo-lang`
   (after the GitHub rename lands; keep a fallback comment only if the
   redirect is relied on — verify with a dry run).
-- `packages/website/src/website/routes/home/*`, `news/archive.gleam`,
+- `languages/gmo/packages/website/src/website/routes/home/*`, `news/archive.gleam`,
   `roadmap.gleam`: `eyg-lang` URLs → `gmo-lang`; home page gets the
-  experimental/LLM-generated framing. `packages/website` tests
+  experimental/LLM-generated framing. `languages/gmo/packages/` tests
   (`guides_test.gleam`) must pass; website gate needs `npm ci` first
   (trap in `docs/world/traps.md`).
 - `guides/learn/install_from_source.md`, `guides/use/cli.md`,
-  `packages/gleam_cli/README.md`: only where they name the repository
+  `languages/gmo/packages/gleam_cli/README.md`: only where they name the repository
   (clone URLs, `gh repo` commands); command names (`eyg run` …) untouched.
 - `docs/world/**`: entity/decision pages that cite `eyg-lang` as the
   repository name get a one-line rename note + regenerated `00-map`;
@@ -59,7 +59,7 @@ docs surface present as gmo-lang while the language stays EYG.
 
 ### C3. Explicitly NOT renamed
 
-- Language name EYG, IR, `spec/`, `packages/gleam_*` package names,
+- Language name EYG, IR, `spec/`, `languages/gmo/packages/gleam_*` package names,
   `eyg_packages/` directory, CLI binary `eyg`, `eyg.run` domain, effect
   names, Gleam module prefixes (`eyg/...`). Renaming any of these is a
   separate, larger project and would invalidate the formal Lean mirror's
@@ -75,9 +75,9 @@ meantime, stop and ask the operator — do not pick a fallback name unilaterally
 
 ## Files touched (expected)
 
-`README.md`, `install.sh`, `packages/website/src/website/routes/{home/*,news/archive.gleam,roadmap.gleam}`,
+`README.md`, `install.sh`, `languages/gmo/packages/website/src/website/routes/{home/*,news/archive.gleam,roadmap.gleam}`,
 `guides/learn/install_from_source.md`, `guides/use/cli.md`,
-`packages/gleam_cli/README.md`, `docs/world/00-map.md` (regenerated),
+`languages/gmo/packages/gleam_cli/README.md`, `docs/world/00-map.md` (regenerated),
 `.ai-work/plan-pantry-and-rename/STATE.md` (new). ~70 files mention
 `eyg-lang` (grep 2026-12-21) — only the presentation subset above changes;
 the rest are historical records (news archive entries, ADRs, notes).
@@ -87,9 +87,9 @@ the rest are historical records (news archive entries, ADRs, notes).
 `bin/agent/gate.sh gleam_parser gleam_ir loam gleam_cli gleam_compiler` PASS,
 `bin/agent/audit.sh` exit 0, `eyg script entry.eyg` 0 failed,
 `node examples/todomvc/smoke.mjs` → `smoke ok`,
-`grep -rn 'gmo-lang' README.md install.sh packages/website/src` shows the new
+`grep -rn 'gmo-lang' README.md install.sh languages/gmo/packages/website/src` shows the new
 identity; `git grep -n 'CrowdHailer/eyg-lang' -- README.md install.sh
-packages/website/src` shows zero hits. Website suite passes (with `npm ci`).
+languages/gmo/packages/website/src` shows zero hits. Website suite passes (with `npm ci`).
 
 ## Risks
 

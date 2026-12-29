@@ -3,10 +3,10 @@ id: unordered-records
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-28
-verify: "! grep -rq 'MapEmpty\\|MapInsert' packages/gleam_ir/src/eyg/ir/tree.gleam && ! grep -Eq '\"name\": \"(map|dict)[^\"]*\"' spec/builtins.json && grep -q 'Record(fields: Dict' packages/gleam_interpreter/src/eyg/interpreter/value.gleam && grep -q 'fn rewrite_row' packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam"
+verified_at: 2026-12-29
+verify: "! grep -rq 'MapEmpty\\|MapInsert' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam && ! grep -Eq '\"name\": \"(map|dict)[^\"]*\"' spec/builtins.json && grep -q 'Record(fields: Dict' languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/value.gleam && grep -q 'fn rewrite_row' languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam"
 confidence: medium
-sources: [packages/gleam_interpreter/src/eyg/interpreter/value.gleam, packages/gleam_compiler/src/eyg/compiler/js.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_ir/src/eyg/ir/tree.gleam, spec/README.md, spec/builtins.json, guides/learn/writing_scripts.md, eyg_packages/json/index.eyg, docs/world/proposed/scoped-labels.md, docs/world/proposed/row-polymorphism.md]
+sources: [languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/value.gleam, languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam, spec/README.md, spec/builtins.json, guides/learn/writing_scripts.md, eyg_packages/json/index.eyg, docs/world/proposed/scoped-labels.md, docs/world/proposed/row-polymorphism.md]
 supersedes: null
 superseded_by: null
 ---
@@ -150,7 +150,7 @@ unification, so the real work is step 2 — the same rule
 
 Run on 2026-12-26 from the repository root:
 
-- `grep -n 'Record(fields: Dict' packages/gleam_interpreter/src/eyg/interpreter/value.gleam` — exit 0, line 10; `grep -n 'Object.entries' packages/gleam_compiler/src/eyg/compiler/js.gleam` — exit 0, line 189.
-- `sed -n '157,196p' packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam` — `rewrite_row` recurses past non-matching labels and reorders; unification is already order-insensitive (verified by reading, not by a new test).
+- `grep -n 'Record(fields: Dict' languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/value.gleam` — exit 0, line 10; `grep -n 'Object.entries' languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam` — exit 0, line 189.
+- `sed -n '157,196p' languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam` — `rewrite_row` recurses past non-matching labels and reorders; unification is already order-insensitive (verified by reading, not by a new test).
 - `python3 -c "import json; names=[b['name'] for b in json.load(open('spec/builtins.json'))['builtins']]"` — 29 builtins, no `map`/`dict` names; `grep -q 'stable interface' spec/README.md` — exit 0, line 15.
 - `grep -rn 'shell' guides/learn/writing_scripts.md` — exit 0, line 45: a module with a `shell` field is a valid shell config. The "indefinitely / backwards compatible" IR quote was searched for in `spec/` and `guides/` and **not found** (no matches).

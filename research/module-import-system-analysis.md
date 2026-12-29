@@ -72,13 +72,13 @@ All facts below verified against `origin/main` @ `619ecd59`.
   "done when" criterion is met — same IR ⇒ same dag-json block ⇒ same CID.
 - **[FACT]** `eyg share <file>` bundles local imports, replaces relative
   references with content references, uploads the bundle to the hub, and prints
-  the root CID (`packages/gleam_cli/src/eyg/cli/share.gleam`,
+  the root CID (`languages/gmo/packages/gleam_cli/src/eyg/cli/share.gleam`,
   `do_load`/`upload`).
 
 ### 2.2 Reference forms
 
 - **[FACT]** The IR has five reference kinds
-  (`packages/gleam_ir/src/eyg/ir/tree.gleam:53-60`):
+  (`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:53-60`):
 
   | Variant | Text form | Stability |
   |---|---|---|
@@ -102,43 +102,43 @@ All facts below verified against `origin/main` @ `619ecd59`.
 
 - **[FACT]** Everything is served by one hub. Default origin `https://eyg.run`,
   overridable via `EYG_ORIGIN`
-  (`packages/gleam_cli/src/eyg/cli/internal/config.gleam:14-19`).
-- **[FACT]** Runtime resolution (`packages/loam/src/loam/execute.gleam`):
+  (`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/config.gleam:14-19`).
+- **[FACT]** Runtime resolution (`languages/gmo/packages/loam/src/loam/execute.gleam`):
   - `@name` → `lookup_package` → queue `PullPackages` → hub returns archived
     entries → the entry's module CID → `lookup_reference` fetches the module.
   - `@name:version` and `@name:version:cid` → `lookup_version` /
     `lookup_pinned` analogous.
   - `#cid` → `lookup_reference` directly.
   - `import "path"` → `lookup_relative`, resolved against the workspace.
-- **[FACT]** Hub wire protocol (`packages/gleam_hub/src/eyg/hub/client.gleam`):
+- **[FACT]** Hub wire protocol (`languages/gmo/packages/gleam_hub/src/eyg/hub/client.gleam`):
   - `GET /modules/<cid>` returns the dag-json module (`fetch_module_operation`,
     lines 72-75).
   - `POST /packages/pull` returns package entries; entries are ledger records
     with `entity`, `sequence`, `previous`, `type_`
     (`untethered/ledger/schema.gleam`, re-exported via
-    `packages/gleam_hub/src/eyg/hub/schema.gleam`).
+    `languages/gmo/packages/gleam_hub/src/eyg/hub/schema.gleam`).
   - `POST /packages/submit`, `POST /signatories/submit` for publishing.
 - **[FACT]** **CID verification already happens on module fetch**:
   `fetch_module` recomputes the CID from the decoded dag-json
   (`cid.from_tree`) and compares it to the requested CID before accepting the
-  module (`packages/gleam_hub/src/eyg/hub/client.gleam:98-113`). The IR doc
+  module (`languages/gmo/packages/gleam_hub/src/eyg/hub/client.gleam:98-113`). The IR doc
   comment states the same: "Content and Pinned are verifyable against a given
   module" (`tree.gleam:49`). *(Note: an earlier hypothesis in the originating
   conversation suspected verification was missing; it is present on this path.)*
 - **[FACT]** Signatories use ed25519 keypairs (`kryptos/eddsa` imported in
-  `packages/gleam_cli/src/eyg/cli/internal/store.gleam`; `untethered/keypair`).
+  `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/store.gleam`; `untethered/keypair`).
   The hub grants a principal CID ownership of a package name before it can
   publish (`guides/managing_signatories.md:117`).
 - **[FACT]** Fetching effects are generic: `system.Fetch` (HTTP) and
-  `system.Hash(algorithm, bytes)` (`packages/loam/src/loam/system.gleam:39-46`;
+  `system.Hash(algorithm, bytes)` (`languages/gmo/packages/loam/src/loam/system.gleam:39-46`;
   documented in `guides/cli_effects_reference.md`). No IPFS-specific effect
   exists — nor is one needed for gateway fetching.
 - **[FACT]** There is no persistent content-addressed local module cache. The
   runtime cache (`eyg/hub/cache`) is per-run in-memory state; the on-disk cache
   directory is used only for signatory metadata
-  (`packages/gleam_cli/src/eyg/cli/signatory.gleam:48`).
+  (`languages/gmo/packages/gleam_cli/src/eyg/cli/signatory.gleam:48`).
 - **[FACT]** "IPFS" appears nowhere in the codebase except a link on the website
-  roadmap page (`packages/website/src/website/routes/roadmap.gleam:328`). It is
+  roadmap page (`languages/gmo/packages/website/src/website/routes/roadmap.gleam:328`). It is
   purely aspirational.
 
 ### 2.4 Summary picture
@@ -175,7 +175,7 @@ single server*.
 6. **Version type is `Int`.** `Version(package, version: Int)` and
    `Release(package, version: Int, cid)` hard-code the hub's integer versioning.
    Any registry using semver, dates, or TIDs cannot be represented
-   (`packages/gleam_ir/src/eyg/ir/tree.gleam:56`, `:73-74`).
+   (`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:56`, `:73-74`).
 7. **Ledger verification depth is an open question.** Package entries carry
    `entity/sequence/previous` fields from the untethered ledger schema, but
    **[OPEN]** how thoroughly the client verifies publisher signatures and ledger
@@ -492,14 +492,14 @@ and is fully backwards compatible.
 Codebase (all `origin/main` @ `619ecd59`):
 `spec/README.md` · `guides/syntax.md` · `guides/workspace_modules.md` ·
 `guides/managing_signatories.md` · `guides/cli_effects_reference.md` ·
-`eyg_packages/eyg/cid.eyg` · `packages/gleam_ir/src/eyg/ir/tree.gleam` ·
-`packages/loam/src/loam/execute.gleam` · `packages/loam/src/loam/system.gleam` ·
-`packages/gleam_hub/src/eyg/hub/client.gleam` ·
-`packages/gleam_hub/src/eyg/hub/schema.gleam` ·
-`packages/gleam_cli/src/eyg/cli/internal/config.gleam` ·
-`packages/gleam_cli/src/eyg/cli/share.gleam` ·
-`packages/gleam_cli/src/eyg/cli/internal/store.gleam` ·
-`packages/untethered/src/untethered/ledger/schema.gleam`
+`eyg_packages/eyg/cid.eyg` · `languages/gmo/packages/eyg/src/eyg/ir/tree.gleam` ·
+`languages/gmo/packages/loam/src/loam/execute.gleam` · `languages/gmo/packages/loam/src/loam/system.gleam` ·
+`languages/gmo/packages/gleam_hub/src/eyg/hub/client.gleam` ·
+`languages/gmo/packages/gleam_hub/src/eyg/hub/schema.gleam` ·
+`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/config.gleam` ·
+`languages/gmo/packages/gleam_cli/src/eyg/cli/share.gleam` ·
+`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/store.gleam` ·
+`languages/gmo/packages/untethered/src/untethered/ledger/schema.gleam`
 
 Web sources:
 - IPLD dag-json codec: <https://ipld.io/docs/codecs/known/dag-json/>

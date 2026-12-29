@@ -401,7 +401,7 @@ fn check_ir_suite(path) {
 
 pub fn all_spec_suites_test() {
   let files =
-    simplifile.get_files("../../spec")
+    simplifile.get_files("../../../../spec")
     |> should.be_ok
     |> list.filter(string.ends_with(_, "_suite.json"))
     |> list.sort(string.compare)

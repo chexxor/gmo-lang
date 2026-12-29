@@ -29,7 +29,7 @@ companion proposal is `docs/world/proposed/record-merge.md`.
   the "all pure" claim and the conditional "if its reducer can
   perform effects" hedge were removed.
 - **Row order settled, not just proposed:** we read the unification
-  code you flagged. `rewrite_row` (`packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam:72-82, 157-196`)
+  code you flagged. `rewrite_row` (`languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam:72-82, 157-196`)
   walks the chain and binds unbound tails, so unification is
   order-insensitive. Sorted reflection order is therefore *forced*
   by the `Dict` runtime, not a convention, and `record_set`/rebuild

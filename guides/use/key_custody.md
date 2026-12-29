@@ -43,7 +43,7 @@ So the process below is not asked to do work the code does not do:
 What this CLI can express today is narrower than the machinery. `eyg packet
 publish` signs the genesis record and nothing else it can build: `seq: 1`,
 one `--key`, `threshold: 1`, no successor (`keys.next: none`)
-(`packages/gleam_cli/src/eyg/cli/record.gleam`). No flag raises the threshold,
+(`languages/gmo/packages/gleam_cli/src/eyg/cli/record.gleam`). No flag raises the threshold,
 announces a successor, or carries a second signature, and there is no
 revocation surface. The ceremonies below - threshold rotation, the successor
 window, the dual-signed rotation, the revocation it triggers - are the record

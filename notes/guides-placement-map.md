@@ -132,7 +132,7 @@ when a stub fills.
 | use/changelog.md | reference | STUB - trigger: the first tagged release carrying a user-visible change |
 | use/migration_guide.md | cookbook | STUB - trigger: the first release that breaks a published program's contract |
 | use/error_index_coverage.md | reference | STUB - status page for the partly-covered error index (errors.md is corpus-only); trigger: first uncovered-diagnostic report, or stable diagnostic identifiers |
-| use/playground.md | explanation | STUB - trigger: the day the web playground ships; tree marker: packages/website/src/website/routes/documentation/view.gleam:345 |
+| use/playground.md | explanation | STUB - trigger: the day the web playground ships; tree marker: languages/gmo/packages/website/src/website/routes/documentation/view.gleam:345 |
 
 The counts above (49 files) predate the stubs; guides/ now holds 53 `.md`
 files plus PURPOSE and the advanced_effects/ example dir.

@@ -2,11 +2,11 @@
 id: cli-help-per-command
 type: adr
 owner: delegate
-status: suspect
-verified_at: 2026-12-28
-verify: "grep -q 'pub fn help_text' packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'HelpCommand' packages/gleam_cli/src/gmo_cli.gleam && grep -q 'help_commands' scripts/gen-commands.mjs"
+status: proposed
+verified_at: 2026-12-29
+verify: "grep -q 'pub fn help_text' languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'HelpCommand' languages/gmo/packages/gleam_cli/src/gmo_cli.gleam && grep -q 'help_commands' scripts/gen-commands.mjs"
 confidence: high
-sources: [packages/gleam_cli/src/eyg/cli/args.gleam, packages/gleam_cli/src/gmo_cli.gleam, scripts/gen-commands.mjs, guides/use/commands.md, guides/use/cli.md, packages/gleam_cli/test/eyg/cli/args_test.gleam]
+sources: [languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam, languages/gmo/packages/gleam_cli/src/gmo_cli.gleam, scripts/gen-commands.mjs, guides/use/commands.md, guides/use/cli.md, languages/gmo/packages/gleam_cli/test/eyg/cli/args_test.gleam]
 supersedes: null
 superseded_by: null
 ---
@@ -49,7 +49,7 @@ Research backing this (CHI 2021 CLI accessibility; Seemann 2013; Norman
 ## Phases
 
 - **Phase 0 — Freeze the baseline.** Done: freshly built
-  `packages/gleam_cli/dist/eyg`, transcript in
+  `languages/gmo/packages/gleam_cli/dist/eyg`, transcript in
   `.ai-work/cli-help-per-command/baseline-2026-12-24.txt` (HEAD `38af5d72`).
 - **Phase 1 — Structured definitions.** Done: 18 `help_commands` + 8
   `help_subcommands` records cover every prior `help_text` form

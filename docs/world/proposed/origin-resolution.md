@@ -3,10 +3,10 @@ id: origin-resolution
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-28
-verify: "grep -q 'cache.empty()' packages/gleam_cli/src/eyg/cli/run.gleam && grep -q 'signatories_dir' packages/gleam_cli/src/eyg/cli/internal/store.gleam && grep -q 'pub fn pull(request, context)' packages/hub/src/hub/packages/controller.gleam && grep -q 'module TEXT GENERATED ALWAYS AS' packages/hub/priv/migrations/20260404073658-create_package_entries_table.sql && ! grep -qi 'release' packages/hub/src/hub/router.gleam && grep -q 'cid        TEXT        PRIMARY KEY' packages/hub/priv/migrations/20260401191017-create_module_table.sql && ! grep -qi 'url\|repository\|docs' packages/hub/priv/migrations/20260401191017-create_module_table.sql && grep -q 'PullParameters(since: Int, limit: Int, entities: List(String))' packages/untethered/src/untethered/ledger/schema.gleam && grep -q 'WHERE id > $1' packages/hub/src/hub/packages/data.gleam && grep -q 'Reference(Pinned(release))' packages/gleam_ir/src/eyg/ir/tree.gleam && ! grep -qi 'install' packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'version = sequence' packages/gleam_cli/src/eyg/cli/internal/client.gleam && grep -q 'EYG_ORIGIN' packages/gleam_cli/src/eyg/cli/internal/config.gleam && ! grep -q 'CREATE INDEX ON package_entries (module)' packages/hub/priv/migrations/20260404073658-create_package_entries_table.sql"
+verified_at: 2026-12-29
+verify: "grep -q 'cache.empty()' languages/gmo/packages/gleam_cli/src/eyg/cli/run.gleam && grep -q 'signatories_dir' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/store.gleam && grep -q 'pub fn pull(request, context)' languages/gmo/packages/hub/src/hub/packages/controller.gleam && grep -q 'module TEXT GENERATED ALWAYS AS' languages/gmo/packages/hub/priv/migrations/20260404073658-create_package_entries_table.sql && ! grep -qi 'release' languages/gmo/packages/hub/src/hub/router.gleam && grep -q 'cid        TEXT        PRIMARY KEY' languages/gmo/packages/hub/priv/migrations/20260401191017-create_module_table.sql && ! grep -qi 'url\|repository\|docs' languages/gmo/packages/hub/priv/migrations/20260401191017-create_module_table.sql && grep -q 'PullParameters(since: Int, limit: Int, entities: List(String))' languages/gmo/packages/untethered/src/untethered/ledger/schema.gleam && grep -q 'WHERE id > $1' languages/gmo/packages/hub/src/hub/packages/data.gleam && grep -q 'Reference(Pinned(release))' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam && ! grep -qi 'install' languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam && grep -q 'version = sequence' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/client.gleam && grep -q 'EYG_ORIGIN' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/config.gleam && ! grep -q 'CREATE INDEX ON package_entries (module)' languages/gmo/packages/hub/priv/migrations/20260404073658-create_package_entries_table.sql"
 confidence: high
-sources: [packages/gleam_cli/src/eyg/cli/args.gleam, packages/gleam_cli/src/eyg/cli/run.gleam, packages/gleam_cli/src/eyg/cli/fetch.gleam, packages/gleam_cli/src/eyg/cli/parse.gleam, packages/gleam_cli/src/eyg/cli/internal/store.gleam, packages/gleam_cli/src/eyg/cli/internal/client.gleam, packages/gleam_cli/src/eyg/cli/internal/config.gleam, packages/hub/src/hub/router.gleam, packages/hub/src/hub/packages/controller.gleam, packages/hub/src/hub/packages/data.gleam, packages/hub/priv/migrations/20260404073658-create_package_entries_table.sql, packages/hub/priv/migrations/20260401191017-create_module_table.sql, packages/hub/priv/migrations/20260401191451-create_module_uploads_table.sql, packages/untethered/src/untethered/ledger/schema.gleam, packages/gleam_ir/src/eyg/ir/tree.gleam, packages/gleam_ir/src/eyg/ir/cid.gleam, packages/vscode-eyg/README.md, docs/world/proposed/repository-architecture.md, docs/world/proposed/attestation-record.md]
+sources: [languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/run.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/fetch.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/parse.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/store.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/client.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/config.gleam, languages/gmo/packages/hub/src/hub/router.gleam, languages/gmo/packages/hub/src/hub/packages/controller.gleam, languages/gmo/packages/hub/src/hub/packages/data.gleam, languages/gmo/packages/hub/priv/migrations/20260404073658-create_package_entries_table.sql, languages/gmo/packages/hub/priv/migrations/20260401191017-create_module_table.sql, languages/gmo/packages/hub/priv/migrations/20260401191451-create_module_uploads_table.sql, languages/gmo/packages/untethered/src/untethered/ledger/schema.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam, languages/gmo/packages/gleam_cli/README.md, docs/world/proposed/repository-architecture.md, docs/world/proposed/attestation-record.md]
 supersedes: null
 superseded_by: null
 ---
@@ -37,8 +37,8 @@ rather than a convention nobody enforces.
 | hop | status | evidence |
 | --- | --- | --- |
 | install a package locally | **does not exist** | `args.gleam` has no `install` command; `run`, `eval`, `check`, `compile`, `script`, `shell` and `overlay` each start from `cache.empty()` (`run.gleam:20`, `eval.gleam:22`, `check.gleam:36`, `script.gleam:26`, `shell.gleam:22`, `overlay.gleam:77`), so resolution happens per process and nothing is written to disk. The only CLI state on disk is the signatory store: `config_dir <> "/eyg/signatories/"` (`internal/store.gleam:148-150`). `eyg fetch <cid>` prints the IR to stdout and discards it (`fetch.gleam:10-14`). |
-| CID → package, version | **data exists, endpoint missing** | the ledger table has a generated `module` column pointing at the module CID, plus `releases` and `latest_releases` views (`20260404073658-create_package_entries_table.sql`). The router exposes only `modules/share`, `modules/<cid>`, `packages/submit`, `packages/pull`, `packages/<name>/owner`, `signatories/*`, `proxy/*` (`router.gleam:13-42`). There is no route that asks "which releases point at this CID". |
-| pull the whole ledger | **works** | `GET /packages/pull` with `since` and `limit` (default 1000) returns every entry (`packages/controller.gleam:106-115`, `untethered/ledger/schema.gleam:77-103`). |
+| CID → package, version | **data exists, endpoint missing** | the ledger table has a generated `module` column pointing at the module CID, plus `releases` and `latest_releases` views (`20260404073658-create_package_entries_table.sql`). The router exposes only `modules/share`, `modules/<cid>`, `languages/gmo/packages/submit`, `languages/gmo/packages/pull`, `languages/gmo/packages/<name>/owner`, `signatories/*`, `proxy/*` (`router.gleam:13-42`). There is no route that asks "which releases point at this CID". |
+| pull the whole ledger | **works** | `GET /packages/pull` with `since` and `limit` (default 1000) returns every entry (`languages/gmo/packages/controller.gleam:106-115`, `untethered/ledger/schema.gleam:77-103`). |
 | package → repository URL | **does not exist** | `modules(cid, source, inserted_at)`, `module_uploads(id, ip, cid, uploaded_at)`, `signatory_entries(payload, cid, entity, seq)`. No origin, no docs, no licence anywhere. |
 | a module names its own dependencies | **works** | `ir.pin` rewrites `Package` and `Version` references into `Pinned(Release(package, version, module))` before upload (`tree.gleam:575-600`, called in `share.gleam:165-189`). |
 
@@ -156,7 +156,7 @@ Resolution order, each step failing to the next:
 5. "Report a problem" opens the locator with `?module=<cid>&version=<n>` prefilled, so the
    report is anchored to the exact artifact the reader is running.
 
-The VS Code extension today is a TextMate grammar only (`packages/vscode-eyg/README.md`: "Syntax
+The VS Code extension today is a TextMate grammar only (`languages/gmo/packages/vscode-eyg/README.md`: "Syntax
 highlighting for the EYG language"). It has no hub access. Steps 2-5 are what turn it into
 something that answers a question.
 
@@ -185,9 +185,9 @@ Run 2026-12-04 from the repository root, branch `modula`, HEAD `615a80f`, instal
 `eyg v0.1.0`. No publish, no write to the hub, no schema change.
 
 ```sh
-grep -ic install packages/gleam_cli/src/eyg/cli/args.gleam                       # 0, exit 1
-grep -c 'cache.empty()' packages/gleam_cli/src/eyg/cli/*.gleam                   # 8 across 8 files, exit 0
-grep -qi release packages/hub/src/hub/router.gleam                                # exit 1
+grep -ic install languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam                       # 0, exit 1
+grep -c 'cache.empty()' languages/gmo/packages/gleam_cli/src/eyg/cli/*.gleam                   # 8 across 8 files, exit 0
+grep -qi release languages/gmo/packages/hub/src/hub/router.gleam                                # exit 1
 curl -s 'https://eyg.run/packages/pull?limit=200&since=0'                        # HTTP 200, 9 entries, 7 distinct entities, one cross-package chain
 curl -s 'https://eyg.run/modules/baguqeerapnc2kcnwhalkspdm6ahgmlvwqbm65ghe3eegodsnxuzsedgpihja'  # HTTP 200, no reference nodes
 ```

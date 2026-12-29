@@ -12,14 +12,14 @@ has a hard ceiling of four. Removing it makes one number authoritative and close
 code is shipped here; item 10 is not authorised, and this page asks for a decision, not a merge.
 
 **Status, 2026-12-07.** The bound half was landed by the goal that authorised it: `max_host_arity` in
-`packages/gleam_cli/src/eyg/cli/internal/contract.gleam:68` refuses a declared arity outside 1..4 where
+`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam:68` refuses a declared arity outside 1..4 where
 the declaration is read, and the policy is `docs/world/decisions/ADR-006-host-binding-audit.md`. The
 wrapper removal described below is still unauthorised and still blocked on milestone 6's callback rule.
 Everything quoted here is from the state before that commit.
 
 ## 1. What the wrappers are
 
-`packages/gleam_interpreter/src/eyg/interpreter/state.gleam:49-54`:
+`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:49-54`:
 
 ```gleam
 pub type Builtin(m) {
@@ -32,7 +32,7 @@ pub type Builtin(m) {
 }
 ```
 
-`packages/gleam_interpreter/src/eyg/interpreter/state.gleam:213-224`:
+`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:213-224`:
 
 ```gleam
 fn call_builtin(key, applied, meta, env: Env(m), kont) {
@@ -59,7 +59,7 @@ histogram is 13 × 1, 13 × 2, 3 × 3. **No declared builtin has arity 4.** The 
 exists only for host-declared functions.
 
 ```
-$ grep -o "state.Arity[1-4]" packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam | sort | uniq -c
+$ grep -o "state.Arity[1-4]" languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam | sort | uniq -c
      13 state.Arity1
      14 state.Arity2
       3 state.Arity3
@@ -68,7 +68,7 @@ $ grep -o "state.Arity[1-4]" packages/gleam_interpreter/src/eyg/interpreter/buil
 Thirty implementations: the 29 declared builtins plus `fixed`, which `builtins.json` lists as
 `internal`.
 
-**The emitted JavaScript has no such wrappers.** `packages/gleam_compiler/src/eyg/compiler/js.gleam:443`
+**The emitted JavaScript has no such wrappers.** `languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam:443`
 already emits the curried form directly:
 
 ```gleam
@@ -80,7 +80,7 @@ So the wrappers are a property of one runtime, not of the language.
 
 ## 2. The cap is a live defect, not a theoretical one
 
-`packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam:211-234` builds a host builtin from its
+`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam:211-234` builds a host builtin from its
 declaration; the `_ ->` arm at 229-232 is the silent truncation:
 
 ```gleam
@@ -98,7 +98,7 @@ fn builtin(declaration: Declaration) -> state.Builtin(m) {
 }
 ```
 
-Nothing anywhere validated the declared arity. `packages/gleam_cli/src/eyg/cli/internal/contract.gleam:238`
+Nothing anywhere validated the declared arity. `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam:238`
 decoded it as an int with a default of 1; there was no upper bound. So a declaration with arity 5 was
 accepted by the checker - the type is a five-argument arrow chain, and `check` infers the result - and
 then mis-executed by the runtime. That half is closed (see the status line above); what is left is the
@@ -126,9 +126,9 @@ export function five(a, b, c, d, e) {
 Run from the directory holding the two files:
 
 ```
-$ bun packages/gleam_cli/bin/eyg-dev.mjs --ffi five.mjs --certificate five.eygffi.json check -c '!five(1, 2, 3, 4, 5)'
+$ bun languages/gmo/packages/gleam_cli/bin/eyg-dev.mjs --ffi five.mjs --certificate five.eygffi.json check -c '!five(1, 2, 3, 4, 5)'
 Integer
-$ bun packages/gleam_cli/bin/eyg-dev.mjs --ffi five.mjs --certificate five.eygffi.json eval -c '!five(1, 2, 3, 4, 5)'
+$ bun languages/gmo/packages/gleam_cli/bin/eyg-dev.mjs --ffi five.mjs --certificate five.eygffi.json eval -c '!five(1, 2, 3, 4, 5)'
 error: function expected got: [1, {}, {}, {}, {}]
 hint: only functions, builtins, and partially applied operations can be called
 ```
@@ -136,7 +136,7 @@ hint: only functions, builtins, and partially applied operations can be called
 `five` is called with one argument, returns an array, and the remaining four applications hit a
 non-function. A host can write a declaration the type checker accepts and the interpreter then
 executes differently. That is exactly the kind of divergence the contract tests in
-`packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam:76-123` exist to prevent - and they
+`languages/gmo/packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam:76-123` exist to prevent - and they
 cannot see it, because they compare the contract's arity against the wrapper constructor, and only for
 the builtins the language declares.
 
@@ -144,16 +144,16 @@ the builtins the language declares.
 
 The `Partial` value in `call_builtin`'s last line is not a detail; it is the re-entrancy mechanism. A
 builtin applied to fewer arguments than its arity becomes a value
-(`packages/gleam_interpreter/src/eyg/interpreter/value.gleam:17`:
+(`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/value.gleam:17`:
 `Partial(switch: Switch(context), arguments: List(Value(m, context))`) that, when applied again,
 re-enters `call_builtin` with *the env and continuation of the later application*
-(`packages/gleam_interpreter/src/eyg/interpreter/state.gleam:196-197`:
+(`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:196-197`:
 `v.Builtin(key), applied -> call_builtin(key, list.append(applied, [arg]), meta, env, k)`).
 
 The four reentrant builtins - `binary_fold`, `fix`, `fixed`, `list_fold` - resume with whatever effect
 row is in scope at that moment. `spec/builtins.json` now records that as data: every reentrant entry
 declares `"callbacks": "all"`, and `pure_entries_declare_no_callbacks_test`
-(`packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam:208`) pins that a pure entry has
+(`languages/gmo/packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam:208`) pins that a pure entry has
 none. The field exists; the narrowing does not.
 
 Removing the arity wrappers changes *when* a call is considered complete, and therefore changes which
@@ -165,7 +165,7 @@ milestone 6's enforcement is the half that is still missing.
 ## 4. What removal actually changes
 
 Not the IR. A builtin is `Builtin(identifier: String)`
-(`packages/gleam_ir/src/eyg/ir/tree.gleam:42`) and the term is the address
+(`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:42`) and the term is the address
 (`invariant.manifest-outside-the-term`). Nothing hashed changes, no CID moves, no Lean definition is
 needed - the mirror covers the class-dictionary pass, not the runtime.
 

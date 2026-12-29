@@ -2,11 +2,11 @@
 id: overlay.policy-gate
 type: entity
 owner: delegate
-status: suspect
-verified_at: 2026-12-28
-verify: "grep -q 'pub const rule_mapping' packages/gleam_cli/src/eyg/cli/overlay.gleam && grep -q 'pub fn decide' packages/touch_grass/src/touch_grass/policy.gleam && grep -q 'pub fn decision_from_value' packages/touch_grass/src/touch_grass/policy.gleam"
+status: current
+verified_at: 2026-12-29
+verify: "grep -q 'pub const rule_mapping' languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam && grep -q 'pub fn decide' languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam && grep -q 'pub fn decision_from_value' languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam"
 confidence: high
-sources: [packages/touch_grass/src/touch_grass/policy.gleam, packages/gleam_cli/src/eyg/cli/overlay.gleam, packages/gleam_cli/src/eyg/cli/policy_runner.gleam, eyg_packages/overlay/policy.eyg, eyg_packages/overlay/README.md]
+sources: [languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/policy_runner.gleam, eyg_packages/overlay/policy.eyg, eyg_packages/overlay/README.md]
 supersedes: null
 superseded_by: null
 ---
@@ -17,21 +17,21 @@ A running EYG program is stopped at every effect before the host performs it, an
 user-supplied function decides. This is the only mechanism in the tree that restricts
 what a program may do to the outside world.
 
-- `packages/touch_grass/src/touch_grass/policy.gleam:24-54` declares `Rule` (a named policy
+- `languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam:src/touch_grass/policy.gleam-54` declares `Rule` (a named policy
   field, or `Unchecked`), `Policy` and `match_rules`. An effect with no rule is
   filtered out of the harness, so it never appears in type inference and can never be
   called.
-- `packages/touch_grass/src/touch_grass/policy.gleam:233-249` is the decision point: `decide`
+- `languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam:src/touch_grass/policy.gleam-249` is the decision point: `decide`
   calls the gate function with the effect value and expects a tagged
   `Pass(value)` - perform, possibly with the value rewritten - or `Mock(value)` -
   resume the program with `value`, the host effect is never reached. `apply_policy`
   (`:166`) installs it at every effect of the evaluation, and `decide_host` (`:215`)
   resolves the input path against the origin's base before `decide` sees it, so a
   policy compares resolved paths.
-- `packages/gleam_cli/src/eyg/cli/overlay.gleam:507-525` is `rule_mapping`, the
+- `languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam:src/eyg/cli/overlay.gleam-525` is `rule_mapping`, the
   CLI's list of which of the computer effects are gated and the policy field that
   gates each. `DecodeJSON`, `EYGParse`, `Hash` and `Sign` are `Unchecked`.
-- `packages/gleam_cli/src/eyg/cli/policy_runner.gleam` binds that gate to the one-shot
+- `languages/gmo/packages/gleam_cli/src/eyg/cli/policy_runner.gleam` binds that gate to the one-shot
   `--policy` runner: it normalizes the input beside the working directory, matches
   the rules against the computer effects and runs the program through
   `policy.apply_policy`, so `run`, `script` and `eval` with `--policy <module.eyg>`

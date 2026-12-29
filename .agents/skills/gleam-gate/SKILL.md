@@ -1,6 +1,6 @@
 ---
 name: gleam-gate
-description: The definition-of-done gate for Gleam packages - format check, warnings-as-errors build, and tests on each target a package supports. Use before any commit touching packages/**.
+description: The definition-of-done gate for Gleam packages - format check, warnings-as-errors build, and tests on each target a package supports. Use before any commit touching languages/gmo/packages/**.
 verified: 2026-11-14
 ---
 

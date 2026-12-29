@@ -395,7 +395,7 @@ pub type Macro =
 /// application of the `Select` tag constructor to a string —
 /// exactly the AST the surface parser builds for that text.
 /// (The surface form of the transformer in
-/// `examples/macros/field_macros.eyg`.)
+/// `examples/macros/field_macros.gmo`.)
 pub fn field_get(arg: Expr) -> Result(Expr, String) {
   case arg {
     ast.Str(label) -> Ok(ast.App(ast.Tag("Select"), ast.Str(label)))

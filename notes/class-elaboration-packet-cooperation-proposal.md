@@ -108,16 +108,16 @@ first tenants are class tables, source text, and source maps.
 1. `eyg/pkg/1` manifest = exactly three fields, in order:
    `spec`, `roots`, `blocks` (`cid`, `dependencies`). No optional
    fields; packing the same tree is byte-identical.
-   (`spec/pkg_format.md`; `packages/gleam_cli/src/eyg/cli/internal/bundle.gleam`)
+   (`spec/pkg_format.md`; `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/bundle.gleam`)
 2. The store verifies every block as a `dag_json` IR term before
    trusting it, and module lookup returns an evaluated `Module`.
-   (`packages/loam/src/loam/execute.gleam`: `verify_store_block`,
+   (`languages/gmo/packages/loam/src/loam/execute.gleam`: `verify_store_block`,
    `lookup_reference`)
 3. Elaboration builds its lookup state with `store: None`, unlike
    `check`/`run`/`eval`/`script`, which open the local store.
-   (`packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:110-135`)
+   (`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:110-135`)
 4. Class tables accept instance entries by CID only.
-   (`packages/gleam_cli/src/eyg/cli/internal/class_table.gleam`)
+   (`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/class_table.gleam`)
 5. Publishing (`eyg share`) parses source and uploads it; it
    never elaborates. Only `eyg bundle` runs the pass, on the entry
    module, and only when `--classes` is given.
@@ -125,7 +125,7 @@ first tenants are class tables, source text, and source maps.
 6. Elaboration scope is flat and depth-blind; provenance (which
    packet declared the class or head) is not checked; two
    published entries under one name are reported `Ambiguous`.
-   (`packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`
+   (`languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`
    header)
 7. IR encoding drops node positions: the encoder ignores node
    meta, so published modules carry no spans. A pre-existing

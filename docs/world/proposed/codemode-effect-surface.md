@@ -3,10 +3,10 @@ id: codemode-effect-surface
 type: runbook
 owner: delegate
 status: draft
-verified_at: 2026-12-28
-verify: "grep -q 'pub const rule_mapping' packages/gleam_cli/src/eyg/cli/overlay.gleam && grep -q 'read_write = (roots)' eyg_packages/overlay/policy.eyg && test -f pi-eyg-codemode/policies/agent-roots.eyg && test -f guides/use/cli_effects_reference.md && test -f pi-eyg-codemode/skills/eyg-codemode/SKILL.md"
+verified_at: 2026-12-29
+verify: "grep -q 'pub const rule_mapping' languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam && grep -q 'read_write = (roots)' eyg_packages/overlay/policy.eyg && test -f pi-eyg-codemode/policies/agent-roots.eyg && test -f guides/use/cli_effects_reference.md && test -f pi-eyg-codemode/skills/eyg-codemode/SKILL.md"
 confidence: high
-sources: [guides/use/cli_effects_reference.md, packages/gleam_cli/src/eyg/cli/overlay.gleam, eyg_packages/overlay/policy.eyg, pi-eyg-codemode/README.md, pi-eyg-codemode/policies/agent-roots.eyg, pi-eyg-codemode/skills/eyg-codemode/SKILL.md]
+sources: [guides/use/cli_effects_reference.md, languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam, eyg_packages/overlay/policy.eyg, pi-eyg-codemode/README.md, pi-eyg-codemode/policies/agent-roots.eyg, pi-eyg-codemode/skills/eyg-codemode/SKILL.md]
 supersedes: null
 superseded_by: null
 ---
@@ -16,8 +16,8 @@ superseded_by: null
 ## Why
 
 A session that asks "which effects can I perform here?" currently derives the answer
-from three places: the runtime's effects (`packages/loam/src/loam/platform/computer.gleam`),
-the gate mapping in `packages/gleam_cli/src/eyg/cli/overlay.gleam` (`rule_mapping`, 23 entries,
+from three places: the runtime's effects (`languages/gmo/packages/loam/src/loam/platform/computer.gleam`),
+the gate mapping in `languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam` (`rule_mapping`, 23 entries,
 4 of them `policy.Unchecked`), and the preset in force
 (`pi-eyg-codemode/policies/agent-roots.eyg`, which calls `policy.read_write(roots)`).
 That derivation cost 8 tool calls on 2026-11-16. Two further defects made it worse:

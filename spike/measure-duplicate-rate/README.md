@@ -17,7 +17,7 @@ verdict: `results.md`.
 ## Run
 
 ```sh
-cd packages/gleam_parser && gleam build --target javascript   # gate already does this
+cd 1 && gleam build --target javascript   # gate already does this
 node spike/measure-duplicate-rate/measure.mjs                  # from the repository root
 ```
 
@@ -29,7 +29,7 @@ deterministic: two runs produced byte-identical output (diff-checked
 ## What counts as a definition
 
 The parser's own declaration view (`do_gather` in
-`packages/gleam_parser/build/dev/javascript/eyg_parser/eyg/parser.mjs`):
+`languages/gmo/packages/gleam_parser/build/dev/javascript/eyg_parser/eyg/parser.mjs`):
 the `Let` spine from each file's root. Every spine binding is a
 definition; destructure sugar contributes its sub-bindings through the
 spine.

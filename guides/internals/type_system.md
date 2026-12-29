@@ -79,7 +79,7 @@ error: type mismatch: Integer required, List(?a.element) supplied
 
 The hint glosses every name it uses, so `?a.element` is never left to guess.
 Inference itself is constraint-based and level-indexed
-(`packages/gleam_analysis`, the `levels_j` inference); variables older than
+(`languages/gmo/packages/`, the `levels_j` inference); variables older than
 the current level are what generalization lifts. Implementers building a
 checker should read [Implementing
 EYG](/guides/implementing-eyg).
@@ -89,7 +89,7 @@ EYG](/guides/implementing-eyg).
 Checking is inference, run on the IR, not on text: the parser
 produces `ir.Node` values and the checker walks those
 (`guides/internals/compilation_pipeline.md`, stage 5). It lives
-in `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/`
+in `languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/`
 — `contextual.gleam` for the traversal and `unify.gleam` for
 unification. Three properties shape everything else on this page:
 
@@ -101,7 +101,7 @@ unification. Three properties shape everything else on this page:
   why a variable cannot be unified after it has been generalised.
 - **It asks for types, it does not fetch them.** Inference
   returns a `Step` that may ask for a reference's type
-  (`infer.Lookup`); `packages/gleam_cli/src/eyg/cli/check.gleam`
+  (`infer.Lookup`); `languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam`
   answers by reading the file, fetching from the hub, and
   recursing into the dependency with its own directory and a
   cycle guard. A program is therefore checked dependency-first,

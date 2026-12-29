@@ -16,8 +16,8 @@ as a literate program: the code below is not copied into prose, it is
 tangled out of this file, and the repository suite checks that the
 tangling still matches.
 
-Status, plainly: class dictionaries are experimental and opt-in. Nothing
-here works unless you pass a class table with `--classes <table>`. The
+Status, plainly: class dictionaries are experimental and opt-in — and this is a gmo feature. Nothing
+here works unless you pass a class table with `--classes <table>`; upstream EYG has no `--classes` flag, so none of this project runs there. The
 table is JSON data, because the language has no surface syntax for
 declaring a class. The `--classes` flag also switches on `"""` string
 blocks; the two experiments share one switch.

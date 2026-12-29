@@ -5,7 +5,7 @@ the unifier probes. Each fixture is read by the Lean driver; the Gleam harness d
 it *generates* it. Both sides print one normalised line per case, and
 `formal/lean/check_corpus.sh` runs them and compares.
 
-- `packages/gleam_analysis/test/eyg/analysis/class_/corpus_harness.gleam` builds the real
+- `languages/gmo/packages/gleam_analysis/test/eyg/analysis/class_/corpus_harness.gleam` builds the real
   `ir.Node`, `canonical.Class`, reference dictionary and `External` list from its own case
   table and runs `eyg/analysis/class_/elaborate` — the pass as it ships.
 - `formal/lean/Driver.lean` reads the fixture text, builds the mirror's `Expr`, `Class`,
@@ -143,7 +143,7 @@ differential corpus is for.
 The fixtures are the output of `record` in `corpus_harness.gleam`. After changing a case:
 
 ```sh
-cd packages/gleam_analysis
+cd 1
 gleam run --target javascript --module eyg/analysis/class_/corpus_harness   # the table
 ```
 
@@ -157,7 +157,7 @@ The unifier probes are regenerated the same way, from `probe_record` in the same
 prints a `BEGIN UNIFY FIXTURE <id>` block per probe:
 
 ```sh
-cd packages/gleam_analysis
+cd 1
 gleam run --target javascript --module eyg/analysis/class_/corpus_harness \
   | awk '/^BEGIN UNIFY FIXTURE /{id=$4; out=1; next} /^END UNIFY FIXTURE/{out=0; next} out{print > "../../formal/lean/corpus/unify/" id ".txt"}'
 ```

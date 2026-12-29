@@ -9,7 +9,7 @@
   `StandardIn` say `unknown` with the reason they are not probed, and the header prints the
   policy, where it came from, the roots and the wall time.
 - `POLICY_FIELDS` is now checked against the source of truth: a new test reads
-  `rule_mapping` out of `packages/gleam_cli/src/eyg/cli/overlay.gleam` and compares it,
+  `rule_mapping` out of `languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam` and compares it,
   in order, to the record the tool advertises, so an effect added to the runtime or a field
   renamed fails the test rather than leaving a stale list. `ruleMappingEffects` and
   `effectLine` are the pure helpers behind it in `lib/render-helpers.mjs`.
@@ -62,10 +62,10 @@
 - The `Search` effect exists in the CLI runtime, so the tool and the skill ask for it
   before the library: `perform Search({path, pattern, limit})` answers absolute paths in
   one host action, and the policy decides the whole walk under its `read_file` rule
-  (`packages/gleam_cli/src/eyg/cli/overlay.gleam`). The walk itself is a change outside
-  this package - `packages/loam/src/loam/platform/computer.gleam` (`search_the_tree`,
+  (`languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam`). The walk itself is a change outside
+  this package - `languages/gmo/packages/loam/src/loam/platform/computer.gleam` (`search_the_tree`,
   `search_max_depth = 32`) over the interface published in `touch_grass` 0.4.4 - made the
-  same day, with tests in `packages/loam/test/computer_test.gleam`; `README.md` names the
+  same day, with tests in `languages/gmo/packages/loam/test/computer_test.gleam`; `README.md` names the
   route, the gate run for it, and the boundary a search keeps: names under an allowed root
   come through, contents never do.
 - `libraries/search.eyg` remains the route for a runtime that lacks the effect: one import,
@@ -91,7 +91,7 @@
 ## 1.0.0 - 2026-11-15
 
 - First release: one tool, `eyg`, that runs EYG source through the gated CLI runner
-  (`packages/gleam_cli/src/eyg/cli/policy_runner.gleam`, `eyg run|eval|script --policy <module.eyg>`).
+  (`languages/gmo/packages/gleam_cli/src/eyg/cli/policy_runner.gleam`, `eyg run|eval|script --policy <module.eyg>`).
   Every effect of the program is decided by the host policy module before the host
   performs it, so this package has no shell, no file editor and no JavaScript sandbox.
 - `policies/agent-roots.eyg` is a policy preset built from

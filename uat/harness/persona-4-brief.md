@@ -171,7 +171,7 @@ question. The source line numbers are where the harness author found them on
   `guides/internals/understanding_the_formal_proof.md`'s `Failure` row ("nine
   constructors ... `stuck` is mirror-only"). These three cannot all be right.
   Trace: count the constructors of `Failure` in
-  `packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam` and in
+  `languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam` and in
   Theorems.lean's `inductive Failure`; reconcile all three documents; say
   which is right and what the other two got wrong.
 - **A4 — report shapes and the unreachable ambiguous.** Source:
@@ -283,11 +283,11 @@ question. The source line numbers are where the harness author found them on
   for word including the [sic]? If it moved, say where.
 - **C2 — 21 constructors, or 23 rows?** Source: `guides/internals/ir.md`, "The shape
   of a node": "The expression itself has **21 constructors**, defined in
-  `packages/gleam_ir/src/eyg/ir/tree.gleam`" — but the JSON code table
+  `languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam`" — but the JSON code table
   immediately below lists 23 rows (Reference appears three times: `#`, `@`,
   `.`).
   Trace: count the constructors of `Expression(m)` in
-  `packages/gleam_ir/src/eyg/ir/tree.gleam` (grep/read; the file is small);
+  `languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam` (grep/read; the file is small);
   reconcile: are `#`/`@`/`.` three encodings of one constructor, or three
   constructors? Which number does the guide's prose mean?
 - **C3 — an IR document is a program.** Source: `guides/internals/ir.md`, "How text
@@ -354,7 +354,7 @@ question. The source line numbers are where the harness author found them on
   `guides/internals/compilation_pipeline.md`, "The short version" item 4: "Effects are
   not calls. `perform` produces a break out of the evaluator, and the CLI's
   host layer decides what to do with it."
-  Trace: read `packages/loam/src/loam/execute.gleam` (read-only) and find
+  Trace: read `languages/gmo/packages/loam/src/loam/execute.gleam` (read-only) and find
   the break/handle mechanism; does the source support the claim? If the
   source does not decide it cheaply, mark UNVERIFIABLE and say why.
 - **D5 — the host binary has no class pass.** Source:

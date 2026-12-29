@@ -89,7 +89,7 @@ re-checked; status below.
   `{"0": "#", "l": cid}` for content references and
   `{"0": "#", "p": …, "r": …, "l": cid}` for releases (`spec/README.md` node
   table); the decoder maps `#`/`@` node keys to `Content`/`Package`/`Version`/
-  `Pinned`/`Relative` (`packages/gleam_ir/src/eyg/ir/dag_json.gleam:116-141`).
+  `Pinned`/`Relative` (`languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam:116-141`).
   So *the node format for "this child is elsewhere, by hash" already exists.*
 - **[FACT]** EYG's own dag-json library already has IPLD's link primitive:
   `let link = (cid) -> { object([json.field("/", json.string(cid))]) }`
@@ -97,7 +97,7 @@ re-checked; status below.
   cross-block references is present.
 - **[FACT]** But hashing today is block-level: a module is serialized to one
   dag-json block and hashed whole (`cid.from_block`,
-  `packages/gleam_cli/src/eyg/cli/share.gleam`; header in
+  `languages/gmo/packages/gleam_cli/src/eyg/cli/share.gleam`; header in
   `eyg_packages/eyg/cid.eyg`). There is no chunking of a module into
   inter-linked blocks, and no encoding in the IR for "this subtree is its own
   addressed unit with its own hash field alongside its content".
@@ -201,13 +201,13 @@ theoretical question, not a prediction.
 - **[FACT]** Text form: `import "path"` — string literal only, "no support for
   dynamic import" (`guides/syntax.md`, `guides/workspace_modules.md`).
 - **[FACT]** IR: `ir.Relative(location: String)` — one of five reference kinds
-  (`packages/gleam_ir/src/eyg/ir/tree.gleam:53-60`); dag-json encoding carries
-  the location string (`packages/gleam_ir/src/eyg/ir/dag_json.gleam:141`).
+  (`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:53-60`); dag-json encoding carries
+  the location string (`languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam:141`).
 - **[FACT]** Resolution: relative paths resolve from the directory of the
   importing file; inline (`-c`) sources resolve against CWD; absolute paths pass
   through; escapes are rejected ("invalid relative path outside filesystem")
-  (`packages/loam/src/loam/source.gleam`, `resolve_filepath`;
-  `execute.lookup_relative`, `packages/loam/src/loam/execute.gleam:191-192,296`).
+  (`languages/gmo/packages/loam/src/loam/source.gleam`, `resolve_filepath`;
+  `execute.lookup_relative`, `languages/gmo/packages/loam/src/loam/execute.gleam:191-192,296`).
 - **[FACT]** Cycle-checked at load time (`share.gleam`, `check.cycle_check`).
 - **[FACT]** `eyg share` rewrites every `Relative` reference into a `Content`
   reference and uploads the bundle (`share.gleam`, `do_load`); publishing
@@ -259,8 +259,8 @@ of scope to change)
    `refs: dict.Dict(v1.Cid, binding.Poly)` and resolves **only** `Content` and
    `Pinned` references through it; `Package`, `Version`, and `Relative`
    references yield `MissingReference` errors
-   (`packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:108-120,486-500`),
-   and the CLI passes an empty dict (`packages/gleam_cli/src/eyg/cli/compile.gleam`).
+   (`languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:108-120,486-500`),
+   and the CLI passes an empty dict (`languages/gmo/packages/gleam_cli/src/eyg/cli/compile.gleam`).
    So a module using relative imports (indeed *any* reference) cannot be
    compiled to browser-runnable JavaScript as-is. This is the concrete answer to
    the "portability to a browser IDE" concern. **[FACT]**
@@ -295,14 +295,14 @@ of scope to change)
 Codebase (`origin/main` @ `619ecd59`):
 `spec/README.md` · `guides/syntax.md` · `guides/workspace_modules.md` ·
 `eyg_packages/eyg/cid.eyg` · `eyg_packages/eyg/dag_json.eyg` ·
-`packages/gleam_ir/src/eyg/ir/tree.gleam` ·
-`packages/gleam_ir/src/eyg/ir/dag_json.gleam` ·
-`packages/loam/src/loam/source.gleam` ·
-`packages/loam/src/loam/execute.gleam` ·
-`packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` ·
-`packages/gleam_cli/src/eyg/cli/compile.gleam` ·
-`packages/gleam_cli/src/eyg/cli/share.gleam` ·
-`packages/gleam_cli/src/eyg/cli/check.gleam`
+`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam` ·
+`languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam` ·
+`languages/gmo/packages/loam/src/loam/source.gleam` ·
+`languages/gmo/packages/loam/src/loam/execute.gleam` ·
+`languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` ·
+`languages/gmo/packages/gleam_cli/src/eyg/cli/compile.gleam` ·
+`languages/gmo/packages/gleam_cli/src/eyg/cli/share.gleam` ·
+`languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam`
 
 Web:
 - Unison hashes: <https://www.unison-lang.org/docs/language-reference/hashes/>

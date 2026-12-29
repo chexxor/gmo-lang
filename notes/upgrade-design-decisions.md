@@ -6,7 +6,7 @@ date: 2026-12-16
 
 # `eyg upgrade` (W1): what was traded
 
-`packages/gleam_cli/src/eyg/cli/upgrade.gleam` documents the consult order and the
+`languages/gmo/packages/gleam_cli/src/eyg/cli/upgrade.gleam` documents the consult order and the
 refusal taxonomy. This note records the five decisions behind it that a reader of the
 code cannot see the cost of.
 

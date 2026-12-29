@@ -96,8 +96,8 @@ Persona: a user who has read `guides/use/macros.md`.
 Action:
 
 ```sh
-eyg --macros eval examples/macros/add_macros.eyg
-eyg eval examples/macros/add_macros.eyg
+eyg --macros eval examples/macros/add_macros.gmo
+eyg eval examples/macros/add_macros.gmo
 ```
 
 Expected: `3` with the flag; without it the same file
@@ -111,7 +111,7 @@ unit tests) and the two example runs.
 
 Persona: a user combining two records of the same shape.
 
-Action: `eyg --macros eval examples/macros/merge_macros.eyg`.
+Action: `eyg --macros eval examples/macros/merge_macros.gmo`.
 
 Expected: `{x: 10, y: 20, z: 30}` — the second record
 wins. Without the flag the same file fails with

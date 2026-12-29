@@ -3,10 +3,10 @@ id: record-reflection
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-28
-verify: "! grep -Eq '\"name\": \"record_(fields|get|set|to_pairs|fold|merge)\"' spec/builtins.json && ! grep -rq 'record_fields\\|record_get\\|record_set\\|record_to_pairs\\|record_fold\\|record_merge' packages/gleam_analysis/src packages/gleam_interpreter/src packages/gleam_compiler/src && grep -q 'Record(fields: Dict' packages/gleam_interpreter/src/eyg/interpreter/value.gleam && grep -q '\"t\": \"record\"' spec/builtins.json"
+verified_at: 2026-12-29
+verify: "! grep -Eq '\"name\": \"record_(fields|get|set|to_pairs|fold|merge)\"' spec/builtins.json && ! grep -rq 'record_fields\\|record_get\\|record_set\\|record_to_pairs\\|record_fold\\|record_merge' languages/gmo/packages/gleam_analysis/src languages/gmo/packages/gleam_interpreter/src languages/gmo/packages/gleam_compiler/src && grep -q 'Record(fields: Dict' languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/value.gleam && grep -q '\"t\": \"record\"' spec/builtins.json"
 confidence: medium
-sources: [spec/builtins.json, spec/evaluation/builtins_suite.json, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_interpreter/src/eyg/interpreter/value.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_compiler/src/eyg/compiler/js.gleam, packages/gleam_cli/src/eyg/cli/internal/contract.gleam, guides/learn/syntax.md, guides/use/builtins_reference.md, examples/macros/merge_macros.eyg, notes/classes-as-records.md, docs/world/proposed/record-merge.md]
+sources: [spec/builtins.json, spec/evaluation/builtins_suite.json, languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/value.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam, guides/learn/syntax.md, guides/use/builtins_reference.md, examples/macros/merge_macros.gmo, notes/classes-as-records.md, docs/world/proposed/record-merge.md]
 supersedes: null
 superseded_by: null
 ---
@@ -27,7 +27,7 @@ rule replaces "the row rule from 0a" — see `record-update-elaboration.md` for 
 
 ## Why
 
-`examples/macros/merge_macros.eyg` demonstrates the gap. Its transformer is generic — it renames `merge` to `merge_records` and
+`examples/macros/merge_macros.gmo` demonstrates the gap. Its transformer is generic — it renames `merge` to `merge_records` and
 passes both arguments through — but the core it targets is not:
 
 ```eyg
@@ -75,7 +75,7 @@ Quantity operations are a boundary of the design, not a gate that can be deferre
 - **No reflection exists; `!capture` is not a precedent.** `contract.gleam` reads `spec/builtins.json`; the analysis and
   interpreter tables must agree, and the JS backend builds plain objects via `Object.entries(value.record)` (`js.gleam:189`).
   No `record_*` name appears in `spec/builtins.json` or any runtime package (the only `record_fields` is an IR-node helper
-  in `packages/gleam_cli/src/eyg/cli/internal/macro_expand.gleam:206`). The earlier draft's `!capture` precedent was wrong: no `capture` entry, only a
+  in `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/macro_expand.gleam:206`). The earlier draft's `!capture` precedent was wrong: no `capture` entry, only a
   commented-out line at `contextual.gleam:1284`.
 
 ## Candidate surface
@@ -158,9 +158,9 @@ Phase 2 rule and the record-literal grammar (`parser.gleam`). Never before Phase
 | Package / file | Work | Notes |
 | --- | --- | --- |
 | `spec/builtins.json` + `spec/evaluation/builtins_suite.json` | Open-row grammar form + entries; cross-runtime cases | The contract; parity tests fail until every table agrees. |
-| `packages/gleam_analysis` (`contextual.gleam`, `isomorphic.gleam`, unification) | Typing rules; the bespoke `record_merge` rule | The hard part; everything else is a `dict` walk. Order-insensitivity already holds. |
-| `packages/gleam_interpreter` / `gleam_compiler` (`builtin.gleam`, `js.gleam`) | `do_*` implementations; backend mapping | JS: consider `Map` for records; sort at the API boundary in both backends by code point; `!equal` structural-by-sorted-labels. |
-| `packages/gleam_parser` / `gleam_cli` | Nothing in Phases 0–4; record-literal grammar in Phase 5 | Builtins are `!name`s, not syntax; contract tests must pass. |
+| `languages/gmo/packages/` (`contextual.gleam`, `isomorphic.gleam`, unification) | Typing rules; the bespoke `record_merge` rule | The hard part; everything else is a `dict` walk. Order-insensitivity already holds. |
+| `languages/gmo/packages/` / `gleam_compiler` (`builtin.gleam`, `js.gleam`) | `do_*` implementations; backend mapping | JS: consider `Map` for records; sort at the API boundary in both backends by code point; `!equal` structural-by-sorted-labels. |
+| `languages/gmo/packages/` / `gleam_cli` | Nothing in Phases 0–4; record-literal grammar in Phase 5 | Builtins are `!name`s, not syntax; contract tests must pass. |
 | `guides/` / `eyg_packages/` / `examples/` | Builtin reference + diagnostics docs; library `merge` + example migration | Wired into root `entry.eyg`. |
 
 ## Risks and open questions

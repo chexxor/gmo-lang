@@ -1,11 +1,10 @@
-# Vendored upstream EYG packages
+# The eyg peer tree
 
-This tree is a byte-for-byte copy of the upstream `packages/` subtree at
-the commit pinned below, taken from `origin/main` with
-`git archive`. It exists so `dist/eyg` can be built inside this
-workspace from unmodified upstream code, as an untouched reference
-point for IR backwards-compat testing - no fork code is involved
-at any step.
+This tree is a byte-for-byte copy of the `packages/` subtree at the
+commit pinned below, taken from `origin/main` with `git archive`. It
+exists so `dist/eyg` can be built inside this workspace from
+unmodified eyg code, as an untouched reference point for IR
+backwards-compat testing - no gmo code is involved at any step.
 
 - Upstream ref: origin/main at gleam_cli-v0.3.2
 - Commit: 8da8eb6ef06e20aaab3aac1f893c656d14b61e32
@@ -14,13 +13,13 @@ at any step.
   gleam_parser (the transitive path-dependency closure of gleam_cli)
 
 Rules:
-- Treat this tree as read-only. `bin/agent/check-vendored.sh`
+- Treat this tree as read-only. `bin/agent/check-language-eyg.sh`
   verifies every tracked file against `origin/main` at the pinned
   commit and fails on any difference.
-- To move to a newer upstream, re-archive the same package list at
+- To move to a newer eyg base, re-archive the same package list at
   the new commit and update the pin above in the same change.
-- The fork's own packages live in `../packages/`; the only shared
-  thing is the repository. Dialects are built on top of the fork's
-  tree (see `gmo_cli.gleam` and
+- The gmo peer's own packages live in `../gmo/packages/`; the only
+  shared thing is the repository. Dialects are built on top of the
+  gmo peer's tree (see `gmo_cli.gleam` and
   `guides/internals/compilation_pipeline.md`), never by editing
   this tree.

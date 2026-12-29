@@ -63,7 +63,7 @@ fn internal_decoder() {
 }
 
 fn contract() -> #(List(Entry), List(Entry)) {
-  let assert Ok(text) = simplifile.read("../../spec/builtins.json")
+  let assert Ok(text) = simplifile.read("../../../../spec/builtins.json")
   let assert Ok(parsed) =
     json.parse(text, {
       use declared <- decode.field("builtins", decode.list(entry_decoder()))

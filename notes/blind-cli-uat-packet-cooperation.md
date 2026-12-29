@@ -6,7 +6,7 @@ date: 2026-12-24
 
 # Blind CLI UAT - packet cooperation
 
-Re-run 2026-12-24 against the freshly built `packages/gleam_cli`
+Re-run 2026-12-24 against the freshly built `languages/gmo/packages/`
 (`gleam run`, after `gleam build`) with an isolated fresh `HOME`.
 The fixtures and the captured run are committed artifacts, not
 claims: `uat/packet-cooperation/fixtures/` holds the fixture

@@ -21,7 +21,7 @@ Use **Developer: Inspect Editor Tokens and Scopes** to inspect tokens.
 
 ### Package and install
 
-From `packages/vscode-eyg`:
+From `languages/gmo/packages/`:
 
 ```sh
 npm run package

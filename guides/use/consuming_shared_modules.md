@@ -47,21 +47,21 @@ Two things that surprise people:
   (see [`guides/internals/ir.md`](/guides/the-eyg-intermediate-representation)), but it is the reason a downloaded artifact may not run.
 - **Dependencies are frozen at publish time.** When a module was published, every `@package`
   reference it contained was resolved and rewritten to a pinned release
-  (`packages/gleam_cli/src/eyg/cli/share.gleam:165-189`). So what a module needs is always
+  (`languages/gmo/packages/gleam_cli/src/eyg/cli/share.gleam:165-189`). So what a module needs is always
   inside its own DAG.
 
 ## What you can verify today
 
 | claim | how |
 | --- | --- |
-| the bytes are the program the address names | the CID is sha2-256 of the DAG-CBOR encoding of the IR (`packages/gleam_ir/src/eyg/ir/cid.gleam:8-22`) |
-| the module type-checks | the hub ran `infer.pure()` over every module in the bundle before accepting it (`packages/hub/src/hub/modules/controller.gleam:65-118`) |
+| the bytes are the program the address names | the CID is sha2-256 of the DAG-CBOR encoding of the IR (`languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam:8-22`) |
+| the module type-checks | the hub ran `infer.pure()` over every module in the bundle before accepting it (`languages/gmo/packages/hub/src/hub/modules/controller.gleam:65-118`) |
 | the release was made by the claimed identity | the ledger entry is signed by a signatory, chained by `previous` and `sequence` |
 
 ## What you cannot verify today
 
 - whether the documentation matches the code - the hub stores no documentation at all
-  (`packages/hub/priv/migrations/20260401191017-create_module_table.sql`);
+  (`languages/gmo/packages/hub/priv/migrations/20260401191017-create_module_table.sql`);
 - which toolchain or dialect produced the module - the IR document carries no version;
 - which repository the module came from - there is no origin field;
 - whether a module is what you are looking for - the hub has no search route, only
@@ -93,7 +93,7 @@ There is no hub-side documentation, so the practice is:
 ## Sending a fix back
 
 The hub does not accept republishing a module under the same address
-(`packages/gleam_ir/src/eyg/ir/tree.gleam:49`). A fix is a new release:
+(`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:49`). A fix is a new release:
 
 1. Start from the CID you are using, so you know exactly which code you are changing.
 2. Edit the source in your own checkout, and test it with [aok](/guides/writing-tests-with-aok).

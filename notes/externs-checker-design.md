@@ -14,9 +14,9 @@ mainline incl. Change B), **[INFERENCE]** reasoning, **[OPEN]** unresolved.
 
 `eyg check` on a module with `extern`s exits 1 with `code incomplete`
 (v7 verdict 1). The verdict has exactly one producer **[FACT]**:
-`ir.Vacant` in `packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:789`
+`ir.Vacant` in `languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:789`
 gives the binding a fresh type variable and `Error(error.Todo)`. A grep of
-`error.Todo` across `packages/gleam_analysis/src` finds only the definition
+`error.Todo` across `languages/gmo/packages/gleam_analysis/src` finds only the definition
 (`binding/error.gleam:6`) and that one producer. C1's sweep is therefore one
 site, not a hunt - the plan's "more than one place" risk is measured and
 closed.
@@ -31,10 +31,10 @@ code.
 
 The plan's first [OPEN] ("can the checker consume a filled IR node?") is
 settled by reading the entry point **[FACT]**: `eyg check` runs on IR -
-`packages/gleam_cli/src/eyg/cli/check.gleam` parses to `ir.Node(source.Location)`
+`languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam` parses to `ir.Node(source.Location)`
 and calls `infer.check(context, source)`; there is no source round-trip.
 So C3's fill-then-check pass can run over Change B's IR-level fill directly
-(`packages/gleam_ir/src/eyg/ir/link.gleam` `fill`), and Route F is a live
+(`languages/gmo/packages/gleam_ir/src/eyg/ir/link.gleam` `fill`), and Route F is a live
 option for C3 even after Route N lands.
 
 ## Decision 2 - the table enters analysis as a side input on `Context`, consumed at the `Let` site
@@ -42,7 +42,7 @@ option for C3 even after Route N lands.
 The declaration table (`parse.Declaration`: name, normalised ascription text,
 span) is parser output, not tree content **[FACT]**: `block_with_declarations`
 returns it beside the expression, and only `loam/link.plan` consumes it
-(`packages/loam/src/loam/link.gleam:67`). It is not in the IR tree and not in
+(`languages/gmo/packages/loam/src/loam/link.gleam:67`). It is not in the IR tree and not in
 `dag_json` (Vacant serialises as `"z"`).
 
 Design: add the table to `infer.Context` (a `Dict(String, Mono)` of name to
@@ -70,7 +70,7 @@ Alternatives rejected:
 
 The ascription is text in the minimal grammar `name | ( ascription )` with
 `->` chains, whitespace-normalised by Change A **[FACT]**
-(`packages/gleam_parser/src/eyg/parser/parser.gleam`, `ascription`/
+(`languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam`, `ascription`/
 `ascription_simple`; type names read as uppercase tokens). The checker needs
 structure, so C1 parses it to `binding.Mono` in the analysis package:
 `Unit` is `Record(Empty)` **[FACT]** (`isomorphic.gleam` `pub const n =

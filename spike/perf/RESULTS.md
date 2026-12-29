@@ -14,7 +14,7 @@ of 3-5 runs produced by a script in this directory; run the scripts to reproduce
 
 **References are resolved lazily.** Binding a package reference costs nothing; the first time it
 is applied the CLI fetches the module. The cache is per process — `run.gleam:20` builds the state
-with `cache.empty()`, and `Cache` in `packages/gleam_hub/src/eyg/hub/cache.gleam:161-166` is a set
+with `cache.empty()`, and `Cache` in `languages/gmo/packages/gleam_hub/src/eyg/hub/cache.gleam:161-166` is a set
 of in-memory dicts. Nothing is written between runs, so every invocation pays the fetch again.
 
 ## Parsing and inference are not the problem
@@ -76,7 +76,7 @@ dependencies. After that it grows with input volume: 250 lines is 5.6 s, 500 is 
    `infer.Lookup(reference:, resume:)`, `:153` re-checks each dependency).
 3. **Interpreter data structures** — the superlinear part. The interpreter represents values as
    Gleam data and records/environments as cons chains
-   (`packages/gleam_interpreter/src/eyg/interpreter/state.gleam`, `value.gleam`), so field lookup
+   (`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam`, `value.gleam`), so field lookup
    and list building are proportional to chain length.
 
 What this means for the backend question: a compiling backend would attack (3), not (1). And (1)

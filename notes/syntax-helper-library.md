@@ -19,7 +19,7 @@ may see"). Imported modules are not part of that environment, so
 `import "./eyg_packages/syntax/index.eyg"` inside a transformer body
 is not a viable sharing mechanism. The package is therefore the single
 source the copies are checked against: authors copy the helpers they
-need above the transformer, as `examples/macros/{add,merge,helper}_macros.eyg`
+need above the transformer, as `examples/macros/{add,merge,helper}_macros.gmo`
 and the Helpers fence in `guides/use/macros.md` now do, and the
 package's own tests pin the exact encodings those copies must produce.
 

@@ -3,10 +3,10 @@ id: repository-architecture
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-28
-verify: "grep -q 'pub fn route' packages/hub/src/hub/router.gleam && grep -q 'ir.pin(source' packages/gleam_cli/src/eyg/cli/share.gleam && grep -q 'Release(package: String, version: Int, module: v1.Cid)' packages/gleam_hub/src/eyg/hub/publisher.gleam && grep -q 'previous: Option(v1.Cid)' packages/untethered/src/untethered/substrate.gleam && grep -q 'CREATE TABLE package_entries' packages/hub/priv/migrations/20260404073658-create_package_entries_table.sql && ! grep -qi 'search' packages/hub/src/hub/router.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'pub fn route' languages/gmo/packages/hub/src/hub/router.gleam && grep -q 'ir.pin(source' languages/gmo/packages/gleam_cli/src/eyg/cli/share.gleam && grep -q 'Release(package: String, version: Int, module: v1.Cid)' languages/gmo/packages/gleam_hub/src/eyg/hub/publisher.gleam && grep -q 'previous: Option(v1.Cid)' languages/gmo/packages/untethered/src/untethered/substrate.gleam && grep -q 'CREATE TABLE package_entries' languages/gmo/packages/hub/priv/migrations/20260404073658-create_package_entries_table.sql && ! grep -qi 'search' languages/gmo/packages/hub/src/hub/router.gleam"
 confidence: medium
-sources: [packages/hub/src/hub/router.gleam, packages/hub/src/hub/modules/bundle.gleam, packages/hub/src/hub/modules/data.gleam, packages/hub/priv/migrations/20260401191017-create_module_table.sql, packages/hub/priv/migrations/20260404073658-create_package_entries_table.sql, packages/untethered/src/untethered/substrate.gleam, packages/gleam_hub/src/eyg/hub/publisher.gleam, packages/gleam_cli/src/eyg/cli/share.gleam, packages/gleam_cli/src/eyg/cli/publish.gleam, guides/use/workspace_modules.md, docs/world/proposed/ir-version-attribute.md, docs/world/proposed/attestation-record.md, docs/world/proposed/publish-local-gate.md, docs/world/proposed/origin-resolution.md]
+sources: [languages/gmo/packages/hub/src/hub/router.gleam, languages/gmo/packages/hub/src/hub/modules/bundle.gleam, languages/gmo/packages/hub/src/hub/modules/data.gleam, languages/gmo/packages/hub/priv/migrations/20260401191017-create_module_table.sql, languages/gmo/packages/hub/priv/migrations/20260404073658-create_package_entries_table.sql, languages/gmo/packages/untethered/src/untethered/substrate.gleam, languages/gmo/packages/gleam_hub/src/eyg/hub/publisher.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/share.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/publish.gleam, guides/use/workspace_modules.md, docs/world/proposed/ir-version-attribute.md, docs/world/proposed/attestation-record.md, docs/world/proposed/publish-local-gate.md, docs/world/proposed/origin-resolution.md]
 supersedes: null
 superseded_by: null
 ---
@@ -48,26 +48,26 @@ pretend to be.
 ## What already exists, line by line
 
 - **The envelope exists and is unused for this.** `car.Car(header: Header(version: Int, roots:
-  ...))` (`packages/gleam_ir/src/eyg/ir/car.gleam:20-22`); the CLI builds it as
-  `car.Header(version: 1, roots: [cid])` (`packages/gleam_hub/src/eyg/hub/client.gleam:180`).
+  ...))` (`languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam:20-22`); the CLI builds it as
+  `car.Header(version: 1, roots: [cid])` (`languages/gmo/packages/gleam_hub/src/eyg/hub/client.gleam:180`).
   The header is not hashed into the root CID - the hub checks the root CID against the block
-  content (`packages/hub/src/hub/modules/bundle.gleam:19`). See
+  content (`languages/gmo/packages/hub/src/hub/modules/bundle.gleam:19`). See
   [`ir-version-attribute`](ir-version-attribute.md).
 - **The ledger exists and is generic.** `untethered.substrate.Entry(sequence, previous,
   signatory, key, content)` with an append-only chain and a decoder keyed by event type
-  (`packages/untethered/src/untethered/decoder_set.gleam`). Today only one event exists:
-  `Release(package, version, module)` (`packages/gleam_hub/src/eyg/hub/publisher.gleam:32`).
+  (`languages/gmo/packages/untethered/src/untethered/decoder_set.gleam`). Today only one event exists:
+  `Release(package, version, module)` (`languages/gmo/packages/gleam_hub/src/eyg/hub/publisher.gleam:32`).
   The SQL mirrors it: generated columns for `type_`, `previous`, `signatory`, `seq`, and rules
   that refuse UPDATE and DELETE
-  (`packages/hub/priv/migrations/20260404073658-create_package_entries_table.sql`).
+  (`languages/gmo/packages/hub/priv/migrations/20260404073658-create_package_entries_table.sql`).
 - **Publishing already freezes the graph.** `share.upload` pins every `Package`/`Version`
   reference against the local cache before upload (`ir.pin` in
-  `packages/gleam_cli/src/eyg/cli/share.gleam:165-189`), so a published module is a closed DAG
+  `languages/gmo/packages/gleam_cli/src/eyg/cli/share.gleam:165-189`), so a published module is a closed DAG
   of CIDs. Nothing else travels with it.
 - **What is stored beside a module:** `cid, source, inserted_at` in `modules`, plus the
   uploader's IP and timestamp in `module_uploads`. Not the IR version, not the inferred type,
   not the docs, not a licence.
-- **Discovery does not exist.** `packages/hub/src/hub/router.gleam` exposes share, get-by-CID,
+- **Discovery does not exist.** `languages/gmo/packages/hub/src/hub/router.gleam` exposes share, get-by-CID,
   submit, pull, owner, signatories, and a proxy. There is no search route.
 
 ## What is proposed
@@ -125,11 +125,11 @@ Run 2026-12-04 from the repository root, branch `modula`, HEAD `24e2d60`, instal
 `eyg v0.1.0`.
 
 ```sh
-grep -c 'search' packages/hub/src/hub/router.gleam   # 0, exit 1
-grep -n 'ir.pin(source' packages/gleam_cli/src/eyg/cli/share.gleam   # line 170, exit 0
-grep -n 'Event {' packages/gleam_hub/src/eyg/hub/publisher.gleam     # line 32, exit 0
+grep -c 'search' languages/gmo/packages/hub/src/hub/router.gleam   # 0, exit 1
+grep -n 'ir.pin(source' languages/gmo/packages/gleam_cli/src/eyg/cli/share.gleam   # line 170, exit 0
+grep -n 'Event {' languages/gmo/packages/gleam_hub/src/eyg/hub/publisher.gleam     # line 32, exit 0
 ```
 
 No hub write, no publish attempt, no schema change. The event-type extensibility is read from
-`decoder_set.DecoderSet` in `packages/untethered/src/untethered/decoder_set.gleam`; it was not
+`decoder_set.DecoderSet` in `languages/gmo/packages/untethered/src/untethered/decoder_set.gleam`; it was not
 exercised.

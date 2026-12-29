@@ -131,7 +131,7 @@ bound (`let _ = perform StandardOut(...)`), which is why the second program has 
 | --- | --- | --- |
 | policy module | `policies/agent-roots.eyg` inside the installed package, path resolved from the module file the extension was loaded from | `extensions/eyg-codemode.ts` (`packageDir`, `defaultPolicy`) |
 | roots | the session working directory, passed to the policy as `EYG_ALLOWED_ROOTS` | `extensions/eyg-codemode.ts`; the preset reads the variable in `policies/agent-roots.eyg` |
-| runner | first candidate that accepts `--policy`, probed once per session: `eyg` on `PATH`, then `packages/gleam_cli/dist/eyg` in the working directory | `extensions/eyg-codemode.ts` (`resolveRunner`, `PROBE_TIMEOUT_MS`) |
+| runner | first candidate that accepts `--policy`, probed once per session: `eyg` on `PATH`, then `languages/gmo/packages/gleam_cli/dist/eyg` in the working directory | `extensions/eyg-codemode.ts` (`resolveRunner`, `PROBE_TIMEOUT_MS`) |
 | mode | `run`; `eval` is pure and prints the value | `extensions/eyg-codemode.ts` |
 | timeout | 30 s, capped at 120 s; the parameter is `timeout` in SECONDS, so `timeout: 90` is ninety seconds | `extensions/eyg-codemode.ts` (`DEFAULT_TIMEOUT_S`, `MAX_TIMEOUT_S`) |
 | argv | `[mode, "--policy", policy, "-c", code]`, spawned with no shell | `extensions/eyg-codemode.ts` |
@@ -153,7 +153,7 @@ silently. Build the current one (`guides/learn/install_from_source.md`) or point
 ## Why permissioning at the effect level is the point
 
 The set of effects a program can name is not the set of effects it may perform. The
-runtime declares what exists - `packages/touch_grass/src/touch_grass/harness/computer.gleam`
+runtime declares what exists - `languages/gmo/packages/touch_grass/src/touch_grass/harness/computer.gleam`
 lists `AppendFile`, `CreateKey`, `Cwd`, `DecodeJson`, `DeleteFile`, `Env`, `Exit`,
 `EygParse`, `Fetch`, `Flip`, `Hash`, `MakeDirectory`, `Now`, `Random`,
 `ReadDirectory`, `ReadFile`, `Search`, `Sign`, `Sleep`, `StandardError`, `StandardIn`,
@@ -198,7 +198,7 @@ The full list of effects, the field each one has and how the agent preset decide
 table at the top of `guides/use/cli_effects_reference.md`; this section is only about authoring
 a preset. Each effect has one field in the record the preset builds, so a policy that names an
 effect either passes it, mocks it, or gates it by path. The fields, as mapped in
-`packages/gleam_cli/src/eyg/cli/overlay.gleam` (`rule_mapping`):
+`languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam` (`rule_mapping`):
 `append_file`, `create_key`, `cwd`, `delete_file`, `env`, `exit`, `fetch`, `flip`,
 `make_directory`, `now`, `random`, `read_directory`, `read_file`, `sleep`,
 `standard_error`, `standard_in`, `standard_out`, `write_file`. Two shapes matter when you
@@ -235,7 +235,7 @@ root list, printed in the header alongside the policy and where it came from.
 
 Sixteen of the twenty-three effects get a probe; the whole listing cost 1.15 s wall on 2026-11-16
 and 1.62 s wall on 2026-11-17 (16 sequential `run --policy` spawns of the runner in
-`packages/gleam_cli/dist/eyg`, the slowest part being the runner's own start-up).
+`languages/gmo/packages/gleam_cli/dist/eyg`, the slowest part being the runner's own start-up).
 
 The gate classes the rows belong to - path-gated, constant, unchecked - are documented once
 in the repository at the top table of `guides/use/cli_effects_reference.md`; the claim
@@ -247,9 +247,9 @@ to the runtime fails a test rather than going unnoticed.
 
 Two routes, and the one you use depends on the runtime, not on the question.
 
-**The `Search` effect**, implemented in the CLI runtime (`packages/loam/src/loam/platform/computer.gleam`,
+**The `Search` effect**, implemented in the CLI runtime (`languages/gmo/packages/loam/src/loam/platform/computer.gleam`,
 `search_the_tree`) on top of the interface published in `touch_grass` 0.4.4
-(`packages/touch_grass/src/touch_grass/file_system/search.gleam`). One host action, one
+(`languages/gmo/packages/touch_grass/src/touch_grass/file_system/search.gleam`). One host action, one
 policy decision:
 
 ```eyg
@@ -267,7 +267,7 @@ perform Search({path: "/abs/root", pattern: "**/*.eyg", limit: 20})
 - the walk is capped at 32 directories deep (`search_max_depth` in that file).
 
 The policy decides the walk once, under the `read_file` field
-(`packages/gleam_cli/src/eyg/cli/overlay.gleam`), which is what the transcript below shows:
+(`languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam`), which is what the transcript below shows:
 
 ```
 $ eyg run --policy /home/chexxor/Git/eyg-lang/pi-eyg-codemode/policies/agent-roots.eyg /tmp/eygsearch/search-inside.eyg   (EYG_ALLOWED_ROOTS=/home/chexxor/Git/eyg-lang)
@@ -320,17 +320,17 @@ An effect is a change to the language, not to this package: `AGENTS.md` names it
 escalation (a rationale that the effect is general, and the operator's decision). `Search`
 was landed here on 2026-11-16 in those files, and the route is what you need to repeat it:
 
-- `packages/loam/src/loam/platform/computer.gleam` - the CLI runtime's `extrinsic`, where
+- `languages/gmo/packages/loam/src/loam/platform/computer.gleam` - the CLI runtime's `extrinsic`, where
   every CLI effect is implemented. `computer.Search(input) ->` sits between `ReadFile` and
   `Sign` (line 89 today) and delegates to `search_the_tree` in the same file.
-- `packages/touch_grass/src/touch_grass/harness/computer.gleam` and
-  `packages/touch_grass/src/touch_grass.gleam` - the interface and the effect union the
-  toolchain declares; `packages/touch_grass/src/touch_grass/file_system/search.gleam` is
+- `languages/gmo/packages/touch_grass/src/touch_grass/harness/computer.gleam` and
+  `languages/gmo/packages/touch_grass/src/touch_grass.gleam` - the interface and the effect union the
+  toolchain declares; `languages/gmo/packages/touch_grass/src/touch_grass/file_system/search.gleam` is
   where `label = "Search"`, `Input(path, pattern, limit)`, `lift`/`lower` and `matches` live.
-- `packages/gleam_cli/src/eyg/cli/overlay.gleam` (`rule_mapping`) - the effect-to-policy-field
+- `languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam` (`rule_mapping`) - the effect-to-policy-field
   map. `Search` maps to the existing `read_file` field, so a search is gated by exactly the
   roots that gate reads and no new policy field was invented.
-- tests in `packages/loam/test/computer_test.gleam` and the package's own test module.
+- tests in `languages/gmo/packages/loam/test/computer_test.gleam` and the package's own test module.
 
 What the gates printed on 2026-11-16, and what they do not cover:
 
@@ -378,10 +378,10 @@ package's to invent: the `Search` effect is declared and its shape fixed by the 
 `lower() = Result(List(String), String)`, and `matches`), so what was missing was the runtime
 walk plus the wiring. Two facts decide where such a change is visible:
 
-- `packages/loam/manifest.toml:56` resolves `touch_grass` with `source = "hex"` (declared at
-  `packages/loam/gleam.toml:32` as `touch_grass = ">= 0.4.4 and < 1.0.0"`), so `gleam build`
+- `languages/gmo/packages/loam/manifest.toml:56` resolves `touch_grass` with `source = "hex"` (declared at
+  `languages/gmo/packages/loam/gleam.toml:32` as `touch_grass = ">= 0.4.4 and < 1.0.0"`), so `gleam build`
   in `loam` compiles the published artifact, not the local tree;
-- `packages/gleam_cli/manifest.toml:107` resolves it as `touch_grass = { path = "../touch_grass" }`,
+- `languages/gmo/packages/gleam_cli/manifest.toml:107` resolves it as `touch_grass = { path = "../touch_grass" }`,
   so building the CLI compiles the local tree - which is why a local `touch_grass/` copy that
   predates the published 0.4.4 fails a CLI build (the local copy had no `file_system/search.gleam`
   before today and was synced to the published module, byte identical).
@@ -390,7 +390,7 @@ walk plus the wiring. Two facts decide where such a change is visible:
 to see a new `touch_grass` module is the CLI build, which resolves it by path; publishing a
 new version, or restating the dependency as a path dependency, is what makes a standalone
 `loam` build agree, and both are the operator's decision. The effect landed on 2026-11-16 and
-the CLI runner was rebuilt with `packages/gleam_cli/bin/compile` (exit 0, `bundle 335 modules`,
+the CLI runner was rebuilt with `languages/gmo/packages/gleam_cli/bin/compile` (exit 0, `bundle 335 modules`,
 `compile ./dist/eyg`); the transcripts above are that runner.
 
 ## How the session shows a call, and how long it took
@@ -573,8 +573,8 @@ runner's. `notes/pi_codemode_registry_probe.md` records that trade-off.
 
 ## Not this package
 
-The gate itself lives in the language: `packages/gleam_cli/src/eyg/cli/overlay.gleam`
-(`rule_mapping`) and `packages/touch_grass/src/touch_grass/policy.gleam` (`decide`). The policy
+The gate itself lives in the language: `languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam`
+(`rule_mapping`) and `languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam` (`decide`). The policy
 vocabulary lives in `eyg_packages/overlay/policy.eyg` and the presets an agent picks
 from in `eyg_packages/codemode_policy/index.eyg`. Their security suite is
 `eyg_packages/codemode_policy/test/security_test.eyg`. This package chooses a preset,

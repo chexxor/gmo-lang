@@ -3,10 +3,10 @@ id: cli.prebuilt-binary
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-28
-verify: "grep -q 'bun-linux-x64' .github/workflows/release.yml && grep -q 'HOME/.local/bin' install.sh && test -f guides/learn/install_prebuilt.md && grep -q 'npm package' packages/website/src/website/routes/roadmap.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'bun-linux-x64' .github/workflows/release.yml && grep -q 'HOME/.local/bin' install.sh && test -f guides/learn/install_prebuilt.md && grep -q 'npm package' languages/gmo/packages/website/src/website/routes/roadmap.gleam"
 confidence: high
-sources: [.github/workflows/release.yml, install.sh, guides/learn/install_prebuilt.md, .github/workflows/test.yml, packages/website/src/website/routes/roadmap.gleam]
+sources: [.github/workflows/release.yml, install.sh, guides/learn/install_prebuilt.md, .github/workflows/test.yml, languages/gmo/packages/website/src/website/routes/roadmap.gleam]
 supersedes: null
 superseded_by: null
 ---
@@ -17,7 +17,7 @@ The CLI ships as one self-contained executable per platform, not as an npm packa
 `.github/workflows/release.yml:22-40` sets up bun 1.3.13 and runs `./bin/compile
 bun-linux-x64 ./dist/eyg-linux-x64` for five assets: linux x64 and arm64, macOS
 x64 and arm64, and `eyg-windows-x64.exe`. Bun's single-executable-application
-route is what makes the Gleam-to-JavaScript output (`packages/gleam_cli/gleam.toml:3`
+route is what makes the Gleam-to-JavaScript output (`languages/gmo/packages/gleam_cli/gleam.toml:gleam.toml`
 `target = "javascript"`) a standalone file.
 
 `install.sh:36-70` detects platform and arch, downloads the matching asset plus
@@ -36,12 +36,12 @@ entry.eyg` a 5.00 s run reporting 87 passed / 0 failed; hub resolution, not
 evaluation, dominates that 5 s. The download is an event; the loop it earns is
 offline.
 
-No native runtime exists in this tree. `packages/website/src/website/routes/roadmap.gleam:497`
+No native runtime exists in this tree. `languages/gmo/packages/website/src/website/routes/roadmap.gleam:src/website/routes/roadmap.gleam`
 still calls it Pending and describes the shell CLI as the npm package - that page
 predates the release workflow, see trap-04.
 
 ## Not this
 
 Not building the CLI from source (`guides/learn/install_from_source.md`, which needs gleam
-plus bun), not the browser interpreter (`packages/gleam_interpreter`, also a
-JavaScript target), and not the hub API in `packages/gleam_hub`.
+plus bun), not the browser interpreter (`languages/gmo/packages/`, also a
+JavaScript target), and not the hub API in `languages/gmo/packages/`.

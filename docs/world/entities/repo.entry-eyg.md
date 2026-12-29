@@ -3,7 +3,7 @@ id: repo.entry-eyg
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-28
+verified_at: 2026-12-29
 verify: "grep -q 'aok.all(tests)' entry.eyg"
 confidence: high
 sources: [entry.eyg, eyg_packages/aok/entry.eyg, CONTRIBUTING.md]
@@ -22,5 +22,5 @@ change to a listed package has to keep the list green.
 
 ## Not this
 
-It does not test the Gleam packages in `packages/`; those run per package under
+It does not test the Gleam packages in `languages/gmo/packages/`; those run per package under
 `gleam test`, in `.github/workflows/test.yml`.

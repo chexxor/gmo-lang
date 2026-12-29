@@ -11,7 +11,7 @@ Investigation only; no implementation. Measured against the tree at
 
 ## How the pass works today
 
-- The pass (`packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`)
+- The pass (`languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam`)
   runs before final inference, on the entry program only. A hole is an
   unbound identifier named after a class; the pass infers, pins the class
   parameter from the type at the hole, takes its head
@@ -23,11 +23,11 @@ Investigation only; no implementation. Measured against the tree at
   the module's type, fetched by `opt_in.elaborate_tree` through
   `execute.lookup_reference`.
 - Classes themselves are not IR. A class is data in a JSON table
-  (`packages/gleam_cli/src/eyg/cli/internal/class_table.gleam`): `label`,
+  (`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/class_table.gleam`): `label`,
   `parameter`, and `fields`/`dictionary` in a type grammar mirroring
   `eyg/analysis/type_/isomorphic`. There is no surface syntax and no
   wire format for a type; a published module's type is re-derived by
-  inference over its IR bytes (`packages/gleam_hub/src/eyg/hub/cache.gleam`,
+  inference over its IR bytes (`languages/gmo/packages/gleam_hub/src/eyg/hub/cache.gleam`,
   `handle_return`).
 
 ## What must survive publishing
@@ -35,7 +35,7 @@ Investigation only; no implementation. Measured against the tree at
 1. **The instance modules, as entry values.** Each instance must be its
    own published module whose entry value is the dictionary record, and
    it must be hole-free. A hole inside it would be published as an
-   unbound variable: `share.upload` (`packages/gleam_cli/src/eyg/cli/share.gleam`)
+   unbound variable: `share.upload` (`languages/gmo/packages/gleam_cli/src/eyg/cli/share.gleam`)
    parses with `source.parse_input` — no opt-in, no elaboration — so
    `eyg publish` never elaborates. Only `eyg bundle` (`pack.gleam`) runs
    the pass, on the entry module, before hashing.

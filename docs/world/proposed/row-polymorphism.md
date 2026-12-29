@@ -2,11 +2,11 @@
 id: row-polymorphism
 type: adr
 owner: delegate
-status: suspect
-verified_at: 2026-12-28
-verify: "! grep -rq 'ir\.Remove' packages/*/src --include='*.gleam' && grep -q 'Record Update (Extension Spread)' guides/learn/syntax.md && grep -q 'Rest patterns.*Not covered' guides/use/records.md && grep -q 'equal: (a, b)' eyg_packages/pantry/index.eyg && ! grep -qE 'add_admin|set_age|omit_password|name_and_rest' eyg_packages/pantry/index.eyg"
+status: proposed
+verified_at: 2026-12-29
+verify: "! grep -rq 'ir\.Remove' languages/gmo/packages/*/src --include='*.gleam' && grep -q 'Record Update (Extension Spread)' guides/learn/syntax.md && grep -q 'Rest patterns.*Not covered' guides/use/records.md && grep -q 'equal: (a, b)' eyg_packages/pantry/index.eyg && ! grep -qE 'add_admin|set_age|omit_password|name_and_rest' eyg_packages/pantry/index.eyg"
 confidence: medium
-sources: [guides/learn/syntax.md, guides/learn/writing_scripts.md, packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_parser/src/eyg/parser/parser.gleam, packages/gleam_parser/src/eyg/parser/lexer.gleam, packages/gleam_ir/src/eyg/ir/tree.gleam, eyg_packages/json/index.eyg, docs/world/proposed/scoped-labels.md, docs/world/proposed/record-reflection.md]
+sources: [guides/learn/syntax.md, guides/learn/writing_scripts.md, languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/isomorphic.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam, languages/gmo/packages/gleam_parser/src/eyg/parser/lexer.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam, eyg_packages/json/index.eyg, docs/world/proposed/scoped-labels.md, docs/world/proposed/record-reflection.md]
 supersedes: null
 superseded_by: null
 ---
@@ -207,5 +207,5 @@ What it does not buy: duplicate labels, a witness eliminator, or a `Map`.
 
 Run on 2026-12-26 from the repository root:
 
-- `! grep -rq 'Lacks\|RowVar' packages/gleam_analysis/src packages/gleam_parser/src && grep -q 'Only fields already in the record can be overwritten' guides/learn/syntax.md && grep -q 'there is no rest or spread syntax' guides/learn/syntax.md && grep -q 'fn overwrite' packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` — exit 0 (no row-variable or `Lacks` machinery; overwrite-only update; no rest patterns).
+- `! grep -rq 'Lacks\|RowVar' languages/gmo/packages/gleam_analysis/src languages/gmo/packages/gleam_parser/src && grep -q 'Only fields already in the record can be overwritten' guides/learn/syntax.md && grep -q 'there is no rest or spread syntax' guides/learn/syntax.md && grep -q 'fn overwrite' languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam` — exit 0 (no row-variable or `Lacks` machinery; overwrite-only update; no rest patterns).
 - `grep -rn 'let [a-z_]* :' eyg_packages/ --include='*.eyg'` — no matches: no type-annotation syntax in source files; `{script: …, ..}` in `writing_scripts.md:37` is prose for an open row (tail `Var`), and `..r` / `\ field` / `type User = …` are proposal syntax.

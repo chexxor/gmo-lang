@@ -39,16 +39,25 @@ pub fn lower(expr: ast.Expr) -> ir.Node(Nil) {
         // capture the scope as it was at creation. A self-reference
         // in the value therefore fails with "variable undefined".
         // Encode recursion with a fixpoint combinator built only
-        // from `lambda`/`apply`: `name = Y(fun self => value[name := self])`.
+        // from `lambda`/`apply`: every occurrence of the name inside
+        // the value becomes a call `self(())`, the value is wrapped
+        // as `fun self => fun _ => value`, and the bound name is
+        // `(fixpoint f) ()`. The dummy call forces the fixpoint at
+        // use time, so it works for functions and for plain values
+        // alike (a record literal whose methods mention itself).
         True -> {
           let self = "__seq_rec_self"
-          ir.let_(
-            name,
+          let fixed =
             ir.call(fixpoint(), [
-              ir.lambda(self, lower(subst(name, self, value))),
-            ]),
-            lower(body),
-          )
+              ir.lambda(
+                self,
+                ir.lambda(
+                  "__seq_rec_dummy",
+                  lower(subst_self(name, self, value)),
+                ),
+              ),
+            ])
+          ir.let_(name, ir.call(fixed, [ir.unit()]), lower(body))
         }
         False -> ir.let_(name, lower(value), lower(body))
       }
@@ -175,13 +184,14 @@ fn mentions(name: String, expr: ast.Expr) -> Bool {
   }
 }
 
-/// Replace free occurrences of `from` with `to`, leaving occurrences
-/// shadowed by an inner binder untouched.
-fn subst(from: String, to: String, expr: ast.Expr) -> ast.Expr {
+/// Replace free occurrences of `from` with a call `to(())`, leaving
+/// occurrences shadowed by an inner binder untouched. The call is
+/// what forces the fixpoint thunk at use time.
+fn subst_self(from: String, to: String, expr: ast.Expr) -> ast.Expr {
   case expr {
     ast.Var(n, span) ->
       case n == from {
-        True -> ast.Var(to, span)
+        True -> ast.Apply(ast.Var(to, span), [ast.UnitLit(span)], span)
         False -> expr
       }
     ast.Fn(name: fn_name, params:, body:, ..) ->
@@ -192,83 +202,83 @@ fn subst(from: String, to: String, expr: ast.Expr) -> ast.Expr {
             Some(n) ->
               case n == from {
                 True -> expr
-                False -> ast.Fn(..expr, body: subst(from, to, body))
+                False -> ast.Fn(..expr, body: subst_self(from, to, body))
               }
-            None -> ast.Fn(..expr, body: subst(from, to, body))
+            None -> ast.Fn(..expr, body: subst_self(from, to, body))
           }
       }
     ast.Apply(func:, args:, span:) ->
       ast.Apply(
-        subst(from, to, func),
-        list.map(args, fn(a) { subst(from, to, a) }),
+        subst_self(from, to, func),
+        list.map(args, fn(a) { subst_self(from, to, a) }),
         span,
       )
     ast.Let(name: inner, value:, body:, ..) ->
       case inner == from {
-        True -> ast.Let(..expr, value: subst(from, to, value))
+        True -> ast.Let(..expr, value: subst_self(from, to, value))
         False ->
           ast.Let(
             ..expr,
-            value: subst(from, to, value),
-            body: subst(from, to, body),
+            value: subst_self(from, to, value),
+            body: subst_self(from, to, body),
           )
       }
     ast.If(cond:, then:, else_:, span:) ->
       ast.If(
-        subst(from, to, cond),
-        subst(from, to, then),
-        subst(from, to, else_),
+        subst_self(from, to, cond),
+        subst_self(from, to, then),
+        subst_self(from, to, else_),
         span,
       )
     ast.Case(scrut:, arms:, span:) ->
       ast.Case(
-        subst(from, to, scrut),
+        subst_self(from, to, scrut),
         list.map(arms, fn(arm) {
           case arm.binder {
             Some(b) ->
               case b == from {
                 True -> arm
-                False -> ast.Arm(..arm, body: subst(from, to, arm.body))
+                False -> ast.Arm(..arm, body: subst_self(from, to, arm.body))
               }
-            None -> ast.Arm(..arm, body: subst(from, to, arm.body))
+            None -> ast.Arm(..arm, body: subst_self(from, to, arm.body))
           }
         }),
         span,
       )
     ast.RecordLit(fields:, span:) ->
       ast.RecordLit(
-        list.map(fields, fn(f) { #(f.0, subst(from, to, f.1)) }),
+        list.map(fields, fn(f) { #(f.0, subst_self(from, to, f.1)) }),
         span,
       )
     ast.Select(expr:, field:, span:) ->
-      ast.Select(subst(from, to, expr), field, span)
+      ast.Select(subst_self(from, to, expr), field, span)
     ast.CodataLit(name:, methods:, span:) ->
       ast.CodataLit(
         name,
-        list.map(methods, fn(m) { #(m.0, subst(from, to, m.1)) }),
+        list.map(methods, fn(m) { #(m.0, subst_self(from, to, m.1)) }),
         span,
       )
     ast.CtorLit(label:, arg:, span:) ->
       ast.CtorLit(
         label,
         case arg {
-          Some(a) -> Some(subst(from, to, a))
+          Some(a) -> Some(subst_self(from, to, a))
           None -> None
         },
         span,
       )
     ast.WithCap(name: inner, handler:, body:, ..) ->
       case inner == from {
-        True -> ast.WithCap(..expr, handler: subst(from, to, handler))
+        True -> ast.WithCap(..expr, handler: subst_self(from, to, handler))
         False ->
           ast.WithCap(
             ..expr,
-            handler: subst(from, to, handler),
-            body: subst(from, to, body),
+            handler: subst_self(from, to, handler),
+            body: subst_self(from, to, body),
           )
       }
     ast.Bin(op:, left:, right:, span:) ->
-      ast.Bin(op, subst(from, to, left), subst(from, to, right), span)
+      ast.Bin(op, subst_self(from, to, left), subst_self(from, to, right), span)
     _ -> expr
   }
 }

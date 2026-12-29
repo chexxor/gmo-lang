@@ -390,7 +390,7 @@ where generated programs are cross-products of named pools (`value_forms`,
 `bad_dictionaries`, `extra_fields`) rather than a random generator, so a red
 case reproduces without a seed. Gate: `gleam format --check src test`,
 `gleam build --target javascript --warnings-as-errors`,
-`gleam test --target javascript --runtime bun` in `packages/gleam_analysis`
+`gleam test --target javascript --runtime bun` in `languages/gmo/packages/`
 (108 tests, no failures, re-measured 2026-11-23; among the additions since the 89-test state are
 `the_nearest_local_dictionary_is_the_one_tried_test` and
 `a_broken_local_does_not_fall_back_to_the_table_test` in `canonical_test`, and

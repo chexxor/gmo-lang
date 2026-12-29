@@ -357,7 +357,7 @@ consequences are recorded in the M1.5 report.
 Compatibility is set membership over signed evidence - not a semver claim, and not a subtyping
 judgment (the judgment was built and measured; the roadmap's own threshold says do not build it).
 Each release can carry an interface block - `{exports, effects, accepts, requires}`
-(`packages/loam/src/loam/iface.gleam`; the format is `spec/ns_format.md`) - whose `accepts` list
+(`languages/gmo/packages/loam/src/loam/iface.gleam`; the format is `spec/ns_format.md`) - whose `accepts` list
 names prior interfaces the publisher re-elaborated dependents against and tested, each entry
 paired with its test attestation. The upgrade rule proposes the newest release whose `accepts`
 contains the interface you pinned - newest by the record's publication `seq`, the version token

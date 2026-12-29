@@ -3,10 +3,10 @@ id: ADR-008-bytes-in-characters-out
 type: adr
 owner: human
 status: accepted
-verified_at: 2026-12-28
-verify: "grep -q 'pub fn position_at' packages/gleam_parser/src/eyg/parser/location.gleam && grep -q 'location.position_at' packages/gleam_parser/src/eyg/parser/diagnostic.gleam && grep -q 'location.line_at' packages/touch_grass/src/touch_grass/source.gleam && grep -q 'string.to_graphemes' packages/gleam_parser/src/eyg/parser/location.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'pub fn position_at' languages/gmo/packages/gleam_parser/src/eyg/parser/location.gleam && grep -q 'location.position_at' languages/gmo/packages/gleam_parser/src/eyg/parser/diagnostic.gleam && grep -q 'location.line_at' languages/gmo/packages/touch_grass/src/touch_grass/source.gleam && grep -q 'string.to_graphemes' languages/gmo/packages/gleam_parser/src/eyg/parser/location.gleam"
 confidence: high
-sources: [packages/gleam_parser/src/eyg/parser/location.gleam, packages/gleam_parser/src/eyg/parser/diagnostic.gleam, packages/touch_grass/src/touch_grass/source.gleam, packages/touch_grass/test/touch_grass/source_test.gleam, packages/gleam_parser/test/eyg/parser/location_test.gleam, packages/loam/test/error_corpus_test.gleam, guides/use/cli.md]
+sources: [languages/gmo/packages/gleam_parser/src/eyg/parser/location.gleam, languages/gmo/packages/gleam_parser/src/eyg/parser/diagnostic.gleam, languages/gmo/packages/touch_grass/src/touch_grass/source.gleam, languages/gmo/packages/touch_grass/test/touch_grass/source_test.gleam, languages/gmo/packages/gleam_parser/test/eyg/parser/location_test.gleam, languages/gmo/packages/loam/test/error_corpus_test.gleam, guides/use/cli.md]
 supersedes: null
 superseded_by: null
 ---
@@ -61,7 +61,7 @@ A diagnostic's `span` and its `line`/`column` disagree on purpose, and
 [`guides/use/cli.md`](../../../guides/use/cli.md) says so with a measured example (`span [20, 35]`, `column 16`,
 because two emoji before the call occupy 7 bytes and count once each). A new stage or a new renderer
 calls `position_at` rather than writing its own counter. The agreement itself is asserted, not only
-pictured: `frame_and_excerpt_lines_agree` in `packages/loam/test/error_corpus_test.gleam`, and
-`packages/gleam_parser/test/eyg/parser/location_test.gleam` plus
-`packages/touch_grass/test/touch_grass/source_test.gleam` pin the units, the zero-width caret and
+pictured: `frame_and_excerpt_lines_agree` in `languages/gmo/packages/loam/test/error_corpus_test.gleam`, and
+`languages/gmo/packages/gleam_parser/test/eyg/parser/location_test.gleam` plus
+`languages/gmo/packages/touch_grass/test/touch_grass/source_test.gleam` pin the units, the zero-width caret and
 CRLF.

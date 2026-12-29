@@ -57,7 +57,7 @@ fi
 # --- the Gleam half: the pass, over the cases in the harness
 gleam_out=$(mktemp)
 gleam_err=$(mktemp)
-if ! (cd "$root/packages/gleam_analysis" && "$gleam_bin" run --target javascript \
+if ! (cd "$root/languages/gmo/packages/gleam_analysis" && "$gleam_bin" run --target javascript \
       --module eyg/analysis/class_/corpus_harness) > "$gleam_out" 2> "$gleam_err"; then
   cat "$gleam_err"
   fail "the Gleam corpus harness exited non-zero"

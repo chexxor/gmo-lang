@@ -50,7 +50,7 @@ uncommitted userland phase.
 
 ### 1.1 The sentinel is a variable-namespace smuggle
 
-- `packages/gleam_analysis/src/eyg/analysis/macro_/expand.gleam:71-89`
+- `languages/gmo/packages/gleam_analysis/src/eyg/analysis/macro_/expand.gleam:71-89`
   — `Definition` carries hard-coded `integer_instance` /
   `string_instance` fields; `TemplateArg` has a dedicated
   `Instance` variant. Adding a third literal kind means changing
@@ -95,7 +95,7 @@ uncommitted userland phase.
   to erase, and token minting returns only in Tier 2.
   Resolution #10.
 - Definitions stripped before inference in both flag modes
-  (`packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:74-81`):
+  (`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/opt_in.gleam:74-81`):
   a definition left in the tree is type-checked as an ordinary
   term and its pattern/template variables are unbound.
 - CID-pinned imports, offline, named failures
@@ -126,16 +126,16 @@ uncommitted userland phase.
 
 ### 1.4 Current surface to be migrated
 
-- `examples/macros/add_macros.eyg:48` — the `_instance` /
+- `examples/macros/add_macros.gmo:48` — the `_instance` /
   `same-literal-kind` / `integer_instance` / `string_instance`
-  definition; `examples/macros/merge_macros.eyg:41` — the
+  definition; `examples/macros/merge_macros.gmo:41` — the
   `{macro: {pattern, template}}` definition.
 - `guides/use/macros.md:40` and "Where the macros live" — the
   sentinel described as the definition mechanism.
-- `packages/gleam_analysis/test/eyg/analysis/macro_/expand_test.gleam`
+- `languages/gmo/packages/gleam_analysis/test/eyg/analysis/macro_/expand_test.gleam`
   — 17 definition-driven tests (identity-off, shadowing, fuel,
   imported definitions, `effects` rejection, …), plus
-  `packages/gleam_cli/test/eyg/cli/macros_guide_test.gleam`
+  `languages/gmo/packages/gleam_cli/test/eyg/cli/macros_guide_test.gleam`
   running the guide's first fence with and without the flag.
 
 ## 2. Target architecture
@@ -183,10 +183,10 @@ distribution (the point of the userland phase) is lost.
 **Recommendation: v1 "syntax as data".** A transformer
 receives and returns a syntax value encoded only from
 existing runtime value shapes — `Record`, `LinkedList`,
-`Integer`, `String`, `Tagged` (`packages/gleam_interpreter/src/eyg/interpreter/value.gleam:5-31`).
+`Integer`, `String`, `Tagged` (`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/value.gleam:5-31`).
 No new `Value` variant, no new IR node, no new builtin, no
 `spec/builtins.json` change. The encoding is a tagged-record
-convention over `ir.Expression` (`packages/gleam_ir/src/eyg/ir/tree.gleam:16-51`):
+convention over `ir.Expression` (`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:16-51`):
 
 | IR node | Encoding (v1, meta-free) |
 |---|---|
@@ -290,7 +290,7 @@ prerequisite.
 ### 2.3 Where evaluation runs (decision D3)
 
 `gleam_analysis` does not depend on `gleam_interpreter`
-(`packages/gleam_analysis/gleam.toml`); `gleam_cli` depends
+(`languages/gmo/packages/gleam_analysis/gleam.toml`); `gleam_cli` depends
 on both. Therefore:
 
 - `gleam_analysis` stays pure: collect transformers, encode,

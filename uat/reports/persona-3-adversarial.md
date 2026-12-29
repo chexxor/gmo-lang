@@ -332,7 +332,7 @@ What stopped me: refusals 1 and 3 above. The library rules cover the shape
 the CLI cannot construct, and I re-ran the suite that pins them:
 
 ```
-$ cd packages/loam && gleam test
+$ cd 1 && gleam test
 364 passed, no failures
 ```
 
@@ -550,10 +550,10 @@ are not mine - I did not touch them (see P3.13). See P3.12.
   the help text dispatches (the d89511be commit message notes no test asserts
   usage text - that gap is how this survived the rename).
 - **P3.13 (process observation)** - the worktree carried uncommitted changes
-  this run did not make: `packages/gleam_cli/src/eyg/cli/args.gleam` (the help
-  fix, mtime 06:49:45), `packages/gleam_cli/src/eyg/cli/resolve.gleam`,
-  `packages/gleam_cli/test/eyg/cli/args_test.gleam`,
-  `packages/gleam_cli/test/eyg/cli/command_guide_test.gleam`, six `guides/*.md`
+  this run did not make: `languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam` (the help
+  fix, mtime 06:49:45), `languages/gmo/packages/gleam_cli/src/eyg/cli/resolve.gleam`,
+  `languages/gmo/packages/gleam_cli/test/eyg/cli/args_test.gleam`,
+  `languages/gmo/packages/gleam_cli/test/eyg/cli/command_guide_test.gleam`, six `guides/*.md`
   files, `docs/world/*` (many entity pages), and
   `uat/reports/anchor-track.md` + `findings.md`. Someone is mid-fix on exactly
   the help surface of P3.12 (and possibly its test). This report's claims were

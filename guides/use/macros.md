@@ -1,10 +1,10 @@
 ---
 name: macros
-description: The --macros flag — transformer macros over syntax-as-data, built up step by step, off by default.
+description: Transformer macros over syntax-as-data in the gmo binary, always on — built up step by step.
 date: 2026-12-25
 ---
 
-# Macros (`--macros`)
+# Macros
 
 ## Why
 
@@ -12,47 +12,49 @@ Some surface conveniences — `add(1, 2)` picking the integer
 dictionary, `merge(a, b)` building one record from two,
 `True`/`False` for booleans — are easier to write as small
 rewrites of the program than as new language machinery.
-`--macros` turns on a single expansion phase between
-parsing and checking that performs exactly those rewrites.
-The flag is off by default: without it, a program means
-exactly what it always meant. This guide builds
-transformers up one idea at a time: first a transformer
-that changes nothing, then one that renames a call, then
-one that decides between rewrites by looking at the code
-it is handed.
+Macros are a single expansion phase between parsing and
+checking that performs exactly those rewrites, always on
+in the gmo binary: there is no flag to turn them on or
+off. Upstream EYG has no expansion phase at all, so the
+same file means different things to the two binaries —
+`examples/macros/interop.sh` proves both readings. This
+guide builds transformers up one idea at a time: first a
+transformer that changes nothing, then one that renames
+a call, then one that decides between rewrites by looking
+at the code it is handed.
 
-## Turning it on
+## How expansion runs
 
 ```sh
-eyg --macros eval -c '<code>'   # or check / run / script / compile / parse
-eyg eval --macros -c '<code>'   # the flag can sit anywhere
+gmo eval -c '<code>'   # or check / run / script / compile / parse
 ```
 
 Expansion runs after parsing and before the
-class-dictionary pass and type checking. If expansion
-fails, the command exits 1 and runs nothing — a
-half-expanded program is not a program.
+class-dictionary pass and type checking, on every
+gmo command. If expansion fails, the command exits 1
+and runs nothing — a half-expanded program is not a
+program.
 
 ## What a transformer is
 
-A transformer is an ordinary top-level `let` whose value
-is a record with a `transformer` field holding a lambda
-and an `effects: []` field:
+The whole shape fits in one snippet:
 
-- The lambda receives **one syntax encoding per
-  invocation argument** — not the whole call. A call
-  `f(a, b)` hands the transformer two encodings, one for
-  `a` and one for `b`. The head name is what matched the
-  transformer; the lambda never sees it.
-- The lambda returns `Ok(encoding)` to replace the call
-  with the decoded tree, or `Error("message")` to fail
-  expansion with that message, naming the transformer.
-- `effects: []` is required, and the body may not
-  `perform` anything. Transformer bodies run at expansion
-  time, in the host, before your program runs.
+```eyg
+let double_it = {transformer: (a) -> { Ok(a) }, effects: []}
 
-The expander collects the definitions before rewriting
-calls and removes them from the tree before
+double_it(21)   // expands to 21
+```
+
+Read it as: a top-level `let`, a record with two fields —
+the `transformer` lambda and `effects: []` (required; the
+body may not `perform`). The lambda receives **one syntax
+encoding per invocation argument**: `f(a, b)` hands it two
+encodings, one for `a` and one for `b` — the head name is
+what matched, and the lambda never sees it. It returns
+`Ok(encoding)` to replace the call with the decoded tree,
+or `Error("message")` to fail expansion, naming the
+transformer. The expander collects the definitions before
+rewriting calls and removes them from the tree before
 `infer.check`, so a program still only *runs* the core
 functions the returned trees name.
 
@@ -70,11 +72,11 @@ let id = {transformer: (a) -> { Ok(a) }, effects: []}
 id(42)   // expands to 42 — the encoding of `42`, decoded back
 ```
 
-`id(42)` evaluates to `42` with `--macros`. Without the
-flag the definition is stripped and `id` is unbound, so
-the same program fails with "variable undefined: id" —
-the flag controls expansion, and flag-off never sees the
-transformer at all.
+`id(42)` evaluates to `42` under `gmo`. Under upstream
+`eyg` there is no expansion: the definition is an ordinary
+record value, and calling it fails with
+"function expected got: {effects: [], transformer: ...}"
+— the same program, read as plain IR.
 
 ## Step 2: rename the head
 
@@ -118,13 +120,23 @@ argument encoding through, as `a` and `b` are here.
 
 ## Step 3: decide on the encoding
 
-Syntax values are tagged, so a transformer decides by
-matching on the constructor: `Int(_)` and `Str(_)` for
-literals, `Apply(...)` and `Var(...)` for calls and names,
-`Lambda(...)` for functions, and so on. The idiom is a
-`match` on the encoding itself — take the arm for the
-constructor you expect and fall through to the catch-all
-arm for everything else.
+Syntax values are tagged, so the idiom is a `match` on
+the encoding itself — one arm per constructor you
+expect, a catch-all for the rest:
+
+```eyg
+let kind_of = {transformer: (a) -> {
+  match a {
+    Int(_) -> { Ok(Var("integer")) }
+    Str(_) -> { Ok(Var("string")) }
+    | (other) -> { Error("literal expected") }
+  }
+}, effects: []}
+let integer = "integer"
+let string = "string"
+
+kind_of("x")   // expands to `string`, evaluates to "string"
+```
 
 The `add` transformer uses that to insert a dictionary:
 `int`/`int` inserts `add_int`, `str`/`str` inserts
@@ -187,21 +199,18 @@ The returned tree for integers is three nested `Apply`
 layers: `add`, then `add_int`, then the original `a` and
 `b`. The instance must be bound in the program — insertion
 rewrites the call, it does not provide the dictionary.
-Without the flag, `add(1, 2)` is an ordinary call and
-returns a partial application.
+Under upstream `eyg` there is no expansion, so the core
+`let add = (d, x, y)` below shadows the transformer
+record and `add(1, 2)` is a partial application.
 
 ## Helpers
 
-A transformer may call ordinary functions defined
-*above* it — the body is checked and evaluated in an
-environment of the preceding top-level lets only, so a
-helper defined below the transformer is out of scope for
-both check and evaluation, and fails by name. Helpers
-run with an empty effect set: a `perform`-ing helper is
-denied when the transformer calls it, not when the
-program runs. A helper that only manipulates encodings
-is the natural place to factor a decision shared by
-several transformers:
+A transformer may call functions defined *above* it:
+the body is checked and evaluated against the preceding
+top-level lets only, so a helper defined below is out of
+scope and fails by name. Helpers run with an empty effect
+set, and a helper that only manipulates encodings is
+the natural place to factor a shared decision:
 
 ```eyg
 // `var` / `call` are the `eyg_packages/syntax` helpers,
@@ -304,21 +313,17 @@ chain you can read.
 
 ## Semantics and toolbox
 
-- **When the body runs.** Before anything else: every
-  transformer body is type-checked first (§2.6), then
-  the body is evaluated once per invocation, on the
-  encoded arguments, then the result is decoded and the
-  expanded tree is walked again — so a transformer may
-  return a call to another transformer. More than 32
-  expansions in one program fails with a fuel-exhausted
-  error naming the bound and the invocation chain.
+- **When the body runs.** Every transformer body is
+  type-checked first, then evaluated once per invocation
+  on the encoded arguments; the result is decoded and the
+  expanded tree is walked again (see Composition). More
+  than 32 expansions in one program fails naming the
+  bound and the invocation chain.
 - **What the body may see.** Preceding top-level lets
   (imported transformers first), builtins, and its own
-  parameters. Top-level lets that invoke transformers
-  are expanded before evaluation, so a transformer may
-  read a preceding binding whose value is itself an
-  expansion. A transformer defined below an invocation
-  is a named failure, not a forward reference.
+  parameters — see Helpers. A transformer defined below
+  an invocation is a named failure, not a forward
+  reference.
 - **What it returns.** `Ok(encoding)` or `Error("...")`.
   The decoder validates the exact field set of every
   multi-field payload and the kind of every leaf, so a
@@ -362,15 +367,16 @@ chain you can read.
 
 ## Pitfalls
 
-- **The flag is per-command.** `eyg check --macros` and
-  `eyg eval` without it see different programs. Run the
-  same command you ship.
+- **The binary is the switch.** `gmo eval` expands;
+  upstream `eyg eval` reads the same file as plain IR.
+  Run the binary you ship, and prove the other reading
+  with `examples/macros/interop.sh` when it matters.
 - **Insertion needs the instance in scope.** `add(1, 2)`
   with no `add_int` bound fails with "variable
   undefined: add_int" — define it, or write
   `add(add_int, 1, 2)` explicitly.
 - **Non-literal arguments are not rewritten.** `add(x, 2)`
-  is an error under `--macros`, not a guess. Write the
+  is a transformer error, not a guess. Write the
   dictionary explicitly for variables.
 - **Expansion is syntactic.** `merge` on non-records is
   not rejected by the transformer; it fails as an
@@ -381,37 +387,40 @@ chain you can read.
 
 ## Where the transformers live
 
-Transformers live in your programs, not in the
-toolchain. A transformer is an ordinary top-level `let`
-whose value is a `{transformer: ..., effects: []}`
-record holding a lambda over the argument encodings.
-The expander collects these definitions before rewriting
-calls and removes them from the tree before
-`infer.check` — see the inline comments in the examples,
-which spell out the before/after form of each rewrite.
-Definitions imported from a published package resolve
-CID-pinned through the same lockfile/store path as
-published instances, offline; a miss is a named failure,
-never a fetch at expansion time. `--macros` itself is
-the capability gate: with the flag off, a transformer
-definition is stripped and the program means what it
-always meant.
+In your programs, not the toolchain — the same `let`
+shape as everywhere else, so the examples spell out their
+before/after rewrites in inline comments. Definitions
+imported from a published package resolve CID-pinned,
+offline; a miss is a named failure, never a fetch. There
+is no gate flag: the gmo binary always expands, and
+upstream `eyg` never does — a transformer definition is
+an ordinary record value there.
 
 ## Field and record operations
 
-Transformers can also build *values*, not just rewrites:
-the bare nodes `Select`, `Overwrite`, `Extend`, `Tag`
-and `Case` evaluate to partial functions, so a
-transformer that takes a label string and returns the
-bare node encoding gives you an accessor you can bind
-and reuse. The same trick walks record-literal
-encodings (`Apply(Extend(label), value)` chains over
-`Empty`) to unroll `merge`, `pick` and `omit` — for
-record *literals* only, since a transformer sees
-syntax, never types. Non-literals are an error, never
-a guess. See `examples/macros/field_macros.eyg` and
-`examples/macros/record_ops_macros.eyg`, and
-`pantry.records.compose` / `pantry.records.when` for
+Transformers can also build *values*: the bare nodes
+`Select`, `Overwrite`, `Extend`, `Tag` and `Case`
+evaluate to partial functions, so returning a bare-node
+encoding from a label-taking transformer gives you a
+bindable accessor. The mapping is mechanical:
+
+| Call | Expands to | Partial function |
+| --- | --- | --- |
+| `field_get("age")` | `Select("age")` | `record -> field` |
+| `field_set("age")` | `Overwrite("age")` | `(field, record) -> record` |
+| `field_insert("nick")` | `Extend("nick")` | `(value, record) -> record` |
+| `field_wrap("Some")` | `Tag("Some")` | `payload -> variant` |
+| `field_branch("Some")` | `Case("Some")` | `(on_match, on_other) -> value -> a` |
+
+The same trick walks record-literal encodings
+(`Apply(Extend(label), value)` chains over `Empty`) to
+unroll `merge`, `pick` and `omit` — for record *literals*
+only, since a transformer sees syntax, never types.
+Non-literals are an error, never a guess. All five
+accessors and the record operations live in
+`eyg_packages/pantry/records_macros.gmo`, tested with
+`gmo script eyg_packages/pantry/records_macros.gmo`;
+`pantry.records.compose` / `pantry.records.when` cover
 patch composition that needs no macros at all.
 
 ```eyg
@@ -442,12 +451,14 @@ let person = {name: "Ada", age: 36}
 ## Further reading
 
 - `examples/macros/` — the examples above plus
-  `composition_macros.eyg`, `self_recursion_macros.eyg`,
-  `mutual_recursion_macros.eyg` (macros calling
-  macros, direct and mutual self-recursion),
-  `field_macros.eyg` and `record_ops_macros.eyg`
-  (field accessors and closed-row record operations),
-  runnable with and without the flag.
-- `notes/macros-flag-design.md` — flag shape and pipeline.
+  `composition_macros.gmo`, `self_recursion_macros.gmo`,
+  `mutual_recursion_macros.gmo` (macros calling
+  macros, direct and mutual self-recursion), all run
+  with `gmo eval`.
+- `eyg_packages/pantry/records_macros.gmo` — field
+  accessors and closed-row record operations, run with
+  `gmo script`.
+- `notes/macros-flag-design.md` — the history: macros
+  were once flag-gated; the flag is gone.
 - `spike/implicits/docs/` — spike docpages for record
   merge and dictionary insertion.

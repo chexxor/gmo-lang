@@ -33,7 +33,7 @@ surface. Rejected, for two reasons.
   inside the thing it bounds.
 - Tests then need a sandbox filesystem containing the fixture. Reading with `simplifile` lets a test
   point at `test/fixtures/ffi/host.mjs` on the real disk, which is what makes
-  `packages/gleam_cli/test/eyg/cli/ffi_test.gleam` able to assert on declaration errors at all.
+  `languages/gmo/packages/gleam_cli/test/eyg/cli/ffi_test.gleam` able to assert on declaration errors at all.
 
 The boundary is that the certificate is never read by the program; it is read by the host that runs
 the program.
@@ -44,6 +44,6 @@ Plain JavaScript has no tagged union. A host function whose declared return type
 write the grammar form by hand: `{tagged: {label: "Just", value: "the"}}`. Both sides normalise it,
 including the inner value, which is ordinary JS - a host that writes the grammar by hand still writes
 a raw string inside it. See `toGrammar` in
-`packages/gleam_interpreter/src/eyg/interpreter/ffi_ffi.mjs` and `plainToEyg` in
-`packages/gleam_compiler/src/eyg/compiler/js.gleam`. They must agree; `spec/evaluation/ffi_suite.json`
+`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/ffi_ffi.mjs` and `plainToEyg` in
+`languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam`. They must agree; `spec/evaluation/ffi_suite.json`
 is what makes them agree.

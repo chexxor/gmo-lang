@@ -3,10 +3,10 @@ id: capability-records
 type: adr
 owner: delegate
 status: proposed
-verified_at: 2026-12-28
-verify: "eyg check -c 'perform StandardOut(\"x\")' | grep -qx '{}' && ! eyg check -c 'perform Log(\"x\")' >/dev/null 2>&1 && grep -q 'with_effects(interface.types(computer.effects()))' packages/gleam_cli/src/eyg/cli/check.gleam"
+verified_at: 2026-12-29
+verify: "eyg check -c 'perform StandardOut(\"x\")' | grep -qx '{}' && ! eyg check -c 'perform Log(\"x\")' >/dev/null 2>&1 && grep -q 'with_effects(interface.types(computer.effects()))' languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam"
 confidence: high
-sources: [packages/gleam_cli/src/eyg/cli/check.gleam, packages/touch_grass/src/touch_grass/interface.gleam, packages/touch_grass/src/touch_grass/harness/computer.gleam, packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, packages/touch_grass/src/touch_grass/policy.gleam, guides/learn/syntax.md, guides/use/advanced_effects.md, notes/classes-as-records.md, docs/world/proposed/record-merge.md, docs/world/decisions/ADR-003-capability-ffi.md]
+sources: [languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam, languages/gmo/packages/touch_grass/src/touch_grass/interface.gleam, languages/gmo/packages/touch_grass/src/touch_grass/harness/computer.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam, languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/unify.gleam, languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam, guides/learn/syntax.md, guides/use/advanced_effects.md, notes/classes-as-records.md, docs/world/proposed/record-merge.md, docs/world/decisions/ADR-003-capability-ffi.md]
 supersedes: null
 superseded_by: null
 ---
@@ -37,18 +37,18 @@ as a record value.
   Log("x") } f'` prints `(7 <Log(↑String ↓8), ..9>) -> 8`. The `..9` is the row tail, so
   "what this function needs" is already a first-class, extensible set.
 - The top-level row is closed by the harness at check time:
-  `packages/gleam_cli/src/eyg/cli/check.gleam:35` runs
+  `languages/gmo/packages/gleam_cli/src/eyg/cli/check.gleam:src/eyg/cli/check.gleam` runs
   `infer.pure() |> infer.with_effects(interface.types(computer.effects()))`, and
-  `interface.types` (`packages/touch_grass/src/touch_grass/interface.gleam:44-51`) turns
+  `interface.types` (`languages/gmo/packages/touch_grass/src/touch_grass/interface.gleam:src/touch_grass/interface.gleam-51`) turns
   each harness entry's `lift_type`/`lower_type` into a row entry. A script that performs an
   effect the platform lacks fails *statically* with `missing row 'Log'`
   (`unify.gleam:203`), and `perform StandardOut("x")` checks clean.
 - At run time dispatch is by label into the harness: `interface.cast`
-  (`packages/touch_grass/src/touch_grass/interface.gleam:32-41`) returns
+  (`languages/gmo/packages/touch_grass/src/touch_grass/interface.gleam:src/touch_grass/interface.gleam-41`) returns
   `break.UnhandledEffect(label, input)` when the platform has no such handler.
 - A platform can be narrowed: `interface.take` (`interface.gleam:21-29`) filters a harness
   by labels, and the overlay gates `Perform` per policy
-  (`packages/touch_grass/src/touch_grass/policy.gleam:233-251`).
+  (`languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam:src/touch_grass/policy.gleam-251`).
 - Overriding a handler is already expressible: nested `handle` expressions, innermost wins.
 
 So the PureScript guarantee - "the platform must implement what `main` uses" - holds today

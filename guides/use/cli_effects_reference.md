@@ -7,7 +7,7 @@ order: 200
 
 EYG separates the **declaration** of an effect (in your script:
 `perform Foo(...)`) from its **implementation** (provided by the runner).
-The CLI in this repository ([`packages/gleam_cli`](https://github.com/CrowdHailer/eyg-lang/tree/main/packages/gleam_cli))
+The CLI in this repository ([`languages/gmo/packages/`](https://github.com/CrowdHailer/eyg-lang/tree/main/packages/gleam_cli))
 implements the effects below. The evaluation semantics of effects themselves -
 raising order, resumption, handler scope - are documented in the
 [IR semantics reference](/guides/ir-semantics-reference); this page is the
@@ -21,7 +21,7 @@ that performs `Abort` passes `eyg run` but not `eyg check`.
 ## Every effect at a glance
 
 One row per effect the CLI can name, in the order they appear in `rule_mapping`
-(`packages/gleam_cli/src/eyg/cli/overlay.gleam`). The effect names it under, and what a
+(`languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam`). The effect names it under, and what a
 policy module decides about it. Read this table for a capability question, the sections
 below for an argument shape.
 
@@ -162,7 +162,7 @@ For a recursive walk, see
 ### `Search`
 
 One host action that lists the files under a root whose path relative to it matches a
-pattern. Implemented in the CLI runtime (`packages/loam/src/loam/platform/computer.gleam`,
+pattern. Implemented in the CLI runtime (`languages/gmo/packages/loam/src/loam/platform/computer.gleam`,
 `search_the_tree`) on the `touch_grass` interface.
 
 ```eyg

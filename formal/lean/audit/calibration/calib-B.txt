@@ -21,13 +21,13 @@ LAST-ARM lean:647 `| parameterIsRowTail : IllFormed` | gleam elaborate.gleam `Il
 OK #34 the three constructors NotARecordRow/UnusedParameter/ParameterIsRowTail correspond one-to-one, no last-arm value differs
 
 LAST-ARM lean:660 `| _, _ => true` (and lean:665 `| _ => false` in occursInRow) | gleam elaborate.gleam `occurs_in` last arm `_ -> False` (and `occurs_in_row` last arm `_ -> False`)
-FINDING #35 | packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam | formal/lean/Theorems.lean:660 | kind default-branch | severity high | Lean's catch-all in occursIn returns `true` where Gleam's catch-all returns `False`, so a non-Var/non-structural poly (Integer, Binary, String, Empty, Never, or a bare row tail) is reported as containing the class parameter, flipping `well_formed`'s UnusedParameter decision
+FINDING #35 | languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam | formal/lean/Theorems.lean:660 | kind default-branch | severity high | Lean's catch-all in occursIn returns `true` where Gleam's catch-all returns `False`, so a non-Var/non-structural poly (Integer, Binary, String, Empty, Never, or a bare row tail) is reported as containing the class parameter, flipping `well_formed`'s UnusedParameter decision
 
 LAST-ARM lean:678 `| _, acc => acc` (and lean:683 `| _ => acc` in tailsInRow) | gleam elaborate.gleam `row_tail_indices` last arm `_ -> acc` (and `tails_in_row` last arm `_ -> acc`)
 OK #36 rowTailIndices/tailsInRow keep the same accumulator threading, the same argument order (field then rest, lift then reply then row), and the same catch-all `acc`
 
 LAST-ARM lean:689 `| _ => .inr IllFormed.notARecordRow` (first arm, ahead of `| Ty.record _ => …` at lean:690) | gleam elaborate.gleam `well_formed` arms `t.Record(_row) -> …` first, `_ -> Error(NotARecordRow)` last
-FINDING #37 | packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam | formal/lean/Theorems.lean:689 | kind arm-order | severity high | the catch-all `_ => .inr IllFormed.notARecordRow` is placed before the `Ty.record` arm, so in Lean every dictionary — record rows included — is reported as NotARecordRow and the UnusedParameter/ParameterIsRowTail checks are unreachable
+FINDING #37 | languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam | formal/lean/Theorems.lean:689 | kind arm-order | severity high | the catch-all `_ => .inr IllFormed.notARecordRow` is placed before the `Ty.record` arm, so in Lean every dictionary — record rows included — is reported as NotARecordRow and the UnusedParameter/ParameterIsRowTail checks are unreachable
 
 LAST-ARM lean:740 `| t, _, _, _, s => (t, s)` | gleam elaborate.gleam `instantiate` last arm `t.Never -> #(t.Never, bindings)`
 OK #38 every structural arm (var-with-parameter-test, fun, list, record, union, promise, rowExtend, effectExtend) rebuilds the same shape with the store threaded in the same order, and the admitted catch-all returns each primitive unchanged with the store unchanged, matching Gleam's five primitive arms

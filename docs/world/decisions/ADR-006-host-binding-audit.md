@@ -3,10 +3,10 @@ id: ADR-006-host-binding-audit
 type: adr
 owner: delegate
 status: accepted
-verified_at: 2026-12-28
-verify: "grep -q 'pub const max_host_arity = 4' packages/gleam_cli/src/eyg/cli/internal/contract.gleam && grep -q 'entry.arity < 1 || entry.arity > max_host_arity' packages/gleam_cli/src/eyg/cli/internal/contract.gleam && grep -q 'an export the module does not export' packages/gleam_cli/src/eyg/cli/internal/contract.gleam && grep -q 'a_declaration_above_the_arity_limit_is_refused_before_the_run_test' packages/gleam_cli/test/eyg/cli/ffi_test.gleam && grep -q 'the_grant_audit_lists_every_missing_export_test' packages/gleam_cli/test/eyg/cli/ffi_test.gleam && grep -q 'This decision does not decide item 6' docs/world/decisions/ADR-006-host-binding-audit.md"
+verified_at: 2026-12-29
+verify: "grep -q 'pub const max_host_arity = 4' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam && grep -q 'entry.arity < 1 || entry.arity > max_host_arity' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam && grep -q 'an export the module does not export' languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam && grep -q 'a_declaration_above_the_arity_limit_is_refused_before_the_run_test' languages/gmo/packages/gleam_cli/test/eyg/cli/ffi_test.gleam && grep -q 'the_grant_audit_lists_every_missing_export_test' languages/gmo/packages/gleam_cli/test/eyg/cli/ffi_test.gleam && grep -q 'This decision does not decide item 6' docs/world/decisions/ADR-006-host-binding-audit.md"
 confidence: high
-sources: [packages/gleam_cli/src/eyg/cli/internal/contract.gleam, packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam, packages/gleam_cli/test/eyg/cli/ffi_test.gleam, packages/gleam_cli/test/fixtures/ffi/ladder.eygffi.json, notes/ffi-research-host-bindings.md, notes/ffi-presentation-host-ffi-dependency.md, notes/ffi-backlog.md, notes/ffi-plan.md, docs/world/entities/cli.ffi-declaration.md, docs/world/decisions/ADR-005-grant-precedence.md, guides/build/ffi_overview.md]
+sources: [languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam, languages/gmo/packages/gleam_cli/test/eyg/cli/ffi_test.gleam, languages/gmo/packages/gleam_cli/test/fixtures/ffi/ladder.eygffi.json, notes/ffi-research-host-bindings.md, notes/ffi-presentation-host-ffi-dependency.md, notes/ffi-backlog.md, notes/ffi-plan.md, docs/world/entities/cli.ffi-declaration.md, docs/world/decisions/ADR-005-grant-precedence.md, guides/build/ffi_overview.md]
 supersedes: null
 superseded_by: null
 ---
@@ -27,8 +27,8 @@ before any of the program runs. Two things were wrong with it:
 - it reported **the first** miss only (`[missing, ..]`), so a certificate with two bad names took two
   runs to fix;
 - the declared `arity` was decoded with no bound
-  (`packages/gleam_cli/src/eyg/cli/internal/contract.gleam:238` at HEAD `418a1b1`), while
-  `packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam:211-234` builds a marshalling ladder with
+  (`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam:src/eyg/cli/internal/contract.gleam` at HEAD `418a1b1`), while
+  `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam:src/eyg/interpreter/ffi.gleam-234` builds a marshalling ladder with
   cases for 1, 2, 3, 4 and a fallback arm that silently applies one argument. A certificate declaring
   arity 5 was accepted by the checker and mis-executed by the machine.
 
@@ -56,9 +56,9 @@ it records which host bindings the term needs. So the guarantee is scoped to the
 the document: *a program runs only on a host whose grant supplies every name it uses, and the audit
 that proves it covers the declarations the invocation names.* A module pulled from the hub finds out
 one name at a time, at the first call site the checker reaches
-(`packages/gleam_analysis/src/eyg/analysis/type_/binding/debug.gleam:87`), and a name that reaches the
+(`languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/debug.gleam:src/eyg/analysis/type_/binding/debug.gleam`), and a name that reaches the
 machine without an implementation breaks with `UndefinedBuiltin`
-(`packages/gleam_interpreter/src/eyg/interpreter/state.gleam:125`). Recording the requirement next to
+(`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:src/eyg/interpreter/state.gleam`). Recording the requirement next to
 the CID is a separate decision (items 5 and 8), not a consequence of this one.
 
 **5. This decision does not decide item 6.** Whether a host binding sits *inside* the contract or
@@ -87,7 +87,7 @@ Erlang's rule (every native binding needs a pure fallback) is **not** adopted. E
 granted set, not per-module native code, so a per-binding fallback is a different mechanism. The
 transferable part is the timing: refuse the grant, not the call.
 
-## Reproduced, on HEAD `5329630`, 2026-12-07, from `packages/gleam_cli`
+## Reproduced, on HEAD `5329630`, 2026-12-07, from `languages/gmo/packages/`
 
 ```
 $ bun bin/eyg-dev.mjs --certificate test/fixtures/ffi/arity_too_high.json run -c '!five(1, 2, 3, 4, 5)'
@@ -99,7 +99,7 @@ Exit 1, and the run never started. The same certificate before the bound existed
 and mis-executed (`notes/ffi-plan.md` milestone 14, and commit `864e68d`'s quoted transcript):
 
 ```
-$ bun packages/gleam_cli/bin/eyg-dev.mjs --ffi five.mjs --certificate five.eygffi.json eval -c '!five(1, 2, 3, 4, 5)'
+$ bun languages/gmo/packages/gleam_cli/bin/eyg-dev.mjs --ffi five.mjs --certificate five.eygffi.json eval -c '!five(1, 2, 3, 4, 5)'
 error: function expected got: [1, {}, {}, {}, {}]
 ```
 
@@ -116,7 +116,7 @@ hint: test/fixtures/ffi/ladder.mjs exports 4 names: four, one, three, two; the d
 Exit 1; nothing ran.
 
 Pinned by tests, not by the transcript above:
-`packages/gleam_cli/test/eyg/cli/ffi_test.gleam:163` (arity 5 refused, message names the entry, the
+`languages/gmo/packages/gleam_cli/test/eyg/cli/ffi_test.gleam:test/eyg/cli/ffi_test.gleam` (arity 5 refused, message names the entry, the
 arity and the limit), `:175` (arity 0 and -1 named together in one message), `:183` (arity 1, 2, 3 and
 4 all run), `:199` (two missing exports listed together with what the module exports).
 

@@ -35,7 +35,7 @@ Classification of the 262 live hits (`grep -rn -i cultivar` over
   name`, "a cultivar", record-chain prose in guides, lock output
   ("Locked 1 cultivar"), `comparing_package_systems.md` history, and the
   historical `docs/world/proposed/cli-help-per-command.md` record.
-- **Out of scope**: uat transcripts/reports, `packages/gleam_cli/dist/`
+- **Out of scope**: uat transcripts/reports, `languages/gmo/packages/gleam_cli/dist/`
   (built artifact), no alias for the old verb.
 
 Status: done (goal `my13ghc6-dtzsmd`, 2026-12-23), concept noun

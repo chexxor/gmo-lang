@@ -30,9 +30,9 @@ their own `eyg_ir/eyg/ir/tree.mjs` (different inodes), so `instanceof`
 fails across them and `do_infer`'s case ladder falls through to its last
 alternative — every non-Reference node becomes a `Lookup` with an
 undefined reference. The spike imports everything from **one** build tree:
-`packages/gleam_cli/build/dev/javascript/`, which contains consistent
+`languages/gmo/packages/gleam_cli/build/dev/javascript/`, which contains consistent
 copies of `eyg_parser`, `eyg_analysis` and `eyg_ir`. Rebuild with the gate
-(`bin/agent/gate.sh gleam_cli`) or `cd packages/gleam_cli && gleam build
+(`bin/agent/gate.sh gleam_cli`) or `cd 1 && gleam build
 --target javascript`.
 
 Other harness facts, all measured while building it:

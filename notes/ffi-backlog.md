@@ -67,10 +67,10 @@ interpreter vs JS backend, or host body vs EYG body.
 **Why it mattered.** Every later performance milestone is unjustifiable without it. It also tells you
 which builtin is worth optimising at all - the answer may be "none".
 
-**Closed.** `packages/gleam_cli/bin/bench.mjs` runs one program through the reference interpreter and
+**Closed.** `languages/gmo/packages/gleam_cli/bin/bench.mjs` runs one program through the reference interpreter and
 through the emitted JavaScript, subtracts each side's own startup, and prints the median of N reps
-with a same-result column. Run: `gleam build` in `packages/gleam_cli`, then
-`node packages/gleam_cli/bin/bench.mjs --reps 11 --n 2000`. The numbers, the machine, the date and
+with a same-result column. Run: `gleam build` in `languages/gmo/packages/`, then
+`node languages/gmo/packages/gleam_cli/bin/bench.mjs --reps 11 --n 2000`. The numbers, the machine, the date and
 what the measurement does not cover are in `notes/ffi-benchmark-baseline.md`.
 
 **One correction to the item as written.** The "done when" line named `!string_concat` and
@@ -89,9 +89,9 @@ strings. Breaks that carry a value - `IncorrectTerm(expected, got)`, `Unrepresen
 package instead.
 
 **Closed.** A break now carries its payload in the same value grammar as a result. The decoders are
-`packages/gleam_interpreter/test/eyg/interpreter_test.gleam:118-130`
+`languages/gmo/packages/gleam_interpreter/test/eyg/interpreter_test.gleam:118-130`
 (`unrepresentable_decoder`, `incorrect_term_decoder`, inside `expectation_decoder`) and
-`packages/gleam_compiler/test/eyg/compile/spec_test.gleam:97-160` (`break_decoder`, which rebuilds the
+`languages/gmo/packages/gleam_compiler/test/eyg/compile/spec_test.gleam:97-160` (`break_decoder`, which rebuilds the
 payload as JSON so the emitted side can be compared structurally).
 
 The proof is in the fixtures, not in the prose. `spec/evaluation/builtins_suite.json` contains 77
@@ -123,21 +123,21 @@ alone would not pin it.
 ## 3. Enumerate the re-entrancy surface — DONE
 
 **Gap.** `!list_fold` re-enters the interpreter with a `Partial` value
-(`packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:296-314`) and resumes with whatever
+(`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:296-314`) and resumes with whatever
 effect row is in scope. `binary_fold`, `fix` and `fixed` do the same thing. Nobody wrote down which
 labels may cross the boundary, so milestone 6's `callbacks: none | labels(...)` field would have been
 a design invented in the abstract.
 
 **Closed.** The set is named and pinned by tests, and the contract states it as data:
 
-- `packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam:181`
+- `languages/gmo/packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam:181`
   `declared_kinds_match_the_runtime_test` asserts the reentrant entries are exactly
   `binary_fold, fix, fixed, list_fold` (`:202`), and asserts that set equals the set read off the
   runtime's own implementations (`runtime_reentrant_names`, `:144`).
-- `packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam:208`
+- `languages/gmo/packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam:208`
   `pure_entries_declare_no_callbacks_test` - a pure entry takes no function argument, so it has no
   callbacks to declare.
-- `packages/gleam_compiler/test/eyg/compile/builtin_contract_test.gleam:359`
+- `languages/gmo/packages/gleam_compiler/test/eyg/compile/builtin_contract_test.gleam:359`
   `reentrant_entries_are_the_ones_needing_the_effect_runtime_test` asserts the same set on the
   compiler side: the entries declared reentrant are exactly the ones whose emitted code needs the
   effect runtime.
@@ -171,9 +171,9 @@ Both sides now break the same way, and the shared suite pins it (item 2). So the
 refines rather than contradicts, and it is `attested` - not `checked`, because no test compares a
 guarded body against an unguarded one.
 
-**Closed.** The rule is `packages/gleam_analysis/src/eyg/analysis/precondition.gleam`: a call site is
+**Closed.** The rule is `languages/gmo/packages/gleam_analysis/src/eyg/analysis/precondition.gleam`: a call site is
 discharged when it is fully applied and both arguments are integer literals whose operator result the
-target represents exactly. `packages/gleam_compiler/src/eyg/compiler/js.gleam` asks the checker at each
+target represents exactly. `languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam` asks the checker at each
 call site and emits the operator instead of the guarded function:
 
 ```
@@ -183,10 +183,10 @@ $ eyg compile -c '!int_multiply(6, 7)'
 
 Four fixtures in `spec/evaluation/builtins_suite.json` assert the emitted text as well as the value - a
 new `emitted` field, read by `check_shape` in
-`packages/gleam_compiler/test/eyg/compile/spec_test.gleam` and ignored by the reference runtime. One of
+`languages/gmo/packages/gleam_compiler/test/eyg/compile/spec_test.gleam` and ignored by the reference runtime. One of
 them puts a discharged call next to a guarded call in the same program, so the two paths are pinned side
 by side rather than in two programs. Nine cases in
-`packages/gleam_analysis/test/eyg/analysis/precondition_test.gleam` pin the rule itself, including the
+`languages/gmo/packages/gleam_analysis/test/eyg/analysis/precondition_test.gleam` pin the rule itself, including the
 boundary: 2^53 - 1 discharged, 2^53 not.
 
 **Two decisions made while building it.** The discharge is per call site, not per term: the guarded
@@ -204,11 +204,11 @@ the guarded one.
 lane (item 11) that would promote the tier from `attested` to `checked`. The gain is asserted by the
 benchmark's 40 ms interpreter-versus-JS gap, not measured per call site.
 
-**One dependency change worth recording.** `packages/gleam_compiler/gleam.toml` now reads
+**One dependency change worth recording.** `languages/gmo/packages/gleam_compiler/gleam.toml` now reads
 `eyg_analysis = { path = "../gleam_analysis" }`. Before this, the compiler compiled against the
 Hex-published `eyg_analysis`, so a rule written in the analysis package was invisible to the backend.
-The same pattern already exists in `packages/loam/gleam.toml` and `packages/gleam_cli/gleam.toml` for
-the interpreter. Check it: `grep -n 'eyg_analysis' packages/gleam_compiler/gleam.toml`.
+The same pattern already exists in `languages/gmo/packages/loam/gleam.toml` and `languages/gmo/packages/gleam_cli/gleam.toml` for
+the interpreter. Check it: `grep -n 'eyg_analysis' languages/gmo/packages/gleam_compiler/gleam.toml`.
 
 ## 5. Ratify the attestation question at the hub — DECIDE
 
@@ -232,8 +232,8 @@ bounded check, proof), and what a consumer may infer from it.
 ## 6. Decide whether the contract describes the language or the platform — DECIDE
 
 **Gap.** Do the runtime's Gleam `@external` bindings
-(`packages/loam/src/loam/system.gleam:416`, `packages/pal/src/pal/system.gleam`, and the five in
-`packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam`) sit inside the contract or below the
+(`languages/gmo/packages/loam/src/loam/system.gleam:416`, `languages/gmo/packages/pal/src/pal/system.gleam`, and the five in
+`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam`) sit inside the contract or below the
 language? There are 42 of them in 12 files (37 distinct external names) and none of them is declared
 anywhere; the presentation lists every one.
 
@@ -261,8 +261,8 @@ break CID stability without breaking a rule.
 The verify command, which exits 0 on HEAD 588591a:
 
 ```
-grep -q 'Builtin(identifier: String)' packages/gleam_ir/src/eyg/ir/tree.gleam && ! grep -qE
-'(Rewrite|Substitution|Manifest|Foreign|Guard)\(' packages/gleam_ir/src/eyg/ir/tree.gleam
+grep -q 'Builtin(identifier: String)' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam && ! grep -qE
+'(Rewrite|Substitution|Manifest|Foreign|Guard)\(' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam
 ```
 
 It checks two things at once: the builtin node still carries only a label, and no rewrite-shaped
@@ -314,14 +314,14 @@ changes how a callback is resumed without any rule saying whether that is allowe
 **Done when.** After the callback rule is narrowed and pinned, a change that keeps every arity 1..4
 call site behaving identically, pinned by the suite from item 2.
 
-**A defect found while writing the case, closed on 2026-12-07.** `packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam:211-234`
+**A defect found while writing the case, closed on 2026-12-07.** `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam:211-234`
 builds a host builtin with cases for arity 1, 2, 3, 4 and a fallback arm of `state.Arity1`, and nothing
-validated the declared arity (`packages/gleam_cli/src/eyg/cli/internal/contract.gleam:238` decoded it
+validated the declared arity (`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam:238` decoded it
 with no bound). An arity-5 declaration was therefore accepted by the checker and
 mis-executed by the runtime - measured at HEAD `864e68d`:
 
 ```
-$ bun packages/gleam_cli/bin/eyg-dev.mjs --ffi five.mjs --certificate five.eygffi.json eval -c '!five(1, 2, 3, 4, 5)'
+$ bun languages/gmo/packages/gleam_cli/bin/eyg-dev.mjs --ffi five.mjs --certificate five.eygffi.json eval -c '!five(1, 2, 3, 4, 5)'
 error: function expected got: [1, {}, {}, {}, {}]
 ```
 
@@ -336,8 +336,8 @@ itself is still blocked - see item 14. See milestone 14 in `notes/ffi-plan.md`.
 ## 13. IR provenance: the document should know its source — NEW, unauthorised
 
 **Gap.** The parser stamps every node with a `Location(origin, source)`
-(`packages/loam/src/loam/source.gleam:32-34`) and the machine carries it through the CEK stack, but
-`to_block` (`packages/gleam_ir/src/eyg/ir/dag_json.gleam:222-224`) encodes the expression only, so a
+(`languages/gmo/packages/loam/src/loam/source.gleam:32-34`) and the machine carries it through the CEK stack, but
+`to_block` (`languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam:222-224`) encodes the expression only, so a
 published CID has no positions. A debugger cannot name the line a node came from, and two modules built
 from the same source have nothing in common except their own addresses.
 
@@ -355,8 +355,8 @@ common origin can be compared node by node. Design and recommendation:
 
 ## 14. Bound the declared arity — DONE for the bound, BLOCKED for the removal
 
-**Gap.** `packages/gleam_cli/src/eyg/cli/internal/contract.gleam:238` decoded `arity` with no bound;
-`packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam:211-234` builds the marshalling ladder, and its
+**Gap.** `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam:238` decoded `arity` with no bound;
+`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/ffi.gleam:211-234` builds the marshalling ladder, and its
 fallback arm silently maps anything above four to `Arity1`:
 
 ```gleam
@@ -377,7 +377,7 @@ redesign is waiting.
 **Closed 2026-12-07 (commit `5329630`).** `pub const max_host_arity = 4` sits in the decoder, and every
 declaration source - `--certificate`, the sibling `<stem>.eygffi.json`, the module's own `__eygFfi` -
 passes through `decode_entries`, so all three are bounded. Four tests pin it
-(`packages/gleam_cli/test/eyg/cli/ffi_test.gleam:163-196`): arity 1, 2, 3 and 4 run; 5, 0 and -1 are
+(`languages/gmo/packages/gleam_cli/test/eyg/cli/ffi_test.gleam:163-196`): arity 1, 2, 3 and 4 run; 5, 0 and -1 are
 refused before the run, with every out-of-range entry named in one message, and the message gives the
 entry, the declared arity, the limit and the file the declaration came from. The policy is
 `docs/world/decisions/ADR-006-host-binding-audit.md`.
@@ -403,8 +403,8 @@ host does not define them), Erlang is the friendliest (every NIF must have an Er
 is refused before it starts when a declaration names a binding the host cannot supply; the failure names
 every missing declaration, the file the declaration came from, and what the module exports; a declared
 arity has to be 1..4. The audit reports every miss now, not the first
-(`packages/gleam_cli/src/eyg/cli/internal/contract.gleam:455`, `missing_export_error` at `:515-569`),
-pinned by `packages/gleam_cli/test/eyg/cli/ffi_test.gleam:199`.
+(`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam:455`, `missing_export_error` at `:515-569`),
+pinned by `languages/gmo/packages/gleam_cli/test/eyg/cli/ffi_test.gleam:199`.
 
 **What is not built.** The audit sees the declarations the invocation names. A published CID carries no
 record of the bindings its term needs, so a module fetched from the hub still finds out one name at a
@@ -421,7 +421,7 @@ debug flag, which means it runs when someone thinks there is a bug - which is wh
 **Status, changed by item 4.** Items 1 and 4 are both done, so there is something to differential: the
 same builtin emitted guarded and emitted discharged. Each builtin still has one implementation per
 runtime, so the differential is between two emissions of one term rather than two bodies. The harness in
-`packages/gleam_cli/bin/bench.mjs` already runs the same IR through both runtimes and compares the printed
+`languages/gmo/packages/gleam_cli/bin/bench.mjs` already runs the same IR through both runtimes and compares the printed
 result; making that a CI lane is a small port of the same idea.
 
 **Done when.** A CI lane that runs the runtime's implementation and the fast body over the suite
@@ -436,9 +436,9 @@ has no depth rule, the implementation has a stack.
 **The evidence, reproducible on HEAD.** A literal list of 300 integers:
 
 ```
-$ node packages/gleam_cli/bin/eyg-dev.mjs eval -c '[0,1,...,299]'
+$ node languages/gmo/packages/gleam_cli/bin/eyg-dev.mjs eval -c '[0,1,...,299]'
 RangeError: Maximum call stack size exceeded   (eyg_ir/eyg/ir/tree.mjs:662, the defunctionalised fold)
-$ bun  packages/gleam_cli/bin/eyg-dev.mjs eval -c '[0,1,...,299]'
+$ bun  languages/gmo/packages/gleam_cli/bin/eyg-dev.mjs eval -c '[0,1,...,299]'
 the same program, printed - a host with a larger stack gets further
 ```
 
@@ -450,7 +450,7 @@ property nobody has measured, and the fix is a choice: bound depth in the checke
 a clean error, or make the walk iterative so the depth is the heap's. Either needs a number first.
 
 **Cost.** Medium. The measurement is a loop over increasing term depth in both runtimes, a few lines on
-top of `packages/gleam_cli/bin/bench.mjs`. The iterative fix rewrites `eyg/ir/tree.gleam`'s fold, which
+top of `languages/gmo/packages/gleam_cli/bin/bench.mjs`. The iterative fix rewrites `eyg/ir/tree.gleam`'s fold, which
 `list_builtins`, `list_references`, the purity pass and the CID path all use, so it touches everything
 that walks a term.
 

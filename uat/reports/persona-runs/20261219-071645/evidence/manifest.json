@@ -50,7 +50,7 @@
         {
           "page": "guides/build/ir_backends.md (opening)",
           "belief": "IR node shape is defined in the build tier",
-          "why": "It points at guides/internals/ir.md and packages/gleam_ir/src/eyg/ir/tree.gleam + spec/ \u2014 outside the build tier (internals is a wall for this run)."
+          "why": "It points at guides/internals/ir.md and languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam + spec/ \u2014 outside the build tier (internals is a wall for this run)."
         }
       ],
       "doc_verdicts": [
@@ -84,7 +84,7 @@
         "guides/build/ir_backends.md (contract: 10 backend rules; plug-in diagram; staged design; spikes; Perform/Handle/Reference refusals; what may change)",
         "guides/build/implementing.md (conformance bar: 4 suites; steps: get IR, evaluate, declare effects, run suites, diagnostics)"
       ],
-      "integrator_wall": "Node taxonomy/encoding and semantics live outside the build tier: ir_backends.md sends the reader to guides/internals/ir.md and packages/gleam_ir/src/eyg/ir/tree.gleam + spec/; implementing.md assumes 'the IR semantics reference is open next to you' (/guides/ir-semantics-reference, absent from guides/build/) and points at source files (packages/gleam_parser, packages/loam/.../computer.gleam) and spec/*.json suites. Build tier states WHAT a backend must satisfy, not the node definitions needed to write one.",
+      "integrator_wall": "Node taxonomy/encoding and semantics live outside the build tier: ir_backends.md sends the reader to guides/internals/ir.md and languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam + spec/; implementing.md assumes 'the IR semantics reference is open next to you' (/guides/ir-semantics-reference, absent from guides/build/) and points at source files (languages/gmo/packages/, languages/gmo/packages/loam/.../computer.gleam) and spec/*.json suites. Build tier states WHAT a backend must satisfy, not the node definitions needed to write one.",
       "shared_pages": [
         "guides/build/implementing.md (explicit bridge: 'Embedding instead of implementing' lists both embedding guides; Step 3 effects)",
         "guides/build/extern.md (host linking via loam/link; CLI --answer for run; delegates host evaluation to embedding_in_gleam.md)",

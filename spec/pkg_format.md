@@ -49,7 +49,7 @@ paths that keep it - and the one path that does not, named as a defect.
   fixed point of the hash, which no builder computes bottom-up. Nothing lands
   a cyclic pair either: the store re-hashes every block under the name it is
   filed by (`verify_store_block` in
-  [packages/loam/src/loam/execute.gleam](../packages/loam/src/loam/execute.gleam)),
+  [languages/gmo/packages/loam/src/loam/execute.gleam](../packages/loam/src/loam/execute.gleam)),
   and the hub client recomputes the CID from the bytes it parses before it
   answers. A block that does not hash to its name is refused at both doors.
 - **A published module carries no relative reference.** `eyg share` and
@@ -63,7 +63,7 @@ paths that keep it - and the one path that does not, named as a defect.
 
 **The run-time loop does not refuse, and that is a defect, not semantics.**
 The effect loop `eyg run`, `eyg eval` and `eyg script` evaluate with
-([packages/loam/src/loam/execute.gleam](../packages/loam/src/loam/execute.gleam))
+([languages/gmo/packages/loam/src/loam/execute.gleam](../packages/loam/src/loam/execute.gleam))
 carries no visited set on the relative lookup: a cyclic local import
 re-reads, re-parses and re-evaluates the cycle until the process is killed.
 Measured 2026-12-16: a three-file cycle under `eyg run` exceeded a 15-second
@@ -154,7 +154,7 @@ re-hash under its own code, but no consumer reads it.
 | `eyg/sourcemap/1` | `0x300003` |
 | `eyg/release/1` | `0x300004` |
 
-The registry lives in code in `packages/gleam_ir/src/eyg/ir/attachment.gleam`
+The registry lives in code in `languages/gmo/packages/gleam_ir/src/eyg/ir/attachment.gleam`
 and is mirrored here; a new tag appends a row and a code, never reuses
 one. A 39-byte CIDv1 encodes to 63 base32 characters, 71 with the `blocks/`
 prefix - under the 100-character ustar name limit.
@@ -177,7 +177,7 @@ Each source of variation is closed:
   manifest order, ended by two 512-byte zero blocks.
 
 The conformance test in
-[packages/gleam_cli/test/eyg/cli/pack_test.gleam](../packages/gleam_cli/test/eyg/cli/pack_test.gleam)
+[languages/gmo/packages/gleam_cli/test/eyg/cli/pack_test.gleam](../packages/gleam_cli/test/eyg/cli/pack_test.gleam)
 pins this: it packs the same tree in two sandboxes that differ in cwd and
 `HOME` and asserts the bundles are byte-identical. A pack whose bytes move
 with the machine breaks that test, not this file.
@@ -205,7 +205,7 @@ hard minimum is one root delivered: a bundle exists to deliver something.
 | manifest stating an unknown spec | `bundle.parse` | refuses: `the bundle states spec ...; this toolchain knows eyg/pkg/1` | `parse_refuses_a_spec_it_does_not_know_test` |
 
 The tests live in
-[packages/gleam_cli/test/eyg/cli](../packages/gleam_cli/test/eyg/cli): the
+[languages/gmo/packages/gleam_cli/test/eyg/cli](../packages/gleam_cli/test/eyg/cli): the
 first two rows in `pack_test.gleam`, the third in `add_test.gleam`, the rest
 in `bundle_test.gleam`.
 

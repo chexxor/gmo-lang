@@ -67,9 +67,9 @@ not an abstraction.
 | `website/src/website/guide_highlight.gleam:83, 86` | `supportsLanguage`, `highlight` |
 
 And a third kind, which the count misses entirely: the JavaScript the backend writes as a string.
-`packages/gleam_compiler/src/eyg/compiler/js.gleam` emits `Number.isSafeInteger(result)` directly -
+`languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam` emits `Number.isSafeInteger(result)` directly -
 not a Gleam `@external`, not in any contract, and now discharged by
-`packages/gleam_analysis/src/eyg/analysis/precondition.gleam` at call sites the term proves safe.
+`languages/gmo/packages/gleam_analysis/src/eyg/analysis/precondition.gleam` at call sites the term proves safe.
 
 **The behaviour claim that rests on all this** is in `guides/use/builtins_reference.md`: "Builtins have
 the same behaviour over all EYG implementations." What makes it checkable is `spec/evaluation/`: 120

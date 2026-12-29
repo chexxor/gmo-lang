@@ -3,10 +3,10 @@ id: surface-envelope
 type: adr
 owner: delegate
 status: current
-verified_at: 2026-12-28
-verify: "grep -q 'Header(version: Int, roots: List(v1.Cid))' packages/gleam_ir/src/eyg/ir/car.gleam && grep -q 'Car(header: Header, blocks:' packages/gleam_ir/src/eyg/ir/car.gleam && grep -q 'pub fn from_tree' packages/gleam_ir/src/eyg/ir/cid.gleam && grep -q 'rule_mapping: List(#(String, policy.Rule))' packages/gleam_cli/src/eyg/cli/overlay.gleam && grep -q 'pub fn match_rules(' packages/touch_grass/src/touch_grass/policy.gleam && grep -q 'pub fn decide(' packages/touch_grass/src/touch_grass/policy.gleam && ! grep -q 'Outbox' packages/gleam_ir/src/eyg/ir/tree.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'Header(version: Int, roots: List(v1.Cid))' languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam && grep -q 'Car(header: Header, blocks:' languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam && grep -q 'pub fn from_tree' languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam && grep -q 'rule_mapping: List(#(String, policy.Rule))' languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam && grep -q 'pub fn match_rules(' languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam && grep -q 'pub fn decide(' languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam && ! grep -q 'Outbox' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam"
 confidence: high
-sources: [packages/gleam_ir/src/eyg/ir/car.gleam, packages/gleam_ir/src/eyg/ir/cid.gleam, packages/gleam_ir/src/eyg/ir/dag_json.gleam, packages/gleam_cli/src/eyg/cli/overlay.gleam, packages/touch_grass/src/touch_grass/policy.gleam, packages/hub/src/hub/modules/bundle.gleam, spec/README.md, spec/ir_suite.json, spec/evaluation/effects_suite.json, guides/build/ir_backends.md, docs/world/proposed/ir-version-attribute.md, docs/world/proposed/attestation-record.md, docs/world/proposed/repository-architecture.md]
+sources: [languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/dag_json.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam, languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam, languages/gmo/packages/hub/src/hub/modules/bundle.gleam, spec/README.md, spec/ir_suite.json, spec/evaluation/effects_suite.json, guides/build/ir_backends.md, docs/world/proposed/ir-version-attribute.md, docs/world/proposed/attestation-record.md, docs/world/proposed/repository-architecture.md]
 supersedes: null
 superseded_by: null
 ---
@@ -24,7 +24,7 @@ the host reads it, decides whether to honour it, and the decision goes through t
 ## Why
 
 The current state: `overlay.setup` takes `rule_mapping: List(#(String, policy.Rule))`
-(`packages/gleam_cli/src/eyg/cli/overlay.gleam:106`) and `policy.match_rules` filters the
+(`languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam:106`) and `policy.match_rules` filters the
 harness to the effects the mapping mentions. The surface is a property of the runner: two
 `rule_mapping`s, two surfaces. Extending the surface means touching the CLI.
 
@@ -37,12 +37,12 @@ request, the host should grant.
 The CAR envelope solves the same problem without inverting the control:
 
 - **The envelope is not hashed.** `cid.from_tree` hashes the term block only
-  (`packages/gleam_ir/src/eyg/ir/cid.gleam:8-22`); the CAR header is separate
-  (`packages/gleam_ir/src/eyg/ir/car.gleam:15-22`). Adding a field to the header changes no
+  (`languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam:8-22`); the CAR header is separate
+  (`languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam:15-22`). Adding a field to the header changes no
   CID, breaks no address, and requires no migration of published modules.
 - **The host stays normative.** The declaration in the envelope is a request, not a grant.
   The runner reads it, compares it against the session's entitlements, and the decision goes
-  through `policy.decide` (`packages/touch_grass/src/touch_grass/policy.gleam:233-251`). A program
+  through `policy.decide` (`languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam:233-251`). A program
   cannot widen the platform by shipping its own rules; it may only ask for a narrower surface
   inside the grant, and the runner may still refuse it. The ordering is decided in
   [ADR-005-grant-precedence](../decisions/ADR-005-grant-precedence.md).
@@ -74,12 +74,12 @@ the harness not mentioned by a rule is filtered out").
 
 The CAR header is written by `car.encode` with a comment about writing fields in the order
 real archives use so a read-write round trip is byte identical
-(`packages/gleam_ir/src/eyg/ir/car.gleam:118-119`). Adding a field changes that round trip;
+(`languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam:118-119`). Adding a field changes that round trip;
 the change must be made in both `encode` and `decode` in the same commit or archives will
 stop reproducing themselves.
 
 The hub currently reads the CAR only to extract the root CID and the modules reachable
-through `Reference(Content(cid))` nodes (`packages/hub/src/hub/modules/bundle.gleam:84-92`).
+through `Reference(Content(cid))` nodes (`languages/gmo/packages/hub/src/hub/modules/bundle.gleam:84-92`).
 A block the term does not reference is dropped before insertion. The envelope declaration is
 not a block; it is a field in the header. The hub would need to keep and surface the header
 field, mirroring the approach `ir-version-attribute` proposes for the dialect version.
@@ -157,13 +157,13 @@ by what, beside the module.
 Run 2026-12-05 from the repository root; every command below exits 0:
 
 ```sh
-grep -n 'Header(version: Int, roots: List(v1.Cid))' packages/gleam_ir/src/eyg/ir/car.gleam
-grep -n 'pub fn from_tree' packages/gleam_ir/src/eyg/ir/cid.gleam
-grep -n 'rule_mapping: List(#(String, policy.Rule))' packages/gleam_cli/src/eyg/cli/overlay.gleam
-grep -n 'pub fn decide(' packages/touch_grass/src/touch_grass/policy.gleam
+grep -n 'Header(version: Int, roots: List(v1.Cid))' languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam
+grep -n 'pub fn from_tree' languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam
+grep -n 'rule_mapping: List(#(String, policy.Rule))' languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam
+grep -n 'pub fn decide(' languages/gmo/packages/touch_grass/src/touch_grass/policy.gleam
 ```
 
-`! grep -q 'Outbox' packages/gleam_ir/src/eyg/ir/tree.gleam` confirms the IR node does not
+`! grep -q 'Outbox' languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam` confirms the IR node does not
 exist (and is not proposed here). The criteria applied in this review are
 `notes/judging-a-language-change.md` and the envelope precedent from
 `docs/world/proposed/ir-version-attribute.md`.

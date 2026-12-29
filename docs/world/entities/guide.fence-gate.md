@@ -3,10 +3,10 @@ id: guide.fence-gate
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-28
-verify: 'G=guides/internals/class_dictionaries.md; S=guides/learn/syntax.md; T=packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam; test -f "$T" && [ "$(grep -cE "^.{3}eyg$" "$G")" = 21 ] && [ "$(grep -cE "^// (run|eval|check|elaborate)$" "$G")" = 21 ] && [ "$(grep -c "^// -> " "$G")" = 31 ] && [ "$(grep -c "^// error:" "$G")" = 5 ] && [ "$(grep -c "^// needs:" "$G")" = 8 ] && [ "$(grep -cE "^// (run|eval|check|elaborate)" "$S")" = 2 ] && [ "$(grep -c "^// -> " "$S")" = 2 ] && [ "$(grep -c "^// error:" "$S")" = 1 ] && grep -q every_fence_in_the_guide_runs_test "$T" && grep -q guides/learn/syntax.md "$T" && grep -q "173 passed, no failures" "$G"'
+verified_at: 2026-12-29
+verify: 'G=guides/internals/class_dictionaries.md; S=guides/learn/syntax.md; T=languages/gmo/packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam; test -f "$T" && [ "$(grep -cE "^.{3}eyg$" "$G")" = 21 ] && [ "$(grep -cE "^// (run|eval|check|elaborate)$" "$G")" = 21 ] && [ "$(grep -c "^// -> " "$G")" = 31 ] && [ "$(grep -c "^// error:" "$G")" = 5 ] && [ "$(grep -c "^// needs:" "$G")" = 8 ] && [ "$(grep -cE "^// (run|eval|check|elaborate)" "$S")" = 2 ] && [ "$(grep -c "^// -> " "$S")" = 2 ] && [ "$(grep -c "^// error:" "$S")" = 1 ] && grep -q every_fence_in_the_guide_runs_test "$T" && grep -q guides/learn/syntax.md "$T" && grep -q "173 passed, no failures" "$G"'
 confidence: high
-sources: [guides/internals/class_dictionaries.md, packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam, README.md, guides/learn/syntax.md]
+sources: [guides/internals/class_dictionaries.md, languages/gmo/packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam, README.md, guides/learn/syntax.md]
 supersedes: null
 superseded_by: null
 ---
@@ -24,7 +24,7 @@ there a fence is executed only when it carries a mode line; measured at the same
 carries 2 mode lines, 2 recorded outputs and 1 recorded error. On the class-dictionary page
 every fence still has to carry a mode line.
 
-`packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam` reads the guide, splits it into
+`languages/gmo/packages/gleam_cli/test/eyg/cli/guide_fences_test.gleam` reads the guide, splits it into
 fences, and executes each one through the real CLI entry points: `eyg/cli/run.execute`,
 `eyg/cli/eval.execute`, `eyg/cli/check.execute`, or `eyg/cli/elaborate.execute` against the
 class table in the nearest preceding `json` fence. A mode line may name the opt-in flag the
@@ -33,7 +33,7 @@ the flag, one that does not is run without it. A fence with no mode line, a fenc
 recorded result, a recorded output that differs from what the command printed, or a fence
 that fails without recording an error all fail the test.
 
-`gleam test --target javascript --runtime bun` in `packages/gleam_cli` prints
+`gleam test --target javascript --runtime bun` in `languages/gmo/packages/` prints
 `173 passed, no failures`, exit 0, at this revision.
 
 ## Not this

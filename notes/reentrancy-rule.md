@@ -12,7 +12,7 @@ Trade-off recorded so the next session does not read `callbacks` as a guarantee.
 
 `fix`, `binary_fold`, `list_fold` and `fixed` take an EYG function and call it back. They do it by
 pushing a continuation: `do_list_fold`
-(`packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:296-314`) resumes with
+(`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:296-314`) resumes with
 `Apply(Partial(Builtin("list_fold"), [rest]), env)`, `do_fix` (`:27-28`) with
 `Partial(Builtin("fixed"), [builder])`. Re-entry is a normal application in the CEK machine, so the
 callback runs in the environment - and therefore the effect row - that was in scope at the call site.
@@ -22,7 +22,7 @@ A declared builtin type is a row-polymorphic arrow: `list_fold`'s callback is
 (`spec/builtins.json`, the `type` of `list_fold`). The value of that variable is decided by the
 program, not by the builtin. So "the callback may perform only these labels" cannot be written in the
 declaration; it can only be checked once the row is inferred. That is why the rule sits in the
-`Apply` branch (`packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:450`,
+`Apply` branch (`languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/levels_j/contextual.gleam:450`,
 `callback_is_within_declaration` at `:738-768`) rather than in the contract's type.
 
 ## The ordering decision, and why it was right
@@ -35,7 +35,7 @@ Two commits, one day apart:
 
 Declaring first made the set testable before the rule had teeth: the four reentrant entries had to be
 named, and `pure_entries_declare_no_callbacks_test`
-(`packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam:208`) makes a pure entry
+(`languages/gmo/packages/gleam_interpreter/test/eyg/builtin_contract_test.gleam:208`) makes a pure entry
 impossible to mislabel. Declaring costs a field and a test; enforcing costs a unification-site change
 and a decision about what a row subset means. Shipping the field first meant milestone 6 could be
 half done and still be honest - the contract states the rule, the guide says the rule is not enforced.
@@ -49,7 +49,7 @@ one value.
 `callback_is_within_declaration` filters the labels of `binding.resolve(effect_of_callback_row)`
 against `allowed`. The callback's row variable unifies with the row threaded through the call site,
 so the resolved row is the ambient granted surface plus whatever the callback performs. Measured on
-HEAD (`bun packages/gleam_cli/bin/eyg-dev.mjs --contract <copy of spec/builtins.json with list_fold
+HEAD (`bun languages/gmo/packages/gleam_cli/bin/eyg-dev.mjs --contract <copy of spec/builtins.json with list_fold
 narrowed> check <file>`):
 
 | `list_fold` `callbacks` | callback performs | result |

@@ -18,16 +18,16 @@ end-to-end.
 
 ## Fact 1 — generalisation at the definition
 
-- `packages/gleam_analysis/src/eyg/analysis/inference/
+- `languages/gmo/packages/gleam_analysis/src/eyg/analysis/inference/
   levels_j/contextual.gleam:535-539` — `poly_type`
   resolves the checked type and calls
   `binding.gen(mono, 0, bindings)`.
-- `packages/gleam_analysis/src/eyg/analysis/type_/
+- `languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/
   binding.gleam:67-76` — `gen` at `level 0` marks every
   unbound variable whose binding level is `> 0` as
   `t.Var(#(True, i))` — quantified. Bound variables
   are followed through.
-- Export paths use `poly_type`: `packages/gleam_cli/
+- Export paths use `poly_type`: `languages/gmo/packages/gleam_cli/`
   src/eyg/cli/internal/resolve.gleam:55` (`check_loop`
   `Done`), and the same function in `check.gleam`,
   `hub/src/hub/modules/controller.gleam`,
@@ -63,7 +63,7 @@ end-to-end.
 ## Running tests (2026-12-24)
 
 Both forms pass end-to-end in
-`packages/gleam_analysis/test/eyg/analysis/class_/
+`languages/gmo/packages/gleam_analysis/test/eyg/analysis/class_/
 elaborate_test.gleam`:
 
 - `imported_dictionary_function_serves_int_and_string_test`
@@ -73,6 +73,6 @@ elaborate_test.gleam`:
   sugared (hole) form: selections are
   `add add_int int` and `add add_string string`.
 
-Full `gleam test` in `packages/gleam_analysis`: 158
+Full `gleam test` in `languages/gmo/packages/`: 158
 passed, no failures, exit 0. F1-A fallback not
 needed.

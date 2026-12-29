@@ -20,13 +20,13 @@ softens the operator's Q3(c) choice.
 
 All eleven files the specialist named exist on this branch
 (`chexxor`, not `modula`): the class machinery in
-`packages/gleam_analysis/src/eyg/analysis/class_/`
+`languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/`
 (`elaborate.gleam`, `canonical.gleam`), the inference
 surface (`inference/levels_j/contextual.gleam`,
 `type_/binding/unify.gleam`, `type_/isomorphic.gleam`,
-`precondition.gleam`), the CLI (`packages/gleam_cli/src/eyg/cli/{check,elaborate}.gleam`
+`precondition.gleam`), the CLI (`languages/gmo/packages/gleam_cli/src/eyg/cli/{check,elaborate}.gleam`
 and their tests), and
-`packages/gleam_analysis/test/eyg/analysis/class_/elaborate_test.gleam`.
+`languages/gmo/packages/gleam_analysis/test/eyg/analysis/class_/elaborate_test.gleam`.
 The classes feature is an elaborated, tested subsystem.
 Nothing about its *behaviour* was verified — Q1/Q2 below
 are still open.

@@ -2,7 +2,7 @@
 # A machine-checked mirror of the class-dictionary selection pass
 
 This file mirrors, in plain Lean 4 (no mathlib), the class-dictionary selection pass
-of `packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam` and the type
+of `languages/gmo/packages/gleam_analysis/src/eyg/analysis/class_/elaborate.gleam` and the type
 machinery it leans on, and proves the theses `notes/formal-proof-plan.md` lists as
 0-7. Every definition carries a comment naming the Gleam file, the function and the
 blob sha it mirrors.
@@ -1497,7 +1497,7 @@ The rules of `notes/metatheory-class-dictionaries.md`, section "The selection ru
 of that note and cites the line the rule is on, so the two files read side by side.
 
 These relations mirror the *note*, not a Gleam function. Nothing in this section is
-assumed to agree with `packages/gleam_analysis`: the theorems after it are what say a
+assumed to agree with `languages/gmo/packages/`: the theorems after it are what say a
 mirrored function coincides with a rule, and those theorems are the content. A
 derivation in one of these relations is a proof tree whose leaves are premises about
 the mirrored functions.
@@ -4526,7 +4526,7 @@ theorem lexChars_invalid : lexCharsF 10 "+".toList = none := rfl
 theorem lexChars_let : lexCharsF 10 "let".toList = some [Tok.letTok] := rfl
 theorem lexChars_arrow : lexCharsF 10 "->".toList = some [Tok.arrow] := rfl
 
-/-! ### `packages/gleam_parser/src/eyg/parser/parser.gleam` (blob 3df6966c54cabbecd034baeacb490030d6c5a581) -/
+/-! ### `languages/gmo/packages/gleam_parser/src/eyg/parser/parser.gleam` (blob 3df6966c54cabbecd034baeacb490030d6c5a581) -/
 -- Fuelled parser for the fragment, mirroring `eyg/parser/parser.gleam#expression`
 -- (blob 3df6966c54cabbecd034baeacb490030d6c5a581) for the forms above:
 -- `Name` → `Variable`, `Integer` → the integer leaf (`other 1`, as in

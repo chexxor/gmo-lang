@@ -22,7 +22,7 @@ Projects in this repo introduce extra contraints, over regular programming langu
 
 ## Resources
 
-- For the full CLI reference see [`packages/gleam_cli/README.md`](./packages/gleam_cli/README.md).
+- For the full CLI reference see [`languages/gmo/packages/cloud/README.md`](./languages/gmo/packages/cloud/README.md).
 - How a command reports a failure, in text or as JSON, is in [`guides/use/cli.md`](./guides/use/cli.md).
 - To create, protect, and use publishing identities see [`guides/use/managing_signatories.md`](./guides/use/managing_signatories.md).
 - The language syntax is described in [`guides/learn/syntax.md`](./guides/learn/syntax.md), including the opt-in `"""` string blocks.

@@ -8,7 +8,7 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/crowdhailer/eyg-lang.git",
-    "directory": "packages/vscode-eyg"
+    "directory": "languages/gmo/packages/"
   },
   "engines": {
     "vscode": "^1.85.0"

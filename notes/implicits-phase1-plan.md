@@ -256,10 +256,10 @@ for revisiting it. The macro roadmap mirrors these in
    `{op: a -> a -> a}` therefore accepts `{op, zero}` by
    ordinary unification — width polymorphism, not subtyping.
    **Verdict proven 2026-12-25:**
-   `packages/gleam_analysis/test/eyg/analysis/type_/binding/unify_test.gleam#open_row_accepts_wider_record_test`
+   `languages/gmo/packages/gleam_analysis/test/eyg/analysis/type_/binding/unify_test.gleam#open_row_accepts_wider_record_test`
    unifies an open `{op}` row against closed `{op, zero}` and
    asserts the tail binds to `RowExtend("zero", Integer, Empty)`;
-   `gleam test` in `packages/gleam_analysis`: 160 passed.
+   `gleam test` in `languages/gmo/packages/`: 160 passed.
    No toolchain change is needed for open rows.
 2. **Literal-rewrite vs resolution — literal-rewrite wins
    for `--macros`.** Insertion keys on literal types only

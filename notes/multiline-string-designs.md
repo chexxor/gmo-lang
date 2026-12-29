@@ -332,10 +332,10 @@ raw text, printing it back is not unique. See the decision in the ADR.
   (JavaScript's TRV) are exactly the ones that need a node of their own. So the
   choice of semantics decides whether the IR needs a new node — and the out-of-scope
   rule for this work is "no new IR node".
-- The structured editor (`packages/morph`) prints the IR. If the value is a single
+- The structured editor (`languages/gmo/packages/`) prints the IR. If the value is a single
   string, printing is only a question of choosing a rendering, not of preserving two
   values. Uniqueness of the rendering is what the editor tests must pin down.
-- The lexer in `packages/gleam_parser/src/eyg/parser/lexer.gleam` already reports
+- The lexer in `languages/gmo/packages/gleam_parser/src/eyg/parser/lexer.gleam` already reports
   `UnterminatedString` and `InvalidEscape` as tokens and the parser turns them into
   errors, so the unterminated-delimiter failure mode has an existing home.
 - **EYG already accepts raw newlines inside an ordinary `"..."` literal.** The

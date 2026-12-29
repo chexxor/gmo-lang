@@ -3,10 +3,10 @@ id: cli.run-effect-path
 type: entity
 owner: delegate
 status: current
-verified_at: 2026-12-28
-verify: "grep -q 'computer.extrinsic(effect, meta.origin)' packages/loam/src/loam/execute.gleam && ! grep -q policy packages/loam/src/loam/execute.gleam"
+verified_at: 2026-12-29
+verify: "grep -q 'computer.extrinsic(effect, meta.origin)' languages/gmo/packages/loam/src/loam/execute.gleam && ! grep -q policy languages/gmo/packages/loam/src/loam/execute.gleam"
 confidence: high
-sources: [packages/loam/src/loam/execute.gleam, packages/loam/src/loam/platform/computer.gleam, packages/gleam_cli/src/eyg/cli/run.gleam, packages/gleam_cli/src/eyg/cli/eval.gleam]
+sources: [languages/gmo/packages/loam/src/loam/execute.gleam, languages/gmo/packages/loam/src/loam/platform/computer.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/run.gleam, languages/gmo/packages/gleam_cli/src/eyg/cli/eval.gleam]
 supersedes: null
 superseded_by: null
 ---
@@ -14,7 +14,7 @@ superseded_by: null
 # One-shot EYG evaluation is not gated
 
 `eyg run`, `eyg eval` and `eyg script` evaluate a program and hand unhandled effects
-straight to the host: `packages/loam/src/loam/execute.gleam:84-92` turns an
+straight to the host: `languages/gmo/packages/loam/src/loam/execute.gleam:src/loam/execute.gleam-92` turns an
 unhandled effect into `computer.cast(label, lift)` then
 `computer.extrinsic(effect, meta.origin)`, and nothing in that file consults a policy.
 A program run this way can read, write and delete any file this user can, and can
@@ -28,7 +28,7 @@ EYG program itself does not constrain that run.
 ## Not this
 
 Not the gate mechanism - that is `overlay.policy-gate`, reached from `eyg overlay`
-(`packages/gleam_cli/src/eyg/cli/overlay.gleam`) and, for one-shot commands, from the
-`--policy` flag handled in `packages/gleam_cli/src/eyg/cli/policy_runner.gleam`. Not a claim about the
+(`languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam`) and, for one-shot commands, from the
+`--policy` flag handled in `languages/gmo/packages/gleam_cli/src/eyg/cli/policy_runner.gleam`. Not a claim about the
 CLI's own effects being wrong; the effects are as `packages.loam-effects` says, this
 claim is only about which of them a caller may perform.

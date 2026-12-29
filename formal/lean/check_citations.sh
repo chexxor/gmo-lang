@@ -196,7 +196,7 @@ fi
 # kind of sentence that invites a wrong reading of what the proof covers. Both directions are
 # checked: every command the source wires is named in the guide, and the stale claim is
 # refused wherever it appears.
-reach=$(grep -rlE 'opt_in\.(with_classes|elaborate_tree)' packages/gleam_cli/src/eyg/cli | sed 's#.*/##; s#\.gleam$##' | sort)
+reach=$(grep -rlE 'opt_in\.(with_classes|elaborate_tree)' languages/gmo/packages/gleam_cli/src/eyg/cli | sed 's#.*/##; s#\.gleam$##' | sort)
 badreach=$(mktemp)
 for c in $reach; do
   grep -q "eyg $c" guides/internals/class_dictionaries.md || echo "guides/internals/class_dictionaries.md never names eyg $c, which calls opt_in.with_classes or opt_in.elaborate_tree" >> "$badreach"
@@ -217,7 +217,7 @@ rm -f "$badreach"
 reach_count=$(printf '%s\n' "$reach" | grep -c .)
 
 # Gleam source lines quoted in the reader documents, of the shape
-#   # packages/.../file.gleam:122:  the text of line 122
+#   # languages/gmo/packages/.../file.gleam:122:  the text of line 122
 # That is a claim about one specific line of one specific file, and until now nothing read it.
 # The gate re-reads the file and compares, trimmed.
 quotes=$(for f in $docs; do fold "$f"; done | grep -E '^[[:space:]]*# *[A-Za-z0-9_/.-]+\.gleam:[0-9]+: ' || true)
@@ -250,7 +250,7 @@ rm -f "$badquote"
 # Bare citations into Gleam source, `path/file.gleam:NNN` or `:NNN-MMM`. They quote no text, so
 # the gate cannot check what the line says; it checks that the path resolves to exactly one
 # file in the tree and that the cited line is inside it.
-gitfiles=$(git ls-files 'packages/*/*.gleam')
+gitfiles=$(git ls-files 'languages/gmo/packages/*/*.gleam')
 badpath=$(mktemp)
 path_count=0
 for c in $(for f in $docs; do fold "$f"; done | grep -ohE '[A-Za-z0-9_/.-]+\.gleam:[0-9]+(-[0-9]+)?' | sort -u); do

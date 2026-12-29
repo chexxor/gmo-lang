@@ -15,7 +15,7 @@ member of a type.
 # What exists already
 
 - IR nodes: `Tag(label: String)`, `Case(label: String)`, `NoCases` in
-  `packages/gleam_ir/src/eyg/ir/tree.gleam:35-37`.
+  `languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam:35-37`.
 - `match` has an else branch (`| (_) -> ...`), so exhaustiveness is a runtime concern, not a
   static one.
 - Built-in tag values `True`, `False`, `Eq`, `Lt`, `Gt` are hard-coded in the interpreter and the
@@ -26,7 +26,7 @@ member of a type.
 1. Is an enum a new IR node, or sugar over `Tag`? A new node changes the IR, and the IR is the
    declared stable interface (`spec/README.md`) and the thing published modules are content
    addresses of. Adding a constructor is a compatibility event, not a syntax change.
-2. Where does exhaustiveness live? The class-dictionary pass in `packages/gleam_analysis` and the
+2. Where does exhaustiveness live? The class-dictionary pass in `languages/gmo/packages/` and the
    Lean mirror in `formal/lean/Theorems.lean` cite `notes/metatheory-class-dictionaries.md` by line
    number. A new node means a new rule, a new mirror definition, and re-derived citations in the
    same commit.

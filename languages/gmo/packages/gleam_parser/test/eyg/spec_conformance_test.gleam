@@ -54,7 +54,7 @@ fn suite_decoder() {
 }
 
 fn suite() {
-  simplifile.read_bits("../../spec/ir_suite.json")
+  simplifile.read_bits("../../../../spec/ir_suite.json")
   |> should.be_ok
   |> json.parse_bits(suite_decoder())
   |> should.be_ok

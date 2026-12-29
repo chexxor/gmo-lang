@@ -14,8 +14,8 @@ feature; the internals — the pass, the naming convention, the failure modes
 — are in
 [`guides/internals/class_dictionaries.md`](/guides/class-dictionaries).
 
-**Status: experimental and opt-in.** Nothing changes unless you pass a class
-table with `--classes <table>` (or `--table <table>` to `eyg elaborate`).
+**Status: experimental, opt-in, and gmo only.** Nothing changes unless you pass a class
+table with `--classes <table>` (or `--table <table>` to `eyg elaborate`); the flag exists only in the gmo binary — upstream EYG has no `--classes`.
 Without the flag, a class name is an ordinary undefined variable, exactly as
 it was before the feature existed. The `--classes` flag itself is a candidate
 for deprecation in favour of a userland version; see

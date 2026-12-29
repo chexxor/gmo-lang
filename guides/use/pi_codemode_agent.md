@@ -15,7 +15,7 @@ before the host performs it. A denied effect is an EYG error such as
 `write_file denied by policy: /abs/path` and nothing happened on disk, so the
 model can read the permission it was refused and act on it.
 
-The runner that makes this possible is `packages/gleam_cli/src/eyg/cli/policy_runner.gleam`
+The runner that makes this possible is `languages/gmo/packages/gleam_cli/src/eyg/cli/policy_runner.gleam`
 (`eyg run --policy <module.eyg>`), described by
 `docs/world/entities/overlay.policy-gate.md` and `docs/world/entities/cli.run-effect-path.md`.
 The gate already existed; what this adds is installing it on the host side of a
@@ -71,7 +71,7 @@ export EYG_ALLOWED_ROOTS=/home/chexxor/Git/eyg-lang,/tmp/agent-workspace
 
 The prebuilt `eyg` on `PATH` is v0.1.0 and predates `--policy`, so set
 `EYG_CODEMODE_RUNNER` to the binary built from this tree
-(`packages/gleam_cli/bin/compile`, 0.82 s wall `@measured 2026-11-15`).
+(`languages/gmo/packages/gleam_cli/bin/compile`, 0.82 s wall `@measured 2026-11-15`).
 No roots means no roots: `agent-roots.eyg` refuses every file effect.
 
 ## One-shot session, and what it costs
@@ -103,7 +103,7 @@ All costs are wall time from `/usr/bin/time`, `@measured 2026-11-15` on this hos
 | loop | command | cost, wall |
 | --- | --- | --- |
 | one EYG expression | `eyg eval -c '!int_add(1, 1)'` | 0.06 s |
-| one gated run (refusal) | `packages/gleam_cli/dist/eyg run --policy <module> -c '<write outside root>'` | 0.06-0.07 s |
+| one gated run (refusal) | `languages/gmo/packages/gleam_cli/dist/eyg run --policy <module> -c '<write outside root>'` | 0.06-0.07 s |
 | one ungated write | `eyg run -c '<WriteFile>'` | 0.06 s |
 | the codemode package suite | `eyg script eyg_packages/codemode_policy/entry.eyg` | 2.3 s |
 | the whole EYG suite | `eyg script entry.eyg` | 5.7 s (100 tests, 0 failed) |
@@ -166,6 +166,6 @@ loosening fails it, so a rule's necessity is a test, not a note.
   functions the gate calls, plus real fixture evidence on disk; the host-side proof
   is the transcript above.
 - `DecodeJSON`, `EYGParse`, `Hash` and `Sign` are `Unchecked` in
-  `packages/gleam_cli/src/eyg/cli/overlay.gleam`: they are performed without asking
+  `languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam`: they are performed without asking
   the policy, so a preset cannot forbid them (`docs/world/traps.md`).
 - Publishing a package, cutting a release or pushing remains the operator's act.

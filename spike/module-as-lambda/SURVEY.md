@@ -24,7 +24,7 @@ the implementations and fails the load on any missing one.
 
 **Recommendation: `extern <name> : <type>`** as the surface keyword, with
 the internal mechanism staying a **(typed) Vacant/hole** binding — the IR
-node EYG already has (**[FACT]** `packages/loam/src/loam/ir.gleam`;
+node EYG already has (**[FACT]** `languages/gmo/packages/loam/src/loam/ir.gleam`;
 interpreter error "tried to run a todo" = the undefined-symbol condition).
 Rationale: `extern` is the only candidate whose precedent *includes both*
 the declaration semantics (declare without define) *and* the type ascription

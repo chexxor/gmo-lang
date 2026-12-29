@@ -3,7 +3,7 @@ id: invariant-diagnostic-channel-entrypoint
 type: adr
 owner: delegate
 status: draft
-verified_at: 2026-12-28
+verified_at: 2026-12-29
 verify: "grep -q 'report.write' languages/gmo/packages/gleam_cli/src/gmo_cli.gleam"
 confidence: high
 sources: [docs/world/invariants.md, languages/gmo/packages/gleam_cli/src/gmo_cli.gleam]

@@ -135,9 +135,9 @@ every binding the program needs, and say where the host looked.
 Three commands run 2026-12-07 on branch `modula`, HEAD `864e68d`, from the repository root:
 
 ```sh
-bun packages/gleam_cli/bin/eyg-dev.mjs check -c '!nope(1)'
+bun languages/gmo/packages/gleam_cli/bin/eyg-dev.mjs check -c '!nope(1)'
 # error: missing builtin '!nope'   hint: the builtin contract for this run does not grant '!nope'
-bun packages/gleam_cli/bin/eyg-dev.mjs --ffi ./host.mjs --certificate ./c.eygffi.json check -c '!two(1, 2)
+bun languages/gmo/packages/gleam_cli/bin/eyg-dev.mjs --ffi ./host.mjs --certificate ./c.eygffi.json check -c '!two(1, 2)
 # --ffi ./host.mjs: two is declared with export missing_export, which the module does not export
 ```
 
@@ -145,17 +145,17 @@ The pieces exist, in three places, at three different times:
 
 - **At grant time** the CLI already audits a `--ffi` module against its own certificate before anything
   runs: it reads the module's export list and refuses the grant if a declared `export` is not there
-  (`packages/gleam_cli/src/eyg/cli/internal/contract.gleam:420-456`). At HEAD `864e68d` it reported only
+  (`languages/gmo/packages/gleam_cli/src/eyg/cli/internal/contract.gleam:420-456`). At HEAD `864e68d` it reported only
   the *first* such name - `[missing, ..]` - not the whole list. Commit `5329630` on 2026-12-07 changed
   that: every declaration whose export is absent is named, with the file the declaration came from and
   the module's export list, and a declared arity outside 1..4 is refused where it is read. The policy is
   `docs/world/decisions/ADR-006-host-binding-audit.md`.
 - **At check time** a name the contract does not grant is an `error.MissingBuiltin` type error
-  (`packages/gleam_analysis/src/eyg/analysis/type_/binding/debug.gleam:87`), one name per error, with the
+  (`languages/gmo/packages/gleam_analysis/src/eyg/analysis/type_/binding/debug.gleam:87`), one name per error, with the
   offending line printed.
 - **At call time** the reference runtime returns `break.UndefinedBuiltin(identifier)`
-  (`packages/gleam_interpreter/src/eyg/interpreter/state.gleam:125`, `:225`), and the emitted JavaScript
-  throws `{eygBreak: {UndefinedBuiltin: exported}}` (`packages/gleam_compiler/src/eyg/compiler/js.gleam:200`,
+  (`languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/state.gleam:125`, `:225`), and the emitted JavaScript
+  throws `{eygBreak: {UndefinedBuiltin: exported}}` (`languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam:200`,
   `:316`).
 
 So the language already has Wasmtime's policy for the case where the bindings are declared in a
@@ -168,7 +168,7 @@ out one name at a time, at the first call site the checker happens to reach.
 **A. Bundle the FFI code with the IR package.** The certificate travels with the module: name, export,
 arity, type. This is the Erlang shape - the binding and a definition of what it means are published
 together.
-- *Cost:* a second root in the container, which the hub rejects today - `packages/hub/src/hub/modules/bundle.gleam:13-34`
+- *Cost:* a second root in the container, which the hub rejects today - `languages/gmo/packages/hub/src/hub/modules/bundle.gleam:13-34`
   errors "bundle must contain single root"; or a separate object the consumer has to fetch and cache
   (`notes/ffi-presentation-manifest-container.md`).
 - *Consequence:* the document stops being the whole story, which is exactly what

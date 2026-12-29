@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: packages/gleam_cli
+        working-directory: languages/gmo/packages/gleam_cli
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -47,4 +47,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: "Gleam CLI ${{ steps.version.outputs.version }}"
-          files: packages/gleam_cli/dist/*
+          files: languages/gmo/packages/gleam_cli/dist/*

@@ -192,7 +192,7 @@ of the successor. A key rotation is signed by the old **and** the new keys at
 Attribution is a chain of CID-keyed links the records already carry: `prev`
 (the supersedes link) and `keys.active` (the signer). `eyg blame <name>`
 walks that chain - `record.blame` in
-[packages/gleam_cli/src/eyg/cli/record.gleam](../packages/gleam_cli/src/eyg/cli/record.gleam)
+[languages/gmo/packages/gleam_cli/src/eyg/cli/record.gleam](../packages/gleam_cli/src/eyg/cli/record.gleam)
 - and renders, per record, the authorship the chain names. Three statements,
 stated plainly because the shape forces them:
 

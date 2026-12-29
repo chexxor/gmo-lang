@@ -8,7 +8,7 @@
 //                                          from what args.gleam would generate
 //
 // The single source is the `help_commands` and `help_subcommands` records in
-// packages/gleam_cli/src/eyg/cli/args.gleam - `help_text()` renders them
+// languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam - `help_text()` renders them
 // into the exact string `eyg --help` prints. A page is generated only for a
 // record with `generated: True`; records with `generated: False` keep their
 // hand-written prose page (or none) and the generator never touches it.
@@ -22,7 +22,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const source = join(root, "packages/gleam_cli/src/eyg/cli/args.gleam");
+const source = join(root, "languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam");
 const page = join(root, "guides/use/commands.md");
 const pagesDir = join(root, "guides/use/commands");
 
@@ -128,9 +128,9 @@ function extractHelpTail(text) {
 const slug = (name) => name.replace(/ /g, "-");
 
 // Guide slugs derive from frontmatter `name` exactly as the website
-// derives them (see packages/website/src/website/routes/guides.gleam).
+// derives them (see languages/gmo/packages/website/src/website/routes/guides.gleam).
 // Generated links are absolute /guides/<slug>: relative links break
-// under trailing-slash URLs (packages/website/test/website/guides_test.gleam).
+// under trailing-slash URLs (languages/gmo/packages/website/test/website/guides_test.gleam).
 function guideSlug(repoPath) {
   const text = readFileSync(join(root, repoPath), "utf8");
   const match = /^name:\s*(.+)$/m.exec(text);
@@ -224,7 +224,7 @@ order: 270
 \`eyg --help\` is the only place that lists every command, and a
 hand-written copy of it drifts the moment a flag is added. This page is
 generated from the \`help_commands\` records in
-\`packages/gleam_cli/src/eyg/cli/args.gleam\`, which \`help_text()\` renders
+\`languages/gmo/packages/gleam_cli/src/eyg/cli/args.gleam\`, which \`help_text()\` renders
 into the exact string the binary prints - by \`scripts/gen-commands.mjs\`. Regenerate with
 \`node scripts/gen-commands.mjs\`; \`bin/agent/audit.sh\` fails when the
 committed page differs from what the source would generate.

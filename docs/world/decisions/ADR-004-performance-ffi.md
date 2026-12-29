@@ -3,10 +3,10 @@ id: ADR-004-performance-ffi
 type: adr
 owner: delegate
 status: current
-verified_at: 2026-12-28
-verify: "grep -q 'Header(version: Int, roots: List(v1.Cid))' packages/gleam_ir/src/eyg/ir/car.gleam && grep -q 'Number.isSafeInteger(result)' packages/gleam_compiler/src/eyg/compiler/js.gleam && grep -q 'integer.is_safe(return)' packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam && grep -q 'Unrepresentable' spec/evaluation/builtins_suite.json && ! eyg eval -c '!int_multiply(4503599627370496, 2)' >/dev/null"
+verified_at: 2026-12-29
+verify: "grep -q 'Header(version: Int, roots: List(v1.Cid))' languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam && grep -q 'Number.isSafeInteger(result)' languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam && grep -q 'integer.is_safe(return)' languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam && grep -q 'Unrepresentable' spec/evaluation/builtins_suite.json && ! eyg eval -c '!int_multiply(4503599627370496, 2)' >/dev/null"
 confidence: high
-sources: [packages/gleam_compiler/src/eyg/compiler/js.gleam, packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, packages/gleam_ir/src/eyg/ir/integer.gleam, packages/gleam_ir/src/eyg/ir/car.gleam, packages/gleam_ir/src/eyg/ir/cid.gleam, packages/loam/src/loam/system.gleam, spec/builtins.json, notes/ffi-research.md, notes/ffi-plan.md, notes/integer-precision-on-javascript.md, docs/world/decisions/ADR-002-ffi-two-axes.md, docs/world/proposed/ir-outbox.md]
+sources: [languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam, languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/integer.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/car.gleam, languages/gmo/packages/gleam_ir/src/eyg/ir/cid.gleam, languages/gmo/packages/loam/src/loam/system.gleam, spec/builtins.json, notes/ffi-research.md, notes/ffi-plan.md, notes/integer-precision-on-javascript.md, docs/world/decisions/ADR-002-ffi-two-axes.md, docs/world/proposed/ir-outbox.md]
 supersedes: null
 superseded_by: null
 ---
@@ -20,13 +20,13 @@ build-time table outside the IR. It did not say what the table is keyed by, wher
 wins, or what evidence an entry may claim. Those five questions are this page.
 
 The need is not hypothetical. The compiler already ships a host fast path, and it used to diverge
-from the reference interpreter. `packages/gleam_compiler/src/eyg/compiler/js.gleam:410-411` emits
+from the reference interpreter. `languages/gmo/packages/gleam_compiler/src/eyg/compiler/js.gleam:src/eyg/compiler/js.gleam-411` emits
 
 ```
 "int_multiply" -> "let int_multiply = (x) => (y) => { ... }"
 ```
 
-while `packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:91-99` guards the same operation
+while `languages/gmo/packages/gleam_interpreter/src/eyg/interpreter/builtin.gleam:src/eyg/interpreter/builtin.gleam-99` guards the same operation
 with `integer.is_safe` and breaks with `Unrepresentable`. Run on 2026-12-05:
 
 ```
@@ -85,7 +85,7 @@ differential test is `checked`, not `proved`. Today, every entry in the reposito
 Alive2 checks refinement: a target shows a subset of the source's behaviours; it may remove
 non-determinism, not add it
 ([PLDI 2021](https://users.cs.utah.edu/~regehr/alive2-pldi21.pdf)). For `!int_add` the precondition
-is decidable - the result lies in `-(2^53-1) .. 2^53-1` - and `packages/gleam_ir/src/eyg/ir/integer.gleam:14`
+is decidable - the result lies in `-(2^53-1) .. 2^53-1` - and `languages/gmo/packages/gleam_ir/src/eyg/ir/integer.gleam:src/eyg/ir/integer.gleam`
 already has the predicate as a Gleam `@external` to JavaScript. Where the checker cannot discharge
 it, the entry does not apply.
 
@@ -156,8 +156,8 @@ allowed to disappear, and the manifest records which of the two was emitted.
 
 EYG has no C target. A C implementation enters through the runtime's own Gleam boundary, which is
 `@external(javascript, "./system_ffi.mjs", "readStdin")` at
-`packages/loam/src/loam/system.gleam:416`, or the Gleam-side `@external(javascript, "./integer_ffi.mjs",
-"isSafeInteger")` at `packages/gleam_ir/src/eyg/ir/integer.gleam:14`. A C body would therefore be
+`languages/gmo/packages/loam/src/loam/system.gleam:src/loam/system.gleam`, or the Gleam-side `@external(javascript, "./integer_ffi.mjs",
+"isSafeInteger")` at `languages/gmo/packages/gleam_ir/src/eyg/ir/integer.gleam:src/eyg/ir/integer.gleam`. A C body would therefore be
 *another backend entry for the same key*: the Erlang target's native mechanism, a NIF, reached as a
 Gleam function whose body is a NIF loaded at `on_load`.
 

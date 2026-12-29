@@ -59,19 +59,19 @@ jobs:
           done
           gleam deps download
         shell: bash # Required for git deps
-        working-directory: packages/${{matrix.package}}
+        working-directory: languages/gmo/packages/${{matrix.package}}
       - name: Manifest is in sync
         # `gleam deps download` regenerates manifest.toml when its
         # contents drift from gleam.toml. A non-empty diff means the
         # committed manifest was stale.
         run: git diff --exit-code manifest.toml
-        working-directory: packages/${{matrix.package}}
+        working-directory: languages/gmo/packages/${{matrix.package}}
       - run: gleam build --target erlang --warnings-as-errors
-        working-directory: packages/${{matrix.package}}
+        working-directory: languages/gmo/packages/${{matrix.package}}
       - run: gleam test --target erlang
-        working-directory: packages/${{matrix.package}}
+        working-directory: languages/gmo/packages/${{matrix.package}}
       - run: gleam format --check src test
-        working-directory: packages/${{matrix.package}}
+        working-directory: languages/gmo/packages/${{matrix.package}}
   test-db:
     runs-on: ubuntu-latest
     env:
@@ -126,15 +126,15 @@ jobs:
           rebar3-version: ${{matrix.rebar3}}
       - *download-gleam-deps
       - run: gleam build --warnings-as-errors
-        working-directory: packages/${{matrix.package}}  
+        working-directory: languages/gmo/packages/${{matrix.package}}  
       - run: gleam dev migrate
-        working-directory: packages/${{matrix.package}}  
+        working-directory: languages/gmo/packages/${{matrix.package}}  
         env:
           POSTGRES_HOST: localhost
           POSTGRES_PASSWORD: ${{ env.POSTGRES_PASSWORD }}
           SECRET_KEY_BASE: ${{ env.SECRET_KEY_BASE }}
       - run: gleam test
-        working-directory: packages/${{matrix.package}}  
+        working-directory: languages/gmo/packages/${{matrix.package}}  
         env:
           POSTGRES_HOST: localhost
           POSTGRES_PASSWORD: ${{ env.POSTGRES_PASSWORD }}
@@ -176,7 +176,7 @@ jobs:
           bun-version: ${{matrix.bun}}
       - name: Install JavaScript dependencies
         run: if [ -f package-lock.json ]; then npm ci; fi
-        working-directory: packages/${{matrix.package}}
+        working-directory: languages/gmo/packages/${{matrix.package}}
       - uses: erlef/setup-beam@v1
         with:
           otp-version: ${{matrix.otp}}
@@ -184,13 +184,13 @@ jobs:
       - *download-gleam-deps
       - name: Manifest is in sync
         run: git diff --exit-code manifest.toml
-        working-directory: packages/${{matrix.package}}
+        working-directory: languages/gmo/packages/${{matrix.package}}
       - run: gleam build --target javascript --warnings-as-errors
-        working-directory: packages/${{matrix.package}}
+        working-directory: languages/gmo/packages/${{matrix.package}}
       - run: gleam test --target javascript --runtime bun
-        working-directory: packages/${{matrix.package}}
+        working-directory: languages/gmo/packages/${{matrix.package}}
       - run: gleam format --check src test
-        working-directory: packages/${{matrix.package}}
+        working-directory: languages/gmo/packages/${{matrix.package}}
   test-eyg-packages:
     runs-on: ubuntu-latest
     steps:
@@ -244,7 +244,7 @@ jobs:
         run: sh formal/lean/check_audit.sh
       - name: Gleam deps for the corpus harness
         run: gleam deps download
-        working-directory: packages/gleam_analysis
+        working-directory: languages/gmo/packages/gleam_cli
       - name: "Corpus gate: the real pass and the mirror agree on every fixture"
         env:
           GLEAM_BIN: gleam

@@ -1,5 +1,5 @@
 // The security suite: a program attempts every effect the CLI gates, in the order
-// `packages/gleam_cli/src/eyg/cli/overlay.gleam` maps them, and the test proves
+// `languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam` maps them, and the test proves
 // each attempt outside the allowed set is refused with the EYG policy reason from
 // `policy.denied(effect, path)` rather than performed by the host.
 //

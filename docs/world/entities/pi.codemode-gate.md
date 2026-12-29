@@ -2,11 +2,11 @@
 id: pi.codemode-gate
 type: entity
 owner: delegate
-status: suspect
-verified_at: 2026-12-28
-verify: "test -f pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q -- '\"--policy\"' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'join(dir, \"policies\", \"agent-roots.eyg\")' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'policy_runner.run(input, policy, config)' packages/gleam_cli/src/gmo_cli.gleam && grep -q 'defaultTools' .pi/settings.json && grep -q 'codemode_policy' entry.eyg && grep -q 'computer.Search(input)' packages/loam/src/loam/platform/computer.gleam && grep -q 'Search.*policy.PolicyField(\"read_file\")' packages/gleam_cli/src/eyg/cli/overlay.gleam && grep -q 'renderCall:' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'renderResult:' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'prepareArguments:' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'DEFAULT_TIMEOUT_S' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'list_functions' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'buildRegistry' pi-eyg-codemode/extensions/eyg-codemode.ts && test -f pi-eyg-codemode/lib/render-helpers.mjs && grep -q 'export function callLines' pi-eyg-codemode/lib/render-helpers.mjs && test -f notes/pi_codemode_registry_probe.md"
+status: current
+verified_at: 2026-12-29
+verify: "test -f pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q -- '\"--policy\"' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'join(dir, \"policies\", \"agent-roots.eyg\")' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'policy_runner.run(input, policy, config)' languages/gmo/packages/gleam_cli/src/gmo_cli.gleam && grep -q 'defaultTools' .pi/settings.json && grep -q 'codemode_policy' entry.eyg && grep -q 'computer.Search(input)' languages/gmo/packages/loam/src/loam/platform/computer.gleam && grep -q 'Search.*policy.PolicyField(\"read_file\")' languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam && grep -q 'renderCall:' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'renderResult:' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'prepareArguments:' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'DEFAULT_TIMEOUT_S' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'list_functions' pi-eyg-codemode/extensions/eyg-codemode.ts && grep -q 'buildRegistry' pi-eyg-codemode/extensions/eyg-codemode.ts && test -f pi-eyg-codemode/lib/render-helpers.mjs && grep -q 'export function callLines' pi-eyg-codemode/lib/render-helpers.mjs && test -f notes/pi_codemode_registry_probe.md"
 confidence: high
-sources: [pi-eyg-codemode/extensions/eyg-codemode.ts, pi-eyg-codemode/policies/agent-roots.eyg, pi-eyg-codemode/package.json, pi-eyg-codemode/lib/render-helpers.mjs, pi-eyg-codemode/README.md, .pi/settings.json, packages/gleam_cli/src/gmo_cli.gleam, eyg_packages/codemode_policy/index.eyg, guides/use/pi_codemode_agent.md, notes/pi_codemode_host_gate.md, notes/pi_codemode_registry_probe.md]
+sources: [pi-eyg-codemode/extensions/eyg-codemode.ts, pi-eyg-codemode/policies/agent-roots.eyg, pi-eyg-codemode/package.json, pi-eyg-codemode/lib/render-helpers.mjs, pi-eyg-codemode/README.md, .pi/settings.json, languages/gmo/packages/gleam_cli/src/gmo_cli.gleam, eyg_packages/codemode_policy/index.eyg, guides/use/pi_codemode_agent.md, notes/pi_codemode_host_gate.md, notes/pi_codemode_registry_probe.md]
 supersedes: null
 superseded_by: null
 ---
@@ -21,7 +21,7 @@ disables the built-in JavaScript codemode, so the model's only channel to the ou
 world is an EYG program, and every effect of that program is decided by the gate in
 `overlay.policy-gate` before the host performs it.
 
-- `packages/gleam_cli/src/gmo_cli.gleam:197-199` sends `run`, `script` and `eval` through
+- `languages/gmo/packages/gleam_cli/src/gmo_cli.gleam:src/gmo_cli.gleam-199` sends `run`, `script` and `eval` through
   `policy_runner` only when a policy module is given; without `--policy` they stay
   ungated, which is what `cli.run-effect-path` says and what
   `docs/world/traps.md` records as the gap this closes.
@@ -63,10 +63,10 @@ world is an EYG program, and every effect of that program is decided by the gate
   bound by the tool's `libraries` parameter as `<name>_lib`: it walks with `ReadDirectory`,
   so the policy gates every directory it opens and it cannot see outside the roots. The CLI
   runtime also has a `Search` effect, landed 2026-11-16: `computer.Search(input)` in
-  `packages/loam/src/loam/platform/computer.gleam` (line 89, `search_the_tree`, depth cap 32)
-  over the interface in `packages/touch_grass/src/touch_grass/file_system/search.gleam`
+  `languages/gmo/packages/loam/src/loam/platform/computer.gleam` (line 89, `search_the_tree`, depth cap 32)
+  over the interface in `languages/gmo/packages/touch_grass/src/touch_grass/file_system/search.gleam`
   (`label = "Search"`, `Input(path, pattern, limit)`, `lower() = Result(List(String), String)`),
-  mapped in `packages/gleam_cli/src/eyg/cli/overlay.gleam` to the existing `read_file` policy
+  mapped in `languages/gmo/packages/gleam_cli/src/eyg/cli/overlay.gleam` to the existing `read_file` policy
   field, so one host action is decided once by the same roots that gate reads and no new
   policy field exists. Both routes report names under an allowed root - including the name of
   a file a read of that path would be refused for - and never its contents.
@@ -84,6 +84,6 @@ world is an EYG program, and every effect of that program is decided by the gate
 ## Not this
 
 Not the gate mechanism - `overlay.policy-gate` owns that, and
-`packages/gleam_cli/src/eyg/cli/policy_runner.gleam` is the runner side. Not the EYG
+`languages/gmo/packages/gleam_cli/src/eyg/cli/policy_runner.gleam` is the runner side. Not the EYG
 language reference - `guides/use/pi_codemode_agent.md` is how to run such a session,
 `guides/learn/syntax.md` is the language.

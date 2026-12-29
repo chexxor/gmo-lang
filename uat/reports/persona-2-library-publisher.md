@@ -3,7 +3,7 @@
 - Date: 2026-12-17 (session ran 04:30-10:50 UTC)
 - Worktree HEAD: `d9cfbcc4` (branch `feat/package-manager`). Uncommitted edits
   existed under `docs/world/` when I arrived (not mine; I did not touch them).
-- CLI identity: `packages/gleam_cli/dist/eyg-pkg-mgr version` prints `eyg "dev"`,
+- CLI identity: `languages/gmo/packages/gleam_cli/dist/eyg-pkg-mgr version` prints `eyg "dev"`,
   exit 0. Binary built 02:17, same HEAD.
 - Chosen name: `persona2-currency`. Signatory: `persona2-pub` (alias).
   Private key path only: `/tmp/eyg-uat-persona-2/persona2-pub.key` (0600;
@@ -259,7 +259,7 @@ surprising message, and every place the guides and the real CLI disagree.
   constraint that no command may reach the real hub (dead origin; the fixture
   anchor is not a hub - its POST returns 201 `{"placed":true}` while
   `submit_signatory_response` demands 200 + an archived entry, per
-  `packages/gleam_hub/src/eyg/hub/client.gleam:32-50`, so it cannot stand in).
+  `languages/gmo/packages/gleam_hub/src/eyg/hub/client.gleam:32-50`, so it cannot stand in).
 - Command: `HOME=... EYG_ORIGIN=http://127.0.0.1:1 eyg signatory initial persona2-pub`
 - Expected: a refusal that names what was tried, or an offline path - the
   record tier is advertised as evidence verifiable "without trusting the
@@ -273,7 +273,7 @@ surprising message, and every place the guides and the real CLI disagree.
   covers the hub-less record-tier workflow this repository's own UAT uses.
 - Severity: **friction** - I finished by hand-crafting the store file (step
   3; the format is `{principal, keypair-PEM}` per
-  `packages/gleam_cli/src/eyg/cli/internal/store.gleam:100-140`, and the CLI
+  `languages/gmo/packages/gleam_cli/src/eyg/cli/internal/store.gleam:100-140`, and the CLI
   accepted the result without complaint).
 - Disposition: **fix** - either an offline signatory creation (the record
   tier needs no hub for anything after the key exists) or, at minimum, name

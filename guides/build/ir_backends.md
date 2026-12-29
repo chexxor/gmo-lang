@@ -7,7 +7,7 @@ description: How to add a second runtime or compiler: what the IR guarantees, wh
 
 A **backend** is anything that turns `Node(Expression, meta)` into something that runs. The
 language does not have a syntax ([`guides/internals/ir.md`](/guides/the-eyg-intermediate-representation)), so a backend never parses: it reads
-a DAG of nodes whose shape is fixed by [`packages/gleam_ir/src/eyg/ir/tree.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_ir/src/eyg/ir/tree.gleam)
+a DAG of nodes whose shape is fixed by [`languages/gmo/packages/gleam_ir/src/eyg/ir/tree.gleam`](https://github.com/CrowdHailer/eyg-lang/blob/main/packages/gleam_ir/src/eyg/ir/tree.gleam)
 and tested by [`spec/`](https://github.com/CrowdHailer/eyg-lang/blob/main/spec).
 
 There are already two backends in this repository. Neither shares code with the other; both read
@@ -15,8 +15,8 @@ the same nodes.
 
 | backend | size | value model | how effects work |
 | --- | --- | --- | --- |
-| CEK interpreter, `packages/gleam_interpreter` | 1368 lines in `src/eyg/interpreter/` (9 files; `state.gleam` 280, `builtin.gleam` 433) | Gleam data: `Value(m)` is a tagged type over the IR | explicit continuation stack; `Perform`/`Handle` are delimited continuations |
-| JS transpiler, `packages/gleam_compiler` | 501 lines (`js.gleam` 373, `ir.gleam` 128) | native JS values | a `bind`/`handle` trampoline emitted into the generated JS |
+| CEK interpreter, `languages/gmo/packages/` | 1368 lines in `src/eyg/interpreter/` (9 files; `state.gleam` 280, `builtin.gleam` 433) | Gleam data: `Value(m)` is a tagged type over the IR | explicit continuation stack; `Perform`/`Handle` are delimited continuations |
+| JS transpiler, `languages/gmo/packages/` | 501 lines (`js.gleam` 373, `ir.gleam` 128) | native JS values | a `bind`/`handle` trampoline emitted into the generated JS |
 
 Two throwaway backends were also written to measure the cost of a target, and are kept as
 evidence rather than as shipped code: `spike/eyg2wasm/` (IR → WebAssembly text) and
@@ -44,7 +44,7 @@ the meaning of a node changes the meaning of every program that references it.
    a `source.Location`, the analyser carries a type, the hub carries nothing. A backend may read
    it, may rewrite it, but must not erase it before analysis has had its pass. The JS compiler
    reuses it as a purity flag: `k(node: ir.Node(Bool))` in
-   `packages/gleam_compiler/src/eyg/compiler/ir.gleam`.
+   `languages/gmo/packages/gleam_compiler/src/eyg/compiler/ir.gleam`.
 4. **Effects are delimited, and the handler is a node.** `Handle(label)` wraps an expression.
    Effects must be resumable at the point of the handler, not hoisted to the top of the program.
    This is the single hardest requirement in the language; see the section below.
@@ -75,7 +75,7 @@ surface adapters (text parser, dag-json, editor, visual editor, spreadsheet cell
         ▼
    Node(IR)  ←── the stable interface (spec/README.md)
         │
-        ├── analysis (packages/gleam_analysis)      type inference, class dictionaries
+        ├── analysis (languages/gmo/packages/)      type inference, class dictionaries
         ├── formal mirror (formal/lean/Theorems.lean)
         │
         ▼
@@ -86,7 +86,7 @@ surface adapters (text parser, dag-json, editor, visual editor, spreadsheet cell
 ```
 
 The important line is the one labelled *internal lowering*. The IR is the interface; a backend's
-own normalised form is private. `packages/gleam_compiler` already does this: `unnest`, `alpha`,
+own normalised form is private. `languages/gmo/packages/` already does this: `unnest`, `alpha`,
 and `k`-conversion rewrite the IR into a shape it can emit, and none of it is visible outside the
 package.
 
@@ -105,7 +105,7 @@ The migration that this repository can actually afford, in order:
    `effects_suite.json` (10) fix the observable behaviour. A new backend is "correct" when it
    passes them, not when it compiles.
 4. **Make effects a runtime interface, not a backend feature.** The interpreter models every
-   effect as data (`packages/loam`'s `system.Effect`). A backend needs the same thing: a list of
+   effect as data (`languages/gmo/packages/`'s `system.Effect`). A backend needs the same thing: a list of
    effect handlers plus one delimited-continuation mechanism. That is a reusable shape, and the
    only piece worth extracting into a shared library.
 5. **Only then consider a shared backend abstraction.** There is no reason for one today: two

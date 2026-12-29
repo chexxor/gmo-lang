@@ -65,7 +65,7 @@ the paper builds on. Flag it as such wherever it appears.
 
 | Prerequisite | EYG today | Cost |
 |---|---|---|
-| Kinds `κ`, kind inference, `Γ ⊢ τ : κ` | One kind; `notes/classes-as-records.md`: "the type language has one kind" | New inference layer in `packages/gleam_analysis` |
+| Kinds `κ`, kind inference, `Γ ⊢ τ : κ` | One kind; `notes/classes-as-records.md`: "the type language has one kind" | New inference layer in `languages/gmo/packages/` |
 | Type lambdas `λα:κ.τ`, type application `τ τ`, type equivalence `Γ ⊢ τ ≡ τ'` | No type-level expressions at all; types are built by unification only | New type syntax + reduction in `type_/unify.gleam` |
 | Implicit binders in types (`⇒`, `∀[α:κ]`) | Function types are `(arg <?effect>) -> ret` only; no type variables are ever *written* (except `extern` ascriptions) | Surface syntax for type binders, or implicits stay table-driven |
 | Ascription as a resolution trigger | `extern name : ascription` is the only written type, and it is a declaration, not an expression | New expression form `e :: τ` or a table-declared equivalent |
