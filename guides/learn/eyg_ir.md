@@ -11,16 +11,19 @@ order: 1
 EYG-IR is the intermediate representation of the EYG language. It is the
 stable interface of the whole ecosystem: the one representation that every
 surface syntax, editor, type checker, interpreter, compiler and package is
-built on, and the only thing whose stability is promised. EYG has no
-official syntax. The text you type is a front end that parses into EYG-IR;
+built on, and the only thing whose stability is promised. EYG's own text
+syntax is not held to the same standard: it is a reference implementation
+for higher-level languages to build on, and a reference language for
+providing a structured editor experience. It is free to evolve; the IR is
+not. The text you type is a front end that parses into EYG-IR, and
 everything downstream reads the representation directly.
 
-This page is the introduction. For the representation itself, node by node,
-see [the EYG intermediate representation](/guides/the-eyg-intermediate-representation);
+For the representation itself, node by node, see
+[the EYG intermediate representation](/guides/the-eyg-intermediate-representation);
 for the contract a new runtime or compiler must keep, see
 [writing a backend for the EYG IR](/guides/writing-a-backend-for-the-eyg-ir).
 
-## Why there is no syntax
+## Why the IR, not the syntax, is the interface
 
 Most languages make their surface syntax the public interface and treat the
 intermediate representation as an implementation detail that may change
@@ -87,6 +90,9 @@ published programs.
 
 - It is not a syntax. There is no grammar of EYG-IR to learn first; you
   learn a front end, or you read the node taxonomy when you are building one.
+- EYG's text syntax is not the interface either. It is a reference for
+  what a surface language over the IR looks like, and for the structured
+  editing experience the ecosystem builds around it.
 - It is not an assembly language. It carries names, labels and holes that
   a machine representation would discard.
 - It is not frozen forever. Adding a node is a compatibility event against

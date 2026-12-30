@@ -82,7 +82,11 @@ pub fn header() {
 pub const signup = "mailing-signup"
 
 pub fn footer() {
-  h.div([a.class("bg-green-100")], [signup_inline()])
+  h.div([a.class("bg-green-100")], [
+    h.div([a.class("mx-auto max-w-3xl px-4 py-4 text-sm text-gray-600")], [
+      element.text("EYG — Eat Your Greens. One IR, many languages and hosts."),
+    ]),
+  ])
 }
 
 pub fn signup_inline() {

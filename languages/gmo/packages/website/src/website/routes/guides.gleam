@@ -108,6 +108,7 @@ pub fn from_repo() {
 pub fn index_groups() -> List(#(String, List(Guide))) {
   let curated = [
     "Start here",
+    "Hosts",
     "Language",
     "Effects",
     "Tooling",
@@ -580,7 +581,7 @@ fn docs_shell(active: Option(String), content) {
         h.aside(
           [
             a.class(
-              "md:w-64 md:shrink-0 md:sticky md:top-0 md:max-h-screen md:overflow-y-auto md:py-2",
+              "md:w-64 md:shrink-0 md:sticky md:top-0 md:max-h-screen md:overflow-y-auto md:pt-8 md:pb-2",
             ),
             a.attribute("aria-label", "Documentation navigation"),
           ],
@@ -603,7 +604,7 @@ fn docs_shell(active: Option(String), content) {
 /// every [data-languages] element (sidebar links and home cards);
 /// the choice persists in localStorage under eyg.docs.langfilter.
 fn lang_filter_menu() {
-  h.div([], [
+  h.div([a.class("mb-8")], [
     h.h2(
       [
         a.class("text-sm font-bold uppercase tracking-wide text-gray-500"),
@@ -771,6 +772,19 @@ fn docs_index_body() {
       ),
     ]),
     featured_ir_block(),
+    h.h2([a.class("mt-12 text-2xl font-bold")], [
+      element.text("Choose a language"),
+    ]),
+    h.p([a.class("mt-3 max-w-2xl leading-7 text-gray-700")], [
+      element.text(
+        "Every language below writes the same EYG-IR, so the choice is about the text you like writing, not about what the program can do. EYG is the upstream language, with semantics as close to the IR as practical. GMO is a shallow surface syntax over the IR that adds macros and class dictionaries. SEQ is a staged front end: write in seq and compile down through stages to EYG-IR. Pick the one whose examples read most naturally, learn it, and the others will feel like dialects of the same program.",
+      ),
+    ]),
+    h.p([a.class("mt-3 max-w-2xl leading-7 text-gray-700")], [
+      element.text(
+        "Most people start with EYG: it is the reference implementation for higher-level languages to build on and the reference language for the structured editor experience. If you want macros and class dictionaries, start with GMO. If you need a compiler pipeline that lands on JavaScript, start with SEQ.",
+      ),
+    ]),
     h.div([a.class("mt-6 grid gap-4 md:grid-cols-3")], [
       language_block(
         "EYG",
@@ -786,9 +800,63 @@ fn docs_index_body() {
       ),
     ]),
     h.h2([a.class("mt-12 text-2xl font-bold")], [
+      element.text("Choose a host"),
+    ]),
+    h.p([a.class("mt-3 max-w-2xl leading-7 text-gray-700")], [
+      element.text(
+        "Once you have a language, choose where the program runs. A host is anything that runs EYG-IR and answers its effects, so the experience is deliberately the same whichever you pick: the same IR, the same effect model, the same builtins. The CLI is the default host and the one every guide starts from; embedding puts EYG inside a running Gleam or Erlang application; SEQ compiles down to JavaScript. Start on the CLI, and everything you learn there transfers.",
+      ),
+    ]),
+    h.p([a.class("mt-3 max-w-2xl leading-7 text-gray-700")], [
+      element.text(
+        "Every host page below starts from zero on that host, and each language also has a page on how it interacts with its hosts and how to extend the connection when the standard library does not provide enough — new effects, externs and the foreign boundary are the same extension points everywhere.",
+      ),
+    ]),
+    h.div([a.class("mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4")], [
+      host_block(
+        "The EYG CLI",
+        "Run programs and scripts from a terminal. Effects gated by a policy module; the default host for EYG and GMO.",
+        "running-on-the-cli",
+      ),
+      host_block(
+        "Embedded in Gleam",
+        "Host EYG inside a running Gleam application, exchanging values and effects across the boundary.",
+        "embedding-in-gleam",
+      ),
+      host_block(
+        "Embedded in Erlang",
+        "Host EYG inside a running Erlang application, exchanging values and effects across the boundary.",
+        "embedding-in-erlang",
+      ),
+      host_block(
+        "SEQ on JavaScript",
+        "Compile seq down through stages to EYG-IR and then to JavaScript, for browsers and Node.",
+        "seq-on-its-hosts",
+      ),
+    ]),
+    h.h2([a.class("mt-12 text-2xl font-bold")], [
       element.text("All guides"),
     ]),
     ..grouped("/docs")
+  ])
+}
+
+/// A host card on the docs home: title, blurb, and a link to the
+/// host's getting-started guide, looked up by slug.
+fn host_block(name, blurb, slug) {
+  let start =
+    from_repo()
+    |> list.find(fn(guide) { guide.slug == slug })
+    |> result.map(fn(guide) {
+      h.a([a.href("/docs/" <> guide.slug), a.class("font-bold underline")], [
+        element.text("Start here: " <> guide.name),
+      ])
+    })
+    |> result.unwrap(element.text(""))
+  h.div([a.class("border-2 border-black bg-white p-4 shadow-md")], [
+    h.h2([a.class("text-xl font-bold")], [element.text(name)]),
+    h.p([a.class("mt-2 leading-6 text-gray-700")], [element.text(blurb)]),
+    h.div([a.class("mt-3 flex flex-col gap-1")], [start]),
   ])
 }
 
