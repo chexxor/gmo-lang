@@ -55,7 +55,12 @@ fn page_area(content) {
 fn intent_cards() {
   let cards = [
     #(
-      "New to EYG",
+      "New to GMO",
+      "How GMO relates to EYG and the shared EYG-IR.",
+      "/guides/gmo-and-eyg",
+    ),
+    #(
+      "First program",
       "Install it and write your first program.",
       "/guides/first-program",
     ),
@@ -154,17 +159,21 @@ fn action(text, href, merit) {
 }
 
 pub fn view() {
-  use penelopea <- asset.do(asset.load("src/website/images/pea.webp"))
   fn(s: state.State) {
     h.div([a.class("")], [
       components.header(),
       page_area([
         h.div([a.class("home-hero expand mx-auto w-full max-w-6xl")], [
           h.div([a.class("m-2")], [
-            h.p([a.class("text-4xl font-bold")], [element.text("EYG")]),
+            h.p([a.class("text-4xl font-bold")], [element.text("GMO")]),
             h.p([a.class("max-w-lg text-2xl")], [
               element.text(
-                "A programming language for predictable, useful and confident development.",
+                "An experimental proving ground for the EYG-IR ecosystem.",
+              ),
+            ]),
+            h.p([a.class("max-w-lg text-lg")], [
+              element.text(
+                "GMO pushes against the limits of EYG-IR — new surface syntaxes, macros, class dictionaries and runtimes — to test what the representation can carry and to work out how its ideas should be communicated, with LLM generation helping turn experiments into documentation and examples.",
               ),
             ]),
             // h.div([a.class("flex gap-2 mt-4 flex-wrap")], [
@@ -205,24 +214,20 @@ pub fn view() {
               ),
             ]),
           ]),
-          h.p([a.class("")], [
-            // element.text("EYG"),
-            h.img([
-              a.class("w-full max-w-xl"),
-              a.src(asset.src(penelopea)),
-              a.alt("Penelopea, EYG's mascot"),
-              // a.styles([
-            //   #("width", "500px"),
-            //   #("height", "500px"),
-            //   // #("vertical-align", "bottom"),
-            // // #("margin-bottom", "-10px"),
-            // // #("margin-top", "-10px"),
-            // ]),
-            ]),
-          ]),
         ]),
       ]),
       intent_cards(),
+      feature(
+        "A proving ground, not a fork",
+        [
+          "EYG is the upstream language by CrowdHailer; GMO is an experimental fork developed to find out where the EYG-IR ecosystem bends and breaks.",
+          "New syntaxes, macros, class dictionaries and runtimes are tried here first, against the shared IR, so that what survives is something EYG itself can adopt.",
+          "Because the IR is the stable interface, an experiment is a parser, a lowering or a page of documentation — not a language change. LLM generation helps GMO turn experiments into guides, examples and proofs fast enough to keep up with the trying.",
+        ],
+        action("Read the EYG-IR introduction", "/docs/eyg-ir", Predictable),
+        [],
+        True,
+      ),
       feature(
         "A powerful shell",
         [
@@ -232,11 +237,7 @@ pub fn view() {
           "The structural editor means you can never make a syntax error.
           Additionally every published package is one expression away from you.",
         ],
-        action(
-          "Stay up to date join the mailing list.",
-          "#" <> components.signup,
-          Useful,
-        ),
+        action("Read the EYG-IR introduction.", "/docs/eyg-ir", Useful),
         [
           h.div(
             [a.attribute("style", "padding:56.25% 0 0 0;position:relative;")],
@@ -439,11 +440,7 @@ pub fn view() {
           "In the future EYG will be available in many more places, e.g. arduino, CLI's and IPaaS.",
           "EYG makes this easy by having a carefully designed minimal AST.",
         ],
-        action(
-          "Stay up to date join the mailing list.",
-          "#" <> components.signup,
-          Confident,
-        ),
+        action("Choose a host.", "/docs", Confident),
         [],
         True,
       ),
