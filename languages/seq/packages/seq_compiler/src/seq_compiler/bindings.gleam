@@ -759,6 +759,7 @@ fn ts_ty(ty: ast.Ty) -> String {
     ast.TUnit -> "void"
     ast.TVar(name) | ast.TData(name) | ast.TCodata(name) | ast.TForeign(name) ->
       name
+    ast.TList(elem) -> "Array<" <> ts_ty(elem) <> ">"
     ast.TFun(from, to) -> "(" <> ts_ty(from) <> ") => " <> ts_ty(to)
     ast.TRec(fields) ->
       "{ "

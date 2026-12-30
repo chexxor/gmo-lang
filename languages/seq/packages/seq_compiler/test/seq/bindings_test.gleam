@@ -53,9 +53,7 @@ pub fn renders_list_codata_test() {
 /// arguments are boxed on the way in.
 pub fn renders_method_arguments_test() {
   let source =
-    "codata Store { set(flag: Bool, n: Int): Bool }\n"
-    <> "let s: Store = Store { set = fn(flag: Bool, n: Int): Bool { flag } };\n"
-    <> "s\n"
+    "codata Store { set(flag: Bool, n: Int): Bool }\nlet s: Store = Store { set = (flag: Bool, n: Int): Bool -> { flag } }\n\ns\n"
   case emit_js.emit_bindings(source) {
     Error(_) -> panic as { "unexpected bindings error" }
     Ok(text) -> {
@@ -73,9 +71,7 @@ pub fn renders_method_arguments_test() {
 /// argument become functions.
 pub fn renders_data_types_test() {
   let source =
-    "data Filter { All, Active, Completed }\n"
-    <> "data Box { Mk(Int) }\n"
-    <> "Filter.All\n"
+    "data Filter { All, Active, Completed }\ndata Box { Mk(Int) }\nFilter.All\n"
   case emit_js.emit_bindings(source) {
     Error(_) -> panic as { "unexpected bindings error" }
     Ok(text) -> {
@@ -93,9 +89,7 @@ pub fn renders_data_types_test() {
 /// `fromArray` chain builder over it.
 pub fn renders_list_nil_and_from_array_test() {
   let source =
-    "codata Todo { id(): Int, title(): Str, completed(): Bool }\n"
-    <> "codata Todos { head(): Todo, tail(): Todos, is_nil(): Bool }\n"
-    <> "1\n"
+    "codata Todo { id(): Int, title(): Str, completed(): Bool }\ncodata Todos { head(): Todo, tail(): Todos, is_nil(): Bool }\n1\n"
   case emit_js.emit_bindings(source) {
     Error(_) -> panic as { "unexpected bindings error" }
     Ok(text) -> {
@@ -118,12 +112,7 @@ pub fn renders_list_nil_and_from_array_test() {
 /// as arrays. Types with arguments (Store) get none.
 pub fn renders_json_codec_test() {
   let source =
-    "data Filter { All, Active, Completed }\n"
-    <> "codata Todo { id(): Int, title(): Str, completed(): Bool }\n"
-    <> "codata Todos { head(): Todo, tail(): Todos, is_nil(): Bool }\n"
-    <> "codata State { todos(): Todos, next_id(): Int, filter(): Filter }\n"
-    <> "codata Store { add(title: Str, state: State): State }\n"
-    <> "Filter.All\n"
+    "data Filter { All, Active, Completed }\ncodata Todo { id(): Int, title(): Str, completed(): Bool }\ncodata Todos { head(): Todo, tail(): Todos, is_nil(): Bool }\ncodata State { todos(): Todos, next_id(): Int, filter(): Filter }\ncodata Store { add(title: Str, state: State): State }\nFilter.All\n"
   case emit_js.emit_bindings(source) {
     Error(_) -> panic as { "unexpected bindings error" }
     Ok(text) -> {
@@ -167,9 +156,7 @@ pub fn renders_json_codec_test() {
 /// unboxing as the uncurried accessors.
 pub fn renders_bind_test() {
   let source =
-    "codata Store { set(flag: Bool, n: Int): Bool, count(): Int }\n"
-    <> "let s: Store = Store { set = fn(flag: Bool, n: Int): Bool { flag }, count = fn(): Int { 0 } };\n"
-    <> "s\n"
+    "codata Store { set(flag: Bool, n: Int): Bool, count(): Int }\nlet s: Store = Store { set = (flag: Bool, n: Int): Bool -> { flag }, count = (_): Int -> { 0 } }\n\ns\n"
   case emit_js.emit_bindings(source) {
     Error(_) -> panic as { "unexpected bindings error" }
     Ok(text) -> {
@@ -185,7 +172,7 @@ pub fn renders_bind_test() {
 @target(javascript)
 /// A broken program reports as Error, never as half-written bindings.
 pub fn rejects_broken_source_test() {
-  case emit_js.emit_bindings("let x = ;\n") {
+  case emit_js.emit_bindings("let x = \n\n") {
     Ok(_) -> panic as { "expected an error" }
     Error(_) -> Nil
   }
@@ -198,9 +185,7 @@ pub fn rejects_broken_source_test() {
 /// opaque branded interfaces.
 pub fn renders_host_dts_test() {
   let source =
-    "foreign Counter\n"
-    <> "host CounterApi { make(): Counter, read(c: Counter): Int, add(c: Counter, n: Int): Counter }\n"
-    <> "let c: Counter = CounterApi.make(); CounterApi.read(c)"
+    "foreign Counter\nhost CounterApi { make(): Counter, read(c: Counter): Int, add(c: Counter, n: Int): Counter }\nlet c: Counter = CounterApi.make()\n CounterApi.read(c)"
   case emit_js.emit_host_dts(source) {
     Error(_) -> panic as { "unexpected host dts error" }
     Ok(text) -> {
@@ -232,9 +217,26 @@ pub fn renders_host_dts_without_hosts_test() {
 }
 
 @target(javascript)
+/// List-typed host parameters and results render as `Array<...>`
+/// in the generated .d.ts (the ts_ty TList case).
+pub fn renders_host_dts_with_lists_test() {
+  let source =
+    "foreign Counter\nhost CounterApi { make(): Counter, batch(items: [Int], c: Counter): [Int] }\nlet c: Counter = CounterApi.make()\n CounterApi.batch([1], c)"
+  case emit_js.emit_host_dts(source) {
+    Error(_) -> panic as { "unexpected host dts error" }
+    Ok(text) -> {
+      assert string.contains(
+        text,
+        "batch: (items: Array<number>) => (c: Counter) => Array<number>;",
+      )
+    }
+  }
+}
+
+@target(javascript)
 /// A broken program reports as Error, never as half-written declarations.
 pub fn rejects_broken_source_dts_test() {
-  case emit_js.emit_host_dts("let x = ;\n") {
+  case emit_js.emit_host_dts("let x = \n\n") {
     Ok(_) -> panic as { "expected an error" }
     Error(_) -> Nil
   }

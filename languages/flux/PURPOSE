@@ -1,0 +1,4 @@
+Fourth sibling language: `flux`, a Flix-inspired pure/effectual surface
+language that compiles to EYG-IR. Kept as a peer of `eyg/`, `gmo/` and
+`seq/`, not a package inside any of them. Design record:
+`notes/flux-feature-mapping.md`.
