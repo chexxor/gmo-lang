@@ -60,3 +60,5 @@ records the move (`notes/porting-modula-world-model.md`) stays local to `error-r
 - 2026-12-29 — Gleam's incremental build silently skips a foreign `.erl` with a syntax
   error: `gleam build` says "Compiled in 0.23s" but no `.beam` appears, and the first
   probe loading it crashes "A function was called but it did not exist". Fix: `gleam clean && gleam build` (5.35 s wall @measured 2026-12-29), which surfaces the error; check the artifact. verify: `test -f languages/seq/packages/seq_compiler/build/dev/erlang/seq_compiler/ebin/seq_compiler_ffi.beam`
+
+- 2026-12-30 — awk `getline < file` inside a pattern action consumes the main input stream, silently truncating the file being processed (a golden splice wrote only the golden line). Fix: read the side file in `BEGIN` (`while ((getline g < file) > 0) golden = golden g "\n"`), then `print golden; next` on the pattern; ~10 s wall lost on this host. verify: `test -f languages/flux/packages/flux_compiler/test/flux/packet_test.gleam && grep -q 'packet_golden' languages/flux/packages/flux_compiler/test/flux/packet_test.gleam`
