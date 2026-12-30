@@ -164,7 +164,15 @@ if (selected.name === "quickjs") {
         "  node bin/build-quickjs.mjs",
     );
   }
-  engineArgs = ["--std", join(quickjsDir, quickjsEntry), ...args];
+  // qjs's default stack overflows on the lexer's recursive
+  // do_scan; the node tier gets --stack-size=16384 for the same
+  // reason below.
+  engineArgs = [
+    "--std",
+    "--stack-size=16777216",
+    join(quickjsDir, quickjsEntry),
+    ...args,
+  ];
 } else {
   // V8's default stack overflows on deeply recursive programs in the
   // emit path; Bun does not take the flag.

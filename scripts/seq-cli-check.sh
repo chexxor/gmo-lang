@@ -123,7 +123,7 @@ printf '#!/bin/sh\necho bun-selected >> "%s/log"\nexec %s "$@"\n' \
   "$launcher_dir" "$BUN" > "$launcher_dir/bun"
 printf '#!/bin/sh\necho node-selected >> "%s/log"\nexec %s "$@"\n' \
   "$launcher_dir" "$NODE" > "$launcher_dir/node"
-printf '#!/bin/sh\necho qjs-selected "$1 $2" >> "%s/log"\nexit 0\n' "$launcher_dir" > "$launcher_dir/quickjs"
+printf '#!/bin/sh\necho qjs-selected "$@" >> "%s/log"\nexit 0\n' "$launcher_dir" > "$launcher_dir/quickjs"
 chmod +x "$launcher_dir"/*
 
 # bun beats node when both are on PATH.
@@ -149,7 +149,7 @@ rm "$launcher_dir/node"
 rm -f "$launcher_dir/log"
 PATH="$launcher_dir" "$NODE" bin/seq.mjs run examples/todos.seq >/dev/null 2>&1 \
   || fail "quickjs-tier launcher run failed"
-case "$(cat "$launcher_dir/log")" in *qjs-selected*--std*build/quickjs/seq_compiler/gleam@@private_main_*|*qjs-selected*--std*build/quickjs/seq_compiler/js_entry.mjs) ;; *) fail "quickjs tier did not exec qjs --std on the transformed tree: $(cat "$launcher_dir/log")";; esac
+case "$(cat "$launcher_dir/log")" in *qjs-selected*--std*build/quickjs/seq_compiler/gleam@@private_main_*|*qjs-selected*--std*build/quickjs/seq_compiler/js_entry.mjs*) ;; *) fail "quickjs tier did not exec qjs --std on the transformed tree: $(cat "$launcher_dir/log")";; esac
 
 # quickjs tier without the transformed tree: clear exit-2 error
 # naming the one-time build step.
@@ -180,13 +180,16 @@ QJS="${SEQ_QJS:-$(command -v qjs || command -v quickjs || true)}"
 if [ -n "$QJS" ]; then
   QJS_ENTRY="$(ls build/quickjs/seq_compiler/gleam@@private_main_*.mjs build/quickjs/seq_compiler/js_entry.mjs 2>/dev/null | head -1 || true)"
   [ -n "$QJS_ENTRY" ] || fail "no QuickJS entry in build/quickjs/seq_compiler"
-  "$QJS" --std "$QJS_ENTRY" run examples/todos.seq 2>/dev/null \
+  # qjs's default stack overflows on the lexer's recursive
+  # do_scan; the node tier gets --stack-size=16384 for the same
+  # reason in bin/seq.mjs.
+  "$QJS" --std --stack-size=16777216 "$QJS_ENTRY" run examples/todos.seq 2>/dev/null \
     | grep -qx 1 || fail "direct qjs run of todos.seq did not print 1"
-  "$QJS" --std "$QJS_ENTRY" run --trusted -c '1 + 2 * 3' 2>/dev/null \
+  "$QJS" --std --stack-size=16777216 "$QJS_ENTRY" run --trusted -c '1 + 2 * 3' 2>/dev/null \
     | grep -qx 9 || fail "direct qjs -c run did not print 9"
-  "$QJS" --std examples/host_foreign_qjs.mjs "$FOREIGN_JS" 2>/dev/null \
+  "$QJS" --std --stack-size=16777216 examples/host_foreign_qjs.mjs "$FOREIGN_JS" 2>/dev/null \
     | grep -qx 2 || fail "direct qjs foreign example did not print 2"
-  [ "$(echo '42' | "$QJS" --std "$QJS_ENTRY" run - 2>/dev/null)" = "42" ] \
+  [ "$(echo '42' | "$QJS" --std --stack-size=16777216 "$QJS_ENTRY" run - 2>/dev/null)" = "42" ] \
     || fail "direct qjs stdin run did not print 42"
   # The launcher's quickjs tier end-to-end.
   qjs_dir="$(mktemp -d)"
