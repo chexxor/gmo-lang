@@ -728,6 +728,38 @@ fn language_block(language, blurb) {
   ])
 }
 
+/// The EYG-IR page, featured above the language cards: it is the
+/// interface every language and tool shares, so it leads the index.
+/// Looked up by slug so the card tracks the corpus entry.
+fn featured_ir_block() {
+  case
+    from_repo()
+    |> list.find(fn(guide) { guide.slug == "eyg-ir" })
+  {
+    Ok(guide) ->
+      h.a(
+        [
+          a.href("/docs/" <> guide.slug),
+          a.class(
+            "mt-6 block border-2 border-black bg-black p-6 text-white shadow-md",
+          ),
+        ],
+        [
+          h.h2([a.class("text-2xl font-bold")], [
+            element.text("EYG-IR: the interface for the whole ecosystem"),
+          ]),
+          h.p([a.class("mt-2 leading-6")], [
+            element.text(guide.description),
+          ]),
+          h.p([a.class("mt-3 font-bold underline")], [
+            element.text("Read the EYG-IR introduction"),
+          ]),
+        ],
+      )
+    Error(_) -> element.text("")
+  }
+}
+
 fn docs_index_body() {
   docs_shell(option.None, [
     h.h1([a.class("text-4xl font-bold leading-tight")], [
@@ -738,6 +770,7 @@ fn docs_index_body() {
         "EYG-IR is the stable interface of the ecosystem: one intermediate representation, shared by every language and tool. EYG is intended to have semantics as close to the IR as practical, so what you write behaves like what the IR says; GMO and SEQ build on the same IR.",
       ),
     ]),
+    featured_ir_block(),
     h.div([a.class("mt-6 grid gap-4 md:grid-cols-3")], [
       language_block(
         "EYG",

@@ -8,10 +8,15 @@ order: 10
 
 # GMO and EYG
 
-What GMO is, how it relates to EYG, and what that relationship means in
-practice. For the representation that makes the relationship work, see
+GMO is the reference implementation for a **shallow surface syntax over
+EYG-IR**: a thin, readable text layer that parses into the IR and emits
+nothing else. Everything else about GMO — macros, class dictionaries,
+the CLI, the structured editor — is built around that one decision.
+This page introduces what that means in practice. For the representation
+itself, see [EYG-IR](/guides/eyg-ir) and
 [the EYG intermediate representation](/guides/the-eyg-intermediate-representation);
-for the text syntax, see [the EYG syntax guide](/guides/eyg-syntax-guide).
+for the text syntax of EYG itself, see
+[the EYG syntax guide](/guides/eyg-syntax-guide).
 
 ## Two names, one IR
 
@@ -20,7 +25,10 @@ experimental fork of that project, developed by chexxor. The two are not
 separate languages with separate contracts: they share the EYG
 intermediate representation (IR), which is the stable interface between
 surface syntax and runtimes. GMO's parser, compiler and interpreter all
-read and write that same IR.
+read and write that same IR. GMO's syntax is deliberately shallow — it
+does not lower, desugar or invent semantics of its own; it is a notation
+for IR, kept close enough to the representation that a GMO program and
+its IR document read as the same program.
 
 That is what "staying inside the EYG ecosystem" means here. Everything
 about GMO is experimental and may change incompatibly — syntax, CLI,
