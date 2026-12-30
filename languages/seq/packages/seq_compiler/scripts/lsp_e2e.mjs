@@ -147,7 +147,10 @@ for (const name of readdirSync(examplesDir)
 
 // Edit flow: select -> wrap -> full-sync recheck -> hints -> refusal.
 const uri = "file:///flow.seq";
-const original = "let x: Int = 5; x + 1";
+// The infix declaration wraps main as a let, so `1` of `x add 1`
+// sits at [1, 1, 1, 2] and occupies bytes 85..86.
+const original =
+  "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 5\n x add 1";
 const opened = await client.notify("textDocument/didOpen", {
   textDocument: { uri, languageId: "seq", version: 1, text: original },
 });
@@ -159,11 +162,11 @@ check(
 
 const selected = await client.request(nextId(), "seq/selectNode", {
   textDocument: { uri },
-  offset: 20,
+  offset: 85,
 });
 check(
-  JSON.stringify(selected.result?.path) === "[1,1,1]" &&
-    JSON.stringify(selected.result?.span) === "[20,21]",
+  JSON.stringify(selected.result?.path) === "[1,1,1,2]" &&
+    JSON.stringify(selected.result?.span) === "[85,86]",
   "seq/selectNode finds the innermost node at the offset",
   JSON.stringify(selected),
 );
@@ -171,10 +174,10 @@ check(
 // Selection navigation on the pre-edit document.
 const parent = await client.request(nextId(), "seq/selectParent", {
   textDocument: { uri },
-  path: [1, 1, 1],
+  path: [1, 1, 1, 2],
 });
 check(
-  JSON.stringify(parent.result?.path) === "[1,1]",
+  JSON.stringify(parent.result?.path) === "[1,1,1]",
   "seq/selectParent widens one level",
   JSON.stringify(parent),
 );
@@ -188,8 +191,12 @@ const wrapped = await client.request(nextId(), "seq/wrap", {
   kind: "record",
   label: "total",
 });
+// Rendering drops the infix declaration into an ordinary let and
+// the infix application into a call; the result must still parse and
+// check clean, which the didChange below proves.
 check(
-  wrapped.result?.text === "{ total: let x: Int = 5; x + 1 }",
+  wrapped.result?.text ===
+    "{ total: let add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 5\nadd(x, 1) }",
   "seq/wrap returns the re-rendered document",
   JSON.stringify(wrapped),
 );

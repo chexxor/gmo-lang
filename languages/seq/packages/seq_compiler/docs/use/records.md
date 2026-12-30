@@ -31,7 +31,7 @@ A codata literal is a record of functions:
 
 ```seq
 codata Counter { get(): Int, inc(): Int }
-with c: Counter = Counter { get = fn(): Int { 41 + 1 }, inc = fn(): Int { 42 } } do c.inc()
+with c: Counter = Counter { get = (_): Int -> { !int_add(41, 1) }, inc = (_): Int -> { 42 } } do c.inc()
 ```
 
 Zero-argument methods are elaborated to one-argument functions
@@ -49,10 +49,10 @@ it is load-bearing: a recursive value such as the empty list
 codata Todo { id(): Int, title(): Str, completed(): Bool }
 codata Todos { head(): Todo, tail(): Todos, is_nil(): Bool }
 let nil: Todos = Todos {
-  head = fn(): Todo { Todo { id = fn(): Int { 0 }, title = fn(): Str { "" }, completed = fn(): Bool { false } } },
-  tail = fn(): Todos { nil },
-  is_nil = fn(): Bool { true },
-};
+  head = (_): Todo -> { Todo { id = (_): Int -> { 0 }, title = (_): Str -> { "" }, completed = (_): Bool -> { false } } },
+  tail = (_): Todos -> { nil },
+  is_nil = (_): Bool -> { true },
+}
 nil
 ```
 

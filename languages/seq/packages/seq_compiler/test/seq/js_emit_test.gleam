@@ -23,7 +23,8 @@ pub fn main() {
 /// `eval`s (pure programs carry no effect runtime; only programs
 /// that perform effects get the `run(program)` wrapper).
 pub fn emits_self_contained_script_test() {
-  let source = "let answer: Int = 21 * 2; { answer: answer }\n"
+  let source =
+    "let infixl 7 mul = (a: Int, b: Int): Int -> { !int_multiply(a, b) }\nlet answer: Int = 21 mul 2\n { answer: answer }\n"
   case emit_js.emit(source) {
     Error(_) -> panic as { "unexpected compile error" }
     Ok(text) -> {
@@ -38,9 +39,7 @@ pub fn emits_self_contained_script_test() {
 /// methods — the field names a host adapts at the edge.
 pub fn emits_todos_example_test() {
   let source =
-    "codata Store { add(t: Int, todos: Int): Int }\n"
-    <> "let store: Store = Store { add = fn(t: Int, todos: Int): Int { t + todos } };\n"
-    <> "store\n"
+    "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\ncodata Store { add(t: Int, todos: Int): Int }\nlet store: Store = Store { add = (t: Int, todos: Int): Int -> { t add todos } }\n\nstore\n"
   case emit_js.emit(source) {
     Error(_) -> panic as { "unexpected compile error" }
     Ok(text) -> {
@@ -53,7 +52,7 @@ pub fn emits_todos_example_test() {
 @target(javascript)
 /// Syntax errors surface as Error, not as half-emitted JavaScript.
 pub fn rejects_syntax_error_test() {
-  case emit_js.emit("let x = ;\n") {
+  case emit_js.emit("let x = \n\n") {
     Ok(text) -> panic as { "expected an error, got emitted JS: " <> text }
     Error(_) -> Nil
   }
@@ -81,9 +80,7 @@ pub fn emits_string_append_for_concat_test() {
 /// must not survive into the output.
 pub fn emits_global_this_seq_host_test() {
   let source =
-    "foreign Counter\n"
-    <> "host CounterApi { make(): Counter, read(c: Counter): Int }\n"
-    <> "let c: Counter = CounterApi.make(); CounterApi.read(c)"
+    "foreign Counter\nhost CounterApi { make(): Counter, read(c: Counter): Int }\nlet c: Counter = CounterApi.make()\n CounterApi.read(c)"
   case emit_js.emit(source) {
     Error(_) -> panic as "unexpected compile error"
     Ok(text) -> {
@@ -99,9 +96,7 @@ pub fn emits_global_this_seq_host_test() {
 /// the primitive Semiring[Int] dictionary.
 pub fn emits_user_instance_test() {
   let source =
-    "data Num { N(Int) }\n"
-    <> "instance Semigroup<Num> { append = fn(a: Num, b: Num): Num { case a { N(x) => case b { N(y) => N(x + y) } } } }\n"
-    <> "case N(1) <> N(2) { N(z) => z }\n"
+    "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet infixr 5 append = (a: Str, b: Str): Str -> { !string_append(a, b) }\ndata Num { N(Int) }\ninstance Semigroup<Num> { append = (a: Num, b: Num): Num -> { match a { N(x) -> { match b { N(y) -> { N(x add y) } } } } } }\nmatch N(1) append N(2) { N(z) -> { z } }\n"
   case emit_js.emit(source) {
     Error(_) -> panic as "unexpected compile error"
     Ok(text) ->

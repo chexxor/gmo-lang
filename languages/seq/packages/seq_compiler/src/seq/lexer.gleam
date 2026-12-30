@@ -27,7 +27,8 @@ pub type LexError {
 
 const keywords = [
   "fn", "let", "linear", "if", "then", "else", "case", "data", "codata", "macro",
-  "with", "do", "true", "false", "unit", "foreign", "host",
+  "match", "infixl", "infixr", "infix", "with", "do", "true", "false", "unit",
+  "foreign", "host",
 ]
 
 pub fn is_keyword(text: String) -> Bool {
@@ -210,7 +211,9 @@ fn scan_symbol(
             | 42
             | 46
             | 124
-            | 61 ->
+            | 61
+            | 35
+            | 33 ->
               do_scan(bytes, start + 1, [
                 Sym(
                   bit_array.to_string(<<c>>) |> result.unwrap("?"),

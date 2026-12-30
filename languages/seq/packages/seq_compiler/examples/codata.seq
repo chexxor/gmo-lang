@@ -1,3 +1,4 @@
 codata Stream { head(): Int, tail(): Stream }
-let s: Stream = Stream { head = fn(): Int { 1 }, tail = fn(): Stream { s } };
+let s: Stream = Stream { head = (_): Int -> { 1 }, tail = (_): Stream -> { s } }
+
 s.head()

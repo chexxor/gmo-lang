@@ -13,15 +13,18 @@ nodes; `seq` introduces none.
 
 | seq construct | EYG-IR |
 | --- | --- |
-| `let x: T = e; body` | `Let("x", e, body)` |
+| `let x[: T] = e` newline `body` | `Let("x", e, body)` |
+| `(params)[: Ret] -> { body }` | a one-argument-at-a-time function value |
 | `if c then a else b` | `Case` on the `True` tag |
-| record literal / select | `Empty` / `Extend` / `Select` |
+| record literal / select / spread | `Empty` / `Extend` / `Select`; spread folds the base record's fields under the listed ones |
 | data constructor `Some(x)` | `Apply(Tag("Some"), x)` |
-| `case` on data | `Apply(Match(...), scrutinee)` |
+| `match` on data | `Apply(Match(...), scrutinee)` |
 | codata literal | record of functions; zero-arg methods take a dummy `Unit` arg (call-by-name), and call sites on a known codata type pass the dummy `Empty` argument so arity agrees |
 | `with c: T = handler do body` | `Let("c", handler, body)` |
 | macro call | expanded text, hygienically renamed |
-| binary operators `+ - * <>` | dictionary method calls — a record of builtins for primitive instances, a `let`-bound codata literal for user instances; `<` and `==` are plain builtin applications (`int_compare`, `equal`) |
+| infix operator `a op b` (`let infixl N op = f`) | `Apply(Var(op), [a, b])` — an ordinary application; the parser precedence-climbs over user-declared operators |
+| builtin `!name(args)` | a plain builtin application (`int_add`, `string_append`, `equal`, ...) |
+| list literal `[a, ..rest]` | nested `Cons`/`Nil` data applications |
 | host method `Host.m` | field access on the `__seq_host` record the host installs (rewritten by the checker; `seq js` emits `globalThis.__seq_host`) |
 
 Examples are compiled and round-tripped through `dag_json` by the

@@ -117,7 +117,10 @@ pub fn did_open_clean_document_publishes_no_diagnostics_test() {
   let #(state, responses) =
     handle_all(lsp.initial(), [
       initialize_message(),
-      open_message(2, "let x: Int = 1 + 2; x * 10"),
+      open_message(
+        2,
+        "let infixl 7 mul = (a: Int, b: Int): Int -> { !int_multiply(a, b) }\nlet infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 1 add 2\n x mul 10",
+      ),
     ])
   let _ = state
   case responses {
@@ -184,8 +187,9 @@ pub fn did_open_check_error_reports_document_start_test() {
 pub fn inlay_hints_for_let_and_fn_test() {
   // A `;` sequence is not a single expression in SEQ, so the two hint
   // shapes are checked on two documents.
-  let let_text = "let x: Int = 42; let y: Int = x + 1; y"
-  let fn_text = "fn f(a: Int): Int { a }"
+  let let_text =
+    "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 42\n let y: Int = x add 1\n y"
+  let fn_text = "let f: Int -> Int = (a: Int): Int -> { a }\n f(1)"
   let #(state, responses) =
     handle_all(lsp.initial(), [
       initialize_message(),
@@ -294,14 +298,19 @@ fn run_structural(text: String, method: String, params: String) -> String {
 }
 
 pub fn select_node_answers_path_and_span_test() {
+  // The infix declaration wraps main as a let, so the `1` of
+  // `x add 1` sits at [1, 1, 1, 2] and occupies bytes 85..86.
   let response =
-    run_structural("let x: Int = 5; x + 1", "seq/selectNode", "\"offset\":20")
-  case string.contains(response, "\"path\":[1,1,1]") {
+    run_structural(
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 5\n x add 1",
+      "seq/selectNode",
+      "\"offset\":85",
+    )
+  case string.contains(response, "\"path\":[1,1,1,2]") {
     True -> Nil
     False -> panic as { "innermost path missing: " <> response }
   }
-  // The literal 1 spans bytes 20..21.
-  case string.contains(response, "\"span\":[20,21]") {
+  case string.contains(response, "\"span\":[85,86]") {
     True -> Nil
     False -> panic as { "literal span missing: " <> response }
   }
@@ -310,7 +319,7 @@ pub fn select_node_answers_path_and_span_test() {
 pub fn select_parent_and_child_walk_the_tree_test() {
   let parent =
     run_structural(
-      "let x: Int = 5; x + 1",
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 5\n x add 1",
       "seq/selectParent",
       "\"path\":[1,1,1]",
     )
@@ -320,9 +329,9 @@ pub fn select_parent_and_child_walk_the_tree_test() {
   }
   let child =
     run_structural(
-      "let x: Int = 5; x + 1",
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 5\n x add 1",
       "seq/selectChild",
-      "\"path\":[1,1],\"offset\":20",
+      "\"path\":[1,1],\"offset\":85",
     )
   case string.contains(child, "\"path\":[1,1,1]") {
     True -> Nil
@@ -339,12 +348,12 @@ pub fn clear_returns_hole_text_test() {
 }
 
 pub fn selection_chain_answers_innermost_first_test() {
-  // "let x: Int = 5; x + 1": byte 20 is the `1`.
+  // "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 5\n x add 1": byte 85 is the `1`.
   let response =
     run_structural(
-      "let x: Int = 5; x + 1",
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 5\n x add 1",
       "seq/selectionChain",
-      "\"offset\":20",
+      "\"offset\":85",
     )
   case string.contains(response, "\"path\":[1,1,1]") {
     True -> Nil
@@ -360,7 +369,7 @@ pub fn node_mode_tests_exact_spans_test() {
   // The literal 5 occupies bytes 13..14.
   let yes =
     run_structural(
-      "let x: Int = 5; x",
+      "let x: Int = 5\n x",
       "seq/nodeMode",
       "\"start\":13,\"end\":14",
     )
@@ -370,7 +379,7 @@ pub fn node_mode_tests_exact_spans_test() {
   }
   let no =
     run_structural(
-      "let x: Int = 5; x",
+      "let x: Int = 5\n x",
       "seq/nodeMode",
       "\"start\":13,\"end\":15",
     )
@@ -383,18 +392,18 @@ pub fn node_mode_tests_exact_spans_test() {
 pub fn wrap_record_returns_text_test() {
   let response =
     run_structural(
-      "1 + 2",
+      "add(1, 2)",
       "seq/wrap",
       "\"path\":[1],\"kind\":\"record\",\"label\":\"total\"",
     )
-  case string.contains(response, "{ total: 1 + 2 }") {
+  case string.contains(response, "{ total: add(1, 2) }") {
     True -> Nil
     False -> panic as { "wrap must return the re-rendered text: " <> response }
   }
 }
 
 pub fn wrap_kinds_reports_membrane_conditional_let_test() {
-  let response = run_structural("1 + 2", "seq/wrapKinds", "\"path\":[1]")
+  let response = run_structural("add(1, 2)", "seq/wrapKinds", "\"path\":[1]")
   case string.contains(response, "\"name\":\"record\"") {
     True -> Nil
     False -> panic as { "record kind missing: " <> response }
@@ -472,7 +481,8 @@ pub fn edit_flow_chains_through_one_session_test() {
   // The LSP edit flow in one session: select a node, wrap it, feed the
   // server's own re-rendered text back as a full-sync didChange, then
   // ask for hints and a refusal on the edited document.
-  let original = "let x: Int = 5; x + 1"
+  let original =
+    "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 5\n x add 1"
   // Root wrap: a record at program top has no expected type, so the
   // edit re-checks clean (wrapping an operand would be a genuine
   // type mismatch the diagnostics must report).
@@ -488,14 +498,26 @@ pub fn edit_flow_chains_through_one_session_test() {
     ])
   case list.last(responses) {
     Ok(wrap) -> {
-      case string.contains(wrap, "{ total: let x: Int = 5; x + 1 }") {
+      // Rendering keeps the infix declaration and application; the
+      // result must still parse and check clean, which is what the
+      // didChange below proves. The response JSON escapes newlines, so the
+      // expectation uses the escaped form.
+      case
+        string.contains(
+          wrap,
+          "{ total: let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\\nlet x: Int = 5\\nx add 1 }",
+        )
+      {
         True -> Nil
         False -> panic as { "wrap text wrong: " <> wrap }
       }
       // Full sync with the returned text; the publish must be clean.
       let #(state, responses) =
         handle_all(state, [
-          change_message(4, "{ total: let x: Int = 5; x + 1 }"),
+          change_message(
+            4,
+            "{ total: let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 5\nx add 1 }",
+          ),
           hint_message(5),
         ])
       let _ = state

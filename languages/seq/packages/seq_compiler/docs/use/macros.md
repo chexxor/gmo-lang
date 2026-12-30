@@ -15,8 +15,11 @@ them.
 ## Definition
 
 ```seq
-macro twice(x) = let y: Int = x; y + y
-let y: Int = 100; twice(21)
+let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }
+macro twice(x) = let y: Int = x
+ y add y
+let y: Int = 100
+twice(21)
 ```
 
 Expansion happens in the check stage, before type checking, so

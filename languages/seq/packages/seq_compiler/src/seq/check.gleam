@@ -83,18 +83,29 @@ fn collect(decls: List(ast.Decl)) -> Info {
       fold,
     )
   // Prelude classes are compiler-baked codata decls. A user-declared
-  // class with the same name wins over the baked one.
+  // class with the same name wins over the baked one. The Ordering
+  // data type is the result of `!int_compare`; its constructors
+  // are built in so user-land `<` declarations can match on them.
   let with_prelude =
-    list.fold(prelude_classes(), base, fn(acc, decl) {
-      case decl {
-        ast.CodataDecl(name:, ..) ->
-          case dict.has_key(acc.codata, name) {
-            True -> acc
-            False -> Info(..acc, codata: dict.insert(acc.codata, name, decl))
-          }
-        _ -> acc
-      }
-    })
+    list.fold(
+      list.append(prelude_classes(), prelude_data()),
+      base,
+      fn(acc, decl) {
+        case decl {
+          ast.CodataDecl(name:, ..) ->
+            case dict.has_key(acc.codata, name) {
+              True -> acc
+              False -> Info(..acc, codata: dict.insert(acc.codata, name, decl))
+            }
+          ast.DataDecl(name:, ..) ->
+            case dict.has_key(acc.data, name) {
+              True -> acc
+              False -> Info(..acc, data: dict.insert(acc.data, name, decl))
+            }
+          _ -> acc
+        }
+      },
+    )
   // Instances: assign each a generated dictionary variable and key
   // it by (class, type args resolved against the declarations).
   let fold_instance = fn(acc: #(Info, Int), decl: ast.Decl) -> #(Info, Int) {
@@ -153,16 +164,16 @@ fn prelude_classes() -> List(ast.Decl) {
   ]
 }
 
-/// Whether a class has a primitive (host-built) instance for the
-/// given type args, lowered by `lower.builtin_dict`. These are the
-/// instances no source declaration can supply.
-fn builtin_instance(class: String, type_args: List(ast.Ty)) -> Bool {
-  case class {
-    "Semigroup" -> type_args == [ast.TInt] || type_args == [ast.TStr]
-    "Monoid" -> type_args == [ast.TStr]
-    "Semiring" | "Ring" -> type_args == [ast.TInt]
-    _ -> False
-  }
+/// Prelude declarations: the compiler-baked classes and the
+/// `Ordering` data type returned by `!int_compare`.
+fn prelude_data() -> List(ast.Decl) {
+  [
+    ast.DataDecl(name: "Ordering", params: [], ctors: [
+      ast.Ctor(label: "Lt", arg: ast.TUnit),
+      ast.Ctor(label: "Eq", arg: ast.TUnit),
+      ast.Ctor(label: "Gt", arg: ast.TUnit),
+    ]),
+  ]
 }
 
 // ---------- macro expansion (hygienic) ----------
@@ -198,10 +209,10 @@ fn expand(expr: ast.Expr, info: Info, counter: Int) -> #(ast.Expr, Int) {
       let #(body, counter) = expand(body, info, counter)
       #(ast.Fn(name:, tparams: [], params:, ret:, body:, span:), counter)
     }
-    ast.Let(name:, linear:, ty:, value:, body:, span:) -> {
+    ast.Let(name:, linear:, ty:, value:, body:, span:, infix:) -> {
       let #(value, counter) = expand(value, info, counter)
       let #(body, counter) = expand(body, info, counter)
-      #(ast.Let(name:, linear:, ty:, value:, body:, span:), counter)
+      #(ast.Let(name:, linear:, ty:, value:, body:, span:, infix:), counter)
     }
     ast.If(cond:, then:, else_:, span:) -> {
       let #(cond, c1) = expand(cond, info, counter)
@@ -209,14 +220,21 @@ fn expand(expr: ast.Expr, info: Info, counter: Int) -> #(ast.Expr, Int) {
       let #(else_, c3) = expand(else_, info, c2)
       #(ast.If(cond:, then:, else_:, span:), c3)
     }
-    ast.Case(scrut:, arms:, span:) -> {
+    ast.Case(scrut:, arms:, else_:, span:) -> {
       let #(scrut, counter) = expand(scrut, info, counter)
       let #(arms, counter) =
         list.fold(arms, #([], counter), fn(acc, arm) {
           let #(body, c) = expand(arm.body, info, acc.1)
           #(list.append(acc.0, [ast.Arm(..arm, body:)]), c)
         })
-      #(ast.Case(scrut:, arms:, span:), counter)
+      let #(else_, counter) = case else_ {
+        Some(e) -> {
+          let #(expanded, c) = expand(e, info, counter)
+          #(Some(expanded), c)
+        }
+        None -> #(None, counter)
+      }
+      #(ast.Case(scrut:, arms:, else_:, span:), counter)
     }
     ast.RecordLit(fields:, span:) -> {
       let #(fields, counter) =
@@ -238,10 +256,34 @@ fn expand(expr: ast.Expr, info: Info, counter: Int) -> #(ast.Expr, Int) {
         })
       #(ast.CodataLit(name:, methods:, span:), counter)
     }
-    ast.Bin(op:, left:, right:, span:) -> {
-      let #(left, c1) = expand(left, info, counter)
-      let #(right, c2) = expand(right, info, c1)
-      #(ast.Bin(op:, left:, right:, span:), c2)
+    ast.RecordUpdate(fields:, base:, span:) -> {
+      let #(fields, counter) =
+        list.fold(fields, #([], counter), fn(acc, field) {
+          let #(value, c) = expand(field.1, info, acc.1)
+          #(list.append(acc.0, [#(field.0, value)]), c)
+        })
+      let #(base, counter) = expand(base, info, counter)
+      #(ast.RecordUpdate(fields:, base:, span:), counter)
+    }
+    ast.ListLit(elements:, span:) -> {
+      let #(elements, counter) =
+        list.fold(elements, #([], counter), fn(acc, element) {
+          case element {
+            ast.Elem(expr:) -> {
+              let #(expanded, c) = expand(expr, info, acc.1)
+              #(list.append(acc.0, [ast.Elem(expanded)]), c)
+            }
+            ast.Spread(expr:) -> {
+              let #(expanded, c) = expand(expr, info, acc.1)
+              #(list.append(acc.0, [ast.Spread(expanded)]), c)
+            }
+          }
+        })
+      #(ast.ListLit(elements:, span:), counter)
+    }
+    ast.Builtin(name:, args:, span:) -> {
+      let #(args, counter) = expand_args(args, info, counter)
+      #(ast.Builtin(name:, args:, span:), counter)
     }
     ast.WithCap(name:, ty:, handler:, body:, span:) -> {
       let #(handler, c1) = expand(handler, info, counter)
@@ -298,7 +340,7 @@ fn substitute(
         counter,
       )
     }
-    ast.Let(name:, linear:, ty:, value:, body:, span:) -> {
+    ast.Let(name:, linear:, ty:, value:, body:, span:, infix:) -> {
       let #(value, counter) = substitute(value, bindings, counter)
       let fresh_name = name <> "_m" <> int.to_string(counter)
       let body_bindings =
@@ -307,7 +349,7 @@ fn substitute(
         ])
       let #(body, counter) = substitute(body, body_bindings, counter + 1)
       #(
-        ast.Let(name: fresh_name, linear:, ty:, value:, body:, span:),
+        ast.Let(name: fresh_name, linear:, ty:, value:, body:, span:, infix:),
         counter + 1,
       )
     }
@@ -326,7 +368,7 @@ fn substitute(
       let #(else_, c3) = substitute(else_, bindings, c2)
       #(ast.If(cond:, then:, else_:, span:), c3)
     }
-    ast.Case(scrut:, arms:, span:) -> {
+    ast.Case(scrut:, arms:, else_:, span:) -> {
       let #(scrut, counter) = substitute(scrut, bindings, counter)
       let #(arms, counter) =
         list.fold(arms, #([], counter), fn(acc, arm) {
@@ -347,7 +389,14 @@ fn substitute(
           }
           #(list.append(acc.0, [body]), c)
         })
-      #(ast.Case(scrut:, arms:, span:), counter)
+      let #(else_, counter) = case else_ {
+        Some(e) -> {
+          let #(subbed, c) = substitute(e, bindings, counter)
+          #(Some(subbed), c)
+        }
+        None -> #(None, counter)
+      }
+      #(ast.Case(scrut:, arms:, else_:, span:), counter)
     }
     ast.RecordLit(fields:, span:) -> {
       let #(fields, counter) =
@@ -369,10 +418,38 @@ fn substitute(
         })
       #(ast.CodataLit(name:, methods:, span:), counter)
     }
-    ast.Bin(op:, left:, right:, span:) -> {
-      let #(left, c1) = substitute(left, bindings, counter)
-      let #(right, c2) = substitute(right, bindings, c1)
-      #(ast.Bin(op:, left:, right:, span:), c2)
+    ast.RecordUpdate(fields:, base:, span:) -> {
+      let #(fields, counter) =
+        list.fold(fields, #([], counter), fn(acc, field) {
+          let #(value, c) = substitute(field.1, bindings, acc.1)
+          #(list.append(acc.0, [#(field.0, value)]), c)
+        })
+      let #(base, counter) = substitute(base, bindings, counter)
+      #(ast.RecordUpdate(fields:, base:, span:), counter)
+    }
+    ast.ListLit(elements:, span:) -> {
+      let #(elements, counter) =
+        list.fold(elements, #([], counter), fn(acc, element) {
+          case element {
+            ast.Elem(expr:) -> {
+              let #(subbed, c) = substitute(expr, bindings, acc.1)
+              #(list.append(acc.0, [ast.Elem(subbed)]), c)
+            }
+            ast.Spread(expr:) -> {
+              let #(subbed, c) = substitute(expr, bindings, acc.1)
+              #(list.append(acc.0, [ast.Spread(subbed)]), c)
+            }
+          }
+        })
+      #(ast.ListLit(elements:, span:), counter)
+    }
+    ast.Builtin(name:, args:, span:) -> {
+      let #(args, counter) =
+        list.fold(args, #([], counter), fn(acc, arg) {
+          let #(subbed, c) = substitute(arg, bindings, acc.1)
+          #(list.append(acc.0, [subbed]), c)
+        })
+      #(ast.Builtin(name:, args:, span:), counter)
     }
     ast.WithCap(name:, ty:, handler:, body:, span:) -> {
       let #(handler, counter) = substitute(handler, bindings, counter)
@@ -419,6 +496,7 @@ fn unify(a: ast.Ty, b: ast.Ty, span: ast.Span) -> Result(Nil, CheckError) {
         True -> Ok(Nil)
         False -> err("record type mismatch", span)
       }
+    ast.TList(e1), ast.TList(e2) -> unify(e1, e2, span)
     ast.TData(n1), ast.TData(n2) if n1 == n2 -> Ok(Nil)
     ast.TCodata(n1), ast.TCodata(n2) if n1 == n2 -> Ok(Nil)
     ast.TForeign(n1), ast.TForeign(n2) if n1 == n2 -> Ok(Nil)
@@ -443,6 +521,7 @@ pub fn ty_text(ty: ast.Ty) -> String {
       <> list.map(fields, fn(f) { f.0 <> ": " <> ty_text(f.1) })
       |> gleam_string_join(", ")
       <> "}"
+    ast.TList(elem:) -> "[" <> ty_text(elem) <> "]"
     ast.TData(name:) -> name
     ast.TCodata(name:) -> name
     ast.TForeign(name:) -> name
@@ -481,7 +560,15 @@ pub fn check_program(
       uses: dict.new(),
       counter: 100,
     )
-  use checked_instances <- result.try(check_instance_bodies(info, base_state))
+  // Infix lets wrap the whole main expression, but instance
+  // bodies are checked before main — pre-infer the leading
+  // infix lets (outermost first, the order dependencies need)
+  // into a scratch state so instance bodies can use operators.
+  use #(instance_state, _) <- result.try(seed_infix_env(main, info, base_state))
+  use checked_instances <- result.try(check_instance_bodies(
+    info,
+    instance_state,
+  ))
   use ordered <- result.try(order_instances(checked_instances))
   use #(_, _, checked_main) <- result.try(infer(main, info, base_state))
   Ok(#(wrap_instances(ordered, checked_main), zero_arg_methods(info)))
@@ -538,6 +625,73 @@ fn validate_decls(info: Info) -> Result(Nil, CheckError) {
   }
 }
 
+/// Replace `TVar(param)` occurrences in a type with the type
+/// argument bound to that parameter, if any.
+fn subst_ty(
+  ty: ast.Ty,
+  params: List(String),
+  type_args: List(ast.Ty),
+) -> ast.Ty {
+  case ty {
+    ast.TVar(name) ->
+      case list.find(list.zip(params, type_args), fn(pair) { pair.0 == name }) {
+        Ok(#(_, replacement)) -> replacement
+        Error(_) -> ty
+      }
+    ast.TFun(from, to) ->
+      ast.TFun(
+        subst_ty(from, params, type_args),
+        subst_ty(to, params, type_args),
+      )
+    ast.TList(elem:) -> ast.TList(elem: subst_ty(elem, params, type_args))
+    ast.TRec(fields) ->
+      ast.TRec(
+        list.map(fields, fn(field) {
+          #(field.0, subst_ty(field.1, params, type_args))
+        }),
+      )
+    _ -> ty
+  }
+}
+
+/// Seed an environment with the bindings of the leading infix
+/// lets wrapping `expr` (the same lets `wrap_infix_lets` produced
+/// around main), inferring each value in turn so an operator may
+/// be defined in terms of an earlier one. The values are
+/// inferred again as part of main below; infix lets are never
+/// linear, so the double inference cannot disturb use counting.
+fn seed_infix_env(
+  expr: ast.Expr,
+  info: Info,
+  state: State,
+) -> Result(#(State, ast.Expr), CheckError) {
+  case expr {
+    ast.Let(name:, linear:, ty:, value:, body:, infix: Some(_), ..) -> {
+      let state = case ty {
+        Some(t) ->
+          State(..state, env: dict.insert(state.env, name, #(t, linear)))
+        None ->
+          State(
+            ..state,
+            env: dict.insert(state.env, name, #(
+              ast.TVar("__infer_" <> int.to_string(state.counter)),
+              linear,
+            )),
+            counter: state.counter + 1,
+          )
+      }
+      use #(value_ty, state, _checked) <- result.try(infer(value, info, state))
+      let state = case ty {
+        None ->
+          State(..state, env: dict.insert(state.env, name, #(value_ty, linear)))
+        _ -> state
+      }
+      seed_infix_env(body, info, state)
+    }
+    _ -> Ok(#(state, expr))
+  }
+}
+
 /// Check every user instance as the codata literal it is. The
 /// checked literal is the value the generated `let` will bind.
 fn check_instance_bodies(
@@ -547,7 +701,36 @@ fn check_instance_bodies(
   list.try_map(dict.values(info.instances), fn(pair) {
     let #(name, decl) = pair
     case decl {
-      ast.InstanceDecl(class:, methods:, span:, ..) -> {
+      ast.InstanceDecl(class:, type_args:, methods:, span:) -> {
+        // Substitute the instance's type arguments into the class
+        // declaration's methods before checking: the baked classes
+        // use `T`, which would otherwise unify with anything and
+        // let a body returning the wrong type slip through.
+        let type_args = list.map(type_args, fn(t) { resolve_named_ty(t, info) })
+        let info = case dict.get(info.codata, class) {
+          Ok(ast.CodataDecl(params:, methods: decl_methods, ..)) ->
+            Info(
+              ..info,
+              codata: dict.insert(
+                info.codata,
+                class,
+                ast.CodataDecl(
+                  name: class,
+                  params: [],
+                  methods: list.map(decl_methods, fn(method) {
+                    ast.Method(
+                      name: method.name,
+                      args: list.map(method.args, fn(arg) {
+                        #(arg.0, subst_ty(arg.1, params, type_args))
+                      }),
+                      ret: subst_ty(method.ret, params, type_args),
+                    )
+                  }),
+                ),
+              ),
+            )
+          _ -> info
+        }
         let lit = ast.CodataLit(name: class, methods:, span:)
         let #(expanded, _counter) = expand(lit, info, 0)
         case infer(expanded, info, base_state) {
@@ -624,10 +807,11 @@ fn wrap_instances(
     ast.Let(
       name:,
       linear: False,
-      ty: ast.TCodata(class),
+      ty: Some(ast.TCodata(class)),
       value: checked,
       body: acc,
       span: ast.span(0, 0),
+      infix: None,
     )
   })
 }
@@ -657,7 +841,7 @@ fn mentions_var(name: String, expr: ast.Expr) -> Bool {
       mentions_var(name, cond)
       || mentions_var(name, then)
       || mentions_var(name, else_)
-    ast.Case(scrut:, arms:, ..) ->
+    ast.Case(scrut:, arms:, else_:, ..) ->
       mentions_var(name, scrut)
       || list.any(arms, fn(arm) {
         case arm.binder {
@@ -665,6 +849,10 @@ fn mentions_var(name: String, expr: ast.Expr) -> Bool {
           None -> mentions_var(name, arm.body)
         }
       })
+      || case else_ {
+        Some(e) -> mentions_var(name, e)
+        None -> False
+      }
     ast.RecordLit(fields:, ..) ->
       list.any(fields, fn(f) { mentions_var(name, f.1) })
     ast.Select(expr:, ..) -> mentions_var(name, expr)
@@ -680,9 +868,16 @@ fn mentions_var(name: String, expr: ast.Expr) -> Bool {
         True -> mentions_var(name, handler)
         False -> mentions_var(name, handler) || mentions_var(name, body)
       }
-    ast.Bin(left:, right:, ..) ->
-      mentions_var(name, left) || mentions_var(name, right)
-    ast.BuiltinDict(..) -> False
+    ast.RecordUpdate(fields:, base:, ..) ->
+      list.any(fields, fn(f) { mentions_var(name, f.1) })
+      || mentions_var(name, base)
+    ast.ListLit(elements:, ..) ->
+      list.any(elements, fn(elem) {
+        case elem {
+          ast.Elem(expr:) | ast.Spread(expr:) -> mentions_var(name, expr)
+        }
+      })
+    ast.Builtin(_, args:, ..) -> list.any(args, fn(a) { mentions_var(name, a) })
     _ -> False
   }
 }
@@ -793,6 +988,12 @@ fn infer(
     ast.StrLit(_, _) -> Ok(#(ast.TStr, state, expr))
     ast.BoolLit(_, _) -> Ok(#(ast.TBool, state, expr))
     ast.UnitLit(_) -> Ok(#(ast.TUnit, state, expr))
+    ast.ContentRef(cid: _cid, span: _span) ->
+      // A packet's type is opaque to SEQ; a wildcard type variable
+      // unifies with anything and field selection on it stays a
+      // wildcard, so `g.query("Path")` type-checks without SEQ
+      // knowing the packet's shape.
+      Ok(#(ast.TVar("__content_ref"), state, expr))
     ast.Var(name, span:) ->
       case dict.get(state.env, name) {
         Ok(#(ty, _linear)) ->
@@ -814,20 +1015,35 @@ fn infer(
     ast.Fn(name:, tparams: _, params:, ret:, body:, span:) -> {
       let #(params, state) =
         list.fold(params, #([], state), fn(acc, param) {
-          let ty = case dict.get(dict.new(), param.0) {
-            _ -> param.1
-          }
-          let env = dict.insert(acc.1.env, param.0, #(ty, False))
+          let env = dict.insert(acc.1.env, param.0, #(param.1, False))
           #(list.append(acc.0, [param]), State(..acc.1, env:))
         })
       let env = case name {
-        Some(n) -> dict.insert(state.env, n, #(fold_fn(params, ret), False))
+        Some(n) ->
+          dict.insert(state.env, n, #(
+            fold_fn(params, option.unwrap(ret, ast.TVar("__fn_ret"))),
+            False,
+          ))
         None -> state.env
       }
       let state = State(..state, env:)
       use #(body_ty, state, checked_body) <- result.try(infer(body, info, state))
-      use _ <- result.try(unify(body_ty, ret, span))
-      Ok(#(fold_fn(params, ret), state, ast.Fn(..expr, body: checked_body)))
+      case ret {
+        Some(expected) -> {
+          use _ <- result.try(unify(body_ty, expected, span))
+          Ok(#(
+            fold_fn(params, expected),
+            state,
+            ast.Fn(..expr, body: checked_body),
+          ))
+        }
+        None ->
+          Ok(#(
+            fold_fn(params, body_ty),
+            state,
+            ast.Fn(..expr, body: checked_body),
+          ))
+      }
     }
     ast.Apply(func:, args:, span:) -> {
       use #(func_ty, state, checked_func) <- result.try(infer(func, info, state))
@@ -840,18 +1056,40 @@ fn infer(
       ))
       Ok(#(ty, state, ast.Apply(func: checked_func, args: checked_args, span:)))
     }
-    ast.Let(name:, linear:, ty:, value:, body:, span:) -> {
+    ast.Let(name:, linear:, ty:, value:, body:, span:, infix:) -> {
       // Bind the name before checking the value so recursive values
       // (e.g. a codata literal mentioning itself) can refer to it.
-      let state =
-        State(..state, env: dict.insert(state.env, name, #(ty, linear)))
+      // Without an annotation the binding sees a fresh wildcard
+      // while the value is checked, then takes the inferred type
+      // for the body.
+      let state = case ty {
+        Some(t) ->
+          State(..state, env: dict.insert(state.env, name, #(t, linear)))
+        None ->
+          State(
+            ..state,
+            env: dict.insert(state.env, name, #(
+              ast.TVar("__infer_" <> int.to_string(state.counter)),
+              linear,
+            )),
+            counter: state.counter + 1,
+          )
+      }
       let uses_before = dict.get(state.uses, name)
       use #(value_ty, state, checked_value) <- result.try(infer(
         value,
         info,
         state,
       ))
-      use _ <- result.try(unify(value_ty, ty, span))
+      use _ <- result.try(case ty {
+        Some(t) -> unify(value_ty, t, span)
+        None -> Ok(Nil)
+      })
+      let state = case ty {
+        None ->
+          State(..state, env: dict.insert(state.env, name, #(value_ty, linear)))
+        _ -> state
+      }
       use #(body_ty, state, checked_body) <- result.try(infer(body, info, state))
       let rebuilt =
         ast.Let(
@@ -861,6 +1099,7 @@ fn infer(
           value: checked_value,
           body: checked_body,
           span:,
+          infix:,
         )
       case linear {
         True -> {
@@ -1029,6 +1268,20 @@ fn infer(
           }
         })
       use #(seen, state) <- result.try(checked)
+      // A zero-argument method is written `(_) -> { body }`: the
+      // dummy parameter is the elaborator's call-by-name convention,
+      // not part of the declared signature, so it is accepted here
+      // and ignored. `fn`-less empty-parameter forms are gone.
+      let method_type_ok = fn(
+        provided: ast.Ty,
+        method: ast.Method,
+        span: ast.Span,
+      ) {
+        case method.args, provided {
+          [], ast.TFun(ast.TUnit, ret) -> unify(ret, method.ret, span)
+          _, _ -> unify(provided, fold_fn(method.args, method.ret), span)
+        }
+      }
       // Each provided method must match the declared signature.
       let check_methods = fn(acc, method: ast.Method) {
         case acc {
@@ -1036,7 +1289,7 @@ fn infer(
           Ok(state) ->
             case list.find(seen, fn(t) { t.0 == method.name }) {
               Ok(pair) ->
-                case unify(pair.1.0, fold_fn(method.args, method.ret), span) {
+                case method_type_ok(pair.1.0, method, span) {
                   Ok(_) -> Ok(state)
                   Error(e) -> Error(e)
                 }
@@ -1148,7 +1401,7 @@ fn infer(
         }
       }
     }
-    ast.Case(scrut:, arms:, span:) -> {
+    ast.Case(scrut:, arms:, else_:, span:) -> {
       use #(scrut_ty, state, checked_scrut) <- result.try(infer(
         scrut,
         info,
@@ -1208,9 +1461,9 @@ fn infer(
               }
           }
         })
-      case checked {
+      use #(first_ty, checked_arms, state) <- result.try(case checked {
         Error(e) -> Error(e)
-        Ok(#([], _state)) -> err("case with no arms", span)
+        Ok(#([], _state)) -> err("match with no arms", span)
         Ok(#([first, ..rest], state)) ->
           case
             list.fold(rest, Ok(Nil), fn(acc, entry) {
@@ -1222,19 +1475,62 @@ fn infer(
               }
             })
           {
-            Ok(_) ->
-              Ok(#(
-                first.0,
-                state,
-                ast.Case(
-                  scrut: checked_scrut,
-                  arms: list.map([first, ..rest], fn(entry) { entry.1 }),
-                  span:,
-                ),
-              ))
+            Ok(_) -> Ok(#(first.0, [first, ..rest], state))
             Error(e) -> Error(e)
           }
+      })
+      // Exhaustiveness: without an else arm, every constructor of
+      // the data type must be covered. An else arm catches whatever
+      // is left, so it discharges the check.
+      case else_ {
+        None -> {
+          let covered = list.map(checked_arms, fn(entry) { entry.1.label })
+          let missing =
+            list.filter(decl_ctors, fn(ctor) {
+              !list.contains(covered, ctor.label)
+            })
+          case missing {
+            [] -> Ok(Nil)
+            _ ->
+              err(
+                "non-exhaustive match on "
+                  <> decl_name
+                  <> ": missing "
+                  <> string.join(list.map(missing, fn(c) { c.label }), ", ")
+                  <> " (add an else arm)",
+                span,
+              )
+          }
+        }
+        _ -> Ok(Nil)
       }
+      |> result.try(fn(_) {
+        case else_ {
+          None -> Ok(#(first_ty, state, None))
+          Some(else_expr) -> {
+            use #(else_ty, state, checked_else) <- result.try(infer(
+              else_expr,
+              info,
+              state,
+            ))
+            use _ <- result.try(unify(else_ty, first_ty, span))
+            Ok(#(first_ty, state, Some(checked_else)))
+          }
+        }
+      })
+      |> result.map(fn(pair) {
+        let #(ty, state, checked_else) = pair
+        #(
+          ty,
+          state,
+          ast.Case(
+            scrut: checked_scrut,
+            arms: list.map(checked_arms, fn(entry) { entry.1 }),
+            else_: checked_else,
+            span:,
+          ),
+        )
+      })
     }
     ast.WithCap(name:, ty:, handler:, body:, span:) -> {
       use #(handler_ty, state, checked_handler) <- result.try(infer(
@@ -1258,146 +1554,201 @@ fn infer(
         ),
       ))
     }
-    ast.Bin(op:, left:, right:, span:) -> {
-      use #(left_ty, state, checked_left) <- result.try(infer(left, info, state))
-      use #(right_ty, state, checked_right) <- result.try(infer(
-        right,
+    ast.RecordUpdate(fields:, base:, span:) -> {
+      use #(_base_ty, state, checked_base) <- result.try(infer(
+        base,
         info,
         state,
       ))
-      case op {
-        // Arithmetic and concatenation are codata-dictionary
-        // dispatches: `+`/`*` go through Semiring, `-` through Ring,
-        // `<>` through Semigroup. The checked form is a method call
-        // on a dictionary value, so lowering never sees a Bin for
-        // these operators.
-        ast.Add ->
-          dispatch_op(
-            "Semiring",
-            "add",
-            left_ty,
-            right_ty,
-            checked_left,
-            checked_right,
-            info,
-            state,
-            span,
-          )
-        ast.Sub ->
-          dispatch_op(
-            "Ring",
-            "sub",
-            left_ty,
-            right_ty,
-            checked_left,
-            checked_right,
-            info,
-            state,
-            span,
-          )
-        ast.Mul ->
-          dispatch_op(
-            "Semiring",
-            "mul",
-            left_ty,
-            right_ty,
-            checked_left,
-            checked_right,
-            info,
-            state,
-            span,
-          )
-        ast.Concat ->
-          dispatch_op(
-            "Semigroup",
-            "append",
-            left_ty,
-            right_ty,
-            checked_left,
-            checked_right,
-            info,
-            state,
-            span,
-          )
-        ast.Lt -> {
-          use _ <- result.try(unify(left_ty, ast.TInt, span))
-          use _ <- result.try(unify(right_ty, ast.TInt, span))
+      let checked =
+        list.fold(fields, Ok(#([], state)), fn(acc, field) {
+          case acc {
+            Error(e) -> Error(e)
+            Ok(#(seen, state)) ->
+              case infer(field.1, info, state) {
+                Ok(#(ty, state, checked)) ->
+                  Ok(#(list.append(seen, [#(field.0, #(ty, checked))]), state))
+                Error(e) -> Error(e)
+              }
+          }
+        })
+      case checked {
+        Ok(#(seen, state)) ->
           Ok(#(
-            ast.TBool,
+            ast.TRec(list.map(seen, fn(pair) { #(pair.0, pair.1.0) })),
             state,
-            ast.Bin(op:, left: checked_left, right: checked_right, span:),
+            ast.RecordUpdate(
+              fields: list.map(seen, fn(pair) { #(pair.0, pair.1.1) }),
+              base: checked_base,
+              span:,
+            ),
           ))
-        }
-        ast.Eq -> {
-          use _ <- result.try(unify(left_ty, right_ty, span))
-          Ok(#(
-            ast.TBool,
-            state,
-            ast.Bin(op:, left: checked_left, right: checked_right, span:),
-          ))
-        }
+        Error(e) -> Error(e)
       }
     }
-    ast.BuiltinDict(..) ->
-      // Only the checker produces these; a wildcard type keeps any
-      // accidental re-inference from failing.
-      Ok(#(ast.TVar("__builtin"), state, expr))
+    ast.ListLit(elements:, span:) -> {
+      let checked =
+        list.fold(elements, Ok(#([], state, None)), fn(acc, element) {
+          case acc {
+            Error(e) -> Error(e)
+            Ok(#(seen, state, elem_ty)) ->
+              case element {
+                ast.Elem(expr:) -> {
+                  use #(ty, state, checked) <- result.try(infer(
+                    expr,
+                    info,
+                    state,
+                  ))
+                  case elem_ty {
+                    Some(prev) -> {
+                      use _ <- result.try(unify(ty, prev, span))
+                      Ok(#(
+                        list.append(seen, [ast.Elem(checked)]),
+                        state,
+                        Some(prev),
+                      ))
+                    }
+                    None ->
+                      Ok(#(
+                        list.append(seen, [ast.Elem(checked)]),
+                        state,
+                        Some(ty),
+                      ))
+                  }
+                }
+                ast.Spread(expr:) -> {
+                  use #(ty, state, checked) <- result.try(infer(
+                    expr,
+                    info,
+                    state,
+                  ))
+                  case elem_ty {
+                    Some(prev) -> {
+                      use _ <- result.try(unify(ty, ast.TList(prev), span))
+                      Ok(#(
+                        list.append(seen, [ast.Spread(checked)]),
+                        state,
+                        Some(prev),
+                      ))
+                    }
+                    None ->
+                      case ty {
+                        ast.TList(inner) ->
+                          Ok(#(
+                            list.append(seen, [ast.Spread(checked)]),
+                            state,
+                            Some(inner),
+                          ))
+                        _ -> err("spreading a non-list", span)
+                      }
+                  }
+                }
+              }
+          }
+        })
+      case checked {
+        Ok(#(seen, state, elem_ty)) ->
+          Ok(#(
+            ast.TList(option.unwrap(elem_ty, ast.TVar("__list_elem"))),
+            state,
+            ast.ListLit(elements: seen, span:),
+          ))
+        Error(e) -> Error(e)
+      }
+    }
+    ast.Builtin(name:, args:, span:) ->
+      infer_builtin(name, args, info, state, span)
   }
 }
 
-/// Desugar a binary operator to a dictionary method call. Operand
-/// types must unify; then a user instance wins (an exact class
-/// match first, then a subclass instance — a `Monoid` dictionary
-/// carries `append`, so it answers a `Semigroup` lookup), a
-/// primitive instance falls back to `BuiltinDict`, and anything
-/// else is a check error naming the missing class.
-fn dispatch_op(
-  class: String,
-  method: String,
-  left_ty: ast.Ty,
-  right_ty: ast.Ty,
-  checked_left: ast.Expr,
-  checked_right: ast.Expr,
+/// Check an EYG builtin application against a fixed signature table.
+/// Arity and argument types are checked; the result type is the
+/// builtin's return type. `!equal` accepts any two equal types.
+fn infer_builtin(
+  name: String,
+  args: List(ast.Expr),
   info: Info,
   state: State,
   span: ast.Span,
 ) -> Result(#(ast.Ty, State, ast.Expr), CheckError) {
-  use _ <- result.try(unify(left_ty, right_ty, span))
-  let operand = resolve_named_ty(left_ty, info)
-  let call = fn(dict: ast.Expr) {
-    ast.Apply(
-      func: ast.Select(expr: dict, field: method, span:),
-      args: [checked_left, checked_right],
-      span:,
-    )
+  let signature = case name {
+    "int_add" | "int_subtract" | "int_multiply" | "int_divide" ->
+      Some(#([ast.TInt, ast.TInt], ast.TInt))
+    "int_negate" -> Some(#([ast.TInt], ast.TInt))
+    "int_compare" -> Some(#([ast.TInt, ast.TInt], ast.TData("Ordering")))
+    "string_append" -> Some(#([ast.TStr, ast.TStr], ast.TStr))
+    "string_length" -> Some(#([ast.TStr], ast.TInt))
+    "int_to_string" -> Some(#([ast.TInt], ast.TStr))
+    "equal" -> None
+    _ -> None
   }
-  let find_user = fn(classes: List(String)) -> Result(#(String, ast.Decl), Nil) {
-    list.find_map(classes, fn(name) {
-      dict.get(info.instances, #(name, [operand]))
-    })
-  }
-  case find_user([class, ..subclasses(class)]) {
-    Ok(#(dict_name, _decl)) ->
-      Ok(#(operand, state, call(ast.Var(dict_name, span))))
-    Error(_) ->
-      case builtin_instance(class, [operand]) {
-        True ->
-          Ok(#(
-            operand,
-            state,
-            call(ast.BuiltinDict(class:, type_args: [operand], span:)),
-          ))
-        False ->
-          err(
-            "no "
-              <> class
-              <> " instance for "
-              <> ty_text(operand)
-              <> ": declare `instance "
-              <> class
-              <> "<...>`",
-            span,
-          )
+  case signature {
+    Some(#(params, ret)) -> {
+      let checked =
+        list.fold(list.zip(params, args), Ok(#([], state)), fn(acc, pair) {
+          case acc {
+            Error(e) -> Error(e)
+            Ok(#(seen, state)) ->
+              case infer(pair.1, info, state) {
+                Ok(#(arg_ty, state, checked_arg)) ->
+                  case unify(arg_ty, pair.0, span) {
+                    Ok(_) -> Ok(#(list.append(seen, [checked_arg]), state))
+                    Error(e) -> Error(e)
+                  }
+                Error(e) -> Error(e)
+              }
+          }
+        })
+      case checked {
+        Ok(#(checked_args, state)) ->
+          case list.length(args) == list.length(params) {
+            True ->
+              Ok(#(ret, state, ast.Builtin(name:, args: checked_args, span:)))
+            False ->
+              err(
+                "builtin "
+                  <> name
+                  <> " takes "
+                  <> int.to_string(list.length(params))
+                  <> " arguments, got "
+                  <> int.to_string(list.length(args)),
+                span,
+              )
+          }
+        Error(e) -> Error(e)
+      }
+    }
+    None ->
+      case name {
+        "equal" -> {
+          case args {
+            [left, right] -> {
+              use #(left_ty, state, checked_left) <- result.try(infer(
+                left,
+                info,
+                state,
+              ))
+              use #(right_ty, state, checked_right) <- result.try(infer(
+                right,
+                info,
+                state,
+              ))
+              use _ <- result.try(unify(left_ty, right_ty, span))
+              Ok(#(
+                ast.TBool,
+                state,
+                ast.Builtin(name:, args: [checked_left, checked_right], span:),
+              ))
+            }
+            _ ->
+              err(
+                "builtin equal takes 2 arguments, got "
+                  <> int.to_string(list.length(args)),
+                span,
+              )
+          }
+        }
+        _ -> err("unknown builtin !" <> name, span)
       }
   }
 }
@@ -1428,6 +1779,23 @@ fn apply_many(
             span,
           ))
           Ok(#(ty, state, [checked_arg, ..checked_rest]))
+        }
+        ast.TVar(_) -> {
+          // A wildcard type (e.g. a field selected from a
+          // content reference) can be a function of anything;
+          // check the arguments and keep the wildcard result.
+          use #(checked_args, state) <- result.try(
+            list.fold(args, Ok(#([], state)), fn(acc, arg) {
+              use #(checked, state2) <- result.try(acc)
+              use #(_ty, state3, checked_arg) <- result.try(infer(
+                arg,
+                info,
+                state2,
+              ))
+              Ok(#(list.append(checked, [checked_arg]), state3))
+            }),
+          )
+          Ok(#(func_ty, state, checked_args))
         }
         _ -> err("applying a non-function", span)
       }
@@ -1462,6 +1830,10 @@ fn instantiate(
           #(list.append(acc.0, [#(field.0, ty)]), state)
         })
       #(ast.TRec(fields:), state)
+    }
+    ast.TList(elem:) -> {
+      let #(elem, state) = instantiate(elem, params, state)
+      #(ast.TList(elem:), state)
     }
     _ -> #(ty, state)
   }
@@ -1544,14 +1916,6 @@ fn select_host(
 /// class shapes are flattened, so a subclass dictionary carries
 /// every superclass method, and looking it up under the superclass
 /// name is sound. Only the two edges of the prelude hierarchy.
-fn subclasses(class: String) -> List(String) {
-  case class {
-    "Semigroup" -> ["Monoid"]
-    "Semiring" -> ["Ring"]
-    _ -> []
-  }
-}
-
 fn fold_fn(params: List(#(String, ast.Ty)), ret: ast.Ty) -> ast.Ty {
   list.fold_right(params, ret, fn(acc, param) {
     ast.TFun(from: param.1, to: acc)

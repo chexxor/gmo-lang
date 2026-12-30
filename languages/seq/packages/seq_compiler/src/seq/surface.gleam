@@ -44,6 +44,7 @@
 //// so the editor and the tile model can never disagree about what a
 //// path names.
 
+import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
@@ -110,11 +111,25 @@ pub fn children(expr: ast.Expr) -> List(ast.Expr) {
     ast.Apply(func:, args:, ..) -> [func, ..args]
     ast.Let(value:, body:, ..) -> [value, body]
     ast.If(cond:, then:, else_:, ..) -> [cond, then, else_]
-    ast.Case(scrut:, arms:, ..) -> [
+    ast.Case(scrut:, arms:, else_:, ..) -> [
       scrut,
       ..list.map(arms, fn(arm) { arm.body })
+      |> fn(bodies) {
+        case else_ {
+          Some(e) -> list.append(bodies, [e])
+          None -> bodies
+        }
+      }
     ]
     ast.RecordLit(fields:, ..) -> list.map(fields, fn(field) { field.1 })
+    ast.RecordUpdate(fields:, base:, ..) ->
+      list.append(list.map(fields, fn(field) { field.1 }), [base])
+    ast.ListLit(elements:, ..) ->
+      list.map(elements, fn(elem) {
+        case elem {
+          ast.Elem(expr:) | ast.Spread(expr:) -> expr
+        }
+      })
     ast.Select(expr:, ..) -> [expr]
     ast.CodataLit(methods:, ..) -> list.map(methods, fn(method) { method.1 })
     ast.CtorLit(arg:, ..) ->
@@ -123,7 +138,7 @@ pub fn children(expr: ast.Expr) -> List(ast.Expr) {
         None -> []
       }
     ast.WithCap(handler:, body:, ..) -> [handler, body]
-    ast.Bin(left:, right:, ..) -> [left, right]
+    ast.Builtin(_, args:, ..) -> args
     _ -> []
   }
 }
@@ -145,8 +160,10 @@ fn span_of(expr: ast.Expr) -> #(Int, Int) {
     ast.CodataLit(span:, ..) -> #(span.start, span.end)
     ast.CtorLit(span:, ..) -> #(span.start, span.end)
     ast.WithCap(span:, ..) -> #(span.start, span.end)
-    ast.Bin(span:, ..) -> #(span.start, span.end)
-    ast.BuiltinDict(span:, ..) -> #(span.start, span.end)
+    ast.RecordUpdate(span:, ..) -> #(span.start, span.end)
+    ast.ListLit(span:, ..) -> #(span.start, span.end)
+    ast.Builtin(span:, ..) -> #(span.start, span.end)
+    ast.ContentRef(span:, ..) -> #(span.start, span.end)
   }
 }
 
@@ -161,14 +178,16 @@ fn kind_of(expr: ast.Expr) -> String {
     ast.Apply(..) -> "apply"
     ast.Let(..) -> "let"
     ast.If(..) -> "if"
-    ast.Case(..) -> "case"
+    ast.Case(..) -> "match"
     ast.RecordLit(..) -> "record"
+    ast.RecordUpdate(..) -> "record-update"
+    ast.ListLit(..) -> "list"
     ast.Select(..) -> "select"
     ast.CodataLit(..) -> "codata"
     ast.CtorLit(..) -> "ctor"
     ast.WithCap(..) -> "with"
-    ast.Bin(..) -> "bin"
-    ast.BuiltinDict(..) -> "builtin-dict"
+    ast.Builtin(..) -> "builtin"
+    ast.ContentRef(..) -> "content-ref"
   }
 }
 
@@ -245,10 +264,7 @@ fn shard_expr(
 }
 
 fn leftmost(expr: ast.Expr) -> ast.Expr {
-  case expr {
-    ast.Bin(left:, ..) -> leftmost(left)
-    other -> other
-  }
+  expr
 }
 
 /// Resolve an expression's span to bytes. The AST mixes two
@@ -265,16 +281,12 @@ fn resolve_span(tokens: List(lexer.Token), expr: ast.Expr) -> #(Int, Int) {
     ast.Var(..) -> span
     ast.CtorLit(..) -> span
     _ -> {
-      // Bin spans are `ast.span(0, end)` by parser design: the start
-      // is not the operator's position. Clamp to the leftmost leaf
-      // so spans nest and selection picks the innermost node.
-      let start = case expr {
-        ast.Bin(left:, ..) -> resolve_span(tokens, leftmost(left)).0
-        _ ->
-          case child_at(tokens, span.0) {
-            Ok(first) -> token_start(first)
-            Error(_) -> 0
-          }
+      // Composite spans are token-index ranges from the parser;
+      // leaves carry byte spans directly (handled above).
+      let _ = leftmost
+      let start = case child_at(tokens, span.0) {
+        Ok(first) -> token_start(first)
+        Error(_) -> 0
       }
       let end_ = case child_at(tokens, span.1 - 1) {
         Ok(last) -> token_end(last)
@@ -451,9 +463,9 @@ fn membrane_in(
     [] -> inherited
     [index, ..more] -> {
       let expected = case expr {
-        ast.Let(value: _, ty: ty, body: _, ..) if index == 0 -> Some(ty)
+        ast.Let(value: _, ty: Some(ty), body: _, ..) if index == 0 -> Some(ty)
         ast.WithCap(handler: _, ty: ty, body: _, ..) if index == 0 -> Some(ty)
-        ast.Fn(ret: ret, ..) if index == 0 -> Some(ret)
+        ast.Fn(ret: Some(ret), ..) if index == 0 -> Some(ret)
         _ -> inherited
       }
       case child_at(children(expr), index) {
@@ -485,9 +497,9 @@ fn holes_in(
   // inherits the annotation; siblings keep the outer expectation.
   list.index_fold(children(expr), acc, fn(acc, child, index) {
     let expected = case expr {
-      ast.Let(ty: ty, ..) if index == 0 -> Some(ty)
+      ast.Let(ty: Some(ty), ..) if index == 0 -> Some(ty)
       ast.WithCap(ty: ty, ..) if index == 0 -> Some(ty)
-      ast.Fn(ret: ret, ..) if index == 0 -> Some(ret)
+      ast.Fn(ret: Some(ret), ..) if index == 0 -> Some(ret)
       _ -> inherited
     }
     holes_in(list.append(path, [index]), child, expected, acc)
@@ -514,7 +526,16 @@ pub fn insert_binding(
       let #(start, end_) = span_of(target)
       let span = ast.Span(start: start, end: end_)
       let hole = ast.Var(name: "_", span:)
-      let bound = ast.Let(name:, linear:, ty:, value: hole, body: target, span:)
+      let bound =
+        ast.Let(
+          name:,
+          linear:,
+          ty: Some(ty),
+          value: hole,
+          body: target,
+          span:,
+          infix: None,
+        )
       replace_expr(document, path, bound)
     }
   }
@@ -555,7 +576,7 @@ pub fn wrap_fn(
   path: List(Int),
   name: Option(String),
   params: List(#(String, ast.Ty)),
-  ret: ast.Ty,
+  ret: Option(ast.Ty),
 ) -> Result(Document, String) {
   case at(document, path) {
     Ok(body) -> {
@@ -637,7 +658,7 @@ fn replace_child(
       }
       Ok(ast.Apply(func:, args:, span:))
     }
-    ast.Let(name:, linear:, ty:, span:, ..) -> {
+    ast.Let(name:, linear:, ty:, span:, infix:, ..) -> {
       let #(value, body) = case updated {
         [v, b] -> #(v, b)
         _ -> #(
@@ -645,7 +666,7 @@ fn replace_child(
           ast.UnitLit(ast.Span(start: 0, end: 0)),
         )
       }
-      Ok(ast.Let(name:, linear:, ty:, value:, body:, span:))
+      Ok(ast.Let(name:, linear:, ty:, value:, body:, span:, infix:))
     }
     ast.If(span:, ..) -> {
       let #(cond, then, else_) = case updated {
@@ -658,14 +679,29 @@ fn replace_child(
       }
       Ok(ast.If(cond:, then:, else_:, span:))
     }
-    ast.Case(scrut:, arms:, span:) -> {
+    ast.Case(scrut:, arms:, else_:, span:) -> {
       let #(scrut, bodies) = case updated {
         [s, ..rest] -> #(s, rest)
         [] -> #(scrut, [])
       }
-      let new_arms =
-        list.map2(arms, bodies, fn(arm, body) { ast.Arm(..arm, body:) })
-      Ok(ast.Case(scrut:, arms: new_arms, span:))
+      let #(new_arms, new_else) = case list.length(bodies) > list.length(arms) {
+        True -> #(
+          list.map2(
+            list.take(arms, list.length(arms)),
+            list.take(bodies, list.length(arms)),
+            fn(arm, body) { ast.Arm(..arm, body:) },
+          ),
+          case list.last(bodies) {
+            Ok(e) -> Some(e)
+            Error(_) -> None
+          },
+        )
+        False -> #(
+          list.map2(arms, bodies, fn(arm, body) { ast.Arm(..arm, body:) }),
+          else_,
+        )
+      }
+      Ok(ast.Case(scrut:, arms: new_arms, else_: new_else, span:))
     }
     ast.RecordLit(fields: old_fields, span:) -> {
       let fields =
@@ -701,15 +737,39 @@ fn replace_child(
       }
       Ok(ast.WithCap(name:, ty:, handler:, body:, span:))
     }
-    ast.Bin(op:, span:, ..) -> {
-      let #(left, right) = case updated {
-        [l, r] -> #(l, r)
-        _ -> #(
-          ast.UnitLit(ast.Span(start: 0, end: 0)),
-          ast.UnitLit(ast.Span(start: 0, end: 0)),
-        )
+    ast.RecordUpdate(fields: old_fields, base:, span:) -> {
+      let #(new_fields, new_base) = case updated {
+        [] -> #(old_fields, base)
+        _ -> {
+          let values = list.take(updated, list.length(old_fields))
+          let new_base = case list.last(updated) {
+            Ok(last) -> last
+            Error(_) -> base
+          }
+          #(
+            list.map2(old_fields, values, fn(field, value) { #(field.0, value) }),
+            new_base,
+          )
+        }
       }
-      Ok(ast.Bin(op:, left:, right:, span:))
+      Ok(ast.RecordUpdate(fields: new_fields, base: new_base, span:))
+    }
+    ast.ListLit(elements: old_elements, span:) -> {
+      let elements =
+        list.map2(old_elements, updated, fn(elem, value) {
+          case elem {
+            ast.Elem(_) -> ast.Elem(value)
+            ast.Spread(_) -> ast.Spread(value)
+          }
+        })
+      Ok(ast.ListLit(elements:, span:))
+    }
+    ast.Builtin(name:, args:, span:) -> {
+      let args = case updated {
+        [] -> args
+        _ -> updated
+      }
+      Ok(ast.Builtin(name:, args:, span:))
     }
     _ -> Error("leaf nodes have no children to replace")
   }
@@ -720,14 +780,26 @@ fn replace_child(
 // ---------------------------------------------------------------------
 
 pub fn render(program: ast.Program) -> String {
-  let decl_text = list.map(program.decls, decl_text)
+  let ops = collect_ops(program.main)
+  let decl_text = list.map(program.decls, fn(decl) { decl_text(decl, ops) })
   case decl_text {
-    [] -> render_expr(program.main)
-    _ -> string.join(decl_text, "\n") <> "\n" <> render_expr(program.main)
+    [] -> render_expr(program.main, ops)
+    _ -> string.join(decl_text, "\n") <> "\n" <> render_expr(program.main, ops)
   }
 }
 
-fn decl_text(decl: ast.Decl) -> String {
+/// The infix operators declared by infix `let`s anywhere in the
+/// main expression (top-level declarations wrap main, but edits
+/// may nest the chain inside records or other constructs).
+fn collect_ops(expr: ast.Expr) -> List(ast.InfixDecl) {
+  let own = case expr {
+    ast.Let(infix: Some(decl), ..) -> [decl]
+    _ -> []
+  }
+  list.append(own, list.flatten(list.map(children(expr), collect_ops)))
+}
+
+fn decl_text(decl: ast.Decl, ops: List(ast.InfixDecl)) -> String {
   case decl {
     ast.DataDecl(name:, params:, ctors:) ->
       "data "
@@ -770,7 +842,7 @@ fn decl_text(decl: ast.Decl) -> String {
       <> "("
       <> string.join(params, ", ")
       <> ") = "
-      <> render_expr(body)
+      <> render_expr(body, ops)
     ast.ForeignDecl(name:, ..) -> "foreign " <> name
     ast.HostDecl(name:, methods:, ..) ->
       "host "
@@ -798,7 +870,7 @@ fn decl_text(decl: ast.Decl) -> String {
       <> "> { "
       <> string.join(
         list.map(methods, fn(method) {
-          method.0 <> " = " <> render_expr(method.1)
+          method.0 <> " = " <> render_expr(method.1, ops)
         }),
         ", ",
       )
@@ -828,13 +900,63 @@ fn ty_text(ty: ast.Ty) -> String {
         ", ",
       )
       <> " }"
+    ast.TList(elem) -> "[" <> ty_text(elem) <> "]"
     ast.TData(name) -> name
     ast.TCodata(name) -> name
     ast.TForeign(name) -> name
   }
 }
 
-fn render_expr(expr: ast.Expr) -> String {
+fn render_expr(expr: ast.Expr, ops: List(ast.InfixDecl)) -> String {
+  render_prec(expr, ops, 0)
+}
+
+/// Render an expression with a minimum precedence: an infix
+/// application whose operator binds looser than `min_prec` is
+/// parenthesised, so `render` output reparses to the same AST.
+fn render_prec(
+  expr: ast.Expr,
+  ops: List(ast.InfixDecl),
+  min_prec: Int,
+) -> String {
+  case infix_apply(expr, ops) {
+    Some(#(decl, left, right)) -> {
+      let body =
+        render_prec(left, ops, case decl.right_assoc {
+          True -> decl.prec + 1
+          False -> decl.prec
+        })
+        <> " "
+        <> decl.name
+        <> " "
+        <> render_prec(right, ops, case decl.right_assoc {
+          True -> decl.prec
+          False -> decl.prec + 1
+        })
+      case decl.prec < min_prec {
+        True -> "(" <> body <> ")"
+        False -> body
+      }
+    }
+    None -> render_plain(expr, ops)
+  }
+}
+
+fn infix_apply(
+  expr: ast.Expr,
+  ops: List(ast.InfixDecl),
+) -> Option(#(ast.InfixDecl, ast.Expr, ast.Expr)) {
+  case expr {
+    ast.Apply(func: ast.Var(name:, ..), args: [left, right], ..) ->
+      case list.find(ops, fn(decl) { decl.name == name }) {
+        Ok(decl) -> Some(#(decl, left, right))
+        Error(_) -> None
+      }
+    _ -> None
+  }
+}
+
+fn render_plain(expr: ast.Expr, ops: List(ast.InfixDecl)) -> String {
   case expr {
     ast.IntLit(value:, ..) -> int_text(value)
     ast.StrLit(value:, ..) -> "\"" <> value <> "\""
@@ -845,48 +967,70 @@ fn render_expr(expr: ast.Expr) -> String {
       }
     ast.UnitLit(..) -> "()"
     ast.Var(name:, ..) -> name
-    ast.Fn(name:, tparams:, params:, ret:, body:, ..) ->
-      "fn "
-      <> option.unwrap(name, "")
-      <> params_text(tparams)
-      <> "("
+    ast.Fn(params:, ret:, body:, ..) ->
+      "("
       <> string.join(
-        list.map(params, fn(param) { param.0 <> ": " <> ty_text(param.1) }),
+        list.map(params, fn(param) {
+          case param {
+            #("__dummy", _) | #("_", _) -> "_"
+            other -> other.0 <> ": " <> ty_text(other.1)
+          }
+        }),
         ", ",
       )
-      <> "): "
-      <> ty_text(ret)
-      <> " { "
-      <> render_expr(body)
+      <> ")"
+      <> case ret {
+        Some(r) -> ": " <> ty_text(r)
+        None -> ""
+      }
+      <> " -> { "
+      <> render_expr(body, ops)
       <> " }"
     ast.Apply(func:, args:, ..) ->
-      render_expr(func)
+      // A function position holding an infix application needs
+      // parentheses: `(a add b)(x)` is not an infix use.
+      case infix_apply(func, ops) {
+        Some(_) -> "(" <> render_expr(func, ops) <> ")"
+        None -> render_expr(func, ops)
+      }
       <> "("
-      <> string.join(list.map(args, render_expr), ", ")
+      <> string.join(list.map(args, fn(arg) { render_expr(arg, ops) }), ", ")
       <> ")"
-    ast.Let(name:, linear:, ty:, value:, body:, ..) ->
+    ast.Let(name:, linear:, ty:, value:, body:, infix:, ..) ->
       "let "
-      <> case linear {
-        True -> "linear "
-        False -> ""
+      <> case infix {
+        Some(decl) ->
+          case decl.right_assoc {
+            True -> "infixr "
+            False -> "infixl "
+          }
+          <> int.to_string(decl.prec)
+          <> " "
+        None ->
+          case linear {
+            True -> "linear "
+            False -> ""
+          }
       }
       <> name
-      <> ": "
-      <> ty_text(ty)
+      <> case ty {
+        Some(t) -> ": " <> ty_text(t)
+        None -> ""
+      }
       <> " = "
-      <> render_expr(value)
-      <> "; "
-      <> render_expr(body)
+      <> render_expr(value, ops)
+      <> "\n"
+      <> render_expr(body, ops)
     ast.If(cond:, then:, else_:, ..) ->
       "if "
-      <> render_expr(cond)
+      <> render_expr(cond, ops)
       <> " then "
-      <> render_expr(then)
+      <> render_expr(then, ops)
       <> " else "
-      <> render_expr(else_)
-    ast.Case(scrut:, arms:, ..) ->
-      "case "
-      <> render_expr(scrut)
+      <> render_expr(else_, ops)
+    ast.Case(scrut:, arms:, else_:, ..) ->
+      "match "
+      <> render_expr(scrut, ops)
       <> " { "
       <> string.join(
         list.map(arms, fn(arm) {
@@ -895,33 +1039,63 @@ fn render_expr(expr: ast.Expr) -> String {
             Some(b) -> "(" <> b <> ")"
             None -> ""
           }
-          <> " => "
-          <> render_expr(arm.body)
+          <> " -> { "
+          <> render_expr(arm.body, ops)
+          <> " }"
         }),
-        ", ",
+        "\n",
       )
+      <> case else_ {
+        Some(e) -> "\n| (_) -> { " <> render_expr(e, ops) <> " }"
+        None -> ""
+      }
       <> " }"
     ast.RecordLit(fields:, ..) ->
       "{ "
       <> string.join(
-        list.map(fields, fn(field) { field.0 <> ": " <> render_expr(field.1) }),
+        list.map(fields, fn(field) {
+          field.0 <> ": " <> render_expr(field.1, ops)
+        }),
         ", ",
       )
       <> " }"
-    ast.Select(expr:, field:, ..) -> render_expr(expr) <> "." <> field
+    ast.RecordUpdate(fields:, base:, ..) ->
+      "{ "
+      <> string.join(
+        list.map(fields, fn(field) {
+          field.0 <> ": " <> render_expr(field.1, ops)
+        }),
+        ", ",
+      )
+      <> ", .."
+      <> render_expr(base, ops)
+      <> " }"
+    ast.ListLit(elements:, ..) ->
+      "["
+      <> string.join(
+        list.map(elements, fn(elem) {
+          case elem {
+            ast.Elem(expr:) -> render_expr(expr, ops)
+            ast.Spread(expr:) -> ".." <> render_expr(expr, ops)
+          }
+        }),
+        ", ",
+      )
+      <> "]"
+    ast.Select(expr:, field:, ..) -> render_expr(expr, ops) <> "." <> field
     ast.CodataLit(name:, methods:, ..) ->
       name
       <> " { "
       <> string.join(
         list.map(methods, fn(method) {
-          method.0 <> " = " <> render_expr(method.1)
+          method.0 <> " = " <> render_expr(method.1, ops)
         }),
         ", ",
       )
       <> " }"
     ast.CtorLit(label:, arg:, ..) ->
       case arg {
-        Some(inner) -> label <> "(" <> render_expr(inner) <> ")"
+        Some(inner) -> label <> "(" <> render_expr(inner, ops) <> ")"
         None -> label
       }
     ast.WithCap(name:, ty:, handler:, body:, ..) ->
@@ -930,25 +1104,16 @@ fn render_expr(expr: ast.Expr) -> String {
       <> ": "
       <> ty_text(ty)
       <> " = "
-      <> render_expr(handler)
+      <> render_expr(handler, ops)
       <> " do "
-      <> render_expr(body)
-    ast.Bin(op:, left:, right:, ..) ->
-      render_expr(left) <> " " <> binop_text(op) <> " " <> render_expr(right)
-    // BuiltinDict is produced by the checker only; render it in a
-    // form that parses back to the same node.
-    ast.BuiltinDict(class:, ..) -> "<builtin " <> class <> ">"
-  }
-}
-
-fn binop_text(op: ast.BinOp) -> String {
-  case op {
-    ast.Add -> "+"
-    ast.Sub -> "-"
-    ast.Mul -> "*"
-    ast.Lt -> "<"
-    ast.Eq -> "=="
-    ast.Concat -> "<>"
+      <> render_expr(body, ops)
+    ast.Builtin(name:, args:, ..) ->
+      "!"
+      <> name
+      <> "("
+      <> string.join(list.map(args, fn(arg) { render_expr(arg, ops) }), ", ")
+      <> ")"
+    ast.ContentRef(cid:, ..) -> "#" <> cid
   }
 }
 
@@ -1200,11 +1365,16 @@ fn without_member(
       }
     Arm ->
       case parent {
-        ast.Case(scrut:, arms:, span:) ->
+        ast.Case(scrut:, arms:, else_:, span:) ->
           case list.length(arms) <= 1 {
-            True -> Error("a case needs at least one arm")
+            True -> Error("a match needs at least one arm")
             False ->
-              Ok(ast.Case(scrut:, arms: remove_at(arms, index - 1), span:))
+              Ok(ast.Case(
+                scrut:,
+                arms: remove_at(arms, index - 1),
+                else_:,
+                span:,
+              ))
           }
         _ -> Error("the parent is not a case")
       }
@@ -1245,8 +1415,13 @@ fn with_member_inserted(
       }
     Arm, ArmMember(arm:) ->
       case parent {
-        ast.Case(scrut:, arms:, span:) ->
-          Ok(ast.Case(scrut:, arms: insert_at(arms, index - 1, arm), span:))
+        ast.Case(scrut:, arms:, else_:, span:) ->
+          Ok(ast.Case(
+            scrut:,
+            arms: insert_at(arms, index - 1, arm),
+            else_:,
+            span:,
+          ))
         _ -> Error("the parent is not a case")
       }
     Method, MethodMember(name:, expr:) ->
@@ -1622,10 +1797,11 @@ pub fn abstract(
         ast.Let(
           name:,
           linear: False,
-          ty:,
+          ty: Some(ty),
           value: target,
           body: with_var.program.main,
           span: ast.Span(start: span.0, end: span.1),
+          infix: None,
         )
       Ok(Document(
         program: ast.Program(..with_var.program, main: bound),

@@ -12,13 +12,13 @@ import seq/ast
 /// * `with cap: T = handler do body` becomes an ordinary `let` — a
 ///   capability is a codata value passed lexically, never a runtime
 ///   effect, so it cannot escape its scope.
-/// * Zero-argument codata methods become one-argument functions with a
-///   dummy `Unit` parameter, which is what makes codata call-by-name:
-///   the method body runs only when projected and applied. The
-///   convention is reconciled at call sites: an application of a
-///   zero-argument method on a value of a known codata type gets the
-///   dummy `Unit` argument appended, so definitions and calls agree
-///   on arity.
+/// * Zero-argument codata methods are written with a dummy
+///   parameter — `(_) -> { body }` — which is what makes codata
+///   call-by-name: the method body runs only when projected and
+///   applied. The convention is reconciled at call sites: an
+///   application of a zero-argument method on a value of a known
+///   codata type gets the dummy `Unit` argument appended, so
+///   definitions and calls agree on arity.
 /// * Everything else (records, tags, cases) passes through unchanged;
 ///   data and codata are dual and are lowered by the same shape of
 ///   code, differing only in which side is strict.
@@ -46,29 +46,46 @@ fn elaborate_in(
       ast.Let(
         name:,
         linear: False,
-        ty:,
+        ty: Some(ty),
         value: elaborate_in(handler, zero_arg, env),
         body: elaborate_in(body, zero_arg, dict.insert(env, name, ty)),
         span:,
+        infix: None,
       )
-    ast.Fn(name:, tparams:, params:, ret:, body:, span:) ->
+    ast.Fn(name:, tparams:, params:, ret:, body:, span:) -> {
+      // The dummy parameter of a zero-argument method is written `_`
+      // and bound internally as `__dummy`, so call sites and the
+      // fixpoint encoding see one consistent name.
+      let renamed =
+        list.map(params, fn(param) {
+          case param {
+            #("_", ty) -> #("__dummy", ty)
+            other -> other
+          }
+        })
       ast.Fn(
         name:,
         tparams:,
-        params:,
+        params: renamed,
         ret:,
-        body: elaborate_in(body, zero_arg, bind_params(env, params)),
+        body: elaborate_in(body, zero_arg, bind_params(env, renamed)),
         span:,
       )
+    }
     ast.Apply(func:, args:, span:) -> dummy_arg(func, args, span, zero_arg, env)
-    ast.Let(name:, linear:, ty:, value:, body:, span:) ->
+    ast.Let(name:, linear:, ty:, value:, body:, span:, infix:) ->
       ast.Let(
         name:,
         linear:,
         ty:,
         value: elaborate_in(value, zero_arg, env),
-        body: elaborate_in(body, zero_arg, dict.insert(env, name, ty)),
+        body: elaborate_in(
+          body,
+          zero_arg,
+          dict.insert(env, name, option.unwrap(ty, ast.TVar("__infer"))),
+        ),
         span:,
+        infix:,
       )
     ast.If(cond:, then:, else_:, span:) ->
       ast.If(
@@ -77,7 +94,7 @@ fn elaborate_in(
         else_: elaborate_in(else_, zero_arg, env),
         span:,
       )
-    ast.Case(scrut:, arms:, span:) ->
+    ast.Case(scrut:, arms:, else_:, span:) ->
       ast.Case(
         scrut: elaborate_in(scrut, zero_arg, env),
         arms: list.map(arms, fn(arm) {
@@ -87,6 +104,7 @@ fn elaborate_in(
             body: elaborate_in(arm.body, zero_arg, env),
           )
         }),
+        else_: option_map(elaborate_in, else_, zero_arg, env),
         span:,
       )
     ast.RecordLit(fields:, span:) ->
@@ -102,29 +120,39 @@ fn elaborate_in(
       ast.CodataLit(
         name:,
         methods: list.map(methods, fn(method) {
-          // Elaborate the method body first, in the enclosing env:
-          // a nested zero-argument projection (state.todos()) needs
-          // its dummy argument just like one in a top-level fn.
-          #(method.0, wrap_zero_arg(elaborate_in(method.1, zero_arg, env)))
+          // Elaborate the method body in the enclosing env: a nested
+          // zero-argument projection (state.todos()) needs its dummy
+          // argument just like one in a top-level fn.
+          #(method.0, elaborate_in(method.1, zero_arg, env))
         }),
         span:,
       )
-    ast.Bin(op:, left:, right:, span:) ->
-      ast.Bin(
-        op:,
-        left: elaborate_in(left, zero_arg, env),
-        right: elaborate_in(right, zero_arg, env),
+    ast.RecordUpdate(fields:, base:, span:) ->
+      ast.RecordUpdate(
+        fields: list.map(fields, fn(field) {
+          #(field.0, elaborate_in(field.1, zero_arg, env))
+        }),
+        base: elaborate_in(base, zero_arg, env),
         span:,
       )
+    ast.ListLit(elements:, span:) ->
+      ast.ListLit(
+        elements: list.map(elements, fn(elem) {
+          case elem {
+            ast.Elem(expr:) -> ast.Elem(elaborate_in(expr, zero_arg, env))
+            ast.Spread(expr:) -> ast.Spread(elaborate_in(expr, zero_arg, env))
+          }
+        }),
+        span:,
+      )
+    ast.Builtin(name:, args:, span:) ->
+      ast.Builtin(name:, args: elaborate_list(args, zero_arg, env), span:)
     ast.CtorLit(label:, arg:, span:) ->
       ast.CtorLit(
         label:,
         arg: option_map(elaborate_in, arg, zero_arg, env),
         span:,
       )
-    // A primitive instance produced by the checker: it lowers to
-    // a record of IR functions, so there is nothing to desugar.
-    ast.BuiltinDict(..) -> expr
     _ -> expr
   }
 }
@@ -223,24 +251,5 @@ fn option_map(
   case opt {
     Some(v) -> Some(f(v, zero_arg, env))
     None -> None
-  }
-}
-
-fn wrap_zero_arg(method: ast.Expr) -> ast.Expr {
-  // `fn(): T { body }` becomes `fn(_dummy: Unit): T { body }` so the
-  // method stays lazy: nothing runs until the codata value is
-  // projected and applied. The body must already be elaborated by
-  // the caller (elaborate_in), in the enclosing env.
-  case method {
-    ast.Fn(name:, tparams:, params:, ret:, body:, span:) if params == [] ->
-      ast.Fn(
-        name:,
-        tparams:,
-        params: [#("__dummy", ast.TUnit)],
-        ret:,
-        body:,
-        span:,
-      )
-    _ -> method
   }
 }

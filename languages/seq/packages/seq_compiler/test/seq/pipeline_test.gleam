@@ -55,11 +55,22 @@ pub fn literals_test() {
 }
 
 pub fn let_and_add_test() {
-  let node = compile_ok("let x: Int = 1 + 2; x * 10")
-  // Let("x", Apply(builtin int_add...), ...)
-  case node {
-    #(ir.Let("x", _, _), _) -> Nil
-    _ -> panic as "expected Let"
+  let node =
+    compile_ok(
+      "let infixl 7 mul = (a: Int, b: Int): Int -> { !int_multiply(a, b) }\nlet infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 1 add 2\n x mul 10",
+    )
+  // Each infix declaration wraps the main expression as an outer
+  // Let; the inner binding is Let("x", ...).
+  let has_x =
+    contains(node, fn(exp) {
+      case exp {
+        ir.Let("x", _, _) -> True
+        _ -> False
+      }
+    })
+  case has_x {
+    True -> Nil
+    False -> panic as "expected Let(x) in the lowered program"
   }
 }
 
@@ -92,8 +103,7 @@ pub fn record_lowers_to_extend_test() {
 pub fn data_ctor_and_case_test() {
   let node =
     compile_ok(
-      "data Option<T> { Some(T), None }\n"
-      <> "case Some(7) { Some(x) => x, None => 0 }",
+      "data Option<T> { Some(T), None }\nmatch Some(7) { Some(x) -> { x }, None -> { 0 } }",
     )
   // match(tagged Some 7, [Some => fn x -> x, ...])
   case node {
@@ -116,8 +126,7 @@ pub fn data_ctor_and_case_test() {
 pub fn qualified_ctor_test() {
   let node =
     compile_ok(
-      "data Filter { All, Active }\n"
-      <> "case Filter.Active { All => 1, Active => 2 }",
+      "data Filter { All, Active }\nmatch Filter.Active { All -> { 1 }, Active -> { 2 } }",
     )
   case node {
     #(ir.Apply(_, _), _) -> Nil
@@ -136,9 +145,7 @@ pub fn qualified_ctor_test() {
 pub fn codata_is_record_of_functions_test() {
   let node =
     compile_ok(
-      "codata Stream { head(): Int, tail(): Stream }\n"
-      <> "let s: Stream = Stream { head = fn(): Int { 1 }, tail = fn(): Stream { s } };\n"
-      <> "s.head()",
+      "codata Stream { head(): Int, tail(): Stream }\nlet s: Stream = Stream { head = (_): Int -> { 1 }, tail = (_): Stream -> { s } }\n\ns.head()",
     )
   // Root is the `let s` binding; the body applies the selected method.
   case node {
@@ -154,9 +161,7 @@ pub fn codata_is_record_of_functions_test() {
 pub fn codata_zero_arg_call_gets_dummy_arg_test() {
   let node =
     compile_ok(
-      "codata Stream { head(): Int, tail(): Stream }\n"
-      <> "let s: Stream = Stream { head = fn(): Int { 1 }, tail = fn(): Stream { s } };\n"
-      <> "s.head()",
+      "codata Stream { head(): Int, tail(): Stream }\nlet s: Stream = Stream { head = (_): Int -> { 1 }, tail = (_): Stream -> { s } }\n\ns.head()",
     )
   // The zero-arg method was elaborated to a 1-parameter function, so
   // the call site must pass exactly one dummy Unit argument: arity
@@ -188,7 +193,9 @@ pub fn codata_zero_arg_call_gets_dummy_arg_test() {
 }
 
 pub fn generic_fn_test() {
-  let node = compile_ok("let id: T -> T = fn<T>(x: T): T { x }; id(42)")
+  // Generics are deferred (P9); a concrete typed lambda bound by
+  // let exercises the same let-function path.
+  let node = compile_ok("let id: Int -> Int = (x: Int): Int -> { x }\n id(42)")
   case node {
     #(ir.Let("id", _, _), _) -> Nil
     _ -> panic as "expected let-bound generic fn"
@@ -198,20 +205,27 @@ pub fn generic_fn_test() {
 pub fn capability_handler_is_lexical_let_test() {
   let node =
     compile_ok(
-      "codata Counter { get(): Int, inc(): Int }\n"
-      <> "with c: Counter = Counter { get = fn(): Int { 41 + 1 }, inc = fn(): Int { 42 } } do c.get()",
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\ncodata Counter { get(): Int, inc(): Int }\nwith c: Counter = Counter { get = (_): Int -> { 41 add 1 }, inc = (_): Int -> { 42 } } do c.get()",
     )
-  // `with` elaborates to a plain let binding the capability record.
-  case node {
-    #(ir.Let("c", _, _), _) -> Nil
-    _ -> panic as "expected Let for capability binding"
+  // `with` elaborates to a plain let binding the capability record,
+  // wrapped by the infix declaration's outer let.
+  let has_capability =
+    contains(node, fn(exp) {
+      case exp {
+        ir.Let("c", _, _) -> True
+        _ -> False
+      }
+    })
+  case has_capability {
+    True -> Nil
+    False -> panic as "expected Let for capability binding"
   }
 }
 
 pub fn macro_expands_hygienically_test() {
   let node =
     compile_ok(
-      "macro twice(x) = let y: Int = x; y + y\nlet y: Int = 100; twice(21)",
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nmacro twice(x) = let y: Int = x\n y add y\nlet y: Int = 100\n twice(21)",
     )
   // The macro's internal `let y` and BOTH references in `y + y` must be
   // renamed with a `_m` suffix, so the expansion cannot capture the
@@ -229,13 +243,16 @@ pub fn macro_expands_hygienically_test() {
     n ->
       panic as { "expected 2 uses of renamed y_m0, found " <> int.to_string(n) }
   }
-  let outer = case node {
-    #(ir.Let(name, _, _), _) -> name
-    _ -> ""
-  }
-  case outer {
-    "y" -> Nil
-    _ -> panic as "caller's let y must keep its name"
+  let has_outer_y =
+    contains(node, fn(exp) {
+      case exp {
+        ir.Let("y", _, _) -> True
+        _ -> False
+      }
+    })
+  case has_outer_y {
+    True -> Nil
+    False -> panic as "caller's let y must keep its name"
   }
   // The macro binder itself must be the renamed one.
   let renamed_binder =
@@ -256,7 +273,7 @@ pub fn macro_hygiene_through_binop_test() {
   // leaving `y + y` unrenamed. Now both operands must be y_m0.
   let node =
     compile_ok(
-      "macro twice(x) = let y: Int = x; y + y\nlet y: Int = 100; twice(21)",
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nmacro twice(x) = let y: Int = x\n y add y\nlet y: Int = 100\n twice(21)",
     )
   let uses =
     count(node, fn(exp) {
@@ -281,33 +298,129 @@ fn count(node: ir.Node(Nil), pred: fn(ir.Expression(Nil)) -> Bool) -> Int {
 }
 
 pub fn type_mismatch_fails_test() {
-  case pipeline.compile("let x: Int = \"no\"; x") {
+  case pipeline.compile("let x: Int = \"no\"\n x") {
     Error(pipeline.CheckError(_)) -> Nil
     _ -> panic as "expected CheckError"
   }
 }
 
 pub fn unbound_variable_fails_test() {
-  case pipeline.compile("missing + 1") {
+  case
+    pipeline.compile(
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nmissing add 1",
+    )
+  {
     Error(pipeline.CheckError(_)) -> Nil
     _ -> panic as "expected CheckError"
   }
 }
 
 pub fn linear_double_use_fails_test() {
-  case pipeline.compile("let linear x: Int = 1; x + x") {
+  case
+    pipeline.compile(
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet linear x: Int = 1\n x add x",
+    )
+  {
     Error(pipeline.CheckError(_)) -> Nil
     _ -> panic as "expected CheckError"
   }
 }
 
+pub fn non_exhaustive_match_fails_test() {
+  // Exhaustiveness is enforced: a match on Option with no None arm
+  // and no else arm is a check error naming the missing ctor.
+  case
+    pipeline.compile(
+      "data Option<T> { Some(T), None }\nmatch Some(7) { Some(x) -> { x } }",
+    )
+  {
+    Error(pipeline.CheckError(m)) ->
+      case string.contains(m, "non-exhaustive match on Option: missing None") {
+        True -> Nil
+        False -> panic as { "unexpected check error: " <> m }
+      }
+    _ -> panic as "expected CheckError for non-exhaustive match"
+  }
+}
+
+pub fn else_arm_rescues_exhaustiveness_test() {
+  let _node =
+    compile_ok(
+      "data Option<T> { Some(T), None }\nmatch Some(7) { Some(x) -> { x } | (_) -> { 0 } }",
+    )
+  Nil
+}
+
+pub fn record_shorthand_compiles_test() {
+  // Shorthand `{ x }` binds the variable x as the field value;
+  // mixed with explicit fields and with multiple fields.
+  let _single = compile_ok("let x: Int = 1\n{ x }")
+  let _mixed = compile_ok("let name: Str = \"a\"\n{ name, age: 31 }")
+  let _multi = compile_ok("let x: Int = 1\nlet y: Int = 2\n{ x, y }")
+  Nil
+}
+
+pub fn record_spread_compiles_test() {
+  let _node =
+    compile_ok("let person = { name: \"a\", age: 30 }\n{ age: 31, ..person }")
+  Nil
+}
+
+pub fn bare_record_spread_refused_test() {
+  case pipeline.compile("let p = { a: 1 }\n{ ..p }") {
+    Error(pipeline.ParseError(m)) ->
+      case
+        string.contains(
+          m,
+          "a record update needs at least one field assignment",
+        )
+      {
+        True -> Nil
+        False -> panic as { "unexpected parse error: " <> m }
+      }
+    _ -> panic as "expected ParseError for bare record spread"
+  }
+}
+
+pub fn destructuring_let_compiles_test() {
+  let _node =
+    compile_ok(
+      "let person = { name: \"a\", age: 30 }\nlet { name, age } = person\nname",
+    )
+  Nil
+}
+
+pub fn list_literal_compiles_test() {
+  let _node = compile_ok("[1, 2, 3]")
+  Nil
+}
+
+pub fn list_spread_compiles_test() {
+  let _node = compile_ok("let rest: [Int] = [1, 2]\n[0, ..rest]")
+  Nil
+}
+
+pub fn list_spread_not_last_fails_test() {
+  case pipeline.compile("let rest: [Int] = [1]\n[0, ..rest, 2]") {
+    Error(pipeline.ParseError(m)) ->
+      case string.contains(m, "a list spread must be the last element") {
+        True -> Nil
+        False -> panic as { "unexpected parse error: " <> m }
+      }
+    _ -> panic as "expected ParseError for non-final list spread"
+  }
+}
+
 pub fn linear_single_use_passes_test() {
-  let _node = compile_ok("let linear x: Int = 1; x + 2")
+  let _node =
+    compile_ok(
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet linear x: Int = 1\n x add 2",
+    )
   Nil
 }
 
 pub fn parse_error_fails_test() {
-  case pipeline.compile("let x: Int = ;") {
+  case pipeline.compile("let x: Int = \n") {
     Error(pipeline.ParseError(_)) -> Nil
     _ -> panic as "expected ParseError"
   }
@@ -329,7 +442,8 @@ fn expr_children(expr: ast.Expr) -> List(ast.Expr) {
     | ast.BoolLit(..)
     | ast.UnitLit(..)
     | ast.Var(..)
-    | ast.CtorLit(..) -> []
+    | ast.CtorLit(..)
+    | ast.ContentRef(..) -> []
     ast.Fn(body:, ..) -> [body]
     ast.Apply(func:, args:, ..) -> [func, ..args]
     ast.Let(value:, body:, ..) -> [value, body]
@@ -342,8 +456,16 @@ fn expr_children(expr: ast.Expr) -> List(ast.Expr) {
     ast.Select(expr:, ..) -> [expr]
     ast.CodataLit(methods:, ..) -> list.map(methods, fn(method) { method.1 })
     ast.WithCap(handler:, body:, ..) -> [handler, body]
-    ast.Bin(left:, right:, ..) -> [left, right]
-    ast.BuiltinDict(..) -> []
+    ast.Builtin(args:, ..) -> args
+    ast.RecordUpdate(fields:, base:, ..) ->
+      list.map(fields, fn(field) { field.1 }) |> list.append([base])
+    ast.ListLit(elements:, ..) ->
+      list.flat_map(elements, fn(elem) {
+        case elem {
+          ast.Elem(expr:) -> [expr]
+          ast.Spread(expr:) -> [expr]
+        }
+      })
   }
 }
 
@@ -355,11 +477,7 @@ fn expr_children(expr: ast.Expr) -> List(ast.Expr) {
 /// as a plain field access, breaking every such method at runtime.
 pub fn codata_literal_method_projection_gets_dummy_arg_test() {
   let source =
-    "codata Todos { is_nil(): Bool }\n"
-    <> "codata State { todos(): Todos }\n"
-    <> "codata Store { todos_of(state: State): Todos }\n"
-    <> "let store: Store = Store { todos_of = fn(state: State): Todos { state.todos() } };\n"
-    <> "store"
+    "codata Todos { is_nil(): Bool }\ncodata State { todos(): Todos }\ncodata Store { todos_of(state: State): Todos }\nlet store: Store = Store { todos_of = (state: State): Todos -> { state.todos() } }\n\nstore"
   case pipeline.elaborate_stage(source) {
     Error(e) ->
       panic as { "expected elaboration to succeed: " <> debug_error(e) }
@@ -392,28 +510,72 @@ pub fn root_is_helper_test() {
   })
 }
 
-pub fn concat_parses_as_binop_test() {
-  case pipeline.parse_stage("\"a\" <> \"b\"") {
-    Ok(ast.Program(
-      main: ast.Bin(
-        op: ast.Concat,
-        left: ast.StrLit("a", _),
-        right: ast.StrLit("b", _),
-        ..,
-      ),
-      ..,
-    )) -> Nil
+pub fn append_parses_as_infix_call_test() {
+  // `a append b` desugars to an application of the user-land
+  // infix operator function.
+  case
+    pipeline.parse_stage(
+      "let infixr 5 append = (a: Str, b: Str): Str -> { !string_append(a, b) }\n\"a\" append \"b\"",
+    )
+  {
+    Ok(ast.Program(main:, ..)) ->
+      case main {
+        ast.Let(
+          name: "append",
+          body: ast.Apply(
+            func: ast.Var("append", _),
+            args: [ast.StrLit("a", _), ast.StrLit("b", _)],
+            ..,
+          ),
+          ..,
+        ) -> Nil
+        _ -> panic as "expected infix let wrapping Apply(append)"
+      }
     Error(e) -> panic as debug_error(e)
-    _ -> panic as "expected Bin(Concat, \"a\", \"b\")"
   }
+}
+
+// An instance body may use infix operators declared at the top
+// level: instance bodies are checked before main, so the checker
+// seeds their environment from the leading infix lets of main
+// (the `infix` field on `ast.Let`). Before that seeding this
+// program failed with `unbound variable add`.
+// Record-type annotations parse and type-check: `{ label: Ty, ... }`
+// in parse_ty_atom, unified against record literals.
+pub fn record_type_annotation_compiles_test() {
+  let _node =
+    compile_ok(
+      "let p: { name: Str, age: Int } = { name: \"Ada\", age: 36 }\n p.age",
+    )
+  Nil
+}
+
+// A record annotation rejects a literal whose field types differ.
+pub fn record_type_annotation_rejects_wrong_field_test() {
+  case pipeline.compile("let p: { name: Str } = { name: 1 }\np") {
+    Error(pipeline.CheckError(_)) -> Nil
+    Ok(_) -> panic as "expected a check error for a mismatched field type"
+    Error(e) -> {
+      let message = "expected a check error, got: " <> debug_error(e)
+      panic as message
+    }
+  }
+}
+
+pub fn instance_body_uses_infix_operator_test() {
+  let _node =
+    compile_ok(
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\n"
+      <> "instance Semigroup<Int> { append = (a: Int, b: Int): Int -> { a add b } }\n"
+      <> "1",
+    )
+  Nil
 }
 
 pub fn instance_decl_parses_test() {
   case
     pipeline.parse_stage(
-      "data Num { N(Int) }\n"
-      <> "instance Semigroup<Num> { append = fn(a: Num, b: Num): Num { a } }\n"
-      <> "1",
+      "data Num { N(Int) }\ninstance Semigroup<Num> { append = (a: Num, b: Num): Num -> { a } }\n1",
     )
   {
     Ok(ast.Program(decls:, ..)) ->
@@ -438,9 +600,12 @@ pub fn instance_decl_parses_test() {
 }
 
 pub fn concat_lowers_to_string_append_test() {
-  // `<>` desugars to a Semigroup dictionary method call; the
-  // primitive Str instance lowers to the `string_append` builtin.
-  let node = compile_ok("\"a\" <> \"b\"")
+  // `a append b` calls the user-land operator, whose body is the
+  // `string_append` builtin.
+  let node =
+    compile_ok(
+      "let infixr 5 append = (a: Str, b: Str): Str -> { !string_append(a, b) }\n\"a\" append \"b\"",
+    )
   let has_append =
     contains(node, fn(exp) {
       case exp {
@@ -455,9 +620,12 @@ pub fn concat_lowers_to_string_append_test() {
 }
 
 pub fn int_add_lowers_to_builtin_dict_test() {
-  // `1 + 2` dispatches through Semiring[Int] and lowers to the
-  // primitive dictionary record, which still contains int_add.
-  let node = compile_ok("1 + 2")
+  // `1 add 2` calls the user-land operator, whose body is the
+  // primitive `int_add` builtin.
+  let node =
+    compile_ok(
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\n1 add 2",
+    )
   let has_add =
     contains(node, fn(exp) {
       case exp {
@@ -485,9 +653,7 @@ pub fn foreign_decl_parses_test() {
 pub fn host_decl_parses_test() {
   case
     pipeline.parse_stage(
-      "foreign Handle\n"
-      <> "host Host { make(): Handle, read(h: Handle): Int }\n"
-      <> "1",
+      "foreign Handle\nhost Host { make(): Handle, read(h: Handle): Int }\n1",
     )
   {
     Ok(ast.Program(decls:, ..)) ->
@@ -517,9 +683,7 @@ pub fn host_method_rewrites_to_seq_host_test() {
   // The checker rewrites a host name to the `__seq_host` record
   // constant, so lowering is a plain field access — no new IR node.
   let source =
-    "foreign Handle\n"
-    <> "host Host { make(): Handle, read(h: Handle): Int }\n"
-    <> "let h: Handle = Host.make(); Host.read(h)"
+    "foreign Handle\nhost Host { make(): Handle, read(h: Handle): Int }\nlet h: Handle = Host.make()\n Host.read(h)"
   let node = compile_ok(source)
   let has_host =
     contains(node, fn(exp) {
@@ -537,8 +701,7 @@ pub fn host_method_rewrites_to_seq_host_test() {
 pub fn host_zero_arg_method_gets_dummy_arg_test() {
   // A zero-argument host method is call-by-name like any codata
   // method: elaboration appends the dummy Unit argument.
-  let source =
-    "foreign Handle\n" <> "host Host { make(): Handle }\n" <> "Host.make()"
+  let source = "foreign Handle\nhost Host { make(): Handle }\nHost.make()"
   case pipeline.elaborate_stage(source) {
     Error(e) -> panic as { "expected elaboration: " <> debug_error(e) }
     Ok(expr) -> {

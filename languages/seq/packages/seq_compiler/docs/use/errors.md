@@ -38,11 +38,13 @@ Check errors name the rule that failed — for example a type
 mismatch or a linearity violation:
 
 ```seq-fail
-let x: Int = "hi"; x
+let x: Int = "hi"
+x
 ```
 
 ```seq-fail
-let linear x: Int = 41; x + x
+let linear x: Int = 41
+!int_add(x, x)
 ```
 
 The second program is rejected because a `linear` binding must

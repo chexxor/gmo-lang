@@ -896,6 +896,7 @@ fn ty_string(ty: ast.Ty) -> String {
     ast.TData(name) -> name
     ast.TCodata(name) -> name
     ast.TForeign(name) -> name
+    ast.TList(elem:) -> "[" <> ty_string(elem) <> "]"
   }
 }
 
@@ -918,8 +919,10 @@ fn span_of(expr: ast.Expr) -> ast.Span {
     ast.CodataLit(span:, ..) -> span
     ast.CtorLit(span:, ..) -> span
     ast.WithCap(span:, ..) -> span
-    ast.Bin(span:, ..) -> span
-    ast.BuiltinDict(span:, ..) -> span
+    ast.RecordUpdate(span:, ..) -> span
+    ast.ListLit(span:, ..) -> span
+    ast.Builtin(span:, ..) -> span
+    ast.ContentRef(span:, ..) -> span
   }
 }
 
@@ -936,7 +939,15 @@ fn expr_hints(
   hints: List(Json),
 ) -> List(Json) {
   let hints = case expr {
-    ast.Let(name: _, linear: _, ty: ty, value: value, body: _, span: _) -> [
+    ast.Let(
+      name: _,
+      linear: _,
+      ty: Some(ty),
+      value: value,
+      body: _,
+      span: _,
+      ..,
+    ) -> [
       hint_json(
         text,
         byte_offset_of_span_end(tokens, text, value),
@@ -944,6 +955,7 @@ fn expr_hints(
       ),
       ..hints
     ]
+    ast.Let(..) -> hints
     ast.WithCap(name: _, ty: ty, handler: handler, body: _, span: _) -> [
       hint_json(
         text,
@@ -952,7 +964,7 @@ fn expr_hints(
       ),
       ..hints
     ]
-    ast.Fn(name: _, tparams: _, params: params, ret: ret, body: _, span: span) -> [
+    ast.Fn(params: params, ret: Some(ret), span: span, ..) -> [
       hint_json(
         text,
         byte_offset_of_token_start(tokens, span.start),
@@ -966,6 +978,7 @@ fn expr_hints(
       ),
       ..hints
     ]
+    ast.Fn(..) -> hints
     _ -> hints
   }
   expr_hints_children(text, tokens, expr, hints)
@@ -982,10 +995,24 @@ fn expr_hints_children(
     ast.Apply(func:, args:, span: _) -> [func, ..args]
     ast.Let(value:, body:, ..) -> [value, body]
     ast.If(cond:, then:, else_:, ..) -> [cond, then, else_]
-    ast.Case(scrut:, arms:, ..) -> [
+    ast.Case(scrut:, arms:, else_:, ..) -> [
       scrut,
       ..list.map(arms, fn(arm) { arm.body })
+      |> fn(bodies) {
+        case else_ {
+          Some(e) -> list.append(bodies, [e])
+          None -> bodies
+        }
+      }
     ]
+    ast.RecordUpdate(fields:, base:, ..) ->
+      list.append(list.map(fields, fn(field) { field.1 }), [base])
+    ast.ListLit(elements:, ..) ->
+      list.map(elements, fn(elem) {
+        case elem {
+          ast.Elem(expr:) | ast.Spread(expr:) -> expr
+        }
+      })
     ast.RecordLit(fields:, ..) -> list.map(fields, fn(field) { field.1 })
     ast.Select(expr:, ..) -> [expr]
     ast.CodataLit(methods:, ..) -> list.map(methods, fn(method) { method.1 })
@@ -995,8 +1022,7 @@ fn expr_hints_children(
         None -> []
       }
     ast.WithCap(handler:, body:, ..) -> [handler, body]
-    ast.Bin(left:, right:, ..) -> [left, right]
-    ast.BuiltinDict(..) -> []
+    ast.Builtin(_, args:, ..) -> args
     _ -> []
   }
   list.fold(children, hints, fn(acc, child) {

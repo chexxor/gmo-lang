@@ -76,7 +76,7 @@ pub fn parse_error_json_includes_span_test() {
 pub fn check_error_text_has_no_excerpt_test() {
   expect_report(
     "app.seq",
-    "missing + 1",
+    "missing add 1",
     pipeline.CheckError("unbound variable missing"),
     False,
     "check error: app.seq: unbound variable missing",
@@ -86,7 +86,7 @@ pub fn check_error_text_has_no_excerpt_test() {
 pub fn check_error_json_test() {
   expect_report(
     "app.seq",
-    "missing + 1",
+    "missing add 1",
     pipeline.CheckError("unbound variable missing"),
     True,
     "{\"kind\":\"check\",\"input\":\"app.seq\",\"message\":\"unbound variable missing\"}",
@@ -109,7 +109,7 @@ pub fn line_and_column_of_multiline_test() {
 }
 
 pub fn parse_stage_returns_ast_test() {
-  case pipeline.parse_stage("let x: Int = 1; x") {
+  case pipeline.parse_stage("let x: Int = 1\n x") {
     Ok(_) -> Nil
     Error(e) -> panic as { "parse_stage failed: " <> error_to_string(e) }
   }
@@ -127,7 +127,7 @@ pub fn elaborate_stage_desugars_with_test() {
   case
     pipeline.elaborate_stage(
       "codata Logger { log(msg: Str): Unit }\n"
-      <> "with log: Logger = Logger { log = fn(msg: Str): Unit { unit } } do unit",
+      <> "with log: Logger = Logger { log = (msg: Str): Unit -> { unit } } do unit",
     )
   {
     Ok(expr) ->

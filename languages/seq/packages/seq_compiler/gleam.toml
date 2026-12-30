@@ -9,6 +9,9 @@ repository = { type = "github", user = "crowdhailer", repo = "eyg-lang", path = 
 gleam_stdlib = ">= 0.44.0 and < 2.0.0"
 eyg_ir = { path = "../../../gmo/packages/gleam_ir" }
 gleam_json = ">= 3.0.2 and < 4.0.0"
+# Same version gleam_ir/eyg_compiler already declare; direct so
+# `seq/lower` can parse `#<cid>` content references itself.
+multiformats = ">= 4.0.0 and < 5.0.0"
 eyg_interpreter = { path = "../../../gmo/packages/gleam_interpreter" }
 # JavaScript-target only (eyg_compiler declares target = "javascript"): used
 # solely from @target(javascript) modules for the `js` command, which lowers

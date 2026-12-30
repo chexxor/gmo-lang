@@ -12,52 +12,65 @@ constructs; this page states them precisely as a grammar, so the
 parser and the docs cannot silently drift apart.
 
 ```seq
-let x: Int = 1; x
+let x: Int = 1
+x
 ```
 
 ## Grammar
 
 ```
-program     = decl* expr
+program     = decl* infix_decl* expr
 decl        = data_decl | codata_decl | macro_decl | instance_decl | foreign_decl | host_decl
-data_decl   = "data" ident ("<" ident ">")? "{" ctor ("," ctor)* "}"
+data_decl   = "data" ident ("<" ident ("," ident)* ">")? "{" ctor ("," ctor)* "}"
 ctor        = ident ("(" ty ")")?
-codata_decl = "codata" ident ("<" ident ">")? "{" method ("," method)* "}"
+codata_decl = "codata" ident ("<" ident ("," ident)* ">")? "{" method ("," method)* "}"
 method      = ident "(" params ")" ":" ty
 macro_decl  = "macro" ident "(" params ")" "=" expr
 instance_decl = "instance" ident "<" ty ("," ty)* ">" "{" imethod ("," imethod)* "}"
 imethod     = ident "=" expr
 foreign_decl = "foreign" ident
 host_decl   = "host" ident "{" method ("," method)* "}"
-expr        = "let" ["linear"] ident ":" ty "=" expr ";" expr
-            | "fn" "(" params ")" ":" ty "{" expr "}"
+expr        = "let" ["linear"] ident [":" ty] "=" expr expr
+            | "let" infix_decl "=" expr expr
+            | "let" "{" destructure "}" "=" expr expr
+            | "(" params ")" [":" ty] "->" "{" expr "}"      ; lambda
             | "if" expr "then" expr "else" expr
-            | "case" expr "{" arm ("," arm)* "}"
+            | "match" expr "{" arm ("," arm)* ["|" else_arm] "}"
             | "with" ident ":" ty "=" expr "do" expr
-            | record_lit | record_sel | app | infix | primary
-record_lit  = "{" field ("," field)* "}"
-field       = ident ":" expr
+            | infix_expr
+infix_decl  = ("infixl" | "infixr" | "infix") int ident
+infix_expr  = primary (ident primary)*    ; operators are user-declared, precedence-climbed
+record_lit  = "{" field ("," field)* ["," ".." expr] "}"
+field       = ident [":" expr]            ; shorthand "{ x }" binds the variable x
 record_sel  = expr "." ident
 app         = primary "(" args? ")"
-infix       = expr ("==" | "<" | "<>" | "-" | "+" | "*") expr
-primary     = int | string | ident | "(" expr ")" | "True" | "False"
-params      = ident ":" ty ("," ident ":" ty)*
-arm         = pattern "=>" expr
-pattern     = ctor "(" ident? ")" | ident
-ty          = ident ("<" ty ">")? | ty "->" ty | "Int" | "Str" | "Bool" | "Unit"
+builtin     = "!" ident "(" args? ")"
+list_lit    = "[" [expr ("," expr)* ["," ".." expr]] "]"
+primary     = int | string | bool | "()" | ident | "(" expr ")" | record_lit | app | builtin | list_lit
+params      = [param ("," param)*]        ; possibly empty
+param       = ident ":" ty | "_"            ; "_" is the zero-argument dummy
+arm         = ctor ["(" ident? ")"] "->" "{" expr "}"
+else_arm    = "(_) -> { expr }"
+pattern     = ctor ["(" ident? ")"] | ident
+ty          = ident ("<" ty ("," ty)* ">")? | ty "->" ty | "Int" | "Str" | "Bool" | "Unit" | "[" ty "]"
 ```
 
 ## Notes that bite
 
-- `let` bindings need a type annotation (`let name: Type = ...`).
+- `let` bindings are newline-separated: the body follows on the next
+  line, not after a `;`. The annotation is optional when the type
+  is inferable.
 - Constructors take at most one argument.
 - Codata literals are written `Name { ... }` with a capitalized
   name; a lowercase identifier followed by `{` is a variable, so
-  `case a { ... }` matches on the variable directly.
-- Binary operators are `== < <> - + *`, loosest to tightest.
-  `<>`, `+`, `*` and `-` are dictionary dispatches (see
-  [classes](../use/classes.md)); `<` and `==` are builtins.
+  `match a { ... }` matches on the variable directly.
+- There is no fixed operator table: an infix operator is a
+  `let infixl|infixr|infix N name = ...` declaration, and
+  `a name b` desugars to `name(a, b)`. Precedence comes from `N`.
+  `!name(args)` applies an EYG builtin directly.
 - `if` is an expression: `if c then a else b`, not a statement.
+- A `match` without an `| (_) -> { ... }` else arm must be
+  exhaustive over the scrutinee's constructors.
 - `foreign` declares an opaque type with no constructors; `host`
   declares accessors the JavaScript host supplies on
   `globalThis.__seq_host` (see

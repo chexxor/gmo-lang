@@ -18,7 +18,7 @@ you from zero to a compiled program. No installation: you need only
 Create a file `hello.seq`:
 
 ```seq
-let greeting: Str = "hello, seq";
+let greeting: Str = "hello, seq"
 greeting
 ```
 
@@ -36,7 +36,8 @@ file, use `-c` or pipe on stdin:
 
 ```sh
 gleam run -m seq_compiler/main -- check hello.seq
-gleam run -m seq_compiler/main -- check -c 'let greeting: Str = "hello, seq"; greeting'
+gleam run -m seq_compiler/main -- check -c 'let greeting: Str = "hello, seq"
+greeting'
 ```
 
 `--help` lists every command and flag, `--version` prints the
@@ -45,8 +46,9 @@ version, and `--format json` renders diagnostics as JSON.
 ## 2. The language in brief
 
 `seq` has the usual building blocks: typed `let` bindings and
-`fn` functions, `data` types with `case` matching, record literals,
-codata interfaces with `with` capabilities, and hygienic macros.
+`(params) -> { body }` lambdas, `data` types with `match`, record
+literals, codata interfaces with `with` capabilities, and hygienic
+macros.
 This guide does not teach each one here — that is the
 [syntax guide](syntax.md)'s job. The three ideas that matter for
 everything that follows:
@@ -69,7 +71,7 @@ From the seq project root:
 
 ```sh
 gleam run --target javascript -m seq_compiler/js_main -- run hello.seq
-gleam run --target javascript -m seq_compiler/js_main -- run -c '1 + 2 * 3'
+gleam run --target javascript -m seq_compiler/js_main -- run -c '!int_add(1, !int_multiply(2, 3))'
 ```
 
 ### Which engine runs it
@@ -81,7 +83,7 @@ node, then quickjs found on PATH:
 
 ```sh
 gleam build --target javascript
-node seq.mjs run --trusted -c '1 + 2 * 3'
+node seq.mjs run --trusted -c '!int_add(1, !int_multiply(2, 3))'
 ```
 
 The quickjs tier runs the artifact directly under a `qjs` binary:
@@ -117,13 +119,13 @@ no filesystem, no network, no environment, and no `process`,
 stdin/`-c` input into direct execution instead.
 
 ```sh
-gleam run --target javascript -m seq_compiler/js_main -- run --trusted -c '1 + 2 * 3'
+gleam run --target javascript -m seq_compiler/js_main -- run --trusted -c '!int_add(1, !int_multiply(2, 3))'
 ```
 
 ## Next
 
 Learn the language properly in the [syntax guide](syntax.md) —
-functions, data and case, records, codata and capabilities, macros
+lambdas, data and match, records, codata and capabilities, macros
 and effects. Then build something real: the
 [real-world app guide](next_real_world.md) builds a to-do core out
 of data, codata, capability effects and macros, and finishes with

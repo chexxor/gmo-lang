@@ -14,20 +14,27 @@ you read about how they are checked or lowered.
 
 ## Expressions
 
-Literals, `let`, `fn`, application, binary operators, `if`, `case`:
+Literals, `let`, lambdas, application, user-declared infix
+operators, builtins, `if`, `match`:
 
 ```seq
-let x: Int = 1 + 2; x * 10
+let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }
+let infixl 7 mul = (a: Int, b: Int): Int -> { !int_multiply(a, b) }
+let x: Int = 1 add 2
+x mul 10
 ```
 
-`let` bindings need a type annotation (`let name: Type = ...`), and
-`fn` is written `fn(params): Ret { body }`.
+A `let` binds on its own line and the body follows on the next
+line; the annotation is optional when the type is inferable. A
+lambda is `(params)[: Ret] -> { body }`; the return annotation is
+optional too, and zero-argument lambdas write their dummy parameter
+as `(_)`.
 
-Binary operators are `== < <> - + *`, loosest to tightest. `<>` is
-string concatenation on `Str` (and any other `Semigroup` instance);
-`+`, `*` and `-` dispatch through the `Semiring` and `Ring`
-dictionaries. See [classes](../use/classes.md) for the classes,
-their instances, and how to declare your own.
+Operators are not built into the syntax: each is a `let infixl`,
+`let infixr` or `let infix N name = ...` declaration, desugared to
+an ordinary application. Precedence and associativity come from
+the declaration, not from a fixed table. `!name(args)` applies an
+EYG builtin (`!int_add`, `!string_append`, ...) directly.
 
 Records are literals with field selection:
 
@@ -41,12 +48,14 @@ Data types with constructors and generics:
 
 ```seq
 data Option<T> { Some(T), None }
-case Some(7) { Some(x) => x, None => 0 }
+match Some(7) { Some(x) -> { x }, None -> { 0 } }
 ```
 
-Constructors take at most one argument, and a `case` on a bare
-variable needs parentheses — `case (todos) { ... }` — because
-`name {` is how a codata literal begins.
+Constructors take at most one argument, and a `match` on a bare
+variable needs parentheses — `match (todos) { ... }` — because
+`name {` is how a codata literal begins. A `match` ends with an
+optional `| (_) -> { ... }` else arm catching any unmatched tag;
+exhaustiveness is checked when there is no else arm.
 
 Codata types are interfaces of methods; a codata literal is a
 record of functions. Zero-argument methods are lazy: they are
@@ -55,7 +64,7 @@ and call sites on a known codata type pass that dummy automatically.
 
 ```seq
 codata Stream { head(): Int, tail(): Stream }
-let s: Stream = Stream { head = fn(): Int { 1 }, tail = fn(): Stream { s } };
+let s: Stream = Stream { head = (_): Int -> { 1 }, tail = (_): Stream -> { s } }
 s.head()
 ```
 
@@ -63,16 +72,17 @@ Codata types may be generic, like data types:
 
 ```seq
 codata Box<T> { get(): T }
-let b: Box = Box { get = fn(): Int { 7 } };
+let b: Box = Box { get = (_): Int -> { 7 } }
 b.get()
 ```
 
 Instances specialize a class for a type ([classes](../use/classes.md)):
 
 ```seq
+let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }
 data Num { N(Int) }
-instance Semigroup<Num> { append = fn(a: Num, b: Num): Num { case a { N(x) => case b { N(y) => N(x + y) } } } }
-case N(1) <> N(2) { N(z) => z }
+instance Semigroup<Num> { append = (a: Num, b: Num): Num -> { match a { N(x) -> { match b { N(y) -> { N(!int_add(x, y)) } } } } } }
+N(1)
 ```
 
 Foreign handles are opaque types whose accessors the host supplies
@@ -81,7 +91,8 @@ on the JavaScript backend ([foreign handles](../use/foreign-handles.md)):
 ```seq
 foreign Counter
 host CounterApi { make(): Counter, read(c: Counter): Int }
-let c: Counter = CounterApi.make(); CounterApi.read(c)
+let c: Counter = CounterApi.make()
+CounterApi.read(c)
 ```
 
 ## Effects as capabilities
@@ -92,7 +103,7 @@ scope — effects in `seq` are ordinary values, never host effects:
 
 ```seq
 codata Counter { get(): Int, inc(): Int }
-with c: Counter = Counter { get = fn(): Int { 41 + 1 }, inc = fn(): Int { 42 } } do c.get()
+with c: Counter = Counter { get = (_): Int -> { !int_add(41, 1) }, inc = (_): Int -> { 42 } } do c.get()
 ```
 
 ## Macros
@@ -102,8 +113,11 @@ references are renamed, so a macro's internal `let y` cannot capture
 your `let y`:
 
 ```seq
-macro twice(x) = let y: Int = x; y + y
-let y: Int = 100; twice(21)
+let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }
+macro twice(x) = let y: Int = x
+ y add y
+let y: Int = 100
+twice(21)
 ```
 
 Linear bindings (`let linear x: Int = ...`) must be used exactly once.

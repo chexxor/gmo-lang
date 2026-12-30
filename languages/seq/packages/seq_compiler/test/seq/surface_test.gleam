@@ -33,16 +33,62 @@ fn must_refuse(result: Result(surface.Document, String)) -> String {
   }
 }
 
+// Render reproduces infix declarations and infix uses (the
+// `infix` field on the Let node carries the declaration), and
+// precedence-aware parenthesisation keeps a nested tighter or
+// looser operator from rebinding on reparse.
+pub fn render_preserves_infix_syntax_test() {
+  let source =
+    "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\n"
+    <> "let infixr 5 cat = (a: String, b: String): String -> { !string_append(a, b) }\n"
+    <> "\"a\" cat \"b\""
+  let document = must_parse(source)
+  let rendered = surface.render(document.program)
+  case rendered == source {
+    True -> Nil
+    False -> panic as { "render did not reproduce infix source: " <> rendered }
+  }
+  // Reparse the render: same AST, so the round trip is stable.
+  let reparsed = must_parse(rendered)
+  case surface.render(reparsed.program) == rendered {
+    True -> Nil
+    False -> panic as "second render differs"
+  }
+}
+
+// An infix `let` nested inside the main expression (not in
+// declaration position) parses: the infix declaration consumes
+// the operator name once.
+pub fn nested_infix_let_parses_test() {
+  let document =
+    must_parse(
+      "{ total: let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 5\nx add 1 }",
+    )
+  let rendered = surface.render(document.program)
+  case
+    string.contains(rendered, "let infixl 6 add")
+    && string.contains(rendered, "x add 1")
+  {
+    True -> Nil
+    False -> panic as { "nested infix render wrong: " <> rendered }
+  }
+}
+
 pub fn selection_chain_is_innermost_first_test() {
-  let document = must_parse("let x: Int = 5; x + 1")
-  // Byte 20 is the `1` of `x + 1`; byte 13 is the `5` in the let value.
-  let chain = surface.selection_chain(document, 20)
+  let document =
+    must_parse(
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 5\n x add 1",
+    )
+  // The infix declaration wraps main as a let, so the `1` of
+  // `x add 1` sits at [1, 1, 1, 2] and occupies bytes 85..86;
+  // the `5` in the let value is at 76..77.
+  let chain = surface.selection_chain(document, 85)
   case chain {
     [innermost, ..rest] -> {
       let paths = list.map([innermost, ..rest], fn(shard) { shard.path })
-      // Innermost: the literal 1 at [1, 1, 1]; outermost: main [1].
+      // Innermost: the literal 1; outermost: main [1].
       case paths {
-        [[1, 1, 1], [1, 1], [1]] -> Nil
+        [[1, 1, 1, 2], [1, 1, 1], [1, 1], [1]] -> Nil
         _ -> {
           let shown =
             string.join(
@@ -60,7 +106,7 @@ pub fn selection_chain_is_innermost_first_test() {
 }
 
 pub fn selection_chain_outside_main_is_empty_test() {
-  let document = must_parse("let x: Int = 5; x")
+  let document = must_parse("let x: Int = 5\n x")
   // Trailing byte past the end of the document: no node contains it.
   case surface.selection_chain(document, 1000) {
     [] -> Nil
@@ -69,7 +115,7 @@ pub fn selection_chain_outside_main_is_empty_test() {
 }
 
 pub fn is_node_at_matches_exact_spans_test() {
-  let document = must_parse("let x: Int = 5; x")
+  let document = must_parse("let x: Int = 5\n x")
   // The literal 5 occupies bytes 13..14.
   case surface.is_node_at(document, 13, 14) {
     True -> Nil
@@ -110,9 +156,17 @@ pub fn remove_member_refuses_last_argument_test() {
 }
 
 pub fn remove_member_unwraps_let_test() {
-  let document = must_parse("let x: Int = 5; x + 1")
-  case must_render(surface.remove_member(document, [1])) {
-    "x + 1" -> Nil
+  let document =
+    must_parse(
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 5\n x add 1",
+    )
+  // The infix declaration wraps main as a let, so the `x` binding
+  // is at [1, 1]; unwrapping it leaves the call, which renders in
+  // infix form again (render carries the infix declaration on the
+  // Let node, so infix syntax survives the round trip).
+  case must_render(surface.remove_member(document, [1, 1])) {
+    "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nx add 1" ->
+      Nil
     other -> panic as { "unexpected: " <> other }
   }
 }
@@ -126,17 +180,20 @@ pub fn insert_member_into_record_test() {
 }
 
 pub fn insert_member_above_binding_uses_membrane_test() {
-  // The fn body's let sits under the return type, so the new binding
-  // above it inherits Int; a top-level let has no membrane.
-  let document = must_parse("fn f(x: Int): Int { let y: Int = 5; x }")
-  case must_render(surface.insert_member(document, [1, 0], "z")) {
-    "fn f(x: Int): Int { let z: Int = _; let y: Int = 5; x }" -> Nil
+  // The lambda body's let sits under the return type, so the new
+  // binding above it inherits Int; a top-level let has no membrane.
+  // The inner let is at [1, 0, 0]: main let -> lambda -> body.
+  let document =
+    must_parse("let f = (x: Int): Int -> { let y: Int = 5\n x }\n f(1)")
+  case must_render(surface.insert_member(document, [1, 0, 0], "z")) {
+    "let f = (x: Int): Int -> { let z: Int = _\nlet y: Int = 5\nx }\nf(1)" ->
+      Nil
     other -> panic as { "unexpected: " <> other }
   }
 }
 
 pub fn insert_member_above_top_level_binding_refuses_test() {
-  let document = must_parse("let x: Int = 5; x")
+  let document = must_parse("let x: Int = 5\n x")
   case must_refuse(surface.insert_member(document, [1], "y")) {
     "no annotation gives the new binding a type" -> Nil
     other -> panic as { "unexpected refusal: " <> other }
@@ -144,7 +201,8 @@ pub fn insert_member_above_top_level_binding_refuses_test() {
 }
 
 pub fn insert_member_refuses_without_annotation_test() {
-  let document = must_parse("1 + 2")
+  // A bare literal is none of the shapes insert_member accepts.
+  let document = must_parse("42")
   case must_refuse(surface.insert_member(document, [1], "y")) {
     "insert member needs a binding, call, record, case or codata value at 1" ->
       Nil
@@ -195,24 +253,24 @@ pub fn move_first_argument_up_refuses_test() {
 }
 
 pub fn wrap_record_test() {
-  let document = must_parse("1 + 2")
+  let document = must_parse("add(1, 2)")
   case must_render(surface.wrap(document, [1], "record", "total")) {
-    "{ total: 1 + 2 }" -> Nil
+    "{ total: add(1, 2) }" -> Nil
     other -> panic as { "unexpected: " <> other }
   }
 }
 
 pub fn wrap_let_uses_membrane_test() {
-  let document = must_parse("let x: Int = 5; x")
+  let document = must_parse("let x: Int = 5\n x")
   // Wrapping the let value: the membrane gives Int to the new binding.
   case must_render(surface.wrap(document, [1, 0], "let", "y")) {
-    "let x: Int = let y: Int = _; 5; x" -> Nil
+    "let x: Int = let y: Int = _\n5\nx" -> Nil
     other -> panic as { "unexpected: " <> other }
   }
 }
 
 pub fn wrap_kinds_lists_record_and_conditional_let_test() {
-  let document = must_parse("1 + 2")
+  let document = must_parse("add(1, 2)")
   let kinds = surface.wrap_kinds(document, [1])
   case kinds {
     [
@@ -226,25 +284,36 @@ pub fn wrap_kinds_lists_record_and_conditional_let_test() {
 pub fn abstract_uses_enclosing_annotation_test() {
   // The `5` sits under the let's annotation, so the extracted binding
   // takes Int; the body keeps the rest of the program with a reference.
-  let document = must_parse("let x: Int = 5 + 1; x")
-  case must_render(surface.abstract(document, [1, 0, 0], "y")) {
-    "let y: Int = 5; let x: Int = y + 1; x" -> Nil
+  // The infix declaration wraps main as a let, so `5` is at
+  // [1, 1, 0, 1] (outer let -> x let -> application -> first argument).
+  let document =
+    must_parse(
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 5 add 1\n x",
+    )
+  case must_render(surface.abstract(document, [1, 1, 0, 1], "y")) {
+    "let y: Int = 5\nlet infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = y add 1\nx" ->
+      Nil
     other -> panic as { "unexpected: " <> other }
   }
 }
 
 pub fn abstract_in_body_refuses_without_annotation_test() {
   // The body's `x` is not under any annotation, so there is no type
-  // for the extracted binding.
-  let document = must_parse("let x: Int = 5; x + 1")
-  case must_refuse(surface.abstract(document, [1, 1, 0], "y")) {
+  // for the extracted binding. The operator lambda carries no
+  // return annotation, so no membrane reaches the body either.
+  // `x` is at [1, 1, 1, 1] (add let -> x let -> application -> argument).
+  let document =
+    must_parse(
+      "let add = (a: Int, b: Int) -> { !int_add(a, b) }\nlet x: Int = 5\nadd(x, 1)",
+    )
+  case must_refuse(surface.abstract(document, [1, 1, 1, 1], "y")) {
     "no annotation gives the extracted binding a type" -> Nil
     other -> panic as { "unexpected refusal: " <> other }
   }
 }
 
 pub fn abstract_refuses_without_annotation_test() {
-  let document = must_parse("1 + 2")
+  let document = must_parse("add(1, 2)")
   case must_refuse(surface.abstract(document, [1], "y")) {
     "no annotation gives the extracted binding a type" -> Nil
     other -> panic as { "unexpected refusal: " <> other }
@@ -276,7 +345,7 @@ pub fn applicable_table_covers_commands_test() {
 }
 
 pub fn expected_type_at_follows_annotations_test() {
-  let document = must_parse("let x: Int = 5; x")
+  let document = must_parse("let x: Int = 5\n x")
   case surface.expected_type_at(document, [1, 0]) {
     Some(ast.TInt) -> Nil
     _ -> panic as "the let value should carry the Int annotation"
@@ -288,7 +357,7 @@ pub fn expected_type_at_follows_annotations_test() {
 }
 
 pub fn span_at_resolves_node_test() {
-  let document = must_parse("let x: Int = 5; x")
+  let document = must_parse("let x: Int = 5\n x")
   case surface.span_at(document, [1, 0]) {
     Ok(#(13, 14)) -> Nil
     _ -> panic as "the literal 5 should span 13..14"
@@ -296,15 +365,21 @@ pub fn span_at_resolves_node_test() {
 }
 
 pub fn descend_at_steps_one_child_test() {
-  let document = must_parse("let x: Int = 5; x + 1")
-  // Byte 20 is inside the `1`, one step down from the Bin at [1, 1].
-  case surface.descend_at(document, [1, 1], 20) {
-    [1, 1, 1] -> Nil
+  let document =
+    must_parse(
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 5\n x add 1",
+    )
+  // The infix declaration wraps main as a let, so the application
+  // `x add 1` is at [1, 1, 1]; byte 85 is inside its `1`, child 2
+  // (child 0 is the function).
+  case surface.descend_at(document, [1, 1, 1], 85) {
+    [1, 1, 1, 2] -> Nil
     _ -> panic as "expected one step down to the literal"
   }
-  // Byte 13 is outside the Bin: the fixed point is the path itself.
-  case surface.descend_at(document, [1, 1], 13) {
-    [1, 1] -> Nil
+  // Byte 13 is outside the application: the fixed point is the
+  // path itself.
+  case surface.descend_at(document, [1, 1, 1], 13) {
+    [1, 1, 1] -> Nil
     _ -> panic as "expected the fixed point outside the children"
   }
 }
@@ -318,12 +393,12 @@ pub fn clear_node_replaces_with_hole_test() {
 }
 
 pub fn membrane_at_requires_hole_test() {
-  let document = must_parse("let x: Int = _; x")
+  let document = must_parse("let x: Int = _\n x")
   case surface.membrane_at(document, [1, 0]) {
     Some(ast.TInt) -> Nil
     _ -> panic as "hole under a let annotation should report Int"
   }
-  let other = must_parse("let x: Int = 5; x")
+  let other = must_parse("let x: Int = 5\n x")
   case surface.membrane_at(other, [1, 0]) {
     None -> Nil
     _ -> panic as "a non-hole has no membrane"

@@ -603,6 +603,7 @@ fn dump_ty(ty: ast.Ty) -> String {
         ", ",
       )
       <> " }"
+    ast.TList(elem:) -> "[" <> dump_ty(elem) <> "]"
     ast.TData(name:) -> name
     ast.TCodata(name:) -> name
     ast.TForeign(name:) -> name
@@ -621,14 +622,17 @@ fn dump_expr(expr: ast.Expr) -> String {
     ast.UnitLit(..) -> "unit"
     ast.Var(name:, ..) -> name
     ast.Fn(params:, ret:, body:, ..) ->
-      "fn("
+      "("
       <> string.join(
         list.map(params, fn(pair) { pair.0 <> ": " <> dump_ty(pair.1) }),
         ", ",
       )
-      <> "): "
-      <> dump_ty(ret)
-      <> " { "
+      <> ")"
+      <> case ret {
+        Some(r) -> ": " <> dump_ty(r)
+        None -> ""
+      }
+      <> " -> { "
       <> dump_expr(body)
       <> " }"
     ast.Apply(func:, args:, ..) ->
@@ -643,11 +647,13 @@ fn dump_expr(expr: ast.Expr) -> String {
         False -> ""
       }
       <> name
-      <> ": "
-      <> dump_ty(ty)
+      <> case ty {
+        Some(t) -> ": " <> dump_ty(t)
+        None -> ""
+      }
       <> " = "
       <> dump_expr(value)
-      <> "; "
+      <> "\n"
       <> dump_expr(body)
     ast.If(cond:, then:, else_:, ..) ->
       "if "
@@ -656,11 +662,20 @@ fn dump_expr(expr: ast.Expr) -> String {
       <> dump_expr(then)
       <> " else "
       <> dump_expr(else_)
-    ast.Case(scrut:, arms:, ..) ->
-      "case ("
+    ast.Case(scrut:, arms:, else_:, ..) ->
+      "match ("
       <> dump_expr(scrut)
       <> ") { "
-      <> string.join(list.map(arms, dump_arm), ", ")
+      <> string.join(
+        list.map(arms, fn(arm) {
+          dump_arm(arm) <> " -> { " <> dump_expr(arm.body) <> " }"
+        }),
+        "\n",
+      )
+      <> case else_ {
+        Some(e) -> "\n| (_) -> { " <> dump_expr(e) <> " }"
+        None -> ""
+      }
       <> " }"
     ast.RecordLit(fields:, ..) ->
       "{ "
@@ -669,6 +684,27 @@ fn dump_expr(expr: ast.Expr) -> String {
         ", ",
       )
       <> " }"
+    ast.RecordUpdate(fields:, base:, ..) ->
+      "{ "
+      <> string.join(
+        list.map(fields, fn(pair) { pair.0 <> ": " <> dump_expr(pair.1) }),
+        ", ",
+      )
+      <> ", .."
+      <> dump_expr(base)
+      <> " }"
+    ast.ListLit(elements:, ..) ->
+      "["
+      <> string.join(
+        list.map(elements, fn(elem) {
+          case elem {
+            ast.Elem(expr:) -> dump_expr(expr)
+            ast.Spread(expr:) -> ".." <> dump_expr(expr)
+          }
+        }),
+        ", ",
+      )
+      <> "]"
     ast.Select(expr:, field:, ..) -> dump_expr(expr) <> "." <> field
     ast.CodataLit(name:, methods:, ..) ->
       name
@@ -692,34 +728,18 @@ fn dump_expr(expr: ast.Expr) -> String {
       <> dump_expr(handler)
       <> " do "
       <> dump_expr(body)
-    ast.Bin(op:, left:, right:, ..) ->
-      dump_expr(left) <> " " <> dump_binop(op) <> " " <> dump_expr(right)
-    ast.BuiltinDict(class:, type_args:, ..) ->
-      "BuiltinDict("
-      <> class
-      <> "<"
-      <> string.join(list.map(type_args, dump_ty), ",")
-      <> ")"
+    ast.Builtin(name:, args:, ..) ->
+      "!" <> name <> "(" <> string.join(list.map(args, dump_expr), ", ") <> ")"
+    ast.ContentRef(cid:, ..) -> "#" <> cid
   }
 }
 
 fn dump_arm(arm: ast.Arm) -> String {
   case arm {
-    ast.Arm(label:, binder:, body:) ->
+    ast.Arm(label:, binder:, ..) ->
       case binder {
-        Some(name) -> label <> "(" <> name <> ") => " <> dump_expr(body)
-        None -> label <> " => " <> dump_expr(body)
+        Some(name) -> label <> "(" <> name <> ")"
+        None -> label
       }
-  }
-}
-
-fn dump_binop(op: ast.BinOp) -> String {
-  case op {
-    ast.Add -> "+"
-    ast.Sub -> "-"
-    ast.Mul -> "*"
-    ast.Lt -> "<"
-    ast.Eq -> "=="
-    ast.Concat -> "<>"
   }
 }

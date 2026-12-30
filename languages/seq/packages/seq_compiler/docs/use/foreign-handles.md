@@ -22,7 +22,7 @@ host CounterApi {
   read(c: Counter): Int,
   increment(c: Counter): Counter,
 }
-let c: Counter = CounterApi.make();
+let c: Counter = CounterApi.make()
 CounterApi.read(CounterApi.increment(CounterApi.increment(c)))
 ```
 

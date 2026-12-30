@@ -22,6 +22,16 @@ pub fn js_entrypoint() -> Nil {
 }
 
 @target(javascript)
+import eyg/ir/dag_json
+@target(javascript)
+import eyg/ir/tree as ir
+@target(javascript)
+import gleam/json
+@target(javascript)
+import gleam/result
+@target(javascript)
+import multiformats/cid/v1
+@target(javascript)
 import seq/diagnostics as seq_diagnostics
 @target(javascript)
 import seq_compiler/cli
@@ -69,6 +79,18 @@ fn sandbox_runner() -> String
 @target(javascript)
 @external(javascript, "./ffi.mjs", "hostEngine")
 fn host_engine() -> String
+
+@target(javascript)
+@external(javascript, "./ffi.mjs", "readFileBytes")
+fn read_file_bytes(path: String) -> Result(BitArray, String)
+
+@target(javascript)
+@external(javascript, "./ffi.mjs", "cidOfBytes")
+fn cid_of_bytes(code: Int, bytes: BitArray) -> Result(String, String)
+
+@target(javascript)
+@external(javascript, "./ffi.mjs", "env")
+fn env_var(name: String) -> Result(String, String)
 
 @target(javascript)
 @external(javascript, "./ffi.mjs", "spawnInput")
@@ -362,20 +384,135 @@ fn evaluate(
             host.halt(1)
           }
           Ok(node) ->
-            case expression.execute(node, []) {
-              Ok(value) -> io.println(simple_debug.inspect(value))
-              Error(#(reason, _location, _env, _k)) -> {
-                io.println_error(
-                  "runtime error in "
-                  <> name
-                  <> ": "
-                  <> simple_debug.describe(reason),
-                )
+            case resolve_content_refs(node) {
+              Error(reason) -> {
+                io.println_error("runtime error in " <> name <> ": " <> reason)
                 host.halt(1)
               }
+              Ok(resolved) ->
+                case expression.execute(resolved, []) {
+                  Ok(value) -> io.println(simple_debug.inspect(value))
+                  Error(#(reason, _location, _env, _k)) -> {
+                    io.println_error(
+                      "runtime error in "
+                      <> name
+                      <> ": "
+                      <> simple_debug.describe(reason),
+                    )
+                    host.halt(1)
+                  }
+                }
             }
         }
       })
+  }
+}
+
+@target(javascript)
+/// Inline every `#<cid>` content reference in `node` from the local
+/// block store, verifying each block by re-hashing it before splicing
+/// - the same recompute-on-read rule `eyg compile` applies in
+/// `eyg/cli/internal/inline`, restricted to the one source this
+/// runtime can answer: the block store. There is no hub, record
+/// registry or relative import here, so a reference that is not a
+/// content CID keeps its `UndefinedReference` break at evaluation.
+/// A spliced block takes the reference's own position, so diagnostics
+/// on it blame the bytes the reader wrote.
+fn resolve_content_refs(node: ir.Node(Nil)) -> Result(ir.Node(Nil), String) {
+  use root <- result.try(data_dir())
+  resolve_content_refs_with_root(node, root)
+}
+
+@target(javascript)
+/// As `resolve_content_refs`, against an explicit data directory -
+/// the seam tests use to seed a throwaway block store.
+pub fn resolve_content_refs_with_root(
+  node: ir.Node(Nil),
+  root: String,
+) -> Result(ir.Node(Nil), String) {
+  // The rewrite's continuation has no early abort, so the first
+  // failed block rides in the accumulator and later references are
+  // left untouched; the caller reports it after the walk.
+  let #(error, resolved) =
+    ir.rewrite_with(node, None, fn(acc, node_) {
+      case acc {
+        Some(_) -> cont_return(#(acc, node_))
+        None ->
+          case node_ {
+            #(ir.Reference(ir.Content(cid)), meta) ->
+              case load_block(cid, root) {
+                Error(reason) -> cont_return(#(Some(reason), node_))
+                Ok(block) ->
+                  cont_return(#(None, ir.map_annotation(block, fn(_) { meta })))
+              }
+            _ -> cont_return(#(None, node_))
+          }
+      }
+    })(fn(resolved) { resolved })
+  case error {
+    Some(reason) -> Error(reason)
+    None -> Ok(resolved)
+  }
+}
+
+@target(javascript)
+/// The midas `return` for `ir.rewrite_with`, spelled locally so
+/// seq_compiler needs no direct midas dependency: it is already a
+/// transitive one via eyg_interpreter.
+fn cont_return(value: a) -> fn(fn(a) -> t) -> t {
+  fn(k) { k(value) }
+}
+
+@target(javascript)
+/// The data directory `loam/store` reads from on Linux:
+/// `$XDG_DATA_HOME`, else `$HOME/.local/share`.
+fn data_dir() -> Result(String, String) {
+  case env_var("XDG_DATA_HOME") {
+    Ok(xdg) -> Ok(xdg)
+    Error(_) ->
+      case env_var("HOME") {
+        Ok(home) -> Ok(home <> "/.local/share")
+        Error(_) ->
+          Error(
+            "neither XDG_DATA_HOME nor HOME is set; cannot locate the block store",
+          )
+      }
+  }
+}
+
+@target(javascript)
+/// One block out of the store: `<data>/eyg/blocks/<cid>`, checked
+/// against its own name before it is decoded, exactly as
+/// `loam/store.get` checks a block it hands out.
+fn load_block(cid: v1.Cid, root: String) -> Result(ir.Node(Nil), String) {
+  let text = v1.to_string(cid)
+  let path = root <> "/eyg/blocks/" <> text
+  use bytes <- result.try(
+    read_file_bytes(path)
+    |> result.map_error(fn(reason) {
+      "there is no block for #"
+      <> text
+      <> " in the block store at "
+      <> path
+      <> " ("
+      <> reason
+      <> "); land it first"
+    }),
+  )
+  use calculated <- result.try(cid_of_bytes(cid.content_type, bytes))
+  case calculated == text {
+    False ->
+      Error("the store block for #" <> text <> " does not hash to its name")
+    True ->
+      case json.parse_bits(bytes, dag_json.decoder(Nil)) {
+        Error(_) ->
+          Error(
+            "the store block for #"
+            <> text
+            <> " is not a term in the codec grammar",
+          )
+        Ok(block) -> Ok(block)
+      }
   }
 }
 

@@ -1,7 +1,8 @@
 import eyg/ir/tree as ir
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, None, Some}
 import gleam/string
+import multiformats/cid/v1
 import seq/ast
 
 /// Lowering: elaborated core -> EYG-IR.
@@ -29,6 +30,11 @@ pub fn lower(expr: ast.Expr) -> ir.Node(Nil) {
         False -> ir.false()
       }
     ast.UnitLit(_) -> ir.unit()
+    ast.ContentRef(cid:, ..) ->
+      case v1.from_string(cid) {
+        Ok(#(parsed, _rest)) -> ir.reference(parsed)
+        Error(_) -> panic as { "invalid content identifier (CID): " <> cid }
+      }
     ast.Var(name, _) -> ir.variable(name)
     ast.Fn(params:, body:, ..) ->
       ir.func(list.map(params, fn(p) { p.0 }), lower(body))
@@ -71,6 +77,11 @@ pub fn lower(expr: ast.Expr) -> ir.Node(Nil) {
       ])
     ast.RecordLit(fields:, ..) ->
       ir.record(list.map(fields, fn(f) { #(f.0, lower(f.1)) }))
+    ast.RecordUpdate(fields:, base:, ..) ->
+      list.fold(fields, lower(base), fn(acc, field) {
+        apply2(ir.overwrite(field.0), lower(field.1), acc)
+      })
+    ast.ListLit(elements:, ..) -> lower_list(elements)
     ast.Select(expr:, field:, ..) -> ir.get(lower(expr), field)
     ast.CodataLit(methods:, ..) ->
       ir.record(list.map(methods, fn(m) { #(m.0, lower(m.1)) }))
@@ -79,155 +90,66 @@ pub fn lower(expr: ast.Expr) -> ir.Node(Nil) {
         Some(a) -> lower(a)
         None -> ir.unit()
       })
-    ast.Case(scrut:, arms:, ..) ->
-      ir.match(
-        lower(scrut),
-        list.map(arms, fn(arm) {
-          #(
-            arm.label,
-            ir.func(
-              [
-                case arm.binder {
-                  Some(b) -> b
-                  None -> "__payload"
-                },
-              ],
-              lower(arm.body),
-            ),
-          )
-        }),
-      )
-    ast.Bin(op:, left:, right:, ..) -> {
-      let l = lower(left)
-      let r = lower(right)
-      case op {
-        ast.Add -> ir.add(l, r)
-        ast.Sub -> ir.subtract(l, r)
-        ast.Mul -> ir.multiply(l, r)
-        // `int_compare` yields an ordering tag, not a Bool; fold it
-        // into True/False so `if` and other Bool positions see the
-        // tag set the If lowering matches on.
-        ast.Lt ->
-          ir.match(ir.call(ir.call(ir.builtin("int_compare"), [l]), [r]), [
-            #("Lt", ir.lambda("__seq_lt_payload", ir.true())),
-            #("Eq", ir.lambda("__seq_lt_payload", ir.false())),
-            #("Gt", ir.lambda("__seq_lt_payload", ir.false())),
-          ])
-        ast.Eq -> ir.call(ir.call(ir.builtin("equal"), [l]), [r])
-        // Unreachable on a checked core: the checker desugars `<>`
-        // to a Semigroup dictionary call. This fallback keeps lower
-        // total if it ever sees a raw Concat.
-        ast.Concat -> ir.call(ir.builtin("string_append"), [l, r])
-      }
-    }
-    ast.BuiltinDict(class:, type_args:, ..) -> builtin_dict(class, type_args)
+    ast.Case(scrut:, arms:, else_:, ..) ->
+      lower_match(lower(scrut), arms, else_)
+    ast.Builtin(name:, args:, ..) ->
+      ir.call(ir.builtin(name), list.map(args, lower))
     // Elaborated away before lowering; unreachable on a checked core.
     ast.WithCap(..) -> panic as "WithCap reached lowering: elaborate first"
   }
 }
 
-/// Lower a primitive class instance to a record of IR functions:
-/// Int arithmetic via `ir.add`/`ir.subtract`/`ir.multiply`, Str
-/// concatenation via the `string_append` builtin, and zero/one/empty
-/// as nullary (dummy-argument) functions, matching the codata
-/// call-by-name convention. No new IR nodes are involved.
-fn builtin_dict(class: String, type_args: List(ast.Ty)) -> ir.Node(Nil) {
-  let int_binop = fn(op: fn(ir.Node(Nil), ir.Node(Nil)) -> ir.Node(Nil)) {
-    ir.func(["a", "b"], op(ir.variable("a"), ir.variable("b")))
-  }
-  let dummy = fn(value: ir.Node(Nil)) { ir.func(["__dummy"], value) }
-  case class {
-    "Semigroup" ->
-      case type_args {
-        [ast.TInt] -> ir.record([#("append", int_binop(ir.add))])
-        [ast.TStr] ->
-          ir.record([
-            #(
-              "append",
-              ir.func(
-                ["a", "b"],
-                ir.call(ir.builtin("string_append"), [
-                  ir.variable("a"),
-                  ir.variable("b"),
-                ]),
-              ),
-            ),
-          ])
-        other ->
-          unsupported(
-            "no builtin Semigroup instance for: " <> inspect_ty(other),
-          )
-      }
-    "Monoid" ->
-      case type_args {
-        [ast.TStr] ->
-          ir.record([
-            #("empty", dummy(ir.string(""))),
-            #(
-              "append",
-              ir.func(
-                ["a", "b"],
-                ir.call(ir.builtin("string_append"), [
-                  ir.variable("a"),
-                  ir.variable("b"),
-                ]),
-              ),
-            ),
-          ])
-        other ->
-          unsupported("no builtin Monoid instance for: " <> inspect_ty(other))
-      }
-    "Semiring" ->
-      case type_args {
-        [ast.TInt] ->
-          ir.record([
-            #("add", int_binop(ir.add)),
-            #("mul", int_binop(ir.multiply)),
-            #("zero", dummy(ir.integer(0))),
-            #("one", dummy(ir.integer(1))),
-          ])
-        other ->
-          unsupported("no builtin Semiring instance for: " <> inspect_ty(other))
-      }
-    "Ring" ->
-      case type_args {
-        [ast.TInt] ->
-          ir.record([
-            #("add", int_binop(ir.add)),
-            #("mul", int_binop(ir.multiply)),
-            #("zero", dummy(ir.integer(0))),
-            #("one", dummy(ir.integer(1))),
-            #("sub", int_binop(ir.subtract)),
-          ])
-        other ->
-          unsupported("no builtin Ring instance for: " <> inspect_ty(other))
-      }
-    other -> unsupported("unknown builtin class: " <> other)
-  }
+/// Apply a two-argument IR head (extend/overwrite/cons) to two
+/// already-lowered arguments.
+fn apply2(
+  head: ir.Node(Nil),
+  first: ir.Node(Nil),
+  second: ir.Node(Nil),
+) -> ir.Node(Nil) {
+  ir.call(ir.call(head, [first]), [second])
 }
 
-/// Unreachable on a checked core: the checker only emits
-/// `BuiltinDict` for the primitive instances above.
-fn unsupported(message: String) -> ir.Node(Nil) {
-  panic as message
-}
-
-fn inspect_ty(tys: List(ast.Ty)) -> String {
-  list.map(tys, fn(ty) {
-    case ty {
-      ast.TInt -> "Int"
-      ast.TStr -> "Str"
-      ast.TBool -> "Bool"
-      ast.TUnit -> "Unit"
-      ast.TVar(name:) -> name
-      ast.TFun(_, _) -> "Fun"
-      ast.TRec(_) -> "Record"
-      ast.TData(name:) -> name
-      ast.TCodata(name:) -> name
-      ast.TForeign(name:) -> name
+/// Lower a list literal to a `cons` chain over the tail. The parser
+/// guarantees at most one spread, as the last element.
+fn lower_list(elements: List(ast.ListElem)) -> ir.Node(Nil) {
+  list.fold_right(elements, ir.tail(), fn(acc, elem) {
+    case elem {
+      ast.Elem(expr:) -> apply2(ir.cons(), lower(expr), acc)
+      ast.Spread(expr:) -> lower(expr)
     }
   })
-  |> string.join(", ")
+}
+
+/// Lower a match, with an optional else arm. Without an else the
+/// chain ends in `nocases` (unreachable on a checked core, which
+/// enforces exhaustiveness); with one, the chain ends in a lambda
+/// returning the else body, so any unmatched tag falls through to
+/// it. This mirrors `ir.match` but with a user default branch.
+fn lower_match(
+  scrut: ir.Node(Nil),
+  arms: List(ast.Arm),
+  else_: Option(ast.Expr),
+) -> ir.Node(Nil) {
+  let default = case else_ {
+    Some(e) -> ir.lambda("__seq_else_payload", lower(e))
+    None -> ir.nocases()
+  }
+  let chain =
+    list.fold_right(arms, default, fn(acc, arm) {
+      ir.call(ir.case_(arm.label), [
+        ir.func(
+          [
+            case arm.binder {
+              Some(b) -> b
+              None -> "__payload"
+            },
+          ],
+          lower(arm.body),
+        ),
+        acc,
+      ])
+    })
+  ir.call(chain, [scrut])
 }
 
 /// The Z combinator, `λf. (λx. f (λv. x x v)) (λx. f (λv. x x v))`,
@@ -279,7 +201,7 @@ fn mentions(name: String, expr: ast.Expr) -> Bool {
       }
     ast.If(cond:, then:, else_:, ..) ->
       mentions(name, cond) || mentions(name, then) || mentions(name, else_)
-    ast.Case(scrut:, arms:, ..) ->
+    ast.Case(scrut:, arms:, else_:, ..) ->
       mentions(name, scrut)
       || list.any(arms, fn(arm) {
         case arm.binder {
@@ -287,6 +209,19 @@ fn mentions(name: String, expr: ast.Expr) -> Bool {
           None -> mentions(name, arm.body)
         }
       })
+      || case else_ {
+        Some(e) -> mentions(name, e)
+        None -> False
+      }
+    ast.RecordUpdate(fields:, base:, ..) ->
+      list.any(fields, fn(f) { mentions(name, f.1) }) || mentions(name, base)
+    ast.ListLit(elements:, ..) ->
+      list.any(elements, fn(elem) {
+        case elem {
+          ast.Elem(expr:) | ast.Spread(expr:) -> mentions(name, expr)
+        }
+      })
+    ast.Builtin(_, args:, ..) -> list.any(args, fn(a) { mentions(name, a) })
     ast.RecordLit(fields:, ..) ->
       list.any(fields, fn(f) { mentions(name, f.1) })
     ast.Select(expr:, ..) -> mentions(name, expr)
@@ -302,7 +237,6 @@ fn mentions(name: String, expr: ast.Expr) -> Bool {
         True -> mentions(name, handler)
         False -> mentions(name, handler) || mentions(name, body)
       }
-    ast.Bin(left:, right:, ..) -> mentions(name, left) || mentions(name, right)
     _ -> False
   }
 }
@@ -353,7 +287,7 @@ fn subst_self(from: String, to: String, expr: ast.Expr) -> ast.Expr {
         subst_self(from, to, else_),
         span,
       )
-    ast.Case(scrut:, arms:, span:) ->
+    ast.Case(scrut:, arms:, else_:, span:) ->
       ast.Case(
         subst_self(from, to, scrut),
         list.map(arms, fn(arm) {
@@ -366,7 +300,30 @@ fn subst_self(from: String, to: String, expr: ast.Expr) -> ast.Expr {
             None -> ast.Arm(..arm, body: subst_self(from, to, arm.body))
           }
         }),
+        option.map(else_, fn(e) { subst_self(from, to, e) }),
         span,
+      )
+    ast.RecordUpdate(fields:, base:, span:) ->
+      ast.RecordUpdate(
+        list.map(fields, fn(f) { #(f.0, subst_self(from, to, f.1)) }),
+        subst_self(from, to, base),
+        span,
+      )
+    ast.ListLit(elements:, span:) ->
+      ast.ListLit(
+        list.map(elements, fn(elem) {
+          case elem {
+            ast.Elem(expr:) -> ast.Elem(subst_self(from, to, expr))
+            ast.Spread(expr:) -> ast.Spread(subst_self(from, to, expr))
+          }
+        }),
+        span,
+      )
+    ast.Builtin(name:, args:, span:) ->
+      ast.Builtin(
+        name:,
+        args: list.map(args, fn(a) { subst_self(from, to, a) }),
+        span:,
       )
     ast.RecordLit(fields:, span:) ->
       ast.RecordLit(
@@ -400,8 +357,6 @@ fn subst_self(from: String, to: String, expr: ast.Expr) -> ast.Expr {
             body: subst_self(from, to, body),
           )
       }
-    ast.Bin(op:, left:, right:, span:) ->
-      ast.Bin(op, subst_self(from, to, left), subst_self(from, to, right), span)
     _ -> expr
   }
 }

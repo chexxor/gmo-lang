@@ -21,23 +21,26 @@ pub fn main() {
 /// round trip proves the produced IR is well-formed and stable.
 pub fn examples_round_trip_test() {
   let examples = [
-    #("basics", "let x: Int = 1 + 2; x * 10\n"),
+    #(
+      "basics",
+      "let infixl 7 mul = (a: Int, b: Int): Int -> { !int_multiply(a, b) }\nlet infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 1 add 2\n x mul 10\n",
+    ),
     #("records", "{ x: 1, y: 2 }.y\n"),
     #(
       "data",
-      "data Option<T> { Some(T), None }\ncase Some(7) { Some(x) => x, None => 0 }\n",
+      "data Option<T> { Some(T), None }\nmatch Some(7) { Some(x) -> { x }, None -> { 0 } }\n",
     ),
     #(
       "codata",
-      "codata Stream { head(): Int, tail(): Stream }\nlet s: Stream = Stream { head = fn(): Int { 1 }, tail = fn(): Stream { s } };\ns.head()\n",
+      "codata Stream { head(): Int, tail(): Stream }\nlet s: Stream = Stream { head = (_): Int -> { 1 }, tail = (_): Stream -> { s } }\n\ns.head()\n",
     ),
     #(
       "effects",
-      "codata Counter { get(): Int, inc(): Int }\nwith c: Counter = Counter { get = fn(): Int { 41 + 1 }, inc = fn(): Int { 42 } } do c.get()\n",
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\ncodata Counter { get(): Int, inc(): Int }\nwith c: Counter = Counter { get = (_): Int -> { 41 add 1 }, inc = (_): Int -> { 42 } } do c.get()\n",
     ),
     #(
       "macros",
-      "macro twice(x) = let y: Int = x; y + y\nlet y: Int = 100; twice(21)\n",
+      "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nmacro twice(x) = let y: Int = x\n y add y\nlet y: Int = 100\n twice(21)\n",
     ),
     #("todos", todos_source()),
   ]
@@ -109,71 +112,7 @@ pub fn todos_app_structure_test() {
 /// Verbatim copy of examples/todos.seq (the to-do app): codata list,
 /// add/complete/pending/pending_count over a Store capability.
 fn todos_source() -> String {
-  "data Todo { Pending(Str), Done(Str) }\n"
-  <> "\n"
-  <> "codata Todos {\n"
-  <> "  head(): Todo,\n"
-  <> "  tail(): Todos,\n"
-  <> "  is_nil(): Bool,\n"
-  <> "}\n"
-  <> "\n"
-  <> "codata Logger { log(msg: Str): Unit }\n"
-  <> "codata Store {\n"
-  <> "  add(t: Todo, todos: Todos): Todos,\n"
-  <> "  complete(title: Str, todos: Todos): Todos,\n"
-  <> "  pending(todos: Todos): Todos,\n"
-  <> "  pending_count(): Int,\n"
-  <> "}\n"
-  <> "\n"
-  <> "let nil: Todos = Todos {\n"
-  <> "  head = fn(): Todo { Pending(\"\") },\n"
-  <> "  tail = fn(): Todos { nil },\n"
-  <> "  is_nil = fn(): Bool { true },\n"
-  <> "};\n"
-  <> "\n"
-  <> "let cons: Todo -> Todos -> Todos = fn(t: Todo, rest: Todos): Todos {\n"
-  <> "  Todos {\n"
-  <> "    head = fn(): Todo { t },\n"
-  <> "    tail = fn(): Todos { rest },\n"
-  <> "    is_nil = fn(): Bool { false },\n"
-  <> "  }\n"
-  <> "};\n"
-  <> "\n"
-  <> "let count: Todos -> Int = fn(todos: Todos): Int {\n"
-  <> "  if todos.is_nil() then 0 else 1 + count(todos.tail())\n"
-  <> "};\n"
-  <> "\n"
-  <> "let pending: Todos -> Todos = fn(todos: Todos): Todos {\n"
-  <> "  if todos.is_nil() then nil\n"
-  <> "  else\n"
-  <> "    case (todos.head()) {\n"
-  <> "      Pending(_) => cons(todos.head(), pending(todos.tail())),\n"
-  <> "      Done(_) => pending(todos.tail())\n"
-  <> "    }\n"
-  <> "};\n"
-  <> "\n"
-  <> "let complete: Str -> Todos -> Todos = fn(title: Str, todos: Todos): Todos {\n"
-  <> "  if todos.is_nil() then nil\n"
-  <> "  else\n"
-  <> "    case (todos.head()) {\n"
-  <> "      Pending(t) =>\n"
-  <> "        if t == title then cons(Done(t), complete(title, todos.tail()))\n"
-  <> "        else cons(Pending(t), complete(title, todos.tail())),\n"
-  <> "      Done(t) => cons(Done(t), complete(title, todos.tail()))\n"
-  <> "    }\n"
-  <> "};\n"
-  <> "\n"
-  <> "let initial: Todos = cons(Pending(\"buy milk\"), cons(Done(\"write docs\"), nil));\n"
-  <> "\n"
-  <> "let store: Store = Store {\n"
-  <> "  add = fn(t: Todo, todos: Todos): Todos { cons(t, todos) },\n"
-  <> "  complete = fn(title: Str, todos: Todos): Todos { complete(title, todos) },\n"
-  <> "  pending = fn(todos: Todos): Todos { pending(todos) },\n"
-  <> "  pending_count = fn(): Int { count(pending(initial)) },\n"
-  <> "};\n"
-  <> "\n"
-  <> "with log: Logger = Logger { log = fn(msg: Str): Unit { unit } } do\n"
-  <> "  with s: Store = store do s.pending_count()\n"
+  "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet infix 4 eq = (a: Str, b: Str): Bool -> { !equal(a, b) }\ndata Todo { Pending(Str), Done(Str) }\n\ncodata Todos {\n  head(): Todo,\n  tail(): Todos,\n  is_nil(): Bool,\n}\n\ncodata Logger { log(msg: Str): Unit }\ncodata Store {\n  add(t: Todo, todos: Todos): Todos,\n  complete(title: Str, todos: Todos): Todos,\n  pending(todos: Todos): Todos,\n  pending_count(): Int,\n}\n\nlet nil: Todos = Todos {\n  head = (_): Todo -> { Pending(\"\") },\n  tail = (_): Todos -> { nil },\n  is_nil = (_): Bool -> { true },\n}\n\n\nlet cons: Todo -> Todos -> Todos = (t: Todo, rest: Todos): Todos -> {\n  Todos {\n    head = (_): Todo -> { t },\n    tail = (_): Todos -> { rest },\n    is_nil = (_): Bool -> { false },\n  }\n}\n\n\nlet count: Todos -> Int = (todos: Todos): Int -> {\n  if todos.is_nil() then 0 else 1 add count(todos.tail())\n}\n\n\nlet pending: Todos -> Todos = (todos: Todos): Todos -> {\n  if todos.is_nil() then nil\n  else\n    match (todos.head()) { Pending(_) -> { cons(todos.head(), pending(todos.tail())) }, Done(_) -> { pending(todos.tail()) } }\n}\n\n\nlet complete: Str -> Todos -> Todos = (title: Str, todos: Todos): Todos -> {\n  if todos.is_nil() then nil\n  else\n    match (todos.head()) { Pending(t) -> { if t eq title then cons(Done(t), complete(title, todos.tail()))\n        else cons(Pending(t), complete(title, todos.tail())) }, Done(t) -> { cons(Done(t), complete(title, todos.tail())) } }\n}\n\n\nlet initial: Todos = cons(Pending(\"buy milk\"), cons(Done(\"write docs\"), nil))\n\n\nlet store: Store = Store {\n  add = (t: Todo, todos: Todos): Todos -> { cons(t, todos) },\n  complete = (title: Str, todos: Todos): Todos -> { complete(title, todos) },\n  pending = (todos: Todos): Todos -> { pending(todos) },\n  pending_count = (_): Int -> { count(pending(initial)) },\n}\n\n\nwith log: Logger = Logger { log = (msg: Str): Unit -> { unit } } do\n  with s: Store = store do s.pending_count()\n"
 }
 
 fn contains(node: ir.Node(Nil), pred: fn(ir.Expression(Nil)) -> Bool) -> Bool {

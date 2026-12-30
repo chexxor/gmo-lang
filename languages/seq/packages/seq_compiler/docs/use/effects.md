@@ -18,7 +18,7 @@ capability cannot escape its scope and no handler stack exists.
 
 ```seq
 codata Counter { get(): Int, inc(): Int }
-with c: Counter = Counter { get = fn(): Int { 41 + 1 }, inc = fn(): Int { 42 } } do c.get()
+with c: Counter = Counter { get = (_): Int -> { !int_add(41, 1) }, inc = (_): Int -> { 42 } } do c.get()
 ```
 
 ## Resumption

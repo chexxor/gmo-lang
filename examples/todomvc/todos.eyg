@@ -4,7 +4,7 @@
 // comments delimit snippets the guide references; they are comments,
 // so the file compiles as-is:
 //
-//     eyg compile examples/todomvc/todos.eyg > examples/todomvc/rules.js
+//     eyg compile --module --uncurried examples/todomvc/todos.eyg > examples/todomvc/rules.js
 //
 // The rules are pure: no effects, no host. The page owns rendering,
 // input and storage; the rules own the state machine. A Todo is a
