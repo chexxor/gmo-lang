@@ -1346,9 +1346,11 @@ fn infer(
 }
 
 /// Desugar a binary operator to a dictionary method call. Operand
-/// types must unify; then a user instance wins, a primitive
-/// instance falls back to `BuiltinDict`, and anything else is a
-/// check error naming the missing class.
+/// types must unify; then a user instance wins (an exact class
+/// match first, then a subclass instance — a `Monoid` dictionary
+/// carries `append`, so it answers a `Semigroup` lookup), a
+/// primitive instance falls back to `BuiltinDict`, and anything
+/// else is a check error naming the missing class.
 fn dispatch_op(
   class: String,
   method: String,
@@ -1369,7 +1371,12 @@ fn dispatch_op(
       span:,
     )
   }
-  case dict.get(info.instances, #(class, [operand])) {
+  let find_user = fn(classes: List(String)) -> Result(#(String, ast.Decl), Nil) {
+    list.find_map(classes, fn(name) {
+      dict.get(info.instances, #(name, [operand]))
+    })
+  }
+  case find_user([class, ..subclasses(class)]) {
     Ok(#(dict_name, _decl)) ->
       Ok(#(operand, state, call(ast.Var(dict_name, span))))
     Error(_) ->
@@ -1530,6 +1537,18 @@ fn select_host(
         Error(_) -> err("host " <> name <> " has no method " <> field, span)
       }
     _ -> err("unknown host " <> name, span)
+  }
+}
+
+/// Subclasses whose instances may serve a dispatch for `class`:
+/// class shapes are flattened, so a subclass dictionary carries
+/// every superclass method, and looking it up under the superclass
+/// name is sound. Only the two edges of the prelude hierarchy.
+fn subclasses(class: String) -> List(String) {
+  case class {
+    "Semigroup" -> ["Monoid"]
+    "Semiring" -> ["Ring"]
+    _ -> []
   }
 }
 

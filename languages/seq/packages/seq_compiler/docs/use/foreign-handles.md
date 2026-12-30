@@ -63,6 +63,21 @@ A working pair ships as bundled examples: `foreign.seq` plus
 (QuickJS). A check script compiles the example and checks both
 engines print `2`.
 
+`seq js --bindings <file>` also generates a TypeScript declaration
+file for the record — `<file>` with its extension replaced by
+`.d.ts`. Method types are curried, zero-argument methods take the
+dummy `void` argument, and handle types are opaque branded
+interfaces, so a TypeScript host gets its `__seq_host` checked
+against the declarations instead of hand-maintaining the shape:
+
+```ts
+export interface SeqHost {
+  make: (unit: void) => Counter;
+  read: (c: Counter) => number;
+  increment: (c: Counter) => Counter;
+}
+```
+
 ## How it works
 
 A `host` name is a constant for the `__seq_host` record: the

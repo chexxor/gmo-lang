@@ -190,3 +190,52 @@ pub fn rejects_broken_source_test() {
     Error(_) -> Nil
   }
 }
+
+@target(javascript)
+/// The `__seq_host` declaration file: methods flatten onto one
+/// record, arities stay curried, zero-argument methods take the
+/// dummy `void`, and foreign handles (and other named types) are
+/// opaque branded interfaces.
+pub fn renders_host_dts_test() {
+  let source =
+    "foreign Counter\n"
+    <> "host CounterApi { make(): Counter, read(c: Counter): Int, add(c: Counter, n: Int): Counter }\n"
+    <> "let c: Counter = CounterApi.make(); CounterApi.read(c)"
+  case emit_js.emit_host_dts(source) {
+    Error(_) -> panic as { "unexpected host dts error" }
+    Ok(text) -> {
+      assert string.contains(text, "export interface Counter {")
+      assert string.contains(text, "readonly [__seq_foreign]: never;")
+      assert string.contains(text, "export interface SeqHost {")
+      assert string.contains(text, "make: (unit: void) => Counter;")
+      assert string.contains(text, "read: (c: Counter) => number;")
+      assert string.contains(
+        text,
+        "add: (c: Counter) => (n: number) => Counter;",
+      )
+      assert string.contains(text, "__seq_host: SeqHost;")
+    }
+  }
+}
+
+@target(javascript)
+/// A program without `host` declarations still emits a file, just
+/// without a `__seq_host` augmentation.
+pub fn renders_host_dts_without_hosts_test() {
+  case emit_js.emit_host_dts("1\n") {
+    Error(_) -> panic as { "unexpected host dts error" }
+    Ok(text) -> {
+      assert string.contains(text, "No `host` declarations")
+      assert !string.contains(text, "SeqHost")
+    }
+  }
+}
+
+@target(javascript)
+/// A broken program reports as Error, never as half-written declarations.
+pub fn rejects_broken_source_dts_test() {
+  case emit_js.emit_host_dts("let x = ;\n") {
+    Ok(_) -> panic as { "expected an error" }
+    Error(_) -> Nil
+  }
+}

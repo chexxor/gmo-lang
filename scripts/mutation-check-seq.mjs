@@ -107,6 +107,15 @@ try {
         detected:
           "mutation detected: dropping TForeign resolution fails the suite",
       },
+      {
+        name: "dispatch subsumption",
+        from: '"Semigroup" -> ["Monoid"]',
+        to: '"Semigroup" -> []',
+        undetected:
+          "mutation undetected: subclass fallback dropped but suite still passes",
+        detected:
+          "mutation detected: dropping subclass fallback fails the suite",
+      },
     ];
     for (const mutation of mutations) {
       if (!source.includes(mutation.from)) {

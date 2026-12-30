@@ -93,6 +93,18 @@ patching the generated file by hand.
 seq js --out rules.js --bindings js/bindings.js todos.seq
 ```
 
+`--bindings` also writes a TypeScript declaration file for the
+host record beside the bindings module — `js/bindings.js` becomes
+`js/bindings.d.ts`. It declares every `host` method on
+`globalThis.__seq_host`, flattened onto the one record (names are
+unique across hosts), curried exactly as the compiled code calls
+them, with zero-argument methods taking the dummy `void` argument.
+Named types, foreign handles included, are opaque branded
+interfaces: the host produces and consumes them only through the
+declared methods. TypeScript hosts check their hand-written
+`__seq_host` record against the file, so a renamed or re-typed
+method fails the host's build instead of drifting silently.
+
 ## Sandboxed runs under node/bun
 
 Stdin and `-c` input under Node/Bun run sandboxed by default:

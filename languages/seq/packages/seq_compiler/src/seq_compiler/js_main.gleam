@@ -9,6 +9,8 @@ import gleam/list
 @target(javascript)
 import gleam/option.{None, Some}
 @target(javascript)
+import gleam/string
+@target(javascript)
 import seq/pipeline
 
 @target(erlang)
@@ -179,6 +181,51 @@ fn emit_js(sources: List(#(String, String)), options: cli.Options) -> Nil {
         }
       }
     None -> Nil
+  }
+  // `--bindings` also writes the TypeScript declaration file for
+  // `__seq_host` alongside the bindings module: `js/bindings.js`
+  // becomes `js/bindings.d.ts`.
+  case options.bindings {
+    Some(file) ->
+      case sources {
+        [#(_, source)] ->
+          case emit_js.emit_host_dts(source) {
+            Error(error) -> {
+              io.println_error(seq_diagnostics.report(
+                "<bindings.d.ts>",
+                source,
+                error,
+                options.format_json,
+              ))
+              halt(1)
+            }
+            Ok(text) ->
+              case write_file(dts_path(file), text) {
+                Ok(_) -> Nil
+                Error(reason) -> {
+                  io.println_error(
+                    "cannot write " <> dts_path(file) <> ": " <> reason,
+                  )
+                  halt(1)
+                }
+              }
+          }
+        _ -> {
+          io.println_error("usage: --bindings requires exactly one input file")
+          halt(2)
+        }
+      }
+    None -> Nil
+  }
+}
+
+@target(javascript)
+/// The declaration file written next to a bindings module: the
+/// `.js` extension becomes `.d.ts`, anything else gains one.
+fn dts_path(file: String) -> String {
+  case string.ends_with(file, ".js") {
+    True -> string.drop_end(file, 3) <> ".d.ts"
+    False -> file <> ".d.ts"
   }
 }
 

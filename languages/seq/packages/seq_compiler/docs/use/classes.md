@@ -85,6 +85,24 @@ A cycle between instances (an instance whose body dispatches
 through itself, directly or not) is a check error, not a runtime
 surprise.
 
+## Subsumption
+
+`Monoid <: Semigroup` and `Ring <: Semiring`. When dispatch for a
+class finds no instance of that class for the operand type, it
+falls back to instances of the subclass — so one
+`instance Monoid<Num>` satisfies both `<>` and any future
+`empty` dispatch, and one `instance Ring<T>` satisfies `+` and `*`
+as well as `-`. An exact instance always wins when both exist: a
+type may declare a `Semigroup` instance and a `Monoid` instance
+with different `append`s, and `<>` uses the `Semigroup` one.
+
+```seq
+
+data Num { N(Int) }
+instance Monoid<Num> { empty = fn(): Num { N(0) }, append = fn(a: Num, b: Num): Num { case a { N(x) => case b { N(y) => N(x + y) } } } }
+case N(1) <> N(2) { N(z) => z }
+```
+
 ## Limitations
 
 - Zero-argument class methods (`empty`, `zero`, `one`) exist in

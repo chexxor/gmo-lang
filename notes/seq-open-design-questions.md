@@ -1,6 +1,6 @@
 ---
 name: seq-open-design-questions
-description: Walkthrough of three open SEQ design questions — zero-argument class methods, bindings for host declarations, and class superclasses — with options, trade-offs and recommendations. Decisions only; no implementation until operator sign-off.
+description: Walkthrough of three open SEQ design questions — zero-argument class methods, bindings for host declarations, and class superclasses — with options, trade-offs and recommendations. Sections 2 and 3 implemented 2026-12-30; section 1 remains deferred.
 date: 2026-12-29
 ---
 
@@ -10,7 +10,8 @@ Three design decisions were deferred when codata-dictionary
 polymorphism and foreign handles shipped (see
 `notes/seq-dictionaries.md` and `notes/seq-foreign-handles.md`).
 Each section states the motivation, the realistic options, the
-trade-offs, and a recommendation. Nothing here is implemented.
+trade-offs, and a recommendation. Sections 2 and 3 were approved
+and implemented on 2026-12-30; section 1 stays deferred.
 
 ## 1. Zero-argument class methods are unreachable from user code
 
@@ -106,7 +107,7 @@ instead of as an undefined-function error, but risks being
 mistaken for a real implementation and still leaves the host to
 replace every body by hand.
 
-### Recommendation
+### Recommendation — implemented 2026-12-30
 
 **B.** The drift risk is exactly what bindings exist to kill, and
 a declaration file kills it without the compiler owning host
@@ -118,6 +119,15 @@ missing record, because they look implemented.
 Trigger to revisit: the second program with a `host`
 declaration (at which point the hand-written shape is proven
 worth pinning).
+
+As implemented: `seq js --bindings <file>` also writes
+`<file>` with its extension replaced by `.d.ts`
+(`seq_compiler/bindings.render_host_dts`, plumbed through
+`emit_js.emit_host_dts` and `js_main`). Methods flatten onto
+one `SeqHost` interface augmented onto `GlobalThis`, arities
+are curried, zero-argument methods take a dummy `void`, and
+named types are opaque interfaces branded with a `unique
+symbol` computed property. Proven by `renders_host_dts_test`.
 
 ## 3. Classes have no superclasses — methods are flattened
 
@@ -169,7 +179,7 @@ subtlety: a type could declare both a `Semigroup` instance and
 a `Monoid` instance with different `append` implementations —
 exact match must win over fallback, which is the natural order.
 
-### Recommendation
+### Recommendation — implemented 2026-12-30
 
 **C, and only C.** Subsumption at dispatch is the one part of
 subclassing that changes what programs can express; the syntax
@@ -184,6 +194,16 @@ classes with superclasses are ever wanted, that is a new
 feature, not a fix to this one.
 Trigger to revisit: a second user type needing both a
 subclass and its superclass instance.
+
+As implemented: `dispatch_op` in `seq/check.gleam` tries an
+exact `(class, type)` instance first, then the `subclasses`
+table (`Semigroup` -> [`Monoid`], `Semiring` -> [`Ring`]), then
+the builtin instances. Proven by
+`monoid_instance_serves_semigroup_dispatch_test`,
+`exact_semigroup_instance_wins_over_monoid_test`,
+`ring_instance_serves_semiring_dispatch_test` and the
+mutation entry "dropping subclass fallback" in
+`scripts/mutation-check-seq.mjs`.
 
 ## Cross-cutting
 

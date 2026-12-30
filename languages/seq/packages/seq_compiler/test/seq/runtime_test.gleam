@@ -206,6 +206,50 @@ pub fn instance_dependency_order_test() {
   )
 }
 
+pub fn monoid_instance_serves_semigroup_dispatch_test() {
+  // Subsumption at dispatch: a Monoid dictionary carries
+  // `append`, so one Monoid instance satisfies `<>`.
+  expect(
+    "data Num { N(Int) }\n"
+      <> "instance Monoid<Num> { empty = fn(): Num { N(0) }, append = fn(a: Num, b: Num): Num { case a { N(x) => case b { N(y) => N(x + y) } } } }\n"
+      <> "case N(1) <> N(2) { N(z) => z }",
+    "3",
+  )
+}
+
+pub fn exact_semigroup_instance_wins_over_monoid_test() {
+  // When both a Semigroup and a Monoid instance exist for the
+  // type, the exact class match is used, not the subclass
+  // fallback (the two `append`s disagree on purpose).
+  expect(
+    "data Num { N(Int) }\n"
+      <> "instance Monoid<Num> { empty = fn(): Num { N(0) }, append = fn(a: Num, b: Num): Num { case a { N(x) => case b { N(y) => N(100 + x + y) } } } }\n"
+      <> "instance Semigroup<Num> { append = fn(a: Num, b: Num): Num { case a { N(x) => case b { N(y) => N(x * y) } } } }\n"
+      <> "case N(3) <> N(4) { N(z) => z }",
+    "12",
+  )
+}
+
+pub fn ring_instance_serves_semiring_dispatch_test() {
+  // The second subsumption edge: a Ring instance answers `+`.
+  expect(
+    "data Num { N(Int) }\n"
+      <> "instance Ring<Num> { add = fn(a: Num, b: Num): Num { case a { N(x) => case b { N(y) => N(x + y) } } }, mul = fn(a: Num, b: Num): Num { case a { N(x) => case b { N(y) => N(x * y) } } }, zero = fn(): Num { N(0) }, one = fn(): Num { N(1) }, sub = fn(a: Num, b: Num): Num { case a { N(x) => case b { N(y) => N(x - y) } } } }\n"
+      <> "case N(3) + N(4) { N(z) => z }",
+    "7",
+  )
+}
+
+pub fn monoid_instance_does_not_serve_semiring_test() {
+  // Monoid is not a subclass of Semiring: no fallback there.
+  expect_check_error(
+    "data Num { N(Int) }\n"
+      <> "instance Monoid<Num> { empty = fn(): Num { N(0) }, append = fn(a: Num, b: Num): Num { case a { N(x) => case b { N(y) => N(x + y) } } } }\n"
+      <> "case N(3) + N(4) { N(z) => z }",
+    "Semiring",
+  )
+}
+
 pub fn missing_instance_error_test() {
   // No Semigroup instance for a bare data type: the error names the
   // missing class instead of silently falling back.

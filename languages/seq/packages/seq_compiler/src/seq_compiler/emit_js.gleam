@@ -80,6 +80,22 @@ pub fn emit_bindings(source: String) -> Result(String, pipeline.CompileError) {
   }
 }
 
+@target(javascript)
+/// Render the TypeScript declaration file for `__seq_host` from a
+/// source: one curried entry per method of every `host` declaration,
+/// named types declared as opaque interfaces (see
+/// `seq_compiler/bindings`). Written next to the bindings module by
+/// `seq js --bindings`, so a broken program reports through the
+/// same diagnostics as `emit`.
+pub fn emit_host_dts(source: String) -> Result(String, pipeline.CompileError) {
+  case pipeline.compile(source) {
+    Error(error) -> Error(error)
+    Ok(_) ->
+      pipeline.parse_stage(source)
+      |> result.map(bindings.render_host_dts)
+  }
+}
+
 @target(erlang)
 /// The Erlang build cannot render JavaScript: `eyg_compiler` is
 /// JavaScript-target only. The `js` command reports this plainly

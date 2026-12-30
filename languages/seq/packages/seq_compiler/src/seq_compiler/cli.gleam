@@ -57,7 +57,9 @@ pub type Options {
     inputs: List(String),
     out: Option(String),
     /// `--bindings <file>`: also write the generated bindings module
-    /// (one exported object per codata/data type) here.
+    /// (one exported object per codata/data type) here, plus the
+    /// TypeScript declaration file for `__seq_host` alongside it
+    /// (`js/bindings.js` -> `js/bindings.d.ts`).
     bindings: Option(String),
     /// `--runtime <node|bun|quickjs>`: which JS engine runs this
     /// process. None means the engine that invoked the artifact.
