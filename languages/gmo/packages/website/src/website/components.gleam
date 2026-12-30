@@ -43,8 +43,8 @@ pub fn header() {
         ]),
         h.div([a.class("site-social flex items-center gap-1")], [
           header_icon_link(
-            "https://github.com/crowdhailer/eyg-lang",
-            "EYG source on GitHub",
+            "https://github.com/chexxor/gmo-lang",
+            "GMO source on GitHub",
             icons.github(),
           ),
           header_icon_link(

@@ -208,7 +208,9 @@ pub fn view() {
                 ],
                 [
                   h.code([], [
-                    element.text("curl -fsSL https://eyg.run/install | bash"),
+                    element.text(
+                      "curl -fsSL https://raw.githubusercontent.com/chexxor/gmo-lang/main/install.sh | bash",
+                    ),
                   ]),
                 ],
               ),
@@ -227,44 +229,6 @@ pub fn view() {
         action("Read the EYG-IR introduction", "/docs/eyg-ir", Predictable),
         [],
         True,
-      ),
-      feature(
-        "A powerful shell",
-        [
-          "Bring static typing and structural editing to the shell.",
-          "Use the information from a sound type system in the shell.
-          Every edit is check with helpful diagnostics so you need to remember less.",
-          "The structural editor means you can never make a syntax error.
-          Additionally every published package is one expression away from you.",
-        ],
-        action("Read the EYG-IR introduction.", "/docs/eyg-ir", Useful),
-        [
-          h.div(
-            [a.attribute("style", "padding:56.25% 0 0 0;position:relative;")],
-            [
-              h.iframe([
-                a.src(
-                  "https://player.vimeo.com/video/1241343282?badge=0&autopause=0&player_id=0&app_id=58479",
-                ),
-                a.attribute("frameborder", "0"),
-                a.attribute(
-                  "allow",
-                  "autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share",
-                ),
-                a.attribute("referrerpolicy", "strict-origin-when-cross-origin"),
-                a.attribute(
-                  "style",
-                  "position:absolute;top:0;left:0;width:100%;height:100%;",
-                ),
-                a.attribute(
-                  "title",
-                  "30/10/2026, Statically typed structurally edited shell",
-                ),
-              ]),
-            ],
-          ),
-        ],
-        False,
       ),
       h.div([a.class("home-merits grid max-w-2xl gap-6 mx-auto")], [
         h.div(
@@ -356,19 +320,6 @@ pub fn view() {
           caption("Click on error message to jump to error."),
         ],
         True,
-      ),
-      feature(
-        "Business focused effects",
-        [
-          "An EYG effect can be any external implementation. This effect is at a higher abstraction than a HTTP fetch.",
-          "The web environment can include an OAuth flow and the platform can manage tokens. This keeps your application totally unaware of security tokens",
-        ],
-        element.none(),
-        [
-          example(s, examples.dnsimple_key),
-          caption("Click on error message to jump to error."),
-        ],
-        False,
       ),
       feature(
         // "Immutable references",
