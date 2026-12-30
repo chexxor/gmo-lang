@@ -639,6 +639,30 @@ fn content() {
       "a package can be pushed to and pulled from an OCI registry, with content addressing and signatory verification behaving the same as from the hub.",
       Pending,
     ),
+    Feature(
+      "concurrency-via-effects",
+      "Concurrency via effects",
+      [
+        [
+          t.text(
+            "EYG-IR today is sequential: its only effect constructs are Perform and Handle, and the effect surface is I/O only. ",
+          ),
+          t.text(
+            "Concurrency should be added through effects, not new primitive syntax. The literature (Asynchronous Effects, λæ; Higher-Order Asynchronous Effects; Parallel Algebraic Effect Handlers) shows spawn, signals/interrupts, and cancellation can be implemented as handlers over a small core.",
+          ),
+        ],
+        [
+          t.text(
+            "This needs research before code: mapping λæ's signal/interrupt split onto Perform/Handle, deciding whether a spawned computation's effect row must be a subset of its spawner's, and how the host policy gate mediates spawning. ",
+          ),
+          t.text(
+            "The starting point is the research note notes/concurrency-via-effects-research.md. Adding a Spawn-like effect or an IR node is an escalation-level decision.",
+          ),
+        ],
+      ],
+      "a research note maps the effects-concurrency literature onto EYG's IR, and a design decision on spawn/asynchrony is taken.",
+      Pending,
+    ),
   ]
 }
 
