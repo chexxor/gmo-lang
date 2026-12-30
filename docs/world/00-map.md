@@ -124,7 +124,7 @@ the command that re-checks each one. Task state and session narrative do not bel
 
 ## Where to look for a claim
 
-- entities: 31 · invariants: 10 · decisions: 46 · runbooks: 4 · traps: 14
+- entities: 31 · invariants: 10 · decisions: 46 · runbooks: 4 · traps: 15
 - suspect right now: ADR-001-ir-as-the-stable-interface, ADR-007-one-report-two-encodings, cli.effect-surface, formal.audit-register, formal.lean-proof, formal.mirror-coverage, formal.proof-guide, guide.ffi-overview, invariant.cli.diagnostic-channel, invariant.world-model.project-local, doc-why-convention, surface-ir-bridge
 - re-check everything: `npm run world` · gate: `npm run world:lint` · regenerate this index: `npm run world:map`
 <!-- END GENERATED -->
