@@ -73,7 +73,7 @@ fn all(root) -> List(Guide) {
 }
 
 /// Parse and validate the `languages:` frontmatter field: a comma-separated
-/// list of EYG, GMO or SEQ. Missing or unknown values fail, so the guide
+/// list of EYG, GMO, SEQ or FLUX. Missing or unknown values fail, so the guide
 /// is dropped from the index rather than silently mistagged; the
 /// `guide_languages_valid_test` gate reports the offending file.
 pub fn parse_languages(
@@ -87,7 +87,9 @@ pub fn parse_languages(
     |> list.filter(fn(l) { l != "" })
   case
     languages == []
-    || list.any(languages, fn(l) { l != "EYG" && l != "GMO" && l != "SEQ" })
+    || list.any(languages, fn(l) {
+      l != "EYG" && l != "GMO" && l != "SEQ" && l != "FLUX"
+    })
   {
     True -> Error(Nil)
     False -> Ok(list.unique(languages))
@@ -98,6 +100,7 @@ pub fn from_repo() {
   list.flatten([
     all("../../../../guides"),
     all("../../../../languages/seq/packages/seq_compiler/docs"),
+    all("../../../../languages/flux/packages/flux_compiler/docs"),
   ])
 }
 
@@ -295,11 +298,11 @@ pub fn for_language(guides: List(Guide), language: String) -> List(Guide) {
 
 /// Languages a guide actually uses: its frontmatter `languages:` unioned
 /// with languages named by `> **LANG**` callouts in the body, in the
-/// canonical EYG, GMO, SEQ order. A guide with no filterable content
+/// canonical EYG, GMO, SEQ, FLUX order. A guide with no filterable content
 /// beyond its frontmatter shows exactly those buttons.
 pub fn guide_languages(guide: Guide) -> List(String) {
   let callouts = callout_languages(guide.document.content)
-  ["EYG", "GMO", "SEQ"]
+  ["EYG", "GMO", "SEQ", "FLUX"]
   |> list.filter(fn(lang) {
     list.contains(guide.languages, lang) || list.contains(callouts, lang)
   })
@@ -323,7 +326,10 @@ fn callout_languages(containers: List(jot.Container)) -> List(String) {
                 |> string.split("+")
                 |> list.map(string.trim)
                 |> list.filter(fn(lang) {
-                  lang == "EYG" || lang == "GMO" || lang == "SEQ"
+                  lang == "EYG"
+                  || lang == "GMO"
+                  || lang == "SEQ"
+                  || lang == "FLUX"
                 })
               _ -> []
             }
@@ -378,7 +384,7 @@ fn language_selector(languages: List(String)) {
 }
 
 const language_script =
-  "function setLanguage(lang){var els=document.querySelectorAll('[data-languages]');for(var i=0;i<els.length;i++){var ok=lang==='All'||els[i].getAttribute('data-languages').split(',').indexOf(lang)>=0;els[i].classList.toggle('hidden',!ok);}var btns=document.querySelectorAll('[data-lang]');for(var j=0;j<btns.length;j++){var on=btns[j].getAttribute('data-lang')===lang;btns[j].classList.toggle('bg-black',on);btns[j].classList.toggle('text-white',on);}window.__eygLang=lang;}document.querySelectorAll('[data-lang]').forEach(function(b){b.addEventListener('click',function(){setLanguage(b.getAttribute('data-lang'));});});document.querySelectorAll('blockquote').forEach(function(bq){var first=bq.firstElementChild;bq.classList.remove('pamphlet-callout');var m=bq.textContent.match(/^\\s*(EYG|GMO|SEQ)(\\s*\\+\\s*(EYG|GMO|SEQ))*/);if(m){var wrap=document.createElement('div');wrap.setAttribute('data-languages',m[0].replace(/\\s/g,'').replace(/\\+/g,','));wrap.classList.add('language-callout');bq.parentNode.insertBefore(wrap,bq);wrap.appendChild(bq);}});"
+  "function setLanguage(lang){var els=document.querySelectorAll('[data-languages]');for(var i=0;i<els.length;i++){var ok=lang==='All'||els[i].getAttribute('data-languages').split(',').indexOf(lang)>=0;els[i].classList.toggle('hidden',!ok);}var btns=document.querySelectorAll('[data-lang]');for(var j=0;j<btns.length;j++){var on=btns[j].getAttribute('data-lang')===lang;btns[j].classList.toggle('bg-black',on);btns[j].classList.toggle('text-white',on);}window.__eygLang=lang;}document.querySelectorAll('[data-lang]').forEach(function(b){b.addEventListener('click',function(){setLanguage(b.getAttribute('data-lang'));});});document.querySelectorAll('blockquote').forEach(function(bq){var first=bq.firstElementChild;bq.classList.remove('pamphlet-callout');var m=bq.textContent.match(/^\\s*(EYG|GMO|SEQ|FLUX)(\\s*\\+\\s*(EYG|GMO|SEQ|FLUX))*/);if(m){var wrap=document.createElement('div');wrap.setAttribute('data-languages',m[0].replace(/\\s/g,'').replace(/\\+/g,','));wrap.classList.add('language-callout');bq.parentNode.insertBefore(wrap,bq);wrap.appendChild(bq);}});"
 
 fn index_body() {
   [
@@ -392,7 +398,7 @@ fn index_body() {
           "Static references for installing EYG, writing programs, using effects, and embedding the runtime.",
         ),
       ]),
-      language_selector(["EYG", "GMO", "SEQ"]),
+      language_selector(["EYG", "GMO", "SEQ", "FLUX"]),
       ..grouped("/guides")
     ]),
     components.footer(),
@@ -612,23 +618,38 @@ fn lang_filter_menu() {
       [element.text("Filters")],
     ),
     h.div(
-      [a.class("mt-1 flex flex-wrap gap-1")],
-      list.map(["All", "EYG", "GMO", "SEQ"], fn(lang) {
-        h.button(
-          [
-            a.attribute("data-lang-filter", lang),
-            a.class("border-2 border-black px-2 py-0.5 text-sm font-bold"),
-          ],
-          [element.text(lang)],
-        )
-      }),
+      [a.class("mt-2 flex flex-wrap gap-3")],
+      list.map(
+        [
+          #("All", "every language"),
+          #("EYG", "upstream language"),
+          #("GMO", "macros & classes"),
+          #("SEQ", "staged compiler"),
+          #("FLUX", "constrained IR"),
+        ],
+        fn(pair) {
+          let #(lang, label) = pair
+          h.div([a.class("flex flex-col items-start gap-0.5")], [
+            h.button(
+              [
+                a.attribute("data-lang-filter", lang),
+                a.class("border-2 border-black px-2 py-0.5 text-sm font-bold"),
+              ],
+              [element.text(lang)],
+            ),
+            h.span([a.class("text-xs text-gray-500")], [
+              element.text(label),
+            ]),
+          ])
+        },
+      ),
     ),
   ])
 }
 
 fn filter_script() {
   "var FKEY='eyg.docs.langfilter';"
-  <> "function readFilter(){try{var v=localStorage.getItem(FKEY);return ['All','EYG','GMO','SEQ'].indexOf(v)>=0?v:'All';}catch(e){return 'All';}}"
+  <> "function readFilter(){try{var v=localStorage.getItem(FKEY);return ['All','EYG','GMO','SEQ','FLUX'].indexOf(v)>=0?v:'All';}catch(e){return 'All';}}"
   <> "function applyFilter(f){document.querySelectorAll('[data-languages]').forEach(function(el){var langs=el.getAttribute('data-languages').split(',');el.classList.toggle('hidden',f!=='All'&&langs.indexOf(f)<0);});document.querySelectorAll('[data-lang-filter]').forEach(function(b){var on=b.getAttribute('data-lang-filter')===f;b.classList.toggle('bg-black',on);b.classList.toggle('text-white',on);});}"
   <> "document.querySelectorAll('[data-lang-filter]').forEach(function(b){b.addEventListener('click',function(){var f=b.getAttribute('data-lang-filter');try{localStorage.setItem(FKEY,f);}catch(e){}applyFilter(f);});});applyFilter(readFilter());"
 }
@@ -788,15 +809,15 @@ fn docs_index_body() {
     h.div([a.class("mt-6 grid gap-4 md:grid-cols-3")], [
       language_block(
         "EYG",
-        "Semantics as close to the IR as practical: predictable, effects-only programming, with no hidden runtime behaviour. Start here to write your first program.",
+        "A minimal, effects-only language: everything is an expression, side effects are explicit and statically inferred, packages are content-addressed, and the type system checks soundness without annotations. Closest popular relative: Gleam (or Elm) — typed, functional, no hidden runtime behaviour.",
       ),
       language_block(
         "GMO",
-        "EYG with macros and class dictionaries, sharing the EYG IR so GMO programs run on the same runtime.",
+        "A shallow surface syntax over EYG-IR with macros and class dictionaries: write Haskell-style type classes and generate code at compile time, while still compiling to the same IR and running on the same hosts. Closest popular relative: Haskell's type classes plus Rust-style macros.",
       ),
       language_block(
         "SEQ",
-        "A staged compiler front end: write in seq, compile down through stages to EYG-IR.",
+        "A staged compiler front end: write in seq, compile through stages down to EYG-IR, with macros and classes in the pipeline. Closest popular relative: a compiler front end such as Clang over LLVM — the language you write is not the language that runs.",
       ),
     ]),
     h.h2([a.class("mt-12 text-2xl font-bold")], [
