@@ -18,33 +18,56 @@ pub fn main() {
 }
 
 @target(javascript)
+/// The hygienic suffix (`8` for `let answer$8`) gmo's alpha pass
+/// chose for `name` in the emitted text, or "" when no such
+/// binding is present.
+fn hygienic_suffix(text: String, name: String) -> String {
+  case string.split_once(text, "let " <> name <> "$") {
+    Ok(#(_, rest)) ->
+      case string.split(rest, " ") {
+        [digits, ..] -> digits
+        [] -> ""
+      }
+    Error(_) -> ""
+  }
+}
+
+@target(javascript)
 /// The emitted file is a self-contained script: one `let` per binding
 /// and the program's value as its last expression — the shape a host
 /// `eval`s (pure programs carry no effect runtime; only programs
 /// that perform effects get the `run(program)` wrapper).
+/// Hygiene numbering is gmo's `to_js` business, not SEQ's: the
+/// assertions check that the binding declared and the trailing
+/// record reference the *same* hygienic name, whatever it is.
 pub fn emits_self_contained_script_test() {
   let source =
     "let infixl 7 mul = (a: Int, b: Int): Int -> { !int_multiply(a, b) }\nlet answer: Int = 21 mul 2\n { answer: answer }\n"
   case emit_js.emit(source) {
     Error(_) -> panic as { "unexpected compile error" }
     Ok(text) -> {
-      assert string.contains(text, "let answer$0")
-      assert string.ends_with(text, "({answer: answer$0})")
+      let suffix = hygienic_suffix(text, "answer")
+      assert suffix != ""
+      assert string.contains(text, "let answer$" <> suffix)
+      assert string.ends_with(text, "({answer: answer$" <> suffix <> "})")
     }
   }
 }
 
 @target(javascript)
 /// The todos example compiles to JS that names its Store capability
-/// methods — the field names a host adapts at the edge.
+/// methods — the field names a host adapts at the edge. As above,
+/// the hygienic suffix is whatever gmo's compiler chose.
 pub fn emits_todos_example_test() {
   let source =
     "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\ncodata Store { add(t: Int, todos: Int): Int }\nlet store: Store = Store { add = (t: Int, todos: Int): Int -> { t add todos } }\n\nstore\n"
   case emit_js.emit(source) {
     Error(_) -> panic as { "unexpected compile error" }
     Ok(text) -> {
-      assert string.contains(text, "let store$0")
-      assert string.ends_with(text, "store$0")
+      let suffix = hygienic_suffix(text, "store")
+      assert suffix != ""
+      assert string.contains(text, "let store$" <> suffix)
+      assert string.ends_with(text, "store$" <> suffix)
     }
   }
 }
