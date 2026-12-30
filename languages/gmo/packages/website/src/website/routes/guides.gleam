@@ -618,32 +618,20 @@ fn lang_filter_menu() {
       [element.text("Filters")],
     ),
     h.div(
-      [a.class("mt-2 flex flex-wrap gap-3")],
-      list.map(
-        [
-          #("All", "every language"),
-          #("EYG", "upstream language"),
-          #("GMO", "macros & classes"),
-          #("SEQ", "staged compiler"),
-          #("FLUX", "constrained IR"),
-        ],
-        fn(pair) {
-          let #(lang, label) = pair
-          h.div([a.class("flex flex-col items-start gap-0.5")], [
-            h.button(
-              [
-                a.attribute("data-lang-filter", lang),
-                a.class("border-2 border-black px-2 py-0.5 text-sm font-bold"),
-              ],
-              [element.text(lang)],
-            ),
-            h.span([a.class("text-xs text-gray-500")], [
-              element.text(label),
-            ]),
-          ])
-        },
-      ),
+      [a.class("mt-2 flex flex-wrap gap-1")],
+      list.map(["All", "EYG", "GMO", "SEQ", "FLUX"], fn(lang) {
+        h.button(
+          [
+            a.attribute("data-lang-filter", lang),
+            a.class("border-2 border-black px-2 py-0.5 text-sm font-bold"),
+          ],
+          [element.text(lang)],
+        )
+      }),
     ),
+    h.p([a.class("mt-2 text-xs leading-4 text-gray-500")], [
+      element.text("Show only guides written for one language."),
+    ]),
   ])
 }
 
