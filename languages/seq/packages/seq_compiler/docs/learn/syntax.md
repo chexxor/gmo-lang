@@ -12,9 +12,6 @@ language that compiles to EYG-IR. This guide is the reference for its
 surface syntax - the constructs the lexer and parser accept - before
 you read about how they are checked or lowered.
 
-Every `seq` fence below is a verbatim copy of a file in
-`../../examples/`, exercised by `test/seq/examples_test.gleam`.
-
 ## Expressions
 
 Literals, `let`, `fn`, application, binary operators, `if`, `case`:
@@ -22,6 +19,9 @@ Literals, `let`, `fn`, application, binary operators, `if`, `case`:
 ```seq
 let x: Int = 1 + 2; x * 10
 ```
+
+`let` bindings need a type annotation (`let name: Type = ...`), and
+`fn` is written `fn(params): Ret { body }`.
 
 Binary operators are `== < <> - + *`, loosest to tightest. `<>` is
 string concatenation on `Str` (and any other `Semigroup` instance);
@@ -44,8 +44,14 @@ data Option<T> { Some(T), None }
 case Some(7) { Some(x) => x, None => 0 }
 ```
 
-Codata types are interfaces of methods; a codata literal is a record of
-functions:
+Constructors take at most one argument, and a `case` on a bare
+variable needs parentheses — `case (todos) { ... }` — because
+`name {` is how a codata literal begins.
+
+Codata types are interfaces of methods; a codata literal is a
+record of functions. Zero-argument methods are lazy: they are
+elaborated to one-argument functions with a dummy `Unit` parameter,
+and call sites on a known codata type pass that dummy automatically.
 
 ```seq
 codata Stream { head(): Int, tail(): Stream }
@@ -80,7 +86,9 @@ let c: Counter = CounterApi.make(); CounterApi.read(c)
 
 ## Effects as capabilities
 
-A `with` installs a capability object (a codata value) lexically:
+A `with` installs a capability object (a codata value) lexically.
+`with` desugars to a plain `let`, so a capability cannot escape its
+scope — effects in `seq` are ordinary values, never host effects:
 
 ```seq
 codata Counter { get(): Int, inc(): Int }
@@ -89,8 +97,9 @@ with c: Counter = Counter { get = fn(): Int { 41 + 1 }, inc = fn(): Int { 42 } }
 
 ## Macros
 
-Macros expand before translation, with hygiene for binders and
-references:
+Macros expand before translation, hygienically: binders *and*
+references are renamed, so a macro's internal `let y` cannot capture
+your `let y`:
 
 ```seq
 macro twice(x) = let y: Int = x; y + y

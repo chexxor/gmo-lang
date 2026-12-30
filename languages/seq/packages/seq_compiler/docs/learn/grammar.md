@@ -9,8 +9,7 @@ languages: SEQ
 
 Why this document exists: the [syntax guide](syntax.md) shows the
 constructs; this page states them precisely as a grammar, so the
-parser and the docs cannot silently drift apart. Every `seq` fence
-in this guide is compiled by `scripts/docs-fence-check.mjs`.
+parser and the docs cannot silently drift apart.
 
 ```seq
 let x: Int = 1; x

@@ -24,12 +24,12 @@ surface in `src/seq_compiler/cli.gleam` with the BEAM entry point).
 Run it directly under Node or Bun:
 
 ```sh
-node build/dev/javascript/seq_compiler/gleam@@private_main_v1.19.2.mjs run examples/todos.seq
+node build/dev/javascript/seq_compiler/gleam@@private_main_v1.19.2.mjs run todos.seq
 ```
 
 ## The launcher
 
-`bin/seq.mjs` is the canonical route. It scans PATH in the order
+`seq.mjs` is the canonical route. It scans PATH in the order
 **bun, then node, then quickjs** and execs the artifact under the
 first engine found; an explicit `--runtime node|bun` beats the
 scan, while `--runtime quickjs` is left to the artifact (sandboxed
@@ -37,7 +37,7 @@ runner under a node/bun host). Missing engines and missing builds
 are exit-2 errors naming what was searched:
 
 ```sh
-node bin/seq.mjs run examples/todos.seq
+node seq.mjs run todos.seq
 ```
 
 ## The QuickJS tier
@@ -47,10 +47,10 @@ QuickJS has no module resolution for `node:*` bare specifiers. So
 first build the transformed tree once (needs node):
 
 ```sh
-node bin/build-quickjs.mjs
+node build-quickjs.mjs
 ```
 
-`bin/build-quickjs.mjs` copies `build/dev/javascript` to
+`build-quickjs.mjs` copies the JavaScript build tree to
 `build/quickjs`, rewriting every `node:*` import to a generated
 stub (real string implementations for `node:path`, a throwing
 `createRequire` for `node:module`, throw-on-use for everything

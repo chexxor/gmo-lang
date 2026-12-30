@@ -58,10 +58,10 @@ globalThis.__seq_host = {
 };
 ```
 
-A working pair ships in `examples/`: `foreign.seq` plus
+A working pair ships as bundled examples: `foreign.seq` plus
 `host_foreign.mjs` (Node/Bun) and `host_foreign_qjs.mjs`
-(QuickJS). `scripts/seq-cli-check.sh` compiles the example and
-checks both engines print `2`.
+(QuickJS). A check script compiles the example and checks both
+engines print `2`.
 
 ## How it works
 

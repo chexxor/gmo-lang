@@ -21,9 +21,6 @@ codata Counter { get(): Int, inc(): Int }
 with c: Counter = Counter { get = fn(): Int { 41 + 1 }, inc = fn(): Int { 42 } } do c.get()
 ```
 
-(This fence is a verbatim copy of `../../examples/effects.seq`,
-exercised by `test/seq/examples_test.gleam`.)
-
 ## Resumption
 
 - **Never-resume**: ignore the continuation - the handler returns a

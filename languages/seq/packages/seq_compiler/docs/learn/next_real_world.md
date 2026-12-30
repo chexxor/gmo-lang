@@ -11,11 +11,8 @@ you finished
 [getting started with seq](getting_started_with_seq.md) and want to
 see the pieces combined. This guide builds a to-do core — data,
 codata, capability effects and macros — and finishes by compiling
-`examples/todos.seq`, the complete app. It mirrors
-`examples/todomvc` in EYG, re-expressed in `seq`'s sequent style.
-
-Every `seq` fence below is a complete program checked by
-`scripts/docs-fence-check.mjs`.
+the bundled `todos.seq` example, the complete app. It mirrors
+the todomvc example in EYG, re-expressed in `seq`'s sequent style.
 
 ## Data: a todo is one of two things
 
@@ -169,7 +166,7 @@ functions, and "performing" an effect is a call.
 
 ## The whole app
 
-`examples/todos.seq` puts it together: `count`, `pending` (filtering
+`todos.seq` puts it together: `count`, `pending` (filtering
 to pending todos), `complete` (marking one todo `Done` by title), an
 `initial` list built with `cons`, and a `Store` capability whose
 `add`/`complete`/`pending`/`pending_count` wrap those functions. The

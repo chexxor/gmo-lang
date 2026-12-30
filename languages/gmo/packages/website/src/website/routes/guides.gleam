@@ -585,6 +585,7 @@ fn docs_shell(active: Option(String), content) {
             a.attribute("aria-label", "Documentation navigation"),
           ],
           [
+            lang_filter_menu(),
             h.div([a.id("pinned-slot")], []),
             sidebar(active),
           ],
@@ -592,9 +593,43 @@ fn docs_shell(active: Option(String), content) {
         h.div([a.class("min-w-0 flex-1")], content),
       ]),
       h.script([], pin_script(known_slugs_json())),
+      h.script([], filter_script()),
     ]),
     components.footer(),
   ]
+}
+
+/// Language filter menu at the top of the sidebar. Buttons filter
+/// every [data-languages] element (sidebar links and home cards);
+/// the choice persists in localStorage under eyg.docs.langfilter.
+fn lang_filter_menu() {
+  h.div([], [
+    h.h2(
+      [
+        a.class("text-sm font-bold uppercase tracking-wide text-gray-500"),
+      ],
+      [element.text("Filters")],
+    ),
+    h.div(
+      [a.class("mt-1 flex flex-wrap gap-1")],
+      list.map(["All", "EYG", "GMO", "SEQ"], fn(lang) {
+        h.button(
+          [
+            a.attribute("data-lang-filter", lang),
+            a.class("border-2 border-black px-2 py-0.5 text-sm font-bold"),
+          ],
+          [element.text(lang)],
+        )
+      }),
+    ),
+  ])
+}
+
+fn filter_script() {
+  "var FKEY='eyg.docs.langfilter';"
+  <> "function readFilter(){try{var v=localStorage.getItem(FKEY);return ['All','EYG','GMO','SEQ'].indexOf(v)>=0?v:'All';}catch(e){return 'All';}}"
+  <> "function applyFilter(f){document.querySelectorAll('[data-languages]').forEach(function(el){var langs=el.getAttribute('data-languages').split(',');el.classList.toggle('hidden',f!=='All'&&langs.indexOf(f)<0);});document.querySelectorAll('[data-lang-filter]').forEach(function(b){var on=b.getAttribute('data-lang-filter')===f;b.classList.toggle('bg-black',on);b.classList.toggle('text-white',on);});}"
+  <> "document.querySelectorAll('[data-lang-filter]').forEach(function(b){b.addEventListener('click',function(){var f=b.getAttribute('data-lang-filter');try{localStorage.setItem(FKEY,f);}catch(e){}applyFilter(f);});});applyFilter(readFilter());"
 }
 
 fn sidebar(active: Option(String)) {
@@ -627,7 +662,7 @@ fn sidebar(active: Option(String)) {
 }
 
 fn sidebar_link(guide: Guide, active: Option(String)) {
-  let Guide(slug:, name:, ..) = guide
+  let Guide(slug:, name:, languages:, ..) = guide
   let is_active = case active {
     Some(value) -> value == slug
     None -> False
@@ -635,6 +670,7 @@ fn sidebar_link(guide: Guide, active: Option(String)) {
   h.a(
     [
       a.href("/docs/" <> slug),
+      a.attribute("data-languages", string.join(languages, ",")),
       a.class(case is_active {
         True ->
           "mt-1 block border-l-2 border-black bg-black px-2 py-1 font-bold text-white"
@@ -726,10 +762,12 @@ fn docs_index_body() {
 fn docs_guide_body(guide: Guide) {
   let Guide(slug:, ..) = guide
   docs_shell(option.Some(slug), [
-    h.a([a.href("/docs"), a.class("font-bold underline")], [
-      element.text("All guides"),
+    h.div([a.class("mb-4 flex items-center justify-between")], [
+      h.a([a.href("/docs"), a.class("font-bold underline")], [
+        element.text("All guides"),
+      ]),
+      pin_button(slug),
     ]),
-    pin_button(slug),
     h.article([a.class("pamphlet mt-4")], [article_content(guide)]),
   ])
 }
@@ -742,7 +780,7 @@ fn pin_button(slug) {
     [
       a.id("pin-btn"),
       a.attribute("data-pin-slug", slug),
-      a.class("mb-4 border-2 border-black px-3 py-1 font-bold"),
+      a.class("border-2 border-black px-3 py-1 font-bold"),
     ],
     [element.text("Pin")],
   )
@@ -775,7 +813,7 @@ fn pin_script(known_json) {
   <> "var KEY = 'eyg.docs.pinned';"
   <> "function readPins(){try{var v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v.filter(function(s){return typeof s==='string'&&KNOWN[s]}):[];}catch(e){return [];}}"
   <> "function writePins(p){localStorage.setItem(KEY,JSON.stringify(p));}"
-  <> "function renderPins(){var pins=readPins();var slot=document.getElementById('pinned-slot');if(!slot)return;if(!pins.length){slot.innerHTML='';return;}var html='<h2 class=\\\"mt-2 text-sm font-bold uppercase tracking-wide text-gray-500\\\">Pinned</h2>';pins.forEach(function(s){html+='<a class=\\\"mt-1 block border-l-2 border-transparent px-2 py-1 hover:bg-green-100\\\" href=\\\"/docs/'+s+'\\\">'+KNOWN[s]+'</a>';});slot.innerHTML=html;document.querySelectorAll('[data-pin-slug]').forEach(function(b){var on=pins.indexOf(b.getAttribute('data-pin-slug'))>=0;b.textContent=on?'Pinned':'Pin';b.classList.toggle('bg-black',on);b.classList.toggle('text-white',on);});}"
+  <> "function renderPins(){var pins=readPins();document.querySelectorAll('[data-pin-slug]').forEach(function(b){var on=pins.indexOf(b.getAttribute('data-pin-slug'))>=0;b.textContent=on?'Pinned':'Pin';b.classList.toggle('bg-black',on);b.classList.toggle('text-white',on);});var slot=document.getElementById('pinned-slot');if(!slot)return;if(!pins.length){slot.innerHTML='';return;}var html='<h2 class=\\\"mt-2 text-sm font-bold uppercase tracking-wide text-gray-500\\\">Pinned</h2>';pins.forEach(function(s){html+='<a class=\\\"mt-1 block border-l-2 border-transparent px-2 py-1 hover:bg-green-100\\\" href=\\\"/docs/'+s+'\\\">'+KNOWN[s]+'</a>';});slot.innerHTML=html;}"
   <> "document.querySelectorAll('[data-pin-slug]').forEach(function(b){b.addEventListener('click',function(){var s=b.getAttribute('data-pin-slug');var p=readPins();var i=p.indexOf(s);if(i>=0){p.splice(i,1);}else{p.push(s);}writePins(p);renderPins();});});renderPins();"
 }
 

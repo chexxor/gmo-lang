@@ -10,9 +10,8 @@ languages: SEQ
 `seq` is a sequent-calculus-inspired
 surface language that compiles to EYG-IR through a staged compiler
 pipeline (lex → parse → check → elaborate → lower). This guide takes
-you from zero to a compiled program using only this directory's docs
-and the examples. No installation: you need only `gleam` (and
-`erl`) on your PATH.
+you from zero to a compiled program. No installation: you need only
+`gleam` (and `erl`) on your PATH.
 
 ## 1. Compile your first program
 
@@ -23,16 +22,14 @@ let greeting: Str = "hello, seq";
 greeting
 ```
 
-From `languages/seq/packages/seq_compiler/`:
+From the seq project root:
 
 ```sh
 gleam run -m seq_compiler/main -- hello.seq
 ```
 
 You get back the program as EYG-IR in DAG-JSON: a `Let` node binding
-`greeting`, whose body is the string. Every `seq` fence in this guide
-is checked by `scripts/docs-fence-check.mjs`; if this guide and the
-compiler ever disagree, the script fails.
+`greeting`, whose body is the string.
 
 To check without printing IR, use `check`; to try code without a
 file, use `-c` or pipe on stdin:
@@ -45,61 +42,20 @@ gleam run -m seq_compiler/main -- check -c 'let greeting: Str = "hello, seq"; gr
 `--help` lists every command and flag, `--version` prints the
 version, and `--format json` renders diagnostics as JSON.
 
-## 2. Functions and arithmetic
+## 2. The language in brief
 
-```seq
-let double: Int -> Int = fn(x: Int): Int { x * 2 };
-double(21)
-```
+`seq` has the usual building blocks: typed `let` bindings and
+`fn` functions, `data` types with `case` matching, record literals,
+codata interfaces with `with` capabilities, and hygienic macros.
+This guide does not teach each one here — that is the
+[syntax guide](syntax.md)'s job. The three ideas that matter for
+everything that follows:
 
-Notes that matter:
-
-- `let` bindings need a type annotation (`let name: Type = ...`).
-- Binary operators are `== < <> - + *`, loosest to tightest. `<>`, `+`, `*` and `-` dispatch through codata dictionaries (see [classes](../use/classes.md)).
-- `fn` is written `fn(params): Ret { body }`.
-
-## 3. Data and case
-
-```seq
-data Option<T> { Some(T), None }
-case Some(7) { Some(x) => x, None => 0 }
-```
-
-Constructors take at most one argument, and a `case` on a bare
-variable needs parentheses — `case (todos) { ... }` — because
-`name {` is how a codata literal begins.
-
-## 4. Records
-
-```seq
-{ x: 1, y: 2 }.y
-```
-
-## 5. Codata and capabilities
-
-A codata type is an interface of methods; a codata literal is a
-record of functions. Zero-argument methods are lazy: they are
-elaborated to one-argument functions with a dummy `Unit` parameter,
-and call sites on a known codata type pass that dummy automatically.
-
-```seq
-codata Counter { get(): Int, inc(): Int }
-with c: Counter = Counter { get = fn(): Int { 41 + 1 }, inc = fn(): Int { 42 } } do c.get()
-```
-
-`with` desugars to a plain `let`, so a capability cannot escape its
-scope — effects in `seq` are ordinary values, never host effects.
-
-## 6. Macros
-
-Macros expand before translation, hygienically: binders *and*
-references are renamed, so a macro's internal `let y` cannot capture
-your `let y`.
-
-```seq
-macro twice(x) = let y: Int = x; y + y
-let y: Int = 100; twice(21)
-```
+- Effects are ordinary values: a capability installed with `with`
+cannot escape its scope.
+- Macros expand before translation, hygienically, so they cannot
+capture your bindings.
+- Every construct lowers to EYG-IR; there is no second runtime.
 
 ## 7. Running programs
 
@@ -109,7 +65,7 @@ let y: Int = 100; twice(21)
 JavaScript build of `seq_compiler`; the Erlang entry point above
 reports that evaluation is unavailable there instead of guessing.
 
-From `languages/seq/packages/seq_compiler/`:
+From the seq project root:
 
 ```sh
 gleam run --target javascript -m seq_compiler/js_main -- run hello.seq
@@ -120,12 +76,12 @@ gleam run --target javascript -m seq_compiler/js_main -- run -c '1 + 2 * 3'
 
 `--runtime <node|bun|quickjs>` picks the JavaScript engine.
 Without it, the engine that invoked the artifact runs the program;
-the launcher `bin/seq.mjs` instead picks the first of bun, then
+the `seq.mjs` launcher instead picks the first of bun, then
 node, then quickjs found on PATH:
 
 ```sh
 gleam build --target javascript
-node bin/seq.mjs run --trusted -c '1 + 2 * 3'
+node seq.mjs run --trusted -c '1 + 2 * 3'
 ```
 
 The quickjs tier runs the artifact directly under a `qjs` binary:
@@ -133,8 +89,8 @@ build the QuickJS-transformed tree once (needs node), then the
 launcher execs `qjs --std` on it:
 
 ```sh
-node bin/build-quickjs.mjs
-node bin/seq.mjs run examples/todos.seq
+node build-quickjs.mjs
+node seq.mjs run todos.seq
 ```
 
 Direct QuickJS is itself a sandboxed engine — no network, no
@@ -144,7 +100,7 @@ Naming a runtime that is not installed is a clear exit-2 usage
 error, not a silent fallback.
 
 ```sh
-gleam run --target javascript -m seq_compiler/js_main -- run --runtime bun examples/todos.seq
+gleam run --target javascript -m seq_compiler/js_main -- run --runtime bun todos.seq
 ```
 
 ### Trusted vs sandboxed
@@ -166,7 +122,9 @@ gleam run --target javascript -m seq_compiler/js_main -- run --trusted -c '1 + 2
 
 ## Next
 
-Build something real with these pieces: the
+Learn the language properly in the [syntax guide](syntax.md) —
+functions, data and case, records, codata and capabilities, macros
+and effects. Then build something real: the
 [real-world app guide](next_real_world.md) builds a to-do core out
 of data, codata, capability effects and macros, and finishes with
-the full to-do app in `examples/todos.seq`.
+the full to-do app in the bundled `todos.seq` example.

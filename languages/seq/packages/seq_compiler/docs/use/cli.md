@@ -11,7 +11,7 @@ Why this document exists: `seq` ships as a standalone compiler entry
 point, not as an `eyg` subcommand. This page is the reference for
 its command surface; `--help` prints the same list.
 
-From `languages/seq/packages/seq_compiler/`:
+From the seq project root:
 
 ```sh
 gleam run -m seq_compiler/main -- hello.seq
@@ -50,9 +50,8 @@ error, never a silent fallback).
 ## Runtimes
 
 `run`/`eval` need the JavaScript build. Without `--runtime`, the
-engine that invoked the artifact runs it; the launcher
-`bin/seq.mjs` picks the first of bun, then node, then quickjs on
-PATH. See [compiling-to-javascript.md](compiling-to-javascript.md)
+engine that invoked the artifact runs it; the `seq.mjs` launcher
+picks the first of bun, then node, then quickjs on PATH. See [compiling-to-javascript.md](compiling-to-javascript.md)
 for the launcher and the QuickJS tier.
 
 ## Trusted vs sandboxed
