@@ -36,11 +36,13 @@ fn must_refuse(result: Result(surface.Document, String)) -> String {
 // Render reproduces infix declarations and infix uses (the
 // `infix` field on the Let node carries the declaration), and
 // precedence-aware parenthesisation keeps a nested tighter or
-// looser operator from rebinding on reparse.
+// looser operator from rebinding on reparse. All three keywords
+// (`infix`, `infixl`, `infixr`) survive the round trip.
 pub fn render_preserves_infix_syntax_test() {
   let source =
     "let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\n"
     <> "let infixr 5 cat = (a: String, b: String): String -> { !string_append(a, b) }\n"
+    <> "let infix 4 cmp = (a: Int, b: Int): Bool -> { !int_compare(a, b) }\n"
     <> "\"a\" cat \"b\""
   let document = must_parse(source)
   let rendered = surface.render(document.program)
@@ -59,6 +61,22 @@ pub fn render_preserves_infix_syntax_test() {
 // An infix `let` nested inside the main expression (not in
 // declaration position) parses: the infix declaration consumes
 // the operator name once.
+pub fn render_preserves_extern_test() {
+  let source =
+    "extern Counter { make(): Counter, read(c: Counter): Int }\nCounter.make()"
+  let document = must_parse(source)
+  let rendered = surface.render(document.program)
+  case rendered == source {
+    True -> Nil
+    False -> panic as { "render did not reproduce extern source: " <> rendered }
+  }
+  let reparsed = must_parse(rendered)
+  case surface.render(reparsed.program) == rendered {
+    True -> Nil
+    False -> panic as "second render differs"
+  }
+}
+
 pub fn nested_infix_let_parses_test() {
   let document =
     must_parse(

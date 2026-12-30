@@ -546,6 +546,12 @@ fn dump_decl(decl: ast.Decl) -> String {
       <> string.join(list.map(methods, dump_method), ", ")
       <> "})"
     ast.ForeignDecl(name:, ..) -> "ForeignDecl(" <> name <> ")"
+    ast.ExternDecl(name:, methods:, ..) ->
+      "ExternDecl("
+      <> name
+      <> " {"
+      <> string.join(list.map(methods, dump_method), ", ")
+      <> "})"
     ast.HostDecl(name:, methods:, ..) ->
       "HostDecl("
       <> name
@@ -735,11 +741,17 @@ fn dump_expr(expr: ast.Expr) -> String {
 }
 
 fn dump_arm(arm: ast.Arm) -> String {
-  case arm {
-    ast.Arm(label:, binder:, ..) ->
-      case binder {
-        Some(name) -> label <> "(" <> name <> ")"
+  pattern_text(arm.pattern)
+}
+
+fn pattern_text(pattern: ast.Pattern) -> String {
+  case pattern {
+    ast.PCtor(label:, sub:, ..) ->
+      case sub {
         None -> label
+        Some(sub) -> label <> "(" <> pattern_text(sub) <> ")"
       }
+    ast.PVar(name:, ..) -> name
+    ast.PWild(..) -> "_"
   }
 }

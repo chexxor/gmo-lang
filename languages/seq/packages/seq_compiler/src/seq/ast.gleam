@@ -46,6 +46,13 @@ pub type Decl {
   /// evaluating compiled code; the checker rewrites a host name to
   /// `__seq_host`, so lowering needs no new IR node.
   HostDecl(name: String, methods: List(Method), span: Span)
+  /// `extern Counter { make(): Counter, read(c: Counter): Int }` —
+  /// the single declaration that replaces a `foreign` + `host` pair:
+  /// the name is both the opaque type and the namespace its accessors
+  /// are selected through. The checker registers it as a foreign
+  /// type and a host declaration, so the type a program sees and
+  /// the record the host installs cannot drift apart.
+  ExternDecl(name: String, methods: List(Method), span: Span)
   /// `instance Semigroup<Point> { append = fn(a: Point, b: Point): Point { ... } }`
   /// A codata-dictionary instance: the body is a codata literal for
   /// the named class, checked against the class declaration and
@@ -71,8 +78,26 @@ pub type Method {
 /// the parser's precedence table) so later stages — the checker
 /// seeding instance-body environments, surface rendering —
 /// can see which lets are operators.
+/// The associativity keyword of an infix declaration: `infix`
+/// is non-associative, `infixl` left-associative, `infixr`
+/// right-associative. Preserved through render so
+/// `let infix 6 op` does not silently become `infixl`.
+pub type InfixKind {
+  Infix
+  InfixL
+  InfixR
+}
+
 pub type InfixDecl {
-  InfixDecl(name: String, prec: Int, right_assoc: Bool)
+  InfixDecl(name: String, prec: Int, kind: InfixKind)
+}
+
+/// Whether an infix declaration associates to the right.
+pub fn infix_right_assoc(kind: InfixKind) -> Bool {
+  case kind {
+    InfixR -> True
+    _ -> False
+  }
 }
 
 /// Surface expressions.
@@ -144,8 +169,20 @@ pub type Expr {
   ContentRef(cid: String, span: Span)
 }
 
+/// A match pattern: a constructor applied to a subpattern, a
+/// variable binding, or the wildcard `_`. Patterns nest:
+/// `Some(Just(x))` is a constructor pattern whose subpattern is
+/// another constructor pattern. The checker binds every variable
+/// a pattern mentions; elaboration desugars nested patterns into
+/// nested `Case`s so lowering only ever sees flat arms.
+pub type Pattern {
+  PCtor(label: String, sub: Option(Pattern), span: Span)
+  PVar(name: String, span: Span)
+  PWild(span: Span)
+}
+
 pub type Arm {
-  Arm(label: String, binder: Option(String), body: Expr)
+  Arm(pattern: Pattern, body: Expr)
 }
 
 pub type ListElem {

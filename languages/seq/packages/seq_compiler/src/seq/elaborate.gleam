@@ -1,4 +1,5 @@
 import gleam/dict.{type Dict}
+import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import seq/ast
@@ -34,6 +35,66 @@ pub fn elaborate(
   zero_arg: Dict(String, List(String)),
 ) -> ast.Expr {
   elaborate_in(expr, zero_arg, dict.new())
+}
+
+/// Desugar one arm's pattern into flat arms plus nested
+/// `Case`s. A constructor pattern with a nested constructor
+/// subpattern becomes a flat arm binding a fresh variable and a
+/// nested `Case` on it; variable and wildcard subpatterns bind
+/// or discard that variable directly. Fresh names derive from the
+/// enclosing case's span and arm index, so they are stable
+/// across runs and never collide with user names.
+fn desugar_pattern(
+  pattern: ast.Pattern,
+  body: ast.Expr,
+  span: ast.Span,
+  index: Int,
+) -> ast.Arm {
+  let fresh =
+    "__seq_pat_" <> int.to_string(span.start) <> "_" <> int.to_string(index)
+  case pattern {
+    ast.PCtor(label:, sub:, span:) -> {
+      let inner = case sub {
+        None -> body
+        Some(ast.PVar(name:, ..)) ->
+          ast.Let(
+            name:,
+            linear: False,
+            ty: None,
+            value: ast.Var(name: fresh, span:),
+            body:,
+            span:,
+            infix: None,
+          )
+        Some(ast.PWild(..)) -> body
+        Some(inner_pat) ->
+          ast.Case(
+            scrut: ast.Var(name: fresh, span:),
+            arms: [desugar_pattern(inner_pat, body, span, index)],
+            else_: None,
+            span:,
+          )
+      }
+      ast.Arm(
+        pattern: ast.PCtor(
+          label:,
+          sub: Some(ast.PVar(name: fresh, span:)),
+          span:,
+        ),
+        body: inner,
+      )
+    }
+    ast.PVar(name: _, span:) ->
+      // A top-level variable pattern is a catch-all; elaborate
+      // it as a wildcard arm binding the scrutinee through a
+      // fresh variable.
+      ast.Arm(
+        pattern: ast.PCtor(label: "__catch_all", sub: None, span:),
+        body: body,
+      )
+    ast.PWild(span:) ->
+      ast.Arm(pattern: ast.PCtor(label: "__catch_all", sub: None, span:), body:)
+  }
 }
 
 fn elaborate_in(
@@ -97,11 +158,12 @@ fn elaborate_in(
     ast.Case(scrut:, arms:, else_:, span:) ->
       ast.Case(
         scrut: elaborate_in(scrut, zero_arg, env),
-        arms: list.map(arms, fn(arm) {
-          ast.Arm(
-            label: arm.label,
-            binder: arm.binder,
-            body: elaborate_in(arm.body, zero_arg, env),
+        arms: list.index_map(arms, fn(arm, index) {
+          desugar_pattern(
+            arm.pattern,
+            elaborate_in(arm.body, zero_arg, env),
+            span,
+            index,
           )
         }),
         else_: option_map(elaborate_in, else_, zero_arg, env),

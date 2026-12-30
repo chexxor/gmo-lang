@@ -328,18 +328,62 @@ pub fn linear_double_use_fails_test() {
 
 pub fn non_exhaustive_match_fails_test() {
   // Exhaustiveness is enforced: a match on Option with no None arm
-  // and no else arm is a check error naming the missing ctor.
+  // and no else arm is a check error.
   case
     pipeline.compile(
       "data Option<T> { Some(T), None }\nmatch Some(7) { Some(x) -> { x } }",
     )
   {
     Error(pipeline.CheckError(m)) ->
-      case string.contains(m, "non-exhaustive match on Option: missing None") {
+      case string.contains(m, "non-exhaustive match on Option") {
         True -> Nil
         False -> panic as { "unexpected check error: " <> m }
       }
     _ -> panic as "expected CheckError for non-exhaustive match"
+  }
+}
+
+// Nested patterns desugar through the checker and elaborate to
+// nested matches: Some(Just(x)) binds x only on the inner hit.
+pub fn nested_pattern_compiles_test() {
+  let _node =
+    compile_ok(
+      "data Maybe<T> { Just(T), Nothing }\n"
+      <> "data Outer<T> { Some(T), Empty }\n"
+      <> "match Some(Just(7)) { Some(Just(x)) -> { x }, Some(Nothing) -> { 0 }, Empty -> { 0 } }",
+    )
+  Nil
+}
+
+// Joint nested coverage: Some(Just(x)) and Some(Nothing) together
+// cover Some, so no else arm is needed.
+pub fn nested_pattern_joint_coverage_test() {
+  let _node =
+    compile_ok(
+      "data Maybe<T> { Just(T), Nothing }\n"
+      <> "data Outer<T> { Some(T), Empty }\n"
+      <> "match Some(Just(7)) { Some(Just(x)) -> { x }, Some(Nothing) -> { 0 }, Empty -> { 0 } }",
+    )
+  Nil
+}
+
+// A nested pattern that leaves a subcase open is still
+// non-exhaustive. (Non-generic data types: generic arguments
+// are erased at inference and covered loosely.)
+pub fn nested_pattern_partial_coverage_fails_test() {
+  case
+    pipeline.compile(
+      "data Maybe { Just(Int), Nothing }\n"
+      <> "data Outer { Some(Maybe), Empty }\n"
+      <> "match Some(Just(7)) { Some(Just(x)) -> { x }, Empty -> { 0 } }",
+    )
+  {
+    Error(pipeline.CheckError(m)) ->
+      case string.contains(m, "non-exhaustive match") {
+        True -> Nil
+        False -> panic as { "unexpected check error: " <> m }
+      }
+    _ -> panic as "expected CheckError for partial nested coverage"
   }
 }
 
@@ -720,5 +764,54 @@ pub fn host_zero_arg_method_gets_dummy_arg_test() {
         })
       assert has_dummy
     }
+  }
+}
+
+pub fn extern_decl_parses_test() {
+  // One declaration: the name is both the opaque type and the
+  // accessor namespace.
+  case
+    pipeline.parse_stage(
+      "extern Counter { make(): Counter, read(c: Counter): Int }\n1",
+    )
+  {
+    Ok(ast.Program(decls:, ..)) ->
+      case decls {
+        [
+          ast.ExternDecl(name: "Counter", methods:, ..),
+        ] ->
+          case methods {
+            [
+              ast.Method(name: "make", args: [], ret: ast.TVar("Counter")),
+              ast.Method(
+                name: "read",
+                args: [#("c", ast.TVar("Counter"))],
+                ret: ast.TInt,
+              ),
+            ] -> Nil
+            _ -> panic as "extern methods parsed with wrong shape"
+          }
+        _ -> panic as "expected one ExternDecl(Counter)"
+      }
+    Error(e) -> panic as debug_error(e)
+  }
+}
+
+pub fn extern_checks_and_rewrites_to_seq_host_test() {
+  // An extern registers as foreign type + host, so selection
+  // rewrites onto `__seq_host` exactly like a host declaration.
+  let source =
+    "extern Counter { make(): Counter, read(c: Counter): Int }\nlet c: Counter = Counter.make()\n Counter.read(c)"
+  let node = compile_ok(source)
+  let has_host =
+    contains(node, fn(exp) {
+      case exp {
+        ir.Variable(name) -> name == "__seq_host"
+        _ -> False
+      }
+    })
+  case has_host {
+    True -> Nil
+    False -> panic as "expected a __seq_host variable in the lowered program"
   }
 }

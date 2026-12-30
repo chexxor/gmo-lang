@@ -1,7 +1,7 @@
 import gleam/dict.{type Dict}
 import gleam/int
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
 import seq/ast
@@ -66,6 +66,23 @@ fn collect(decls: List(ast.Decl)) -> Info {
         Info(..acc, foreigns: dict.insert(acc.foreigns, name, decl))
       ast.HostDecl(name:, ..) ->
         Info(..acc, hosts: dict.insert(acc.hosts, name, decl))
+      // An extern is both halves of a foreign/host pair under one
+      // name: register the opaque type and the host accessors, so
+      // every downstream pass sees the same two tables.
+      ast.ExternDecl(name:, methods:, span:) ->
+        Info(
+          ..acc,
+          foreigns: dict.insert(
+            acc.foreigns,
+            name,
+            ast.ForeignDecl(name:, span:),
+          ),
+          hosts: dict.insert(
+            acc.hosts,
+            name,
+            ast.HostDecl(name:, methods:, span:),
+          ),
+        )
       ast.InstanceDecl(..) -> acc
     }
   }
@@ -372,22 +389,12 @@ fn substitute(
       let #(scrut, counter) = substitute(scrut, bindings, counter)
       let #(arms, counter) =
         list.fold(arms, #([], counter), fn(acc, arm) {
-          let #(body, c) = case arm.binder {
-            Some(binder) -> {
-              let fresh = binder <> "_m" <> int.to_string(acc.1)
-              let arm_bindings =
-                list.append(list.filter(bindings, fn(b) { b.0 != binder }), [
-                  #(binder, ast.Var(fresh, span)),
-                ])
-              let #(body, c) = substitute(arm.body, arm_bindings, acc.1 + 1)
-              #(ast.Arm(..arm, binder: Some(fresh), body:), c)
-            }
-            None -> {
-              let #(body, c) = substitute(arm.body, bindings, acc.1)
-              #(ast.Arm(..arm, body:), c)
-            }
-          }
-          #(list.append(acc.0, [body]), c)
+          // Rename every variable the pattern binds, then
+          // substitute the body under those fresh names.
+          let #(pattern, arm_bindings, c) =
+            rename_pattern_vars(arm.pattern, bindings, acc.1)
+          let #(body, c) = substitute(arm.body, arm_bindings, c)
+          #(list.append(acc.0, [ast.Arm(pattern:, body:)]), c)
         })
       let #(else_, counter) = case else_ {
         Some(e) -> {
@@ -561,16 +568,30 @@ pub fn check_program(
       counter: 100,
     )
   // Infix lets wrap the whole main expression, but instance
-  // bodies are checked before main — pre-infer the leading
-  // infix lets (outermost first, the order dependencies need)
-  // into a scratch state so instance bodies can use operators.
-  use #(instance_state, _) <- result.try(seed_infix_env(main, info, base_state))
-  use checked_instances <- result.try(check_instance_bodies(
-    info,
-    instance_state,
-  ))
+  // bodies are checked before main. Split the leading infix
+  // lets off, infer each value exactly once (outermost first,
+  // the order dependencies need), and check instance bodies
+  // against the resulting environment; the checked lets are
+  // reassembled around the checked rest below.
+  use #(infix_lets, rest, head_state, pending_linear) <- result.try(
+    split_infix_lets(main, info, base_state),
+  )
+  use checked_instances <- result.try(check_instance_bodies(info, head_state))
   use ordered <- result.try(order_instances(checked_instances))
-  use #(_, _, checked_main) <- result.try(infer(main, info, base_state))
+  use #(_, state_after_rest, checked_rest) <- result.try(infer(
+    rest,
+    info,
+    head_state,
+  ))
+  use _ <- result.try(check_pending_linear(pending_linear, state_after_rest))
+  let checked_main =
+    list.fold_right(infix_lets, checked_rest, fn(body, let_) {
+      case let_ {
+        ast.Let(name:, linear:, ty:, value:, body: _, span:, infix:) ->
+          ast.Let(name:, linear:, ty:, value:, body:, span:, infix:)
+        _ -> panic as "infix let shells are Lets"
+      }
+    })
   Ok(#(wrap_instances(ordered, checked_main), zero_arg_methods(info)))
 }
 
@@ -625,6 +646,75 @@ fn validate_decls(info: Info) -> Result(Nil, CheckError) {
   }
 }
 
+/// Rename every variable a pattern binds to a fresh name, so
+/// macro substitution can rewrite body occurrences without
+/// touching free variables that share a name. Returns the
+/// renamed pattern and the bindings to substitute the body with
+/// (pattern binders shadow the outer bindings they reuse).
+fn rename_pattern_vars(
+  pattern: ast.Pattern,
+  bindings: List(#(String, ast.Expr)),
+  counter: Int,
+) -> #(ast.Pattern, List(#(String, ast.Expr)), Int) {
+  case pattern {
+    ast.PVar(name:, span:) -> {
+      let fresh = name <> "_m" <> int.to_string(counter)
+      let rest = list.filter(bindings, fn(b) { b.0 != name })
+      #(
+        ast.PVar(name: fresh, span:),
+        list.append(rest, [#(name, ast.Var(name: fresh, span:))]),
+        counter + 1,
+      )
+    }
+    ast.PWild(span: _) -> #(pattern, bindings, counter)
+    ast.PCtor(label:, sub:, span:) ->
+      case sub {
+        None -> #(pattern, bindings, counter)
+        Some(sub) -> {
+          let #(renamed, bindings, c) =
+            rename_pattern_vars(sub, bindings, counter)
+          #(ast.PCtor(label:, sub: Some(renamed), span:), bindings, c)
+        }
+      }
+  }
+}
+
+/// The constructors of the data declaration that declares the
+/// first nested constructor label in `subs`, when any subpattern
+/// is a constructor. Used to decide nested coverage inside a
+/// generic argument, whose inner type inference has erased.
+/// The constructors of the data declaration that declares the
+/// first nested constructor label in `subs`, when any subpattern
+/// is a constructor. Used to decide nested coverage inside a
+/// generic argument, whose inner type inference has erased.
+fn nested_ctor_decls(
+  subs: List(Option(ast.Pattern)),
+  info: Info,
+) -> Result(List(ast.Ctor), Nil) {
+  let labels =
+    list.filter_map(subs, fn(sub) {
+      case sub {
+        Some(ast.PCtor(label:, ..)) -> Ok(label)
+        _ -> Error(Nil)
+      }
+    })
+  case list.first(labels) {
+    Error(_) -> Error(Nil)
+    Ok(label) ->
+      dict.values(info.data)
+      |> list.find_map(fn(decl) {
+        case decl {
+          ast.DataDecl(ctors:, ..) ->
+            case list.any(ctors, fn(c) { c.label == label }) {
+              True -> Ok(ctors)
+              False -> Error(Nil)
+            }
+          _ -> Error(Nil)
+        }
+      })
+  }
+}
+
 /// Replace `TVar(param)` occurrences in a type with the type
 /// argument bound to that parameter, if any.
 fn subst_ty(
@@ -654,19 +744,25 @@ fn subst_ty(
   }
 }
 
-/// Seed an environment with the bindings of the leading infix
-/// lets wrapping `expr` (the same lets `wrap_infix_lets` produced
-/// around main), inferring each value in turn so an operator may
-/// be defined in terms of an earlier one. The values are
-/// inferred again as part of main below; infix lets are never
-/// linear, so the double inference cannot disturb use counting.
-fn seed_infix_env(
+/// Split the leading infix lets off `expr` (the lets
+/// `wrap_infix_lets` produced around main), inferring each value
+/// exactly once and mirroring `infer`'s Let handling: pre-bind the
+/// name (annotation, else a fresh wildcard) so recursive values
+/// can refer to it, unify against the annotation, then bind the
+/// inferred type for the following lets. Returns the checked let
+/// shells (body to be filled in by the caller), the remainder,
+/// the accumulated state, and the linear-use bookkeeping whose
+/// counts only become final once the remainder is inferred.
+fn split_infix_lets(
   expr: ast.Expr,
   info: Info,
   state: State,
-) -> Result(#(State, ast.Expr), CheckError) {
+) -> Result(
+  #(List(ast.Expr), ast.Expr, State, List(#(String, Option(Int), ast.Span))),
+  CheckError,
+) {
   case expr {
-    ast.Let(name:, linear:, ty:, value:, body:, infix: Some(_), ..) -> {
+    ast.Let(name:, linear:, ty:, value:, body:, span:, infix: Some(decl)) -> {
       let state = case ty {
         Some(t) ->
           State(..state, env: dict.insert(state.env, name, #(t, linear)))
@@ -680,16 +776,80 @@ fn seed_infix_env(
             counter: state.counter + 1,
           )
       }
-      use #(value_ty, state, _checked) <- result.try(infer(value, info, state))
+      let uses_before = case dict.get(state.uses, name) {
+        Ok(n) -> Some(n)
+        Error(_) -> None
+      }
+      use #(value_ty, state, checked_value) <- result.try(infer(
+        value,
+        info,
+        state,
+      ))
+      use _ <- result.try(case ty {
+        Some(t) -> unify(value_ty, t, span)
+        None -> Ok(Nil)
+      })
       let state = case ty {
         None ->
           State(..state, env: dict.insert(state.env, name, #(value_ty, linear)))
         _ -> state
       }
-      seed_infix_env(body, info, state)
+      let shell =
+        ast.Let(
+          name:,
+          linear:,
+          ty:,
+          value: checked_value,
+          body: expr,
+          span:,
+          infix: Some(decl),
+        )
+      use #(lets, rest, state, pending) <- result.try(split_infix_lets(
+        body,
+        info,
+        state,
+      ))
+      let pending = case linear {
+        True -> [#(name, uses_before, span), ..pending]
+        False -> pending
+      }
+      Ok(#([shell, ..lets], rest, state, pending))
     }
-    _ -> Ok(#(state, expr))
+    _ -> Ok(#([], expr, state, []))
   }
+}
+
+/// The linear-use half of `infer`'s Let handling, run after the
+/// remainder has been inferred: each split linear infix let
+/// must be used exactly once across its value and body.
+fn check_pending_linear(
+  pending: List(#(String, Option(Int), ast.Span)),
+  state: State,
+) -> Result(Nil, CheckError) {
+  list.try_each(pending, fn(entry) {
+    let #(name, uses_before, span) = entry
+    let used =
+      case dict.get(state.uses, name) {
+        Ok(n) -> n
+        Error(_) -> 0
+      }
+      - case uses_before {
+        Some(prev) -> prev
+        None -> 0
+      }
+    case used == 1 {
+      True -> Ok(Nil)
+      False ->
+        err(
+          "linear variable "
+            <> name
+            <> " used "
+            <> int.to_string(used)
+            <> " times, expected exactly 1",
+          span,
+        )
+    }
+  })
 }
 
 /// Check every user instance as the codata literal it is. The
@@ -816,6 +976,180 @@ fn wrap_instances(
   })
 }
 
+/// Bind every variable `pattern` mentions against `ty`, checking
+/// each constructor against the data declaration for `ty`. Returns
+/// the extended environment and the state after instantiating
+/// constructor arguments.
+fn bind_pattern(
+  pattern: ast.Pattern,
+  ty: ast.Ty,
+  info: Info,
+  state: State,
+) -> Result(#(Dict(String, #(ast.Ty, Bool)), State), CheckError) {
+  case pattern {
+    ast.PVar(name:, span: _) ->
+      Ok(#(dict.insert(state.env, name, #(ty, False)), state))
+    ast.PWild(..) -> Ok(#(state.env, state))
+    ast.PCtor(label:, sub:, span:) ->
+      case ty {
+        // A generic argument (type parameters are erased at
+        // inference, so `Some(T)` yields `TVar("T")`): bind the
+        // subpattern loosely against the same wildcard, matching
+        // `unify`'s TVar-as-wildcard rule.
+        ast.TVar(_) ->
+          case sub {
+            None -> Ok(#(state.env, state))
+            Some(sub) -> bind_pattern(sub, ty, info, state)
+          }
+        _ -> bind_ctor_pattern(label, sub, span, ty, info, state)
+      }
+  }
+}
+
+fn bind_ctor_pattern(
+  label: String,
+  sub: Option(ast.Pattern),
+  span: ast.Span,
+  ty: ast.Ty,
+  info: Info,
+  state: State,
+) -> Result(#(Dict(String, #(ast.Ty, Bool)), State), CheckError) {
+  let decl = case ty {
+    ast.TData(name:) ->
+      case dict.get(info.data, name) {
+        Ok(d) -> Ok(d)
+        Error(_) -> err("unknown data " <> name, span)
+      }
+    _ -> err("pattern on non-data type", span)
+  }
+  use decl <- result.try(decl)
+  let decl_ctors = case decl {
+    ast.DataDecl(ctors:, ..) -> ctors
+    _ -> []
+  }
+  let decl_name = case decl {
+    ast.DataDecl(name:, ..) -> name
+    _ -> "?"
+  }
+  case list.find(decl_ctors, fn(c) { c.label == label }) {
+    Error(_) ->
+      err("no constructor " <> label <> " on data " <> decl_name, span)
+    Ok(ctor) -> {
+      // Constructor arguments naming a declared data type parse as
+      // `TVar`: resolve them before recursing, or a nested pattern
+      // binds against a wildcard instead of the argument's type.
+      let #(arg_ty, state) = {
+        let #(arg_ty, state) =
+          instantiate(ctor.arg, decl_params_of(info, decl_name), state)
+        #(resolve_named_ty(arg_ty, info), state)
+      }
+      case sub {
+        None -> {
+          case arg_ty {
+            ast.TUnit -> Ok(#(state.env, state))
+            _ -> err("constructor " <> label <> " requires an argument", span)
+          }
+        }
+        Some(sub) -> bind_pattern(sub, arg_ty, info, state)
+      }
+    }
+  }
+}
+
+/// Do `patterns` cover every value of the data type whose
+/// constructors are `ctors`, each instantiated against `ty`?
+/// A constructor pattern covers its constructor only when its
+/// subpattern covers the argument type; wildcards and variable
+/// patterns cover everything.
+fn patterns_cover(
+  ctors: List(ast.Ctor),
+  patterns: List(ast.Pattern),
+  info: Info,
+) -> Bool {
+  list.all(ctors, fn(ctor) {
+    // Every subpattern an arm offers for this constructor,
+    // jointly: `Some(Just(x))` + `Some(Nothing)` cover `Some`.
+    let subs =
+      list.filter_map(patterns, fn(pattern) {
+        case pattern {
+          ast.PCtor(label:, sub:, ..) ->
+            case label == ctor.label {
+              True -> Ok(sub)
+              False -> Error(Nil)
+            }
+          _ -> Error(Nil)
+        }
+      })
+    case
+      list.any(subs, fn(sub) {
+        case sub {
+          None -> True
+          Some(ast.PVar(..)) | Some(ast.PWild(..)) -> True
+          Some(..) -> False
+        }
+      })
+    {
+      True -> True
+      False ->
+        case resolve_named_ty(ctor.arg, info) {
+          // Generic arguments are erased at inference, so the
+          // inner type is unknown here; decide nested coverage by
+          // the constructor label itself. No arm for this ctor at
+          // all is uncovered; nested constructors resolve to the
+          // data declaration that declares them.
+          ast.TVar(_) ->
+            case subs {
+              [] -> False
+              _ ->
+                case nested_ctor_decls(subs, info) {
+                  Ok(inner) ->
+                    patterns_cover(
+                      inner,
+                      list.filter_map(subs, fn(sub) {
+                        case sub {
+                          Some(p) -> Ok(p)
+                          None -> Error(Nil)
+                        }
+                      }),
+                      info,
+                    )
+                  Error(_) -> True
+                }
+            }
+          ast.TData(name:) ->
+            case dict.get(info.data, name) {
+              Ok(ast.DataDecl(ctors: inner, ..)) ->
+                patterns_cover(
+                  inner,
+                  list.filter_map(subs, fn(sub) {
+                    case sub {
+                      Some(p) -> Ok(p)
+                      None -> Error(Nil)
+                    }
+                  }),
+                  info,
+                )
+              _ -> False
+            }
+          _ -> False
+        }
+    }
+  })
+}
+
+/// Does `pattern` bind `name`?
+fn pattern_binds(pattern: ast.Pattern, name: String) -> Bool {
+  case pattern {
+    ast.PVar(name: bound, ..) -> bound == name
+    ast.PWild(..) -> False
+    ast.PCtor(sub:, ..) ->
+      case sub {
+        Some(sub) -> pattern_binds(sub, name)
+        None -> False
+      }
+  }
+}
+
 /// Does `expr` mention `name` free, respecting inner binders?
 fn mentions_var(name: String, expr: ast.Expr) -> Bool {
   case expr {
@@ -844,10 +1178,7 @@ fn mentions_var(name: String, expr: ast.Expr) -> Bool {
     ast.Case(scrut:, arms:, else_:, ..) ->
       mentions_var(name, scrut)
       || list.any(arms, fn(arm) {
-        case arm.binder {
-          Some(b) -> b != name && mentions_var(name, arm.body)
-          None -> mentions_var(name, arm.body)
-        }
+        !pattern_binds(arm.pattern, name) && mentions_var(name, arm.body)
       })
       || case else_ {
         Some(e) -> mentions_var(name, e)
@@ -1363,7 +1694,10 @@ fn infer(
             Ok(p) -> p
             Error(_) -> []
           }
-          let #(expected, state) = instantiate(ctor.arg, decl_params, state)
+          let #(expected, state) = {
+            let #(expected, state) = instantiate(ctor.arg, decl_params, state)
+            #(resolve_named_ty(expected, info), state)
+          }
           let decl_name =
             list.find_map(dict.to_list(info.data), fn(entry) {
               case entry.1 {
@@ -1428,37 +1762,25 @@ fn infer(
         list.fold(arms, Ok(#([], state)), fn(acc, arm) {
           case acc {
             Error(e) -> Error(e)
-            Ok(#(seen, state)) ->
-              case list.find(decl_ctors, fn(c) { c.label == arm.label }) {
-                Ok(ctor) -> {
-                  let #(arg_ty, state) =
-                    instantiate(
-                      ctor.arg,
-                      decl_params_of(info, decl_name),
-                      state,
-                    )
-                  let env = case arm.binder {
-                    Some(b) -> dict.insert(state.env, b, #(arg_ty, False))
-                    None -> state.env
-                  }
-                  let state = State(..state, env:)
-                  case infer(arm.body, info, state) {
-                    Ok(#(ty, state, checked_body)) ->
-                      Ok(#(
-                        list.append(seen, [
-                          #(ty, ast.Arm(..arm, body: checked_body)),
-                        ]),
-                        state,
-                      ))
-                    Error(e) -> Error(e)
-                  }
-                }
-                Error(_) ->
-                  err(
-                    "no constructor " <> arm.label <> " on data " <> decl_name,
-                    span,
-                  )
+            Ok(#(seen, state)) -> {
+              use #(env, state) <- result.try(bind_pattern(
+                arm.pattern,
+                scrut_ty,
+                info,
+                state,
+              ))
+              let state = State(..state, env:)
+              case infer(arm.body, info, state) {
+                Ok(#(ty, state, checked_body)) ->
+                  Ok(#(
+                    list.append(seen, [
+                      #(ty, ast.Arm(pattern: arm.pattern, body: checked_body)),
+                    ]),
+                    state,
+                  ))
+                Error(e) -> Error(e)
               }
+            }
           }
         })
       use #(first_ty, checked_arms, state) <- result.try(case checked {
@@ -1479,29 +1801,56 @@ fn infer(
             Error(e) -> Error(e)
           }
       })
-      // Exhaustiveness: without an else arm, every constructor of
-      // the data type must be covered. An else arm catches whatever
-      // is left, so it discharges the check.
+      // Exhaustiveness: without an else arm, every value of the
+      // scrutinee's type must be matched by some arm. Coverage is
+      // checked recursively through nested patterns: `Some(x)`
+      // covers all of `Some`, `Some(Just(x))` only covers the
+      // `Just` subcase, so `Some(Nothing)` still needs an arm.
+      // An else arm catches whatever is left, so it discharges
+      // the check.
       case else_ {
-        None -> {
-          let covered = list.map(checked_arms, fn(entry) { entry.1.label })
-          let missing =
-            list.filter(decl_ctors, fn(ctor) {
-              !list.contains(covered, ctor.label)
-            })
-          case missing {
-            [] -> Ok(Nil)
-            _ ->
-              err(
-                "non-exhaustive match on "
-                  <> decl_name
-                  <> ": missing "
-                  <> string.join(list.map(missing, fn(c) { c.label }), ", ")
-                  <> " (add an else arm)",
-                span,
-              )
+        None ->
+          case
+            patterns_cover(
+              decl_ctors,
+              list.map(arms, fn(a) { a.pattern }),
+              info,
+            )
+          {
+            True -> Ok(Nil)
+            False -> {
+              // Name the uncovered top-level constructors when there
+              // are any; a gap only inside a nested pattern keeps the
+              // generic form.
+              let missing =
+                list.filter(decl_ctors, fn(ctor) {
+                  !list.any(arms, fn(a) {
+                    case a.pattern {
+                      ast.PCtor(label:, ..) -> label == ctor.label
+                      ast.PVar(..) | ast.PWild(..) -> True
+                    }
+                  })
+                })
+                |> list.map(fn(c) { c.label })
+              case missing {
+                [] ->
+                  err(
+                    "non-exhaustive match on "
+                      <> decl_name
+                      <> " (add an else arm or cover the missing cases)",
+                    span,
+                  )
+                labels ->
+                  err(
+                    "non-exhaustive match on "
+                      <> decl_name
+                      <> ": missing "
+                      <> string.join(labels, ", "),
+                    span,
+                  )
+              }
+            }
           }
-        }
         _ -> Ok(Nil)
       }
       |> result.try(fn(_) {

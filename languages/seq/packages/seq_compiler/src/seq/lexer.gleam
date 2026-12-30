@@ -28,7 +28,7 @@ pub type LexError {
 const keywords = [
   "fn", "let", "linear", "if", "then", "else", "case", "data", "codata", "macro",
   "match", "infixl", "infixr", "infix", "with", "do", "true", "false", "unit",
-  "foreign", "host",
+  "foreign", "host", "extern",
 ]
 
 pub fn is_keyword(text: String) -> Bool {

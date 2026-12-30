@@ -182,7 +182,7 @@ fn prescan_infix_decls(tokens: List(lexer.Token)) -> List(ast.InfixDecl) {
     ]
       if kw == "infixl" || kw == "infixr" || kw == "infix"
     -> [
-      ast.InfixDecl(name:, prec:, right_assoc: kw == "infixr"),
+      ast.InfixDecl(name:, prec:, kind: infix_kind(kw)),
       ..prescan_infix_decls(tokens |> list.drop(4))
     ]
     [_, ..rest] -> prescan_infix_decls(rest)
@@ -239,6 +239,10 @@ fn parse_decl_rest(
     }
     lexer.Ident(kw, _) if kw == "host" -> {
       use #(decl, p) <- result.try(parse_host_decl(bump(p)))
+      parse_decls(p, list.append(acc, [decl]), infix_lets)
+    }
+    lexer.Ident(kw, _) if kw == "extern" -> {
+      use #(decl, p) <- result.try(parse_extern_decl(bump(p)))
       parse_decls(p, list.append(acc, [decl]), infix_lets)
     }
     _ -> Ok(#(acc, infix_lets, p))
@@ -402,6 +406,15 @@ fn parse_host_decl(p: P) -> Result(#(ast.Decl, P), ParseError) {
   use #(methods, p) <- result.try(parse_methods(p, []))
   use p <- result.try(expect_sym(p, "}"))
   Ok(#(ast.HostDecl(name:, methods:, span: span_of(state_at(p, start), p)), p))
+}
+
+fn parse_extern_decl(p: P) -> Result(#(ast.Decl, P), ParseError) {
+  let start = p.pos
+  use #(name, p) <- result.try(expect_name(p))
+  use p <- result.try(expect_sym(p, "{"))
+  use #(methods, p) <- result.try(parse_methods(p, []))
+  use p <- result.try(expect_sym(p, "}"))
+  Ok(#(ast.ExternDecl(name:, methods:, span: span_of(state_at(p, start), p)), p))
 }
 
 fn parse_instance_decl(p: P) -> Result(#(ast.Decl, P), ParseError) {
@@ -812,7 +825,6 @@ fn parse_named_let(
 fn parse_infix_decl(p: P) -> Result(#(Option(ast.InfixDecl), P), ParseError) {
   case peek(p) {
     lexer.Ident(kw, _) if kw == "infixl" || kw == "infixr" || kw == "infix" -> {
-      let right_assoc = kw == "infixr"
       use p <- result.try(expect_ident(p, kw))
       use #(prec_tok, p) <- result.try(case peek(p) {
         lexer.IntLit(v, _) -> Ok(#(v, bump(p)))
@@ -825,7 +837,10 @@ fn parse_infix_decl(p: P) -> Result(#(Option(ast.InfixDecl), P), ParseError) {
       use #(name, p) <- result.try(expect_name(p))
       case prec_tok >= 0 {
         True ->
-          Ok(#(Some(ast.InfixDecl(name:, prec: prec_tok, right_assoc:)), p))
+          Ok(#(
+            Some(ast.InfixDecl(name:, prec: prec_tok, kind: infix_kind(kw))),
+            p,
+          ))
         False ->
           Error(ParseError(
             "infix precedence must be non-negative",
@@ -834,6 +849,14 @@ fn parse_infix_decl(p: P) -> Result(#(Option(ast.InfixDecl), P), ParseError) {
       }
     }
     _ -> Ok(#(None, p))
+  }
+}
+
+fn infix_kind(kw: String) -> ast.InfixKind {
+  case kw {
+    "infixr" -> ast.InfixR
+    "infix" -> ast.Infix
+    _ -> ast.InfixL
   }
 }
 
@@ -889,16 +912,7 @@ fn parse_match_arms(
         // An else arm terminates the arm list.
         True -> parse_else_arm(p, acc, else_)
         False -> {
-          use #(label, p) <- result.try(expect_name(p))
-          use #(binder, p) <- result.try(case at_sym(p, "(") {
-            True -> {
-              use p <- result.try(expect_sym(p, "("))
-              use #(name, p) <- result.try(expect_name(p))
-              use p <- result.try(expect_sym(p, ")"))
-              Ok(#(Some(name), p))
-            }
-            False -> Ok(#(None, p))
-          })
+          use #(pattern, p) <- result.try(parse_ctor_pattern(p))
           use p <- result.try(expect_sym(p, "->"))
           use p <- result.try(expect_sym(p, "{"))
           use #(body, p) <- result.try(parse_expr(p))
@@ -909,11 +923,78 @@ fn parse_match_arms(
           }
           parse_match_arms(
             p,
-            list.append(acc, [ast.Arm(label:, binder:, body:)]),
+            list.append(acc, [ast.Arm(pattern:, body:)]),
             else_,
           )
         }
       }
+  }
+}
+
+/// A top-level match arm starts with a constructor pattern. A
+/// bare name is a constructor with a `Unit` argument
+/// (`None -> { 0 }`); inside parentheses, bare names bind
+/// variables, so a nested unit constructor is written `None()`.
+fn parse_ctor_pattern(p: P) -> Result(#(ast.Pattern, P), ParseError) {
+  use #(pattern, p) <- result.try(parse_pattern(p))
+  case pattern {
+    ast.PCtor(..) -> Ok(#(pattern, p))
+    ast.PVar(name:, span:) -> Ok(#(ast.PCtor(label: name, sub: None, span:), p))
+    _ ->
+      Error(ParseError(
+        "a match arm must start with a constructor",
+        tok_span(peek(p)),
+      ))
+  }
+}
+
+/// Parse a pattern: `_` (wildcard), a bare name (variable
+/// binding), or a constructor applied to a subpattern:
+/// `Label`, `Label(x)`, `Label(_)`, `Label(Other(y))`.
+fn parse_pattern(p: P) -> Result(#(ast.Pattern, P), ParseError) {
+  let start = p.pos
+  case peek(p) {
+    lexer.Ident("_", _) ->
+      Ok(#(ast.PWild(span: span_of(state_at(p, start), bump(p))), bump(p)))
+    lexer.Ident(name, _) -> {
+      let p = bump(p)
+      case at_sym(p, "(") {
+        True -> {
+          use p <- result.try(expect_sym(p, "("))
+          use #(sub, p) <- result.try(parse_pattern(p))
+          use p <- result.try(expect_sym(p, ")"))
+          Ok(#(
+            ast.PCtor(
+              label: name,
+              sub: Some(sub),
+              span: span_of(state_at(p, start), p),
+            ),
+            p,
+          ))
+        }
+        False ->
+          // A bare capitalized name is a constructor with no
+          // argument; anything else binds a variable.
+          case starts_uppercase(name) {
+            True ->
+              Ok(#(
+                ast.PCtor(
+                  label: name,
+                  sub: None,
+                  span: span_of(state_at(p, start), p),
+                ),
+                p,
+              ))
+            False ->
+              Ok(#(ast.PVar(name:, span: span_of(state_at(p, start), p)), p))
+          }
+      }
+    }
+    tok ->
+      Error(ParseError(
+        "expected a pattern, found " <> token_text(tok),
+        tok_span(tok),
+      ))
   }
 }
 
@@ -967,7 +1048,7 @@ fn parse_infix_rest(
     Some(decl) if decl.prec >= min_prec -> {
       let op_span = tok_span(peek(p))
       use #(_op_name, p) <- result.try(expect_name(p))
-      let next_min = case decl.right_assoc {
+      let next_min = case ast.infix_right_assoc(decl.kind) {
         True -> decl.prec
         False -> decl.prec + 1
       }

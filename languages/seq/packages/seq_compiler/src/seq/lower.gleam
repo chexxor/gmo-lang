@@ -136,16 +136,11 @@ fn lower_match(
   }
   let chain =
     list.fold_right(arms, default, fn(acc, arm) {
-      ir.call(ir.case_(arm.label), [
-        ir.func(
-          [
-            case arm.binder {
-              Some(b) -> b
-              None -> "__payload"
-            },
-          ],
-          lower(arm.body),
-        ),
+      // By this stage patterns are desugared: every arm is a
+      // flat constructor pattern whose subpattern binds at most
+      // one variable (or is a wildcard).
+      ir.call(ir.case_(pattern_label(arm.pattern)), [
+        ir.func([pattern_binder(arm.pattern)], lower(arm.body)),
         acc,
       ])
     })
@@ -178,6 +173,42 @@ fn fixpoint() -> ir.Node(Nil) {
   ir.lambda("__seq_rec_f", ir.call(step(), [step()]))
 }
 
+/// The constructor label of a (desugared, flat) arm pattern.
+fn pattern_label(pattern: ast.Pattern) -> String {
+  case pattern {
+    ast.PCtor(label:, ..) -> label
+    ast.PVar(name:, ..) -> name
+    ast.PWild(..) -> "_"
+  }
+}
+
+/// The variable a flat arm pattern binds, or the payload
+/// placeholder when it binds none.
+fn pattern_binder(pattern: ast.Pattern) -> String {
+  case pattern {
+    ast.PCtor(sub:, ..) ->
+      case sub {
+        Some(ast.PVar(name:, ..)) -> name
+        _ -> "__payload"
+      }
+    ast.PVar(name:, ..) -> name
+    _ -> "__payload"
+  }
+}
+
+/// Does `pattern` bind `name`?
+fn pattern_binds(pattern: ast.Pattern, name: String) -> Bool {
+  case pattern {
+    ast.PVar(name: bound, ..) -> bound == name
+    ast.PWild(..) -> False
+    ast.PCtor(sub:, ..) ->
+      case sub {
+        Some(sub) -> pattern_binds(sub, name)
+        None -> False
+      }
+  }
+}
+
 /// Does `expr` mention `name` free (not shadowed by an inner binder)?
 fn mentions(name: String, expr: ast.Expr) -> Bool {
   case expr {
@@ -204,10 +235,7 @@ fn mentions(name: String, expr: ast.Expr) -> Bool {
     ast.Case(scrut:, arms:, else_:, ..) ->
       mentions(name, scrut)
       || list.any(arms, fn(arm) {
-        case arm.binder {
-          Some(b) -> b != name && mentions(name, arm.body)
-          None -> mentions(name, arm.body)
-        }
+        !pattern_binds(arm.pattern, name) && mentions(name, arm.body)
       })
       || case else_ {
         Some(e) -> mentions(name, e)
@@ -291,13 +319,9 @@ fn subst_self(from: String, to: String, expr: ast.Expr) -> ast.Expr {
       ast.Case(
         subst_self(from, to, scrut),
         list.map(arms, fn(arm) {
-          case arm.binder {
-            Some(b) ->
-              case b == from {
-                True -> arm
-                False -> ast.Arm(..arm, body: subst_self(from, to, arm.body))
-              }
-            None -> ast.Arm(..arm, body: subst_self(from, to, arm.body))
+          case pattern_binds(arm.pattern, from) {
+            True -> arm
+            False -> ast.Arm(..arm, body: subst_self(from, to, arm.body))
           }
         }),
         option.map(else_, fn(e) { subst_self(from, to, e) }),

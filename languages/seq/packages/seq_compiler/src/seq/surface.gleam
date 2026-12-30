@@ -215,13 +215,14 @@ fn decl_kind(decl: ast.Decl) -> String {
     ast.InstanceDecl(..) -> "instance"
     ast.ForeignDecl(..) -> "foreign"
     ast.HostDecl(..) -> "host"
+    ast.ExternDecl(..) -> "extern"
   }
 }
 
 fn decl_span(tokens: List(lexer.Token), decl: ast.Decl) -> #(Int, Int) {
   case decl {
     ast.MacroDecl(body:, ..) -> resolve_span(tokens, body)
-    ast.InstanceDecl(span:, ..) | ast.HostDecl(span:, ..) -> {
+    ast.InstanceDecl(span:, ..) | ast.HostDecl(span:, ..) | ast.ExternDecl(span:, ..) -> {
       // Instance/host spans are token indices from
       // `seq/parser.span_of`: resolve the first and last token they
       // name.
@@ -844,6 +845,24 @@ fn decl_text(decl: ast.Decl, ops: List(ast.InfixDecl)) -> String {
       <> ") = "
       <> render_expr(body, ops)
     ast.ForeignDecl(name:, ..) -> "foreign " <> name
+    ast.ExternDecl(name:, methods:, ..) ->
+      "extern "
+      <> name
+      <> " { "
+      <> string.join(
+        list.map(methods, fn(method) {
+          method.name
+          <> "("
+          <> string.join(
+            list.map(method.args, fn(arg) { arg.0 <> ": " <> ty_text(arg.1) }),
+            ", ",
+          )
+          <> "): "
+          <> ty_text(method.ret)
+        }),
+        ", ",
+      )
+      <> " }"
     ast.HostDecl(name:, methods:, ..) ->
       "host "
       <> name
@@ -922,14 +941,17 @@ fn render_prec(
   case infix_apply(expr, ops) {
     Some(#(decl, left, right)) -> {
       let body =
-        render_prec(left, ops, case decl.right_assoc {
-          True -> decl.prec + 1
-          False -> decl.prec
+        render_prec(left, ops, case decl.kind {
+          // Left-associative and right-associative operators
+          // accept an equal-precedence left operand; a plain
+          // `infix` (non-associative) must parenthesise it.
+          ast.Infix -> decl.prec + 1
+          _ -> decl.prec
         })
         <> " "
         <> decl.name
         <> " "
-        <> render_prec(right, ops, case decl.right_assoc {
+        <> render_prec(right, ops, case ast.infix_right_assoc(decl.kind) {
           True -> decl.prec
           False -> decl.prec + 1
         })
@@ -1000,9 +1022,10 @@ fn render_plain(expr: ast.Expr, ops: List(ast.InfixDecl)) -> String {
       "let "
       <> case infix {
         Some(decl) ->
-          case decl.right_assoc {
-            True -> "infixr "
-            False -> "infixl "
+          case decl.kind {
+            ast.InfixR -> "infixr "
+            ast.Infix -> "infix "
+            ast.InfixL -> "infixl "
           }
           <> int.to_string(decl.prec)
           <> " "
@@ -1034,11 +1057,7 @@ fn render_plain(expr: ast.Expr, ops: List(ast.InfixDecl)) -> String {
       <> " { "
       <> string.join(
         list.map(arms, fn(arm) {
-          arm.label
-          <> case arm.binder {
-            Some(b) -> "(" <> b <> ")"
-            None -> ""
-          }
+          render_pattern(arm.pattern)
           <> " -> { "
           <> render_expr(arm.body, ops)
           <> " }"
@@ -1333,6 +1352,20 @@ fn hole() -> ast.Expr {
   ast.Var(name: "_", span: ast.Span(start: 0, end: 0))
 }
 
+/// Render a pattern back to source: `Label`, `Label(x)`,
+/// `Label(_)`, `Label(Other(y))`.
+fn render_pattern(pattern: ast.Pattern) -> String {
+  case pattern {
+    ast.PCtor(label:, sub:, ..) ->
+      case sub {
+        None -> label
+        Some(sub) -> label <> "(" <> render_pattern(sub) <> ")"
+      }
+    ast.PVar(name:, ..) -> name
+    ast.PWild(..) -> "_"
+  }
+}
+
 /// Rebuild `parent` with the member at `index` removed. Refuses to
 /// empty a chain: a call keeps at least one argument, a record at
 /// least one field, a case at least one arm, a codata value at least
@@ -1546,7 +1579,14 @@ pub fn insert_member(
             document,
             path,
             Arm,
-            ArmMember(arm: ast.Arm(label:, binder: None, body: hole())),
+            ArmMember(arm: ast.Arm(
+              pattern: ast.PCtor(
+                label:,
+                sub: None,
+                span: ast.Span(start: 0, end: 0),
+              ),
+              body: hole(),
+            )),
           )
       }
     }
