@@ -196,7 +196,7 @@ const wrapped = await client.request(nextId(), "seq/wrap", {
 // check clean, which the didChange below proves.
 check(
   wrapped.result?.text ===
-    "{ total: let add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 5\nadd(x, 1) }",
+    "{ total: let infixl 6 add = (a: Int, b: Int): Int -> { !int_add(a, b) }\nlet x: Int = 5\nx add 1 }",
   "seq/wrap returns the re-rendered document",
   JSON.stringify(wrapped),
 );
